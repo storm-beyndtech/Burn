@@ -39,3 +39,36 @@
 - **Approved source SHA-256:** `4b494d3d83acf7c165269ce477e4af58dd1a6bb327399b15c10ca7ebc70319c0`
 - **Changes made:** Re-copied only the two agent-rule destinations. Both SHA-256 values match the approved source; no content, encoding or line-ending conversion was applied. Local `main` remains at `f584116`.
 - **Not brought in:** No other source files, code, assets or dependencies.
+
+## Approved complete handbook refresh for M2
+
+- **Approval:** Storm approved copying every changed file from the plan's `docs/`, byte for byte, in one separate docs-sync commit before resuming BW-02-02.
+- **Source root:** `C:\Users\user\Downloads\burn-workstation-plan\docs\`.
+- **Destination root:** `docs/` in this repository; paths below are relative to both roots.
+- **Provenance and licence:** Handbook, Apache-2.0. No generator code, implementation code, fonts, dependencies or archived documents enter through this refresh.
+- **Purpose:** Bring in exact design-token values and the corrected M2 ticket ordering, package ownership, dependency scope and acceptance checks, including regenerated later-ticket references.
+- **Permitted changes:** No content, encoding or line-ending changes to source documents. Keep `archive/` omitted and `intake/` as the only added directory. Agent rules and root `AGENTS.md` are unchanged and must not be re-copied.
+- **New source SHA-256 values, recorded before copying:**
+  - `03-folder-structure.md`: `396aab6ca6ab30980ee736ef092842561c9e8ce052f1dbcebcb8da83c56efc68`
+  - `04-design-tokens.md`: `4b0552bfb156e842611432a054b69f5ca99b6da8f4040dc2e21bc1f985a29658`
+  - `05-components.md`: `1ddb3ce3858c975342337aece279842fa24db31b74cf226c26911e6964fc313d`
+  - `07-themes.md`: `facaf75815e35177f61dc278102ec63aebc099d0a13c0c5d22e9ffe9c666290e`
+  - `08-guardrails.md`: `2f99b52fb8d27f1935bb018c459f2d28be18dc1317511189c20f3f6640dd8673`
+  - `tickets/M02-chrome-tokens-workshop-workspace-host.md`: `aed17d9fa5ac7f5ab21cd411a70328117ce7afc33868cf3d62ac8a248caaff12`
+  - `tickets/M03-themes.md`: `db94302c14e3188a48acc50f15187cc2856a043499ee16f6a840810639ada065`
+  - `tickets/M05-icons-and-explorer.md`: `5cba670df90236396eef28e9ce0d2a65cbe11e5cdc568d26bd3ce2708d23372f`
+  - `tickets/M06-commands-and-palette.md`: `de522315e355936750cba5651d816730aa0d6c84aea3d64f94cfd767f6325d49`
+  - `tickets/M07-fluid-layout.md`: `329d06e83f739dc9fed914147c72155a219f59ceebd93c46dfa4a9f72074a95d`
+  - `tickets/M08-viewers-v1.md`: `d0cd751c4e3a56ddcfb303314d727435dd5a651425565c3f48360f865ca92d35`
+  - `tickets/M09-inspector-wikilinks-claims.md`: `f7801e3f4452b50337649d78a40517b82f8815eb71f7784ca51a0e77ceabc62d`
+  - `tickets/M11-graph-view.md`: `51f3932d70aa8715b8deb1cf05f4b904fc415c146e6d25504011801787eaa2bf`
+  - `tickets/M12-operation-map.md`: `57821c425fe8473449d734df8eef7d2907978c1baca4b165642554f4b5493d8b`
+  - `tickets/M13-timeline.md`: `6e3e8a340e55c914d54b55d11ded3f6c41598177f6b6dc5560709cae5957e119`
+  - `tickets/M14-heatmap.md`: `d2cacdddcc954f8ad010db9ac9a7b2d4141b2b34d668b07215657fbce7718433`
+  - `tickets/M15-sankey.md`: `e84bb20f3052e24b7c530a76eaa7b0282516f9edbc449d05fece3ede0fbb908c`
+  - `tickets/M16-agent-request-waterfall.md`: `5ce09906541786a7a0031b141919521d846e500e800206337e900459e61f5f5b`
+  - `tickets/M17-analyst-workflows.md`: `4728601680343edceedb1c1636eb689fdc11dd9841901177e70868ca62a707f7`
+  - `tickets/M18-work-modes.md`: `ada46f8600b0ab56ba837d8b46c92f624fdbcc205ba58f35250ece8c8eb899aa`
+  - `tickets/M19-guided-novice-mode.md`: `d8f48e2130fdb0aa1d58ab94ccfafde5fdc70b8ccefcf8dddc3bbc0b4f7085be`
+  - `tickets/M20-foldersource.md`: `f399fe2ff63704a3236fc9197228c44ccf89a65990080174ef444bcf926550d1`
+- **Changes made:** Re-copied all 22 changed files without conversion and verified their recorded SHA-256 values. All 72 non-archived source documents match byte for byte. `diff -r <plan>/docs docs` reports only source `archive/` missing and local `intake/` added (expected exit 1 for those directory differences). Both agent-rule copies are unchanged. No implementation files or dependencies changed; `main` remains at `f584116`.

@@ -24,8 +24,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-14-C01 · HeatmapView (viz)
 
 - **Goal:** Activity by wallet × time bucket, or funder × cohort.
-- **Files touched:** `packages/viz/src/views/HeatmapView/{HeatmapView.tsx,HeatmapView.module.css,HeatmapView.test.tsx,HeatmapView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`
-- **Depends on:** VizAxis (BW-13-C02), VizTooltip (BW-11-C06), Legend (BW-11-C02); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/viz/src/views/HeatmapView/{HeatmapView.tsx,HeatmapView.module.css,HeatmapView.test.tsx,HeatmapView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** VizAxis (BW-13-C02), VizTooltip (BW-11-C06), Legend (BW-11-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** M

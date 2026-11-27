@@ -42,8 +42,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-18-C01 · SegmentedControl (molecule)
 
 - **Goal:** A small set of exclusive options (modes, view toggles), using Radix ToggleGroup.
-- **Files touched:** `packages/ui/src/molecules/SegmentedControl/{SegmentedControl.tsx,SegmentedControl.module.css,SegmentedControl.test.tsx,SegmentedControl.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
-- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/molecules/SegmentedControl/{SegmentedControl.tsx,SegmentedControl.module.css,SegmentedControl.test.tsx,SegmentedControl.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S

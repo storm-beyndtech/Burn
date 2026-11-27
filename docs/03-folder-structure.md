@@ -259,6 +259,7 @@ The ladder and the library fences are enforced in CI by `pnpm lint:boundaries`, 
 | `apps/*` | package barrels only (`@burn/ui`, never `@burn/ui/src/atoms/Button/Button`) | deep imports |
 
 Some general rules on top of that table:
+- **Package manifests.** Every package under `packages/` has `package.json` (name `@burn/<dir>`, `"private": true`, `"type": "module"`, `"exports": { ".": "./src/index.ts" }`; packages ship TypeScript source and Vite compiles it, so there's no per-package build step except `tokens`), `tsconfig.json` (extends the shared library config from `packages/config`, sets only `include`) and `src/index.ts`. The first ticket that touches a package creates all three: `tokens` BW-02-02, `ui` BW-02-06 (with the three layer barrels), `themes` BW-02-07, `shell` BW-02-08, `case-model` BW-04-01, `sources` BW-04-08. Later tickets edit `package.json` only to add a dependency their ADR covers.
 - **Barrels only across packages.** Inside a package, import from the layer barrel (`../atoms`), not from a sibling's internals.
 - **No cycles anywhere.** dependency-cruiser's `no-circular` rule enforces this.
 - **Proof the rules work.** `tools/lint-fixtures/` contains one file per rule that must fail. CI runs lint on it and expects every one of them to fail, so a silently broken rule gets caught.

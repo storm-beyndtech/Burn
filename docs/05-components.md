@@ -28,19 +28,19 @@ The smallest pieces. They import only tokens, icons and one Radix primitive at m
 
 | Name | M | Purpose | Props | States | Uses | Ticket |
 |---|---|---|---|---|---|---|
-| **Surface** | 2 | A box at one of four elevation levels. It's the only way to set a background and border. | `level: 0|1|2|3`, `bordered?: boolean`, `as?: ElementType`, `children` | default | – | BW-02-C01 |
+| **Surface** | 2 | A box at one of four elevation levels (`--surface-0` to `--surface-3`; level 3 also gets `--shadow-popover`). It's the only way to set a background and border. | `level: 0|1|2|3`, `bordered?: boolean`, `as?: ElementType`, `children` | default | – | BW-02-C01 |
 | **Text** | 2 | Text on the type scale, with no free font sizes. | `size: 'xs'|'sm'|'md'|'lg'|'h2'|'h1'`, `weight?: 'regular'|'semibold'`, `tone?: 'default'|'muted'|'faint'|'accent'|'danger'|'success'`, `truncate?: boolean`, `as?` | default · disabled | – | BW-02-C02 |
 | **Mono** | 2 | Monospace text with tabular digits, for code-like values. | `size: 'xs'|'sm'|'md'`, `tone?`, `children` | default · disabled | – | BW-02-C03 |
-| **Separator** | 2 | A 1px rule between groups. | `orientation: 'horizontal'|'vertical'`, `inset?: 0|1|2` | default | – | BW-02-C04 |
-| **ScrollArea** | 2 | A scroll container with thin token-coloured scrollbars (Radix ScrollArea). | `axis?: 'y'|'x'|'both'`, `children` | default · hover | – | BW-02-C05 |
+| **Separator** | 2 | A `--border-width` rule in `--border` between groups of items. | `orientation: 'horizontal'|'vertical'`, `inset?: 0|1|2` | default | – | BW-02-C04 |
+| **ScrollArea** | 2 | A scroll container with `--scrollbar-size` scrollbars in `--scrollbar-thumb` / `--scrollbar-thumb-hover` on a transparent track (Radix ScrollArea). | `axis?: 'y'|'x'|'both'`, `children` | default · hover | – | BW-02-C05 |
 | **VisuallyHidden** | 2 | Content for screen readers only. | `children` | default | – | BW-02-C06 |
 | **Swatch** | 3 | A colour sample for the theme picker and legends. | `token: ColorToken`, `size?: 'sm'|'md'`, `shape?: 'square'|'circle'|'line'` | default | – | BW-03-C01 |
-| **Tooltip** | 3 | A Radix tooltip: 500ms first delay, then instant while moving between triggers. | `content: ReactNode`, `side?`, `kbd?: string[]`, `children` | default · focus | – | BW-03-C02 |
+| **Tooltip** | 3 | A Radix tooltip: `--tooltip-delay` (500ms) first delay, then instant for `--tooltip-skip` (800ms) while moving between triggers. | `content: ReactNode`, `side?`, `kbd?: string[]`, `children` | default · focus | – | BW-03-C02 |
 | **Icon** | 3 | Renders a UI icon by name from the icon registry. This is the only way to draw a UI icon. | `name: IconName`, `size?: 'sm'|'md'|'lg'` (14/16/20), `tone?`, `label?: string` (omitted means aria-hidden) | default · disabled | BW-03-09 | BW-03-C03 |
 | **FileIcon** | 5 | Renders the file or folder icon from the active file-icon theme. | `path: string`, `kind: 'file'|'folder'`, `open?: boolean`, `size?: 'sm'|'md'` | default · disabled | BW-05-01, BW-05-02 | BW-05-C01 |
 | **Badge** | 5 | A small count or label. | `tone?: 'neutral'|'accent'|'danger'|'warning'|'success'`, `children` | default | – | BW-05-C02 |
-| **StatusDot** | 5 | A 6px state dot. A pulse is optional and turns off with reduced motion. | `tone`, `pulse?: boolean`, `label: string` | default · loading | – | BW-05-C03 |
-| **Spinner** | 5 | A 12 or 16px activity indicator. Reduced motion shows a static ring. | `size?: 'sm'|'md'`, `label?: string` | loading | – | BW-05-C04 |
+| **StatusDot** | 5 | A `--dot-size` (6px) state dot. No animation. | `tone`, `pulse?: boolean`, `label: string` | default · loading | – | BW-05-C03 |
+| **Spinner** | 5 | A `--spinner-sm` or `--spinner-md` (12 or 16px) activity indicator. Reduced motion shows a static ring. | `size?: 'sm'|'md'`, `label?: string` | loading | – | BW-05-C04 |
 | **Skeleton** | 5 | A placeholder block while loading. | `width?: string`, `height?: SizeToken`, `lines?: number` | loading | – | BW-05-C05 |
 | **Button** | 5 | A text button. | `variant: 'primary'|'secondary'|'ghost'|'danger'`, `size?: 'sm'|'md'`, `iconStart?: IconName`, `iconEnd?: IconName`, `loading?`, `disabled?`, `onClick` | default · hover · focus · active · disabled · loading | – | BW-05-C06 |
 | **IconButton** | 5 | A square icon-only button. `label` is required and drives the tooltip and aria-label. | `icon: IconName`, `label: string`, `kbd?: string[]`, `size?: 'sm'|'md'`, `pressed?: boolean`, `loading?`, `disabled?` | default · hover · focus · active · disabled · loading | – | BW-05-C07 |
@@ -83,7 +83,7 @@ A few atoms with one job. They import atoms and may compose other molecules (for
 | **GroupActions** | 7 | Buttons in a group header: split, maximise, float, pop out, more (menu). Each one runs a layout command. | `groupId`, `maximised?`, `floating?`, `popout?` | default · hover · focus · disabled | IconButton (BW-05-C07), Menu (BW-05-C15) | BW-07-C03 |
 | **PaneHeader** | 8 | The header inside a dock pane: title and a toolbar slot. | `title`, `subtitle?`, `toolbar?: ReactNode` | default | Text (BW-02-C02) | BW-08-C06 |
 | **Toolbar** | 8 | A row of IconButtons in groups, with roving focus (arrow keys). Exports Toolbar and ToolbarGroup. | `label`, `children` | default · focus | IconButton (BW-05-C07), Separator (BW-02-C04) | BW-08-C07 |
-| **CopyableValue** | 8 | A value plus a copy button with an inline "Copied" confirmation for 1.2s. | `value: string`, `display?: ReactNode` | default · hover · focus · active | IconButton (BW-05-C07), Mono (BW-02-C03) | BW-08-C08 |
+| **CopyableValue** | 8 | A value plus a copy button with an inline "Copied" confirmation for `--feedback-duration` (1200ms). | `value: string`, `display?: ReactNode` | default · hover · focus · active | IconButton (BW-05-C07), Mono (BW-02-C03) | BW-08-C08 |
 | **Toast** | 8 | A transient message (our skin over sonner). One line, with an optional action. | `tone`, `title`, `action?` | default | Icon (BW-03-C03), Text (BW-02-C02), Button (BW-05-C06) | BW-08-C09 |
 | **TableHeaderCell** | 8 | A sortable column header with a sort icon and resize handle. | `label`, `sort?: 'asc'|'desc'|null`, `onSort?`, `align?: 'start'|'end'` | default · hover · focus · active | Text (BW-02-C02), Icon (BW-03-C03) | BW-08-C10 |
 | **Callout** | 8 | An inline note box (info, warning, danger, missing-receipt) for Markdown and the inspector. | `tone: 'info'|'warning'|'danger'|'missing'`, `title?`, `children` | default | Icon (BW-03-C03), Text (BW-02-C02) | BW-08-C11 |

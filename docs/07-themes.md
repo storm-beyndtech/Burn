@@ -28,6 +28,7 @@ The budget is under 100ms to visible switch, with open tabs and scroll positions
 ## Built-in themes (M3)
 
 **Rugburn Dark (default dark)** and **Rugburn Light (default light)**
+- Every value is fixed in the colour tables in [04-design-tokens](04-design-tokens.md#colour-set-per-theme-see-07-themes). The theme files copy them exactly.
 - Warm-neutral surfaces with ember orange (`--ember`) for active traces and navigation marks only.
 - The accent (links, focus, primary button) is a calmer amber in dark and a deep orange in light, separate from ember.
 

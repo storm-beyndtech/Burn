@@ -78,8 +78,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-19-C01 · GlossaryTerm (atom)
 
 - **Goal:** Dotted-underline term with a one-line tooltip definition; click opens it in the Glossary view.
-- **Files touched:** `packages/ui/src/atoms/GlossaryTerm/{GlossaryTerm.tsx,GlossaryTerm.module.css,GlossaryTerm.test.tsx,GlossaryTerm.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
-- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/atoms/GlossaryTerm/{GlossaryTerm.tsx,GlossaryTerm.module.css,GlossaryTerm.test.tsx,GlossaryTerm.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -87,8 +87,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-19-C02 · QuickStart (molecule)
 
 - **Goal:** Paste a wallet, token or tx: detects the kind, shows it, and offers 'Start first pass' with its cost.
-- **Files touched:** `packages/ui/src/molecules/QuickStart/{QuickStart.tsx,QuickStart.module.css,QuickStart.test.tsx,QuickStart.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
-- **Depends on:** TextInput (BW-06-C01), Button (BW-05-C06), Address (BW-08-C02), Amount (BW-08-C03); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/molecules/QuickStart/{QuickStart.tsx,QuickStart.module.css,QuickStart.test.tsx,QuickStart.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** TextInput (BW-06-C01), Button (BW-05-C06), Address (BW-08-C02), Amount (BW-08-C03); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, focus, loading, error, disabled plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -96,8 +96,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-19-C03 · GuideStep (molecule)
 
 - **Goal:** A step in a guided walkthrough: number, title, plain explanation, action, done mark.
-- **Files touched:** `packages/ui/src/molecules/GuideStep/{GuideStep.tsx,GuideStep.module.css,GuideStep.test.tsx,GuideStep.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
-- **Depends on:** Text (BW-02-C02), Button (BW-05-C06), Icon (BW-03-C03); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/molecules/GuideStep/{GuideStep.tsx,GuideStep.module.css,GuideStep.test.tsx,GuideStep.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Text (BW-02-C02), Button (BW-05-C06), Icon (BW-03-C03); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, active, disabled plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -105,8 +105,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-19-C04 · SignalExplainer (molecule)
 
 - **Goal:** Next to a signal: what it means in plain words, what it doesn't prove, usual tier, glossary links.
-- **Files touched:** `packages/ui/src/molecules/SignalExplainer/{SignalExplainer.tsx,SignalExplainer.module.css,SignalExplainer.test.tsx,SignalExplainer.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
-- **Depends on:** Text (BW-02-C02), EvidenceTag (BW-09-C01), GlossaryTerm (BW-19-C01); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/molecules/SignalExplainer/{SignalExplainer.tsx,SignalExplainer.module.css,SignalExplainer.test.tsx,SignalExplainer.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Text (BW-02-C02), EvidenceTag (BW-09-C01), GlossaryTerm (BW-19-C01); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, empty plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -114,8 +114,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-19-C05 · ExplainSection (organism)
 
 - **Goal:** Inspector section in Start mode: plain-language explanation of the selection's signals and the next suggested step.
-- **Files touched:** `packages/ui/src/organisms/ExplainSection/{ExplainSection.tsx,ExplainSection.module.css,ExplainSection.test.tsx,ExplainSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`
-- **Depends on:** SectionHeader (BW-05-C11), SignalExplainer (BW-19-C04), Button (BW-05-C06); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/organisms/ExplainSection/{ExplainSection.tsx,ExplainSection.module.css,ExplainSection.test.tsx,ExplainSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SectionHeader (BW-05-C11), SignalExplainer (BW-19-C04), Button (BW-05-C06); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -123,8 +123,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-19-C06 · Guide (view)
 
 - **Goal:** The guided walkthrough for the sample case or a first pass, step by step.
-- **Files touched:** `packages/shell/src/views/Guide/{Guide.tsx,Guide.module.css,Guide.test.tsx,Guide.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`
-- **Depends on:** GuideStep (BW-19-C03), QuickStart (BW-19-C02), BW-19-03; scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/shell/src/views/Guide/{Guide.tsx,Guide.module.css,Guide.test.tsx,Guide.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** GuideStep (BW-19-C03), QuickStart (BW-19-C02), BW-19-03; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Completing the sample walkthrough leaves the user in Investigate mode with the case open. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -132,8 +132,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-19-C07 · Glossary (view)
 
 - **Goal:** Searchable glossary of terms, linked from every GlossaryTerm.
-- **Files touched:** `packages/shell/src/views/Glossary/{Glossary.tsx,Glossary.module.css,Glossary.test.tsx,Glossary.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`
-- **Depends on:** SearchField (BW-06-C02), ListRow (BW-05-C10), BW-19-04; scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/shell/src/views/Glossary/{Glossary.tsx,Glossary.module.css,Glossary.test.tsx,Glossary.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SearchField (BW-06-C02), ListRow (BW-05-C10), BW-19-04; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Opening a term from a GlossaryTerm scrolls to it. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S

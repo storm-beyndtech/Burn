@@ -21,92 +21,92 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-02-02 · packages/tokens source and build
 
-- **Goal:** Typed token source, generated `tokens.css` and `tokens.js`.
-- **Files touched:** `packages/tokens/src/*.ts`, `packages/tokens/scripts/build.ts`, `packages/tokens/package.json`
+- **Goal:** Typed token source for every token in 04-design-tokens (Rugburn Dark colour values as the defaults, dark shadows on `:root`, light shadows under `[data-polarity="light"]`), built into `tokens.css`, `tokens.js` and `tokens.d.ts`.
+- **Files touched:** `packages/tokens/{package.json,tsconfig.json}`, `packages/tokens/src/*.ts`, `packages/tokens/scripts/build.ts`, `packages/tokens/test/**`
 - **Depends on:** BW-02-01
-- **Acceptance:** `pnpm --filter @burn/tokens build` writes `dist/tokens.css` with every token in 04-design-tokens; a snapshot test locks names. Plus the Definition of Done.
-- **Out of scope:** Theme colours (M3 sets values; here only dark defaults)
+- **Acceptance:** `pnpm --filter @burn/tokens build` writes `dist/tokens.css`, `dist/tokens.js` and `dist/tokens.d.ts`; the build script runs with `node --experimental-strip-types` (no tsx or ts-node dependency); Vitest is the only devDependency (ADR-023); a test in `packages/tokens/test/` compares every name and value with the 04 tables (colour, shadow, type, space, size, radius, motion, z, breakpoints, opacity) and fails on any difference; a snapshot locks the names. Plus the Definition of Done.
+- **Out of scope:** Light colour values and other themes (M3); any token not in 04
 - **Estimate:** M
 
 ### BW-02-03 · Boundary and style lint rules
 
-- **Goal:** dependency-cruiser layer rules, Biome restricted imports, stylelint strict values.
-- **Files touched:** `packages/config/depcruise.cjs`, `packages/config/stylelint.config.mjs`, `biome.json` overrides, `package.json` script `lint:boundaries`
+- **Goal:** dependency-cruiser layer rules, Biome restricted imports (the library fences in 02-architecture, including dockview only in `shell/chrome/Workspace` and the themes skin), stylelint strict values, and fixtures proving each rule fails.
+- **Files touched:** `packages/config/depcruise.cjs`, `packages/config/stylelint.config.mjs`, `biome.json`, `package.json` (scripts `lint:boundaries` and `lint:styles`, both added to `check`; devDependencies below), `tools/lint-fixtures/**`
 - **Depends on:** BW-02-01
-- **Acceptance:** Fixture violations in `tools/lint-fixtures/` each fail with the expected rule (including a molecule import cycle, via `no-circular`); real code passes. Plus the Definition of Done.
+- **Acceptance:** Dependencies: `dependency-cruiser` (ADR-014), `stylelint` and `stylelint-declaration-strict-value` (ADR-005), pinned per 12-agent-rules; each fixture in `tools/lint-fixtures/` fails with its expected rule (layer, molecule cycle via `no-circular`, library fence, raw value), checked by `tools/lint-fixtures/run.mjs`; `pnpm check` on the real code passes. Plus the Definition of Done.
 - **Out of scope:** Fixing violations in other tickets
 - **Estimate:** M
 
 ### BW-02-04 · Fonts
 
-- **Goal:** Self-host Plus Jakarta Sans and IBM Plex Mono (woff2, latin subset) with OFL notices.
-- **Files touched:** `packages/tokens/fonts/*`, `NOTICE.md`
+- **Goal:** Self-host Plus Jakarta Sans and IBM Plex Mono (woff2, latin subset, weights 400 and 600) with OFL notices. Take the latin woff2 files from the official Fontsource packages (`@fontsource/plus-jakarta-sans`, `@fontsource/ibm-plex-mono`) fetched once with `npm pack`; they are not added as dependencies, and `docs/intake/fonts.md` records the package versions and the OFL.
+- **Files touched:** `packages/tokens/fonts/**` (woff2 files and `fonts.css`), `packages/tokens/package.json` (export `./fonts.css`), `NOTICE.md`
 - **Depends on:** BW-02-02
-- **Acceptance:** Fonts load with `font-display: swap`; total ≤ 120KB; NOTICE lists both. Plus the Definition of Done.
-- **Out of scope:** Any other font
+- **Acceptance:** `packages/tokens/fonts/fonts.css` declares each face with `font-display: swap`; the woff2 files total ≤ 120KB; NOTICE lists both with the OFL. Plus the Definition of Done.
+- **Out of scope:** Any other font or weight
 - **Estimate:** XS
 
-### BW-02-05 · Component scaffolder
+### BW-02-05 · Storybook workshop
 
-- **Goal:** `pnpm new:component <layer> <Name>` creates the six convention files from templates.
-- **Files touched:** `tools/scaffold/**`, `package.json` script
+- **Goal:** Storybook 10 + addon-vitest + addon-a11y + storybook-addon-vis in `apps/workshop`, with theme and viewport globals, reading stories from `packages/*/src/**/*.stories.tsx`.
+- **Files touched:** `apps/workshop/**`, `package.json` (scripts `workshop` and `test:stories`), `turbo.json` (task `test:stories`), `.gitignore` (`storybook-static`), `.github/workflows/ci.yml` (a `pnpm test:stories` step)
 - **Depends on:** BW-02-02
-- **Acceptance:** Running it for `atoms Demo` creates the files; lint, typecheck and story render pass; `--dry-run` prints paths. Plus the Definition of Done.
+- **Acceptance:** Dependencies: `storybook`, `@storybook/react-vite`, `@storybook/addon-vitest`, `@storybook/addon-a11y` (ADR-008), `storybook-addon-vis` (ADR-008), `@vitest/browser` and `playwright` (ADR-023), pinned per 12-agent-rules; `pnpm workshop` opens with its own `apps/workshop/src/Welcome.stories.tsx`; `pnpm test:stories` runs stories as tests in Chromium; a story with a planted a11y violation fails (then revert); baselines are written to `apps/workshop/__vis__/`. Plus the Definition of Done.
+- **Out of scope:** Chromatic; component stories (each component ticket writes its own)
+- **Estimate:** M
+
+### BW-02-06 · Component scaffolder and packages/ui skeleton
+
+- **Goal:** `pnpm new:component <layer> <Name>` creates the six convention files from templates and adds the export line to the layer barrel. This ticket also creates `packages/ui` itself, empty.
+- **Files touched:** `tools/scaffold/**`, `package.json` (script `new:component`), `packages/ui/{package.json,tsconfig.json,vitest.config.ts}`, `packages/ui/src/index.ts`, `packages/ui/src/{atoms,molecules,organisms}/index.ts`
+- **Depends on:** BW-02-02, BW-02-05
+- **Acceptance:** Dependencies in `packages/ui`: `react` and `react-dom` as peers (ADR-001), `@storybook/react-vite` types for stories (ADR-008), Vitest, jsdom and Testing Library (ADR-023); running it for `atoms Demo` creates the six files and the barrel line, and lint, typecheck, the Demo unit test and `pnpm test:stories` (the Demo story renders in the workshop) all pass; `--dry-run` prints paths; the Demo files are deleted before the commit, so only the scaffolder and the empty ui package land. Plus the Definition of Done.
 - **Out of scope:** Generating real components
 - **Estimate:** S
 
-### BW-02-06 · Storybook workshop
+### BW-02-07 · dockview skin and packages/themes skeleton
 
-- **Goal:** Storybook 10 + addon-vitest + addon-a11y + storybook-addon-vis, theme and viewport globals.
-- **Files touched:** `apps/workshop/**`
-- **Depends on:** BW-02-02, BW-02-05
-- **Acceptance:** `pnpm workshop` opens; `pnpm test:stories` runs stories as tests in Chromium; a11y violations fail; snapshot baselines written to `__vis__/`. Plus the Definition of Done.
-- **Out of scope:** Chromatic
-- **Estimate:** M
-
-### BW-02-07 · dockview skin
-
-- **Goal:** Every dockview colour, size and border from tokens.
-- **Files touched:** `packages/themes/src/skins/dockview.css`
-- **Depends on:** BW-02-02
-- **Acceptance:** stylelint clean; every `--dv-*` variable mapped to a token; theme coverage passes with the Workspace open (once BW-03-07 lands). Plus the Definition of Done.
+- **Goal:** Every dockview colour, size and border from tokens. This ticket also creates `packages/themes` itself.
+- **Files touched:** `packages/themes/{package.json,tsconfig.json}`, `packages/themes/src/index.ts`, `packages/themes/src/skins/dockview.css`, `packages/themes/test/dockview-skin.test.ts`
+- **Depends on:** BW-02-02, BW-02-03
+- **Acceptance:** Dependency: `dockview-core` as a devDependency of themes, at the version shell's `dockview-react` uses, for the variable list (ADR-003); stylelint clean; `packages/themes/test/dockview-skin.test.ts` fails if any `--dv-*` variable in dockview's stylesheet is unmapped; theme coverage passes with the Workspace open (once BW-03-07 lands). Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** S
 
 ### BW-02-08 · Chrome and Workspace host
 
-- **Goal:** TitleBar, ActivityBar and StatusBar as fixed chrome, and between them one dockview instance (the Workspace) holding the default arrangement: left edge group, centre group, right edge group, each with placeholder views.
-- **Files touched:** `packages/shell/src/Frame.tsx`, `packages/shell/src/chrome/{TitleBar,ActivityBar,StatusBar,Workspace}/index.tsx`, `packages/shell/src/layout/default-arrangement.ts`, `apps/web/src/App.tsx`
-- **Depends on:** Surface (BW-02-C01), Text (BW-02-C02), ScrollArea (BW-02-C05), BW-02-07
-- **Acceptance:** Matches the default-arrangement wireframe in 08-guardrails; chrome sizes from tokens; every placeholder is a real dockview panel (drag works already); dockview imported only in `chrome/Workspace` and its skin (lint). Plus the Definition of Done.
+- **Goal:** TitleBar, ActivityBar and StatusBar as fixed chrome, and between them one dockview instance (the Workspace) holding the default arrangement: left edge group, centre group, right edge group, each with placeholder views. A placeholder view shows its id and a counter button, so state tests have something to keep. This ticket also creates `packages/shell` itself.
+- **Files touched:** `packages/shell/{package.json,tsconfig.json}`, `packages/shell/src/index.ts`, `packages/shell/src/Frame.tsx`, `packages/shell/src/Frame.module.css`, `packages/shell/src/chrome/{TitleBar,ActivityBar,StatusBar,Workspace}/{index.tsx,*.module.css}`, `packages/shell/src/layout/{default-arrangement.ts,PlaceholderView.tsx}`, `apps/web/package.json`, `apps/web/src/{App.tsx,main.tsx}`, `apps/web/e2e/workspace.spec.ts`
+- **Depends on:** Surface (BW-02-C01), Text (BW-02-C02), ScrollArea (BW-02-C05), BW-02-07, BW-02-03
+- **Acceptance:** Dependencies: `dockview-react` in shell (ADR-003), workspace links to `@burn/ui`, `@burn/tokens`, `@burn/themes`; `apps/web/src/main.tsx` imports `tokens.css`, `fonts.css` and the dockview skin; matches the default-arrangement wireframe in 08-guardrails; chrome sizes from tokens; `apps/web/e2e/workspace.spec.ts` drags a placeholder tab into another group; dockview imported only in `chrome/Workspace` (lint). Plus the Definition of Done.
 - **Out of scope:** Layout persistence, popout, floating, commands (M7); real view content
 - **Estimate:** M
 
 ### BW-02-09 · Edge-group toggles
 
 - **Goal:** Ctrl+B and Ctrl+Alt+B show and hide the left and right edge groups via `api.setVisible`; the hidden group keeps its views and their state.
-- **Files touched:** `packages/shell/src/layout/edge-toggles.ts`, `packages/shell/src/chrome/Workspace/*`
+- **Files touched:** `packages/shell/src/layout/edge-toggles.ts`, `packages/shell/src/chrome/Workspace/*`, `apps/web/e2e/edge-toggles.spec.ts`
 - **Depends on:** BW-02-08
-- **Acceptance:** Toggling hides and restores the group at its previous size; a placeholder view's counter state survives hide/show; CLS 0 during the toggle. Plus the Definition of Done.
+- **Acceptance:** `apps/web/e2e/edge-toggles.spec.ts`: toggling hides and restores the group at its previous size; a placeholder view's counter survives hide/show; CLS 0 during the toggle. Plus the Definition of Done.
 - **Out of scope:** General keybinding service (M6); persistence (M7)
 - **Estimate:** S
 
 ### BW-02-10 · Mobile arrangement
 
-- **Goal:** Under 768px the Workspace switches to a single group with every visible view as a tab, and the ActivityBar moves to the bottom and switches tabs. No sheets or drawers.
-- **Files touched:** `packages/shell/src/layout/mobile.ts`, `packages/shell/src/chrome/ActivityBar/*`
+- **Goal:** Under `bp-mobile` (768px) the Workspace switches to a single group with every visible view as a tab, `data-layout="mobile"` goes on the Frame, and the ActivityBar moves to the bottom and switches tabs. No sheets or drawers.
+- **Files touched:** `packages/shell/src/layout/mobile.ts`, `packages/shell/src/Frame.tsx`, `packages/shell/src/Frame.module.css`, `packages/shell/src/chrome/ActivityBar/*`, `apps/web/e2e/mobile.spec.ts`
 - **Depends on:** BW-02-08
-- **Acceptance:** Playwright at 390px matches the mobile wireframe; rotating back to desktop width restores the previous arrangement; selection survives. Plus the Definition of Done.
+- **Acceptance:** `apps/web/e2e/mobile.spec.ts` at 390px matches the mobile wireframe; widening back to 1440px restores the previous arrangement; a placeholder counter survives. Plus the Definition of Done.
 - **Out of scope:** Touch gestures beyond tap
 - **Estimate:** S
 
 ### BW-02-11 · Frame screenshot tests
 
-- **Goal:** Lock the frame at 1440 and 390 in light and dark default.
-- **Files touched:** `apps/web/e2e/frame.spec.ts`
+- **Goal:** Lock the frame at 1440 and 390 with the M2 defaults (Rugburn Dark). Light baselines are added by BW-03-05.
+- **Files touched:** `apps/web/e2e/frame.spec.ts`, `apps/web/e2e/frame.spec.ts-snapshots/**`
 - **Depends on:** BW-02-09, BW-02-10
-- **Acceptance:** Baselines committed; a 1px padding change fails the test. Plus the Definition of Done.
-- **Out of scope:** Component-level snapshots (workshop does those)
+- **Acceptance:** Baselines committed under `apps/web/e2e/frame.spec.ts-snapshots/`; a 1px padding change fails the test. Plus the Definition of Done.
+- **Out of scope:** Component-level snapshots (workshop does those); light theme
 - **Estimate:** XS
 
 ### BW-02-12 · Ticket scope check
@@ -114,7 +114,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Goal:** CI step that reads the ticket ID from the PR title, loads its Files touched list from docs/tickets, and fails if the diff touches anything else.
 - **Files touched:** `tools/ticket-scope/**`, `.github/workflows/ci.yml`
 - **Depends on:** BW-02-03
-- **Acceptance:** A PR touching an unlisted file fails with the file named; `docs/intake/*.md` and generated snapshots are always allowed, and `pnpm-lock.yaml` is allowed for a ticket that changes dependencies. Plus the Definition of Done.
+- **Acceptance:** Tests in `tools/ticket-scope/` show a PR touching an unlisted file fails with the file named; intake notes and generated snapshots are always allowed, and the lockfile is allowed for a ticket that changes dependencies. Plus the Definition of Done.
 - **Out of scope:** Judging code quality
 - **Estimate:** S
 
@@ -122,9 +122,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-02-C01 · Surface (atom)
 
-- **Goal:** A box at one of four elevation levels. It's the only way to set a background and border.
-- **Files touched:** `packages/ui/src/atoms/Surface/{Surface.tsx,Surface.module.css,Surface.test.tsx,Surface.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
-- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Goal:** A box at one of four elevation levels (`--surface-0` to `--surface-3`; level 3 also gets `--shadow-popover`). It's the only way to set a background and border.
+- **Files touched:** `packages/ui/src/atoms/Surface/{Surface.tsx,Surface.module.css,Surface.test.tsx,Surface.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in the default theme (BW-03-07 re-baselines it in all five themes) at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** XS
@@ -132,8 +132,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-02-C02 · Text (atom)
 
 - **Goal:** Text on the type scale, with no free font sizes.
-- **Files touched:** `packages/ui/src/atoms/Text/{Text.tsx,Text.module.css,Text.test.tsx,Text.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
-- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/atoms/Text/{Text.tsx,Text.module.css,Text.test.tsx,Text.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, disabled plus `AllStates`; visual snapshot passes in the default theme (BW-03-07 re-baselines it in all five themes) at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -141,26 +141,26 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-02-C03 · Mono (atom)
 
 - **Goal:** Monospace text with tabular digits, for code-like values.
-- **Files touched:** `packages/ui/src/atoms/Mono/{Mono.tsx,Mono.module.css,Mono.test.tsx,Mono.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
-- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/atoms/Mono/{Mono.tsx,Mono.module.css,Mono.test.tsx,Mono.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, disabled plus `AllStates`; visual snapshot passes in the default theme (BW-03-07 re-baselines it in all five themes) at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
 ### BW-02-C04 · Separator (atom)
 
-- **Goal:** A 1px rule between groups.
-- **Files touched:** `packages/ui/src/atoms/Separator/{Separator.tsx,Separator.module.css,Separator.test.tsx,Separator.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
-- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Goal:** A `--border-width` rule in `--border` between groups of items.
+- **Files touched:** `packages/ui/src/atoms/Separator/{Separator.tsx,Separator.module.css,Separator.test.tsx,Separator.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in the default theme (BW-03-07 re-baselines it in all five themes) at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** XS
 
 ### BW-02-C05 · ScrollArea (atom)
 
-- **Goal:** A scroll container with thin token-coloured scrollbars (Radix ScrollArea).
-- **Files touched:** `packages/ui/src/atoms/ScrollArea/{ScrollArea.tsx,ScrollArea.module.css,ScrollArea.test.tsx,ScrollArea.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
-- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Goal:** A scroll container with `--scrollbar-size` scrollbars in `--scrollbar-thumb` / `--scrollbar-thumb-hover` on a transparent track (Radix ScrollArea).
+- **Files touched:** `packages/ui/src/atoms/ScrollArea/{ScrollArea.tsx,ScrollArea.module.css,ScrollArea.test.tsx,ScrollArea.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover plus `AllStates`; visual snapshot passes in the default theme (BW-03-07 re-baselines it in all five themes) at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -168,8 +168,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-02-C06 · VisuallyHidden (atom)
 
 - **Goal:** Content for screen readers only.
-- **Files touched:** `packages/ui/src/atoms/VisuallyHidden/{VisuallyHidden.tsx,VisuallyHidden.module.css,VisuallyHidden.test.tsx,VisuallyHidden.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
-- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/atoms/VisuallyHidden/{VisuallyHidden.tsx,VisuallyHidden.module.css,VisuallyHidden.test.tsx,VisuallyHidden.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in the default theme (BW-03-07 re-baselines it in all five themes) at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** XS

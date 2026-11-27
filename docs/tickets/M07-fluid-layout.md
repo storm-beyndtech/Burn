@@ -132,8 +132,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-07-C01 · TabItem (molecule)
 
 - **Goal:** A view tab: icon, title, dirty dot, close button, italic preview state. Draggable to any group.
-- **Files touched:** `packages/ui/src/molecules/TabItem/{TabItem.tsx,TabItem.module.css,TabItem.test.tsx,TabItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
-- **Depends on:** FileIcon (BW-05-C01), Icon (BW-03-C03), Text (BW-02-C02), IconButton (BW-05-C07); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/molecules/TabItem/{TabItem.tsx,TabItem.module.css,TabItem.test.tsx,TabItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** FileIcon (BW-05-C01), Icon (BW-03-C03), Text (BW-02-C02), IconButton (BW-05-C07); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -141,8 +141,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-07-C02 · Breadcrumbs (molecule)
 
 - **Goal:** Case › folder › file. Middle items collapse into a menu when it overflows.
-- **Files touched:** `packages/ui/src/molecules/Breadcrumbs/{Breadcrumbs.tsx,Breadcrumbs.module.css,Breadcrumbs.test.tsx,Breadcrumbs.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
-- **Depends on:** Text (BW-02-C02), Icon (BW-03-C03), Menu (BW-05-C15); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/molecules/Breadcrumbs/{Breadcrumbs.tsx,Breadcrumbs.module.css,Breadcrumbs.test.tsx,Breadcrumbs.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Text (BW-02-C02), Icon (BW-03-C03), Menu (BW-05-C15); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -150,8 +150,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-07-C03 · GroupActions (molecule)
 
 - **Goal:** Buttons in a group header: split, maximise, float, pop out, more (menu). Each one runs a layout command.
-- **Files touched:** `packages/ui/src/molecules/GroupActions/{GroupActions.tsx,GroupActions.module.css,GroupActions.test.tsx,GroupActions.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
-- **Depends on:** IconButton (BW-05-C07), Menu (BW-05-C15); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/molecules/GroupActions/{GroupActions.tsx,GroupActions.module.css,GroupActions.test.tsx,GroupActions.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** IconButton (BW-05-C07), Menu (BW-05-C15); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, disabled plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -159,8 +159,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-07-C04 · TabStrip (organism)
 
 - **Goal:** The custom dockview tab header: overflow menu, scroll, drag affordance, and the GroupActions slot.
-- **Files touched:** `packages/ui/src/organisms/TabStrip/{TabStrip.tsx,TabStrip.module.css,TabStrip.test.tsx,TabStrip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`
-- **Depends on:** TabItem (BW-07-C01), IconButton (BW-05-C07), Menu (BW-05-C15), GroupActions (BW-07-C03); scaffolder BW-02-05; workshop BW-02-06
+- **Files touched:** `packages/ui/src/organisms/TabStrip/{TabStrip.tsx,TabStrip.module.css,TabStrip.test.tsx,TabStrip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** TabItem (BW-07-C01), IconButton (BW-05-C07), Menu (BW-05-C15), GroupActions (BW-07-C03); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** M

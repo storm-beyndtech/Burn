@@ -156,7 +156,7 @@ Lint covers them all:
   - Playwright asserts a CLS of 0 during a 300px drag.
 - **Hover** is a `--hover-bg` fill, with no border, shadow or lift.
 - **Selection** is `--selection-bg`, plus `--selection-bg-inactive` when the pane isn't focused.
-- **Focus** is a 1px `--focus-ring` outline with -1px offset, shown on `:focus-visible` only and never removed.
+- **Focus** is a `--focus-width` (1px) `--focus-ring` outline with `--focus-offset` (-1px), shown on `:focus-visible` only and never removed.
 - **Disabled** is `--opacity-disabled` with `cursor: default`. Disabled items still get a tooltip saying why.
 - **Loading:** nothing shows for the first 300ms. After that, a skeleton or spinner appears.
 - **Interactive atoms** (Button, IconButton, Link, Slider, Checkbox, Switch) have stories for hover, focus, active and disabled, and they're snapshotted. Every other component gets exactly the states its 05-components row lists; the inventory wins.
