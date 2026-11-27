@@ -1,0 +1,17 @@
+# ADR-020: Analyst work is plain files in the case folder
+
+- **Status:** accepted
+- **Date:** 2026-11-27
+- **Deciders:** Storm (Victor Nwachukwu)
+
+## Context
+Pivots, queries, traces, logs and claims must be repeatable, reviewable and safe to diff in git.
+
+## Decision
+`queries/*.json`, `traces/*.json`, an append-only `analyst-log.jsonl`, `agent-runs.jsonl`, and claim blocks in Markdown (`> [!claim tier confidence] … ^id` with wikilink receipts). All are validated by zod schemas in case-model and indexed into the knowledge graph. They're written through `CaseSource.write` and `rename`, added in M17 (BW-17-02, ADR-022); read-only sources report `capabilities.write: false`.
+
+## Alternatives considered
+A local database (opaque to git and review), app-only state (lost between machines).
+
+## Consequences
+Everything an analyst did can be reviewed in a PR and replayed. It needs schema versioning for each file type, which the same migration pattern covers.

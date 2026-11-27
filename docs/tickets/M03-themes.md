@@ -1,0 +1,139 @@
+# M03 · Themes
+
+Theme schema, five built-in themes, live switching with no remount, contrast and coverage tests, plus the Icon atom and icon registry (Lucide) the status bar needs.
+
+Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
+
+Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
+
+Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2 days. Nothing bigger than L is allowed; split it.
+
+## Concern tickets
+
+### BW-03-01 · Theme schema and loader
+
+- **Goal:** zod schema for a theme JSON; loader that writes CSS variables.
+- **Files touched:** `packages/themes/src/schema.ts`, `packages/themes/src/load.ts`
+- **Depends on:** M2
+- **Acceptance:** Invalid theme JSON fails with the missing token named; unit tests. Plus the Definition of Done.
+- **Out of scope:** Importer (M21)
+- **Estimate:** S
+
+### BW-03-02 · Rugburn Dark and Rugburn Light
+
+- **Goal:** The two default themes.
+- **Files touched:** `packages/themes/src/themes/rugburn-{dark,light}.json`
+- **Depends on:** BW-03-01
+- **Acceptance:** Pass contrast test; ember used only for active trace and navigation tokens. Plus the Definition of Done.
+- **Out of scope:** Other themes
+- **Estimate:** S
+
+### BW-03-03 · Burn Graphite
+
+- **Goal:** Our own Cursor-style neutral dark with one blue accent.
+- **Files touched:** `packages/themes/src/themes/burn-graphite.json`
+- **Depends on:** BW-03-01
+- **Acceptance:** Pass contrast test; only one hue above 20% chroma (the accent) in UI tokens. Plus the Definition of Done.
+- **Out of scope:** Copying any third-party theme values
+- **Estimate:** S
+
+### BW-03-04 · Catppuccin Mocha and Latte
+
+- **Goal:** Port the Catppuccin palette (MIT) onto our tokens.
+- **Files touched:** `packages/themes/src/themes/catppuccin-{mocha,latte}.json`, `NOTICE.md`
+- **Depends on:** BW-03-01
+- **Acceptance:** Pass contrast test; NOTICE credits Catppuccin. Plus the Definition of Done.
+- **Out of scope:** Frappé, Macchiato
+- **Estimate:** S
+
+### BW-03-05 · ThemeProvider and live switch
+
+- **Goal:** Switch themes with no remount, persist choice, follow OS preference by default.
+- **Files touched:** `packages/themes/src/provider/ThemeProvider.tsx`, `packages/themes/src/provider/useTheme.ts`
+- **Depends on:** BW-03-01
+- **Acceptance:** Switch completes in < 100ms (measured); React DevTools shows no remount of the Frame; choice persists. Plus the Definition of Done.
+- **Out of scope:** Skins for third-party libs (each lib's milestone)
+- **Estimate:** S
+
+### BW-03-06 · Contrast test
+
+- **Goal:** Check every text/background pair and focus ring in every theme.
+- **Files touched:** `packages/themes/test/contrast.test.ts`
+- **Depends on:** BW-03-02..04
+- **Acceptance:** WCAG AA 4.5:1 text, 3:1 large text and focus ring; fails name the pair. Plus the Definition of Done.
+- **Out of scope:** Visual review
+- **Estimate:** XS
+
+### BW-03-07 · Theme coverage test
+
+- **Goal:** Playwright renders the workshop's AllStates stories per theme and fails on any computed colour not in that theme.
+- **Files touched:** `apps/workshop/test/theme-coverage.spec.ts`
+- **Depends on:** BW-03-05, BW-02-06
+- **Acceptance:** Planting a hex colour in a story fails the test. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-03-08 · Theme picker command and status bar item
+
+- **Goal:** Status bar shows the theme; clicking opens a picker of ThemeOptions.
+- **Files touched:** `packages/shell/src/chrome/StatusBar/*`, `packages/shell/src/theme-picker/*`
+- **Depends on:** StatusBarItem (BW-03-C04), ThemeOption (BW-03-C05)
+- **Acceptance:** Keyboard-only switching works; picker previews on arrow, commits on Enter, reverts on Esc. Plus the Definition of Done.
+- **Out of scope:** Palette integration (M6)
+- **Estimate:** S
+
+### BW-03-09 · Icon registry and names
+
+- **Goal:** `IconName` union, registry map, `<Icon>` resolves through it; Lucide set wrapper with fixed props.
+- **Files touched:** `packages/icons/src/{names,registry}.ts`, `packages/icons/src/sets/lucide.ts`
+- **Depends on:** M2
+- **Acceptance:** Unknown name is a type error; every `IconName` has a glyph (test); Lucide imported only here (lint). Plus the Definition of Done.
+- **Out of scope:** Burn Icons (M25)
+- **Estimate:** S
+
+## Component tickets
+
+### BW-03-C01 · Swatch (atom)
+
+- **Goal:** A colour sample for the theme picker and legends.
+- **Files touched:** `packages/ui/src/atoms/Swatch/{Swatch.tsx,Swatch.module.css,Swatch.test.tsx,Swatch.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
+- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** XS
+
+### BW-03-C02 · Tooltip (atom)
+
+- **Goal:** A Radix tooltip: 500ms first delay, then instant while moving between triggers.
+- **Files touched:** `packages/ui/src/atoms/Tooltip/{Tooltip.tsx,Tooltip.module.css,Tooltip.test.tsx,Tooltip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
+- **Depends on:** tokens; scaffolder BW-02-05; workshop BW-02-06
+- **Acceptance:** Stories for default, focus plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-03-C03 · Icon (atom)
+
+- **Goal:** Renders a UI icon by name from the icon registry. This is the only way to draw a UI icon.
+- **Files touched:** `packages/ui/src/atoms/Icon/{Icon.tsx,Icon.module.css,Icon.test.tsx,Icon.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`
+- **Depends on:** BW-03-09; scaffolder BW-02-05; workshop BW-02-06
+- **Acceptance:** Stories for default, disabled plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-03-C04 · StatusBarItem (molecule)
+
+- **Goal:** Icon plus text in the status bar, optionally clickable, with a tooltip.
+- **Files touched:** `packages/ui/src/molecules/StatusBarItem/{StatusBarItem.tsx,StatusBarItem.module.css,StatusBarItem.test.tsx,StatusBarItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Tooltip (BW-03-C02); scaffolder BW-02-05; workshop BW-02-06
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-03-C05 · ThemeOption (molecule)
+
+- **Goal:** A row in the theme picker: swatch strip, name and polarity.
+- **Files touched:** `packages/ui/src/molecules/ThemeOption/{ThemeOption.tsx,ThemeOption.module.css,ThemeOption.test.tsx,ThemeOption.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`
+- **Depends on:** Swatch (BW-03-C01), Text (BW-02-C02); scaffolder BW-02-05; workshop BW-02-06
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all five built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S

@@ -1,0 +1,25 @@
+# ADR-021: Case-format mapping and the new case types
+
+- **Status:** accepted
+- **Date:** 2026-11-27
+- **Deciders:** Storm (Victor Nwachukwu)
+
+## Context
+`BURN-CASE-FORMAT.md` (from the fork) defines prepared-case v2: a manifest with checksums, source folders, records and claims with citations. The workstation needs more types than that file defines (entities, hypotheses, notes, agent runs, graph nodes and edges), and M4's schemas must not silently invent format rules.
+
+## Decision
+- **Prepared-case v2 stays the import format.** `importPreparedCaseV2()` in case-model converts a v2 case into the new types. Checksums, citations and source-folder guarantees must survive the import (tested).
+- **Mapped from v2:** the v2 manifest becomes `Case` (id, title, checksum, sourceFolders); v2 records become `Observation`, each with one `Receipt` per citation; v2 claims become `Claim`, with their citations as receipts. The field-by-field table is written from the real file into `docs/intake/case-format.md` during M4 (BW-04-02), and any v2 field with no home is listed there, never dropped quietly.
+- **New types (not in v2), defined here:**
+  - `Entity`: `{ id, kind: 'wallet'|'token'|'tx'|'program', address, label?, firstSeen?, lastSeen? }`. Addresses are base58; amounts are bigint lamports.
+  - `Hypothesis`: `{ id, text, status: 'open'|'supported'|'rejected', confidence (0–1), supports: id[], contradicts: id[] }`.
+  - `Note`: `{ path, title, body (Markdown), frontmatter }`. Wikilinks and claim blocks are parsed out by extractors, not stored twice.
+  - `AgentRun`: one line of `agent-runs.jsonl`: `{ id, agent, request, startedAt, endedAt, credits, result: 'ok'|'error'|'cancelled', outputs: path[] }`.
+  - Graph `Node` and `Edge`: as in 02-architecture ("The knowledge graph"), with node kinds including `unresolved`, and every edge carrying `confidence`, `tier`, `firstSeen`, `lastSeen` and `source`.
+- New files from analyst work follow ADR-020.
+
+## Alternatives considered
+Extending prepared-case v2 in place (would break the fork's published guarantees), or defining types only in code (contributors couldn't review the contract).
+
+## Consequences
+One documented path from old cases to the new model. Changing a type means changing this ADR and the schema together.

@@ -1,0 +1,71 @@
+# 15 · Defend it
+
+## The pitch (30 seconds)
+
+"I built the Burn Workstation, an IDE-style app for on-chain investigations. It's a React and TypeScript monorepo with a strict layer ladder from tokens to atoms, molecules, organisms, views, chrome and modes, and lint enforces every import boundary. The workspace is one fluid layout tree: every view can be dragged, split, hidden, maximised or popped out, and it's saved per case and per mode with migrations. At the core is a typed knowledge graph of notes, wallets, transactions, observations and claims, with confidence and evidence tiers on every edge. The Obsidian-style graph, the operation map, backlinks and one-click pivots are all views of that one index. It has a token-driven theme system that can import VS Code themes and skins every third-party library. Every view shares one selection, so brushing a timeline filters the graph, the map, the Sankey and the heatmap together. Analysts get repeatable traces, a credit cost meter and an append-only log, and novices get a guided Start mode on a synthetic sample case. It's tested on seeded fixtures shaped like real cases, has perf budgets in CI, ships to the web on every PR and to the desktop as signed Tauri builds. The work is split into 238 small tickets that any agent or contributor can pick up without learning the whole system."
+
+## The longer story (2 minutes, in order)
+
+1. **Problem.** Investigators juggle wallets, receipts, notes and agent output across tools. They need an IDE for evidence.
+2. **First attempt.** I forked OpenCode, and it drifted because the framework and the product shape didn't match. I measured why (01-vision) and chose to build from scratch, keeping our data models and renderer ideas.
+3. **Architecture.** Layers, registries, a framework-free case model behind `CaseSource`, and a knowledge-graph index everything reads. A fluid layout where every view goes anywhere. Same UI for fixtures, folders, desktop and API.
+4. **Design system.** Tokens first, an inventory of 117 components with their states, a Storybook workshop with visual regression, and skins for dockview, CodeMirror, sigma and visx.
+5. **Quality gates.** Boundary lint, tokens-only CSS, theme coverage and contrast tests, perf budgets, a ticket-scope check, and a Definition of Done.
+6. **Delivery.** Vercel previews per PR, a signed Tauri release pipeline, SBOMs, a licence check.
+7. **Working with agents.** I wrote the handbook so that coding agents get a fence and a ticket instead of a vibe. That's what made the work parallel and reviewable.
+
+## ADRs
+
+| ADR | Decision |
+|---|---|
+| [001](adr/ADR-001-react-vite-web-first.md) | React 19 + TypeScript + Vite, web first |
+| [002](adr/ADR-002-pnpm-turbo-biome.md) | pnpm workspaces + Turborepo + Biome |
+| [003](adr/ADR-003-dockview.md) | dockview for the dock (partly superseded by 018) |
+| [004](adr/ADR-004-codemirror-shiki.md) | CodeMirror 6 + Shiki over Monaco |
+| [005](adr/ADR-005-radix-css-modules.md) | Radix primitives + CSS Modules over Tailwind/installed shadcn |
+| [006](adr/ADR-006-icons.md) | Lucide + Material file icons behind our registry, Burn Icons later |
+| [007](adr/ADR-007-tokens.md) | Our own token build over Style Dictionary |
+| [008](adr/ADR-008-storybook-workshop.md) | Storybook 10 as workshop with local visual regression |
+| [009](adr/ADR-009-sigma-graphology.md) | sigma.js + graphology for the map |
+| [010](adr/ADR-010-visx-d3.md) | visx + d3 for charts, ECharts as fallback |
+| [011](adr/ADR-011-zustand-selection.md) | zustand for the shared selection store |
+| [012](adr/ADR-012-tauri.md) | Tauri 2 over Electron for desktop |
+| [013](adr/ADR-013-case-model-zod.md) | Framework-free case model with zod and CaseSource |
+| [014](adr/ADR-014-boundaries.md) | dependency-cruiser + Biome for boundaries |
+| [015](adr/ADR-015-cmdk-palette.md) | cmdk for the palette, one command registry |
+| [016](adr/ADR-016-react-arborist.md) | react-arborist for the tree |
+| [017](adr/ADR-017-tanstack-table.md) | TanStack Table + Virtual for tables |
+| [018](adr/ADR-018-fluid-layout.md) | Fluid layout: one dockview tree for the whole workspace |
+| [019](adr/ADR-019-knowledge-graph.md) | Typed knowledge-graph index in case-model from M4 |
+| [020](adr/ADR-020-case-folder-files.md) | Analyst work as plain files in the case folder |
+| [021](adr/ADR-021-case-format-mapping.md) | Prepared-case v2 maps onto the new case types, which are spelled out |
+| [022](adr/ADR-022-sources-package.md) | I/O adapters live in packages/sources; case-model stays pure |
+| [023](adr/ADR-023-test-stack.md) | Vitest, Testing Library, jsdom and Playwright |
+| [024](adr/ADR-024-licence-and-provenance.md) | Apache-2.0, and an intake note with provenance for anything brought in |
+
+## Questions you'll get, and short answers
+
+- **Why not just fork VS Code?**
+  - You inherit a huge codebase and a merge tax forever. Void showed the cost: it was archived in June 2026.
+  - We need an evidence workstation, not a code editor, and the parts we need are about 15 well-known libraries.
+- **Why React and not Solid or Svelte?**
+  - Our existing preview is React.
+  - The dock, tree, palette and chart ecosystems are strongest there.
+  - It's the biggest contributor pool.
+- **Why CSS Modules instead of Tailwind?**
+  - Tailwind's arbitrary values (`p-[13px]`) are exactly how agents drift.
+  - CSS Modules with tokens-only stylelint make drift a lint error.
+- **How do you stop agents making a mess?**
+  - Tickets with file lists, a CI check that enforces them, boundary lint, an inventory they can't extend without a PR, and visual snapshots.
+- **What's the difference between your panels and a drawer?**
+  - A drawer slides over content and has to be opened and closed.
+  - Our views live in one layout tree. They take real space, resize against their neighbours, can go anywhere, and keep their state when hidden. A CI check bans drawers.
+- **Why a knowledge graph and not just backlinks?**
+  - Investigations are about relationships between wallets, transactions and evidence, not just notes.
+  - One typed index with tiers and confidence means the graph, the map, pivots and audits can never disagree.
+- **How do you know it's fast?**
+  - Budgets in 08-guardrails, measured in CI on a 5k/20k fixture, failing on a 10% regression.
+- **Licences?**
+  - The repo is Apache-2.0. Everything runtime is MIT, ISC or Apache-2.0, checked in CI.
+  - Every file brought in from the fork or rugburn-client has an intake note recording where it came from and under which licence.
+  - Copyleft projects are references only, and every bundled asset is credited in NOTICE.md.

@@ -1,0 +1,67 @@
+# 13 · Contributing (CONTRIBUTING.md)
+
+## Setup
+
+```bash
+# Node 22 LTS and pnpm 9 (corepack enable)
+pnpm i
+pnpm dev          # the workstation on http://localhost:5173
+pnpm workshop     # Storybook on http://localhost:6006
+pnpm fixtures:gen # generate fixtures (seeded)
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `pnpm check` | lint + boundaries + stylelint + typecheck + unit tests |
+| `pnpm e2e` | Playwright end-to-end and screenshot tests |
+| `pnpm test:stories` | Storybook stories as tests (a11y, interactions, visual snapshots) |
+| `pnpm vis:update` | Re-baseline visual snapshots. Only in the PR that intends the change, and say so in the PR |
+| `pnpm new:component <layer> <Name>` | Scaffold the six component files |
+| `pnpm perf` | Run the perf harness locally |
+| `pnpm lint:boundaries` | Just the import-boundary check |
+
+## Tooling and why
+
+| Tool | Licence | Job |
+|---|---|---|
+| Biome | MIT | Lint and format TS/JSON in one fast tool |
+| stylelint + stylelint-declaration-strict-value | MIT | Tokens-only CSS |
+| dependency-cruiser | MIT | The layer ladder and library fences |
+| Vitest | MIT | Unit tests |
+| Testing Library | MIT | Component tests by role |
+| Storybook 10 + addon-vitest + addon-a11y | MIT | Component workshop, stories as tests, a11y |
+| storybook-addon-vis | MIT | Local visual snapshots, no paid service |
+| Playwright | Apache-2.0 | End-to-end tests, frame screenshots, perf |
+| Husky + lint-staged | MIT | Pre-commit checks on staged files |
+| Gitleaks CLI (pinned, checksum-verified binary; not the gitleaks-action, which has a commercial EULA) | MIT | Secret scanning in CI |
+
+### The component workshop
+
+Storybook lives in `apps/workshop` and picks up every `*.stories.tsx` under `packages/`.
+
+- **Globals:** theme (the five built-ins) and viewport (1440, 390).
+- **Visual regression:** storybook-addon-vis snapshots every story tagged `snapshot`. CI runs `pnpm test:stories` in Chromium on Linux and compares against the committed baselines in `__vis__/`. A diff over 0.1% of pixels fails.
+- **Chromatic** (paid, hosted) is an option later if we want review UI for diffs. It isn't needed.
+- **Why not Ladle:** Ladle is lighter and faster, but Storybook 10 runs stories as Vitest browser tests, has a solid a11y addon and has a visual-snapshot addon that needs no service. Those three are the reason we picked it ([ADR-008](adr/ADR-008-storybook-workshop.md)).
+
+## PR flow
+
+1. Take a ticket (11-task-catalog). Branch: `bw-MM-nn-slug`.
+2. Commits: `feat(ui): BW-05-C02 badge atom`, `fix(shell): BW-07-01 focus existing tab`.
+3. Open the PR with the template. CI then runs lint, boundaries, typecheck, unit tests, stories, e2e, ticket-scope, gitleaks, build and the Vercel preview.
+4. Storm reviews on the preview, and only Storm merges.
+
+## Review checklist (for reviewers)
+
+- Follow one interaction with the keyboard only.
+- Toggle a light and a dark theme.
+- Check 390px.
+- Turn on reduced motion.
+- Open the worst-case fixture.
+- For anything citing evidence: follow it back to its source. Missing receipts must show as gaps.
+
+## Good first tickets
+
+Themes, viewers and individual atoms are self-contained. Look for tickets marked XS or S whose dependencies are merged, labelled `good first issue`.

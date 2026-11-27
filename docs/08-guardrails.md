@@ -1,0 +1,211 @@
+# 08 · Guardrails
+
+These rules keep the app feeling premium. Each one is backed by a token, a lint rule or a test.
+
+## Where it tends to go wrong, and what catches it
+
+| Risk | What catches it |
+|---|---|
+| A new pane or toolbar appears that doesn't fit the frame | The fence (below), plus review against 05-components |
+| Someone builds a drawer or slide-over and calls it a panel | The overlay allowlist check (BW-07-12) and the fluid acceptance suite |
+| A view only works in one spot | The fluid suite moves every view through every group type |
+| A third-party widget shows its default skin | Skins in `themes/skins`, plus the theme coverage test |
+| Two icon styles end up side by side | One UI set (Lucide via `<Icon>`), plus lint on direct imports |
+| Padding and font sizes creep up one PR at a time | Tokens only (stylelint `declaration-strict-value`), plus visual snapshots |
+| Animations bounce or lag | Motion tokens capped at 140ms, plus reduced-motion tests |
+| Tidy demo data hides layout bugs | Real-shape and worst-case fixtures in every screenshot test |
+| The map stutters on a real case | The perf harness in CI, which fails on a 10% regression |
+| An agent "improves" things outside its ticket | Files-touched lists, plus a CI check that diffs against them (`tools/ticket-scope`) |
+
+## The frame: fixed chrome, fluid workspace
+
+There are three fixed bars, and the Workspace between them is **one dockview layout tree** (see [02-architecture](02-architecture.md#fluid-layout)). The earlier draft talked about "six regions". The sidebar, dock and inspector were never fixed slots. They're just where the **default arrangement** puts views.
+
+### Default arrangement (the first layout a case gets)
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ TitleBar: case · breadcrumbs · ⌘K · mode switch · layout menu      36px  │
+├────┬──────────────┬──────────────────────────────────────┬───────────────┤
+│ A  │ left edge    │ centre group(s)                      │ right edge    │
+│ c  │ group        │ ┌ map ─┬ WAL-001.md ─┬ graph ┐        │ group         │
+│ t  │ [Explorer]   │ │                             │      │ [Inspector]   │
+│ i  │ [Search]     │ │  active view                │      │               │
+│ v  │ [Entities]   │ │                             │      │               │
+│ i  │ [Runs]       │ ├─────────────────────────────┤      │               │
+│ t  │  (stacked    │ │ timeline (split below)      │      │               │
+│ y  │   as tabs)   │ └─────────────────────────────┘      │               │
+├────┴──────────────┴──────────────────────────────────────┴───────────────┤
+│ StatusBar: source · case clock · selection · credits · theme · sync 24px │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+### The same Workspace after the user rearranged it
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ TitleBar                                                                 │
+├────┬───────────────────────────────┬─────────────────────────────────────┤
+│ A  │ graph ┬ map                   │ Inspector ┬ Explorer                │
+│ c  │ (Graph and Map stacked)       │ (Explorer dragged in and stacked    │
+│ t  │                               │  as a tab beside the Inspector)     │
+│ i  ├───────────────────────────────┤                                     │
+│ v  │ timeline (split below)        ├─────────────────────────────────────┤
+│ i  │                               │ WAL-001.md (split below)            │
+│ •  │                               │                                     │
+├────┴───────────────────────────────┴─────────────────────────────────────┤
+│ StatusBar                                                                │
+└──────────────────────────────────────────────────────────────────────────┘
+• = Search and Entities are hidden: parked in the ActivityBar with a dot, state kept.
+```
+
+### Maximised and popped out
+
+```
+┌ main window ─────────────────────────────┐   ┌ popout window ──────────┐
+│ TitleBar                                 │   │ Inspector               │
+├──┬───────────────────────────────────────┤   │ (selection stays live   │
+│A │ map (maximised: other groups hidden,  │   │  across windows)        │
+│  │ Esc restores every size exactly)      │   │                         │
+├──┴───────────────────────────────────────┤   │                         │
+│ StatusBar                                │   └─────────────────────────┘
+└──────────────────────────────────────────┘
+```
+
+### Mobile (under 768px)
+
+```
+┌──────────────────────────┐
+│ TitleBar (case · ⌘K · ≡) │
+├──────────────────────────┤
+│ Workspace: one group,    │
+│ every visible view is a  │
+│ tab                      │
+├──────────────────────────┤
+│ ActivityBar (bottom)     │
+└──────────────────────────┘
+```
+
+There are no sheets or drawers on mobile either. The ActivityBar switches tabs, and going back to desktop width restores the previous arrangement.
+
+### The fence
+
+- **Every new thing is one of these:**
+  - a view (a dockview panel);
+  - an ActivityBar entry for a view;
+  - an Inspector section;
+  - a StatusBar item;
+  - a command;
+  - a mode preset.
+- **Otherwise it waits** for a PR that changes this file, approved by Storm.
+- **Every view must work in every placement:** any group, an edge group, floating, maximised and popped out, and at 390px. The fluid acceptance suite (BW-07-13) runs each registered view through all of them.
+- **No drawers, sheets, slide-overs or side panels that open over content.** If it needs space, it's a view.
+- **Only these overlays**, through the allowlist check (BW-07-12):
+  - CommandPalette;
+  - Menu and context menu;
+  - Popover (for small pickers only);
+  - Tooltip;
+  - Toast;
+  - Dialog (for confirmations, permissions and cost confirmations only).
+- **No floating chrome.** No second toolbar row, no floating action buttons, and no chat panel.
+- **No one-off components.** A component that isn't in 05-components needs a PR to the inventory first.
+
+## Type and density
+
+The tokens are in [04-design-tokens](04-design-tokens.md), and they land in M2.
+
+- **Six sizes only:** 11, 12, 13, 14, 16 and 20px. **Two weights:** 400 and 600.
+- **Fixed heights:** rows 22px, tabs 35px, title bar 36px, status bar 24px, palette items 32px. Nothing changes these heights.
+- **4px grid.** Pane padding is 8px vertical and 12px horizontal, the tree indents 12px per level, and the icon-to-label gap is 6px.
+- **Monospace with tabular digits** for addresses, signatures, tx IDs, source IDs, amounts and timestamps. Always.
+- **Truncation:**
+  - Addresses and IDs use the middle ellipsis (`GeUn…a1F3`, 4 + 4) with the full value in the tooltip and copy.
+  - Labels use an end ellipsis.
+  - Nothing wraps inside a row.
+- **Numbers** are right-aligned in tables. SOL shows 3 decimals in tables and full precision in the inspector, and USD shows 2. Negative flows use `--danger` and a minus sign, never colour alone.
+
+## Third-party pieces wear our tokens
+
+| Library | Skin | Checked by |
+|---|---|---|
+| dockview | `themes/skins/dockview.css` (maps its `--dv-*` variables to ours, including sashes, drop overlays, floating and popout groups) | Theme coverage test with a Workspace open |
+| CodeMirror 6 | `themes/skins/codemirror.ts` (EditorView theme plus HighlightStyle) | Coverage, plus a pixel test against Shiki |
+| Radix | Styled only through our atoms and molecules | Coverage |
+| sonner (toasts) | `themes/skins/sonner.css` | Coverage |
+| sigma | `themes/skins/sigma.ts` (reads `tokens.js`, updates on `themechange`) | Map screenshot per theme |
+| visx / d3 | `themes/skins/visx.ts` (axis, grid and tooltip props from tokens) | Chart screenshots per theme |
+
+Lint covers them all:
+- stylelint `declaration-strict-value` on colour, background, border, fill, stroke, font-*, line-height, margin, padding, gap, radius, shadow, transition and z-index. Values must be `var(--…)`, `0`, `inherit`, `currentColor` or `transparent`.
+- Biome bans inline `style` with literal colours.
+- A unit test greps skins for hex values.
+
+## Motion, focus and hover
+
+- **Durations:**
+  - Hover and press take 100ms.
+  - The focus ring takes 120ms.
+  - Panel collapse and expand take 140ms.
+  - Nothing goes above 150ms.
+- **Easing:** `--ease`, with no springs, bounces or parallax.
+- **What animates:** only opacity, colour and transform. Width and height never animate. Collapsing animates a transform, and the final size snaps.
+- **Resizing and layout changes never animate and never cause a layout jump.**
+  - Sizes come from saved fractions.
+  - Pane content uses `contain: layout paint`.
+  - Charts re-render on `ResizeObserver` after the drag ends, and during the drag they scale with a CSS transform.
+  - Playwright asserts a CLS of 0 during a 300px drag.
+- **Hover** is a `--hover-bg` fill, with no border, shadow or lift.
+- **Selection** is `--selection-bg`, plus `--selection-bg-inactive` when the pane isn't focused.
+- **Focus** is a 1px `--focus-ring` outline with -1px offset, shown on `:focus-visible` only and never removed.
+- **Disabled** is `--opacity-disabled` with `cursor: default`. Disabled items still get a tooltip saying why.
+- **Loading:** nothing shows for the first 300ms. After that, a skeleton or spinner appears.
+- **Interactive atoms** (Button, IconButton, Link, Slider, Checkbox, Switch) have stories for hover, focus, active and disabled, and they're snapshotted. Every other component gets exactly the states its 05-components row lists; the inventory wins.
+- **Reduced motion** sets every duration to 0. Map replay then shows event order without particles.
+
+## Performance budgets
+
+These are measured in CI by `perf.yml` on a fixed Chromium profile and posted as an artifact. A regression of more than 10% fails the build.
+
+| Metric | Budget |
+|---|---|
+| Map pan or zoom, 5,000 nodes / 20,000 edges | p95 frame ≤ 16.7ms |
+| Map replay | p95 frame ≤ 33ms |
+| Map idle | 0 paints per second |
+| Map open (fixture to first frame) | < 1s, with layout from cache |
+| Theme switch | < 100ms visible, no remount, no dock reflow |
+| Knowledge-graph full build, launch-desk fixture (~25k nodes, ~120k edges) | < 1.5s in a worker, main thread never blocked > 50ms |
+| Knowledge-graph full build, 50k nodes / 250k edges synthetic | < 4s in a worker |
+| Incremental update (one note or one receipt file changed) | < 50ms to updated query results |
+| Query: depth-2 neighbourhood with filters | < 20ms |
+| Index memory, launch-desk fixture | < 250MB |
+| GraphView global, 20k nodes / 60k edges | pan/zoom p95 ≤ 16.7ms, idle 0 paints |
+| GraphView local depth 2 | opens in < 100ms |
+| GraphView filter or colour-group change | re-render < 100ms |
+| Selection sync across Graph, Map, Inspector and popouts | < 16ms in-window, < 50ms to a popout |
+| Layout actions (split, move, hide/show, maximise) | next frame, CLS 0 |
+| Layout restore from envelope on reload | < 150ms after the index is ready |
+| Palette open to first result | < 50ms on 10k files |
+| Shell JS first load | ≤ 350KB gzipped. Viewers, grammars and viz load lazily per tab |
+| Fonts | ≤ 120KB total |
+| Tree, 10,000 rows | Scroll p95 ≤ 16.7ms (virtualised) |
+
+## Fixtures: real shape, never tidy
+
+`packages/fixtures` generates them from a seed, so they're reproducible and never contain private case data.
+
+**The launch-desk fixture** (the default demo):
+- 76 desk wallets, about 1,400 outside co-signed wallets and 350 loaders;
+- full 44-character base58 addresses;
+- amounts from 0.000005 to 7,000 SOL as bigint lamports;
+- five months of timestamps;
+- missing receipts, contradictory observations and duplicate funders;
+- an `agent-runs.jsonl` with about 2,000 calls.
+
+**The worst-case fixture:**
+- 120-character names and empty folders;
+- a 10,000-row CSV and a 5MB JSON file;
+- a note with 300 wikilinks, half of them unresolved;
+- zero-value transfers;
+- right-to-left text in a note.
+
+Every screenshot test and every story that shows data uses one of these. Real private cases are only opened locally through FolderSource for manual checks, and they're never committed or screenshotted into the repo.

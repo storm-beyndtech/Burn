@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install and verify Gitleaks CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="8.30.1"
+          asset="gitleaks_${version}_linux_x64.tar.gz"
+          expected="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          tools_dir="${RUNNER_TEMP}/gitleaks-${version}"
+          mkdir -p "$tools_dir"
+          cd "$tools_dir"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${version}"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            "${base}/${asset}" --output "$asset"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            "${base}/gitleaks_${version}_checksums.txt" --output checksums.txt
+          grep --fixed-strings --line-regexp "${expected}  ${asset}" checksums.txt \
+            | sha256sum --check --strict
+          tar -xzf "$asset" gitleaks
+          echo "$tools_dir" >> "$GITHUB_PATH"
+      - name: Scan for secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git rev-parse --verify HEAD >/dev/null 2>&1; then
+            gitleaks git --redact --exit-code 1
+          else
+            gitleaks dir --redact --exit-code 1
+          fi

@@ -1,0 +1,232 @@
+# 02 · Architecture
+
+## The short version
+
+The app is a React 19 + TypeScript single-page app built with Vite, in a pnpm + Turborepo monorepo. Packages are stacked in layers, and a package may only import from layers below it. Two ideas carry the whole design:
+
+- **Fluid layout.** The window is three fixed bars around one dockview layout tree. Every view (Explorer, Inspector, Graph, Map, a file) is a panel in that tree, so the user can arrange it however they like.
+- **Knowledge graph from day one.** The case is indexed into a typed knowledge graph in `case-model` from M4, and every view (Graph View, the operation map, backlinks, pivots) is a projection of that one index.
+
+The shell owns the chrome and the registries, and features plug in through them. Case data comes through a `CaseSource` interface, so the same UI works on fixtures, a local folder, the desktop app or the Rugburn API.
+
+## Layers
+
+```
+L8  apps/web · apps/desktop · apps/workshop
+L7  shell/modes            (layout presets, data only)
+L6  shell/chrome + shell/views + shell/registries + shell/layout
+L5  viewers · viz · sources  (sources: I/O adapters over case-model, no UI)
+L4  ui/organisms
+L3  ui/molecules
+L2  ui/atoms
+L1  icons · themes
+L0  tokens          case-model incl. the knowledge-graph index (no React, no DOM; importable from L5 and up)
+```
+
+Rules, enforced by dependency-cruiser (see [03-folder-structure](03-folder-structure.md#import-boundaries)):
+
+- **Downward only.** Imports go down the stack, never up or sideways, with the few exceptions listed in 03.
+- **ui stays domain-free.** `ui` never imports `case-model`. Viewers, viz and shell turn case data into plain props.
+- **case-model is plain TypeScript.** It imports nothing internal and no React or DOM, so it runs in tests, workers, Node scripts and Tauri. State machines in it are pure (inputs in, next state and effects out). Anything that does browser or network I/O lives in `packages/sources` (ADR-022).
+
+## Packages
+
+| Package | Name | Owns |
+|---|---|---|
+| `packages/config` | `@burn/config` | Shared tsconfig, stylelint, dependency-cruiser configs |
+| `packages/tokens` | `@burn/tokens` | Token source in TypeScript, plus generated `tokens.css` and `tokens.js` |
+| `packages/themes` | `@burn/themes` | Theme schema, built-in themes, ThemeProvider, third-party skins, Shiki bridge, VS Code importer |
+| `packages/icons` | `@burn/icons` | Icon names, registry, Lucide set, Material file-icon subset, the Burn set later |
+| `packages/ui` | `@burn/ui` | Atoms, molecules, organisms |
+| `packages/case-model` | `@burn/case-model` | Schemas, the prepared-case v2 import (ADR-021), models, the `CaseSource` interface and FixtureSource, the knowledge-graph index (extractors, indexer, query API), pivots, queries, traces, analyst log, audits, pure state machines |
+| `packages/sources` | `@burn/sources` | I/O adapters: the browser folder adapter (M4), ApiSource (M17), FolderSource (M20). Imports case-model; never imported by it (ADR-022) |
+| `packages/fixtures` | `@burn/fixtures` | Seeded generators for real-shape and worst-case fixtures |
+| `packages/viewers` | `@burn/viewers` | One viewer per file type, and the viewer registry |
+| `packages/viz` | `@burn/viz` | Projections over the index, the selection store, chart parts, GraphView and the five chart views |
+| `packages/shell` | `@burn/shell` | Chrome, the Workspace (dockview), layout engine, shell views, registries, modes, keybindings, state |
+| `packages/burn-icons` | `@burn/burn-icons` | Optional, M25: our own icon set and its generator |
+| `apps/web` | `@burn/web` | Boot: providers, source selection, mounting the shell |
+| `apps/workshop` | `@burn/workshop` | Storybook: the component workshop and visual tests |
+| `apps/desktop` | `@burn/desktop` | Tauri 2 wrapper and native adapters |
+
+## Registries (how things plug in)
+
+The shell owns five registries. Contributors add entries; they never edit the shell to add a feature.
+
+| Registry | Entry shape | Read by |
+|---|---|---|
+| commands | `{ id, title, category, icon?, when?, run }` | Palette, menus, keybindings, toolbars |
+| keybindings | `{ key, command, when? }` (JSON defaults) | Keybinding service |
+| views | `{ id, title, icon, component, defaultPlacement, singleton, renderer, stateKey }` | ActivityBar, Workspace, layout commands |
+| openers | `{ canOpen(item), viewerId }` | Dock (opening a tab) |
+| modes | `{ id, title, envelope }` (a layout envelope, see below) | TitleBar mode switch |
+
+Viewers have their own registry in `@burn/viewers` with `{ id, canOpen, component, title, icon }`. The openers registry points at it.
+
+## Data flow
+
+```
+CaseSource (Fixture | Folder | Tauri | Api)
+   │  list / read / watch  (+ write / rename from M17)
+   ▼
+case-model: parse + validate (zod)
+   ▼
+knowledge-graph index (worker) ◄── incremental updates from watch()
+   │  query API: neighbours, path, byKind, search, backlinks, subscribe
+   ├─► projections (viz): graph, operation, timeline
+   ├─► pivots, saved queries, traces, audits
+   └─► backlinks, unresolved links, claims
+                 │
+                 ▼
+     selection store (zustand): selectedIds (node ids), hoveredId, timeWindow
+       ▲         ▲          ▲            ▲          ▲
+    Explorer  viewers   GraphView   OperationMap  Inspector   (and popout windows)
+```
+
+- **One selection, shared.** Any view can write a selection, and every view and the Inspector read it, including views in popout windows (synced over `BroadcastChannel`). Views never talk to each other directly.
+- **Derived data is cached** per case and per index revision.
+- **Heavy work runs in workers:** the index build, graph layout, and parsing files above 5MB.
+
+## The knowledge graph
+
+The index lives in `packages/case-model/src/graph` and is the core of the app. It's built in M4, before any UI needs it. Obsidian builds its graph from links between notes. Ours does the same, plus on-chain entities and evidence. The decision is in [ADR-019](adr/ADR-019-knowledge-graph.md).
+
+**Nodes**
+
+| Kind | From |
+|---|---|
+| `note` | Markdown files |
+| `wallet`, `token`, `tx`, `program` | Entities in case files and transfers |
+| `observation`, `hypothesis` | Observation and hypothesis records |
+| `receipt` | Receipt files and tx signatures cited as receipts |
+| `claim` | Claim blocks in notes |
+| `unresolved` | Placeholder for a link target that doesn't exist yet |
+
+**Edges** (every edge carries `confidence` 0–1, `tier` observed/derived/hypothesis, `firstSeen`, `lastSeen` and `source` with the file and position it came from)
+
+| Kind | Meaning |
+|---|---|
+| `wikilink` | A note links to anything with `[[ID]]` |
+| `funds` | Value moved from one wallet to another (amount in lamports, tx ref) |
+| `signs-for` | A key signs or pays fees for another wallet's transactions |
+| `cites` | A claim or note cites a receipt |
+| `supports` / `contradicts` | Evidence for or against a claim or hypothesis |
+| `derived-from` | A derived observation and the observations it came from |
+
+**How it stays current**
+
+1. **Extractors** are pure functions per file type that return nodes and edges.
+2. **Full build** runs in a worker on open.
+3. **Incremental updates** come from `CaseSource.watch()`. Only the changed file is re-extracted, and its old nodes and edges are diffed out.
+4. **A property test** checks that a full rebuild and any sequence of incremental edits give the same graph.
+
+**Query API**
+- `neighbours(id, { depth, kinds, tiers, minConfidence, timeWindow })`
+- `path(a, b)`
+- `byKind(kind)`
+- `search(text)`
+- `backlinks(id)`
+- `unresolved()`
+- `subscribe(query, cb)`, which fires once per relevant change
+
+**Unresolved links** become placeholder nodes that keep their edges and sources. They resolve automatically when the target appears, and the Unresolved view lists them.
+
+**Budgets** are in [08-guardrails](08-guardrails.md#performance-budgets).
+
+## Fluid layout
+
+The decision is in [ADR-018](adr/ADR-018-fluid-layout.md).
+
+**The structure**
+
+```
+┌ TitleBar (fixed) ─────────────────────────────────────────────┐
+├ ActivityBar ┬ Workspace: ONE dockview layout tree ────────────┤
+│ (fixed rail │   groups (tabs) split horizontally/vertically,  │
+│  of views)  │   edge groups, floating groups, popout windows  │
+├─────────────┴─────────────────────────────────────────────────┤
+└ StatusBar (fixed) ────────────────────────────────────────────┘
+```
+
+**Panels, not drawers.** A drawer or slide-over sits on top of the layout and has to be opened and closed. A view in a layout tree takes real space, can be resized against its neighbours, and stays where you put it.
+
+**Everything is a view.** Explorer, Search, Entities, Inspector, Graph, Map, Timeline, Runs and every open file are views. Any view can be:
+
+| Action | How | dockview API |
+|---|---|---|
+| dragged into any group or onto an edge | drag its tab | built-in drag and drop |
+| split right or down | drag to an edge, or `group.splitRight` / `group.splitDown` | `addPanel` with a position |
+| stacked as tabs | drop on a tab strip | built-in |
+| collapsed to the activity bar | `view.hide.<id>` or the tab's menu. It leaves the tree, and its last placement is remembered | `removePanel` plus our hidden list |
+| shown again | click it in the ActivityBar, or `view.show.<id>` | `addPanel` at the remembered position |
+| maximised | `group.maximise` (Esc restores) | `maximizeGroup` / `exitMaximizedGroup` |
+| floated | `group.float` | `addFloatingGroup` |
+| popped out | `group.popout` (a browser window now, a Tauri window in M22) | `addPopoutGroup` |
+| edge groups shown or hidden | Ctrl+B / Ctrl+Alt+B | `addEdgeGroup`, `setVisible` |
+| undone | `layout.undo` / `layout.redo` | `undo` / `redo` |
+
+**The default arrangement** puts Explorer, Search, Entities and Runs stacked in a left edge group, files and charts in the centre, and the Inspector in a right edge group. It's just the first JSON a case gets, and nothing in the code assumes a view lives in a particular place.
+
+**Hidden views keep their state.**
+- Each view stores its UI state (scroll, expanded rows, filters, camera) in the view-state store under its `stateKey`, so unmounting loses nothing.
+- Heavy views (Graph, Map) use `renderer: 'always'` so background tabs don't rebuild.
+
+**Persistence**
+
+The saved layout is an envelope:
+
+```json
+{ "schema": 3, "dockview": { "…": "api.toJSON()" }, "hidden": [{ "view": "inspector", "lastPlacement": { "…": "" } }],
+  "popouts": [{ "group": "g7", "bounds": [100, 100, 600, 800] }] }
+```
+
+- One envelope is saved per case and per mode, in IndexedDB.
+- `migrations/vN.ts` upgrades old envelopes one version at a time, with tests on stored samples.
+- If a restore fails, the mode's preset loads and a toast says so.
+
+**Every layout action is a command**, so it shows up in the palette, and it either has a keybinding or a written reason for not having one. The palette parity test enforces this.
+
+**Not allowed:**
+- Drawers, sheets and slide-overs, for anything.
+- Modal panels for anything a view can do.
+
+The only overlays are the palette, menus, popovers, tooltips, toasts and confirmation dialogs. The overlay allowlist check in CI enforces this.
+
+## State
+
+| State | Where | Persisted |
+|---|---|---|
+| Layout envelope per case and per mode | `shell/layout/envelope.ts` | IndexedDB, versioned with migrations |
+| View UI state (scroll, filters, camera) | `shell/layout/view-state.ts` | Inside the envelope |
+| Mode presets | `shell/modes/*.json` | Shipped with the app |
+| Theme and file-icon theme | `themes` provider, `icons` setting | localStorage |
+| Selection, time window | `viz/store/selection.ts` | Session only |
+| Case data and the knowledge-graph index | `case-model` | Not persisted. The index is rebuilt from sources (they're the truth) |
+| Saved queries, traces, analyst log | Case folder (`queries/`, `traces/`, `analyst-log.jsonl`) | Yes, as files in the case, so they diff in git |
+
+## Third-party libraries and where they're allowed
+
+Each library is fenced to one place by lint, so swapping one later touches one package.
+
+| Library | License | Allowed in |
+|---|---|---|
+| react, react-dom | MIT | everywhere above L0 |
+| @radix-ui/* | MIT | `packages/ui` only |
+| lucide-react | ISC | `packages/icons/src/sets/lucide.ts` only |
+| material-icon-theme | MIT (icons from Material Design Icons, Apache-2.0) | `packages/icons/scripts` only (build time) |
+| dockview-react (not dockview-enterprise) | MIT | `shell/chrome/Workspace`, `shell/layout`, `themes/skins/dockview.css` |
+| react-arborist | MIT | `ui/organisms/FileTree` |
+| @tanstack/react-table, @tanstack/react-virtual | MIT | `ui/organisms/DataTable` |
+| cmdk | MIT | `ui/organisms/CommandPalette` |
+| sonner | MIT | `ui/molecules/Toast` |
+| @codemirror/* | MIT | `packages/viewers`, `themes/skins/codemirror.ts` |
+| shiki | MIT | `packages/viewers`, `themes/syntax` |
+| unified, remark-*, rehype-* | MIT | `viewers/MarkdownViewer` |
+| sigma | MIT | `packages/viz` |
+| graphology (+ graphology-layout-forceatlas2) | MIT | `case-model/src/graph` (index), `packages/viz` |
+| @visx/*, d3-* | MIT / ISC | `packages/viz` |
+| zustand | MIT | `viz/store`, `shell/state` |
+| zod | MIT | `case-model`, `themes/schema.ts`, `shell/layout/envelope.ts` |
+| fuzzysort | MIT | `shell/palette` |
+| @tauri-apps/* | MIT / Apache-2.0 | `apps/desktop` only |
+| xterm.js | MIT | `viewers/Terminal` (M24) |
