@@ -270,8 +270,9 @@ Here's a sample of the dependency-cruiser config. The full file lands in BW-02-0
 forbidden: [
   { name: 'atoms-no-molecules', from: { path: 'packages/ui/src/atoms' },
     to: { path: 'packages/ui/src/(molecules|organisms)' } },
-  { name: 'molecules-no-molecules', from: { path: 'packages/ui/src/molecules/([^/]+)/' },
-    to: { path: 'packages/ui/src/molecules/(?!$1)[^/]+/' } },
+  // molecules may compose other molecules; the 'no-circular' rule below keeps that graph acyclic
+  { name: 'molecules-no-up', from: { path: 'packages/ui/src/molecules' },
+    to: { path: 'packages/(ui/src/organisms|case-model)' } },
   { name: 'ui-domain-free', from: { path: 'packages/ui' }, to: { path: 'packages/case-model' } },
   { name: 'case-model-pure', from: { path: 'packages/case-model' },
     to: { path: '(node_modules/(react|react-dom)|packages/(?!case-model))' } },

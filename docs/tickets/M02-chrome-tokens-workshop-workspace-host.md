@@ -13,7 +13,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-02-01 · packages/config shared configs
 
 - **Goal:** Shared tsconfig, stylelint and dependency-cruiser configs.
-- **Files touched:** `packages/config/{tsconfig.*.json,stylelint.config.mjs,depcruise.cjs}`
+- **Files touched:** `packages/config/{package.json,tsconfig.*.json,stylelint.config.mjs,depcruise.cjs}`, `apps/web/tsconfig.json` (extend the shared config only)
 - **Depends on:** M1
 - **Acceptance:** Every package extends these; no local overrides except `include`. Plus the Definition of Done.
 - **Out of scope:** Writing the rules themselves (BW-02-03)
