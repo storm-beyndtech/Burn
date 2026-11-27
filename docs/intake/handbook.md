@@ -72,3 +72,14 @@
   - `tickets/M19-guided-novice-mode.md`: `d8f48e2130fdb0aa1d58ab94ccfafde5fdc70b8ccefcf8dddc3bbc0b4f7085be`
   - `tickets/M20-foldersource.md`: `f399fe2ff63704a3236fc9197228c44ccf89a65990080174ef444bcf926550d1`
 - **Changes made:** Re-copied all 22 changed files without conversion and verified their recorded SHA-256 values. All 72 non-archived source documents match byte for byte. `diff -r <plan>/docs docs` reports only source `archive/` missing and local `intake/` added (expected exit 1 for those directory differences). Both agent-rule copies are unchanged. No implementation files or dependencies changed; `main` remains at `f584116`.
+
+## Approved remote and pull-request rules sync
+
+- **Approval:** Storm explicitly requested this docs-only commit during BW-02-03 and supplied the source checksum. This does not authorise any push or pull-request creation.
+- **Source:** `C:\Users\user\Downloads\burn-workstation-plan\docs\12-agent-rules.md`, handbook, Apache-2.0.
+- **Destinations:** `docs/12-agent-rules.md` and root `AGENTS.md`, kept byte-identical.
+- **Purpose:** Record `origin` as `https://github.com/storm-beyndtech/Burn`, earlier-milestone prerequisites on `origin/main`, and the updated rules for explicitly authorised branch pushes and Storm's squash-merge workflow. No local main advancement is permitted by this sync.
+- **Previous SHA-256:** `4b494d3d83acf7c165269ce477e4af58dd1a6bb327399b15c10ca7ebc70319c0`
+- **Approved source SHA-256:** `0465343fe6c334eeb46f0c5593a8456c86786478123156d2fa6c8a51705ac36f`
+- **Permitted changes:** Copy the approved source without content, encoding or line-ending conversion; mirror it at root and update this intake record. Keep in-progress BW-02-03 implementation changes out of this commit.
+- **Changes made:** Copied the two destinations byte for byte and verified both against the supplied SHA-256. Only these two documents and this intake record belong to the docs-sync commit; no push or main update was performed.
