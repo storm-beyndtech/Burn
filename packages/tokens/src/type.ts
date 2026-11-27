@@ -1,0 +1,16 @@
+export const typography = {
+  fontUi: '"Plus Jakarta Sans", system-ui, sans-serif',
+  fontMono: '"IBM Plex Mono", ui-monospace, monospace',
+  textXs: "11px",
+  textSm: "12px",
+  textMd: "13px",
+  textLg: "14px",
+  textH2: "16px",
+  textH1: "20px",
+  leadingUi: "1.4",
+  leadingH1: "1.3",
+  proseLine: "1.6",
+  weightRegular: "400",
+  weightSemibold: "600",
+  numeric: "tabular-nums",
+} as const;

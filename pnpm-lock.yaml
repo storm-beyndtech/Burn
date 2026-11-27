@@ -56,6 +56,12 @@ importers:
 
   packages/config: {}
 
+  packages/tokens:
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(jsdom@31.0.1)(vite@8.4.0)
+
 packages:
 
   '@adobe/css-tools@4.5.0':
