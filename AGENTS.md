@@ -5,7 +5,7 @@ These rules apply to every coding agent (Codex, DeepSeek, anything else) and eve
 ## Before you start
 
 1. Read the ticket. Then read only the docs it links to. You don't need the whole handbook.
-2. Check that every "Depends on" item is merged. Until a remote exists, "merged" means merged into local `main` (fast-forward only). If one isn't, stop. **Exception for a milestone that ships as one PR** (M1, through BRIEF-01): a ticket may start once its prerequisite tickets are done and verified locally (their acceptance checks run and pass) in that same change.
+2. Check that every "Depends on" item is merged. Until a remote exists, "merged" means merged into local `main` (fast-forward only). If one isn't, stop. **Inside a milestone:** a ticket may start once its prerequisite tickets from the same milestone are committed and verified (their acceptance checks run and pass) on that milestone branch. Prerequisites from earlier milestones must be on `main`. Local `main` moves only at the end of a milestone, by an authorised fast-forward.
 3. Read the inventory row in 05-components for every component you touch. The inventory wins on props and states.
 4. **Intake notes first.** Before you copy any file into the repo from somewhere else (this handbook, the OpenCode fork, rugburn-client), write its intake note in `docs/intake/<name>.md` from `docs/templates/intake.md`, with sources, provenance and licence (ADR-024), destination and permitted changes. Copy only after the note is approved.
 

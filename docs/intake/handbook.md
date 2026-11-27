@@ -28,3 +28,14 @@
 - **Permitted changes:** Replace only these three handbook files and root `AGENTS.md`, byte for byte. Update this intake note. All other source files stay untouched.
 - **Changes made:** Re-copied the three handbook files and root `AGENTS.md` with no content, encoding or line-ending conversion. All four destination checksums match the approved sources recorded above.
 - **History:** The earlier docs-sync commit `faa2d10` is preserved on `bw-01-01-repo-skeleton`. This sync starts from the M1 baseline `f584116` without rebasing or rewriting that branch.
+
+## Approved intra-milestone prerequisite sync
+
+- **Purpose:** Permit committed, verified prerequisites from the same milestone on its branch, while keeping earlier milestones on `main` and reserving main advancement for an explicitly authorised milestone-end fast-forward.
+- **Approval:** Storm explicitly requested this source sync and a separate docs commit before continuing BW-02-02. No other handbook changes are approved in this sync.
+- **Source:** `C:\Users\user\Downloads\burn-workstation-plan\docs\12-agent-rules.md`, handbook, Apache-2.0.
+- **Destinations:** `docs/12-agent-rules.md` and root `AGENTS.md`, byte-identical copies without content, encoding or line-ending conversion.
+- **Previous SHA-256:** `74e83346a37a682efe029241894bb739dea79c9d1351c2c81ddc694ef2a23082`
+- **Approved source SHA-256:** `4b494d3d83acf7c165269ce477e4af58dd1a6bb327399b15c10ca7ebc70319c0`
+- **Changes made:** Re-copied only the two agent-rule destinations. Both SHA-256 values match the approved source; no content, encoding or line-ending conversion was applied. Local `main` remains at `f584116`.
+- **Not brought in:** No other source files, code, assets or dependencies.
