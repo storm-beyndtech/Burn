@@ -29,10 +29,76 @@
       "suspicious": {
         "noExplicitAny": "error",
         "noConsole": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "lucide-react": "Use the icon registry; Lucide is fenced to icons/src/sets/lucide.ts.",
+              "material-icon-theme": "Material icons are copied only by packages/icons/scripts.",
+              "@vscode/codicons": "Codicons are not part of the Burn icon system."
+            },
+            "patterns": [
+              {
+                "group": ["@burn/*/src/**"],
+                "message": "Import a package barrel or its explicit asset export, not source internals."
+              }
+            ]
+          }
+        }
       }
     }
   },
   "overrides": [
+    {
+      "includes": ["packages/icons/src/sets/lucide.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "material-icon-theme": "Material icons are fenced to the build script.",
+                  "@vscode/codicons": "Codicons are not part of the Burn icon system."
+                },
+                "patterns": [
+                  {
+                    "group": ["@burn/*/src/**"],
+                    "message": "Use package barrels across packages."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/icons/scripts/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "lucide-react": "Lucide is fenced to icons/src/sets/lucide.ts.",
+                  "@vscode/codicons": "Codicons are not part of the Burn icon system."
+                },
+                "patterns": [
+                  {
+                    "group": ["@burn/*/src/**"],
+                    "message": "Use package barrels across packages."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["AGENTS.md", "CONTRIBUTING.md"],
       "formatter": {
