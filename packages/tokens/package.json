@@ -9,7 +9,8 @@
       "types": "./dist/tokens.d.ts",
       "import": "./dist/tokens.js"
     },
-    "./tokens.css": "./dist/tokens.css"
+    "./tokens.css": "./dist/tokens.css",
+    "./fonts.css": "./fonts/fonts.css"
   },
   "scripts": {
     "build": "node --experimental-strip-types scripts/build.ts",
