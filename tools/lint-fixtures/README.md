@@ -45,15 +45,15 @@ components or case data.
 ## Local acceptance and Definition of Done
 
 - [x] 1. Scope manually audited against BW-02-03, including the approved compiler
-  pin and standing intake/lockfile exceptions. Automated scope check awaits BW-02-12.
+      pin and standing intake/lockfile exceptions. Automated scope check awaits BW-02-12.
 - [ ] 2. `pnpm check`, `pnpm build` and `pnpm e2e` pass locally; CI awaits an
-  authorised push and PR.
+      authorised push and PR.
 - [x] 3–8. Not applicable: no UI, interactions, data views or performance paths.
 - [x] 9. Rule/fixture documentation and compiler approval recorded; existing
-  ADR-001, ADR-005 and ADR-014 cover these dependencies.
+      ADR-001, ADR-005 and ADR-014 cover these dependencies.
 - [x] 10. Synthetic lint fixtures only; no private data, unticketed TODOs,
-  console logging or unexplained lint suppression.
-- [ ] 11. Verify the ticket commit's author and Conventional Commit subject.
+      console logging or unexplained lint suppression.
+- [x] 11. Verified `e1e50d3` has the required author and ticket commit subject.
 - [ ] 12. PR/preview pending authorisation; UI screenshots not applicable.
 - [x] 13. Not applicable: no new view.
 
