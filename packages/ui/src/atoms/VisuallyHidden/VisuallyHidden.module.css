@@ -1,0 +1,4 @@
+/* Radix sets the hiding styles inline; this only keeps the hidden text on one line. */
+.root {
+  white-space: nowrap;
+}

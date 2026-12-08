@@ -4,3 +4,4 @@ export * from "./ScrollArea";
 export * from "./Separator";
 export * from "./Surface";
 export * from "./Text";
+export * from "./VisuallyHidden";
