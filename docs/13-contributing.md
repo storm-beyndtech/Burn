@@ -32,7 +32,7 @@ pnpm fixtures:gen # generate fixtures (seeded)
 | Vitest | MIT | Unit tests |
 | Testing Library | MIT | Component tests by role |
 | Storybook 10 + addon-vitest + addon-a11y | MIT | Component workshop, stories as tests, a11y |
-| storybook-addon-vis | MIT | Local visual snapshots, no paid service |
+| `@vitest/browser` + `@vitest/browser-playwright` | MIT | Stories in Chromium and Vitest's built-in `toMatchScreenshot`: local visual snapshots, no paid service |
 | Playwright | Apache-2.0 | End-to-end tests, frame screenshots, perf |
 | Husky + lint-staged | MIT | Pre-commit checks on staged files |
 | Gitleaks CLI (pinned, checksum-verified binary; not the gitleaks-action, which has a commercial EULA) | MIT | Secret scanning in CI |
@@ -42,9 +42,9 @@ pnpm fixtures:gen # generate fixtures (seeded)
 Storybook lives in `apps/workshop` and picks up every `*.stories.tsx` under `packages/`.
 
 - **Globals:** theme (the five built-ins) and viewport (1440, 390).
-- **Visual regression:** storybook-addon-vis snapshots every story tagged `snapshot`. CI runs `pnpm test:stories` in Chromium on Linux and compares against the committed baselines in `__vis__/`. A diff over 0.1% of pixels fails.
+- **Visual regression:** Vitest's built-in `toMatchScreenshot` snapshots every story tagged `snapshot`. CI runs `pnpm test:stories` in Chromium on Linux and compares against the committed baselines in `apps/workshop/__vis__/linux/`. A diff over 0.1% of pixels fails. `pnpm --filter @burn/workshop baselines:linux` renders new baselines in Docker, on the same OS as CI.
 - **Chromatic** (paid, hosted) is an option later if we want review UI for diffs. It isn't needed.
-- **Why not Ladle:** Ladle is lighter and faster, but Storybook 10 runs stories as Vitest browser tests, has a solid a11y addon and has a visual-snapshot addon that needs no service. Those three are the reason we picked it ([ADR-008](adr/ADR-008-storybook-workshop.md)).
+- **Why not Ladle:** Ladle is lighter and faster, but Storybook 10 runs stories as Vitest browser tests, has a solid a11y addon and compares screenshots through Vitest with no service. Those three are the reason we picked it ([ADR-008](adr/ADR-008-storybook-workshop.md)).
 
 ## PR flow
 

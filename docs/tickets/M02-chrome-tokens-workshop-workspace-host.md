@@ -48,10 +48,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-02-05 · Storybook workshop
 
-- **Goal:** Storybook 10 + addon-vitest + addon-a11y + storybook-addon-vis in `apps/workshop`, with theme and viewport globals, reading stories from `packages/*/src/**/*.stories.tsx`.
+- **Goal:** Storybook 10 + addon-vitest + addon-a11y in `apps/workshop`, with the built-in Vitest screenshot comparison, theme and viewport globals, reading stories from `packages/*/src/**/*.stories.tsx`.
 - **Files touched:** `apps/workshop/**`, `package.json` (scripts `workshop` and `test:stories`), `turbo.json` (task `test:stories`), `.gitignore` (`storybook-static`), `.github/workflows/ci.yml` (a `pnpm test:stories` step)
 - **Depends on:** BW-02-02
-- **Acceptance:** Dependencies: `storybook`, `@storybook/react-vite`, `@storybook/addon-vitest`, `@storybook/addon-a11y` (ADR-008), `storybook-addon-vis` (ADR-008), `@vitest/browser` and `playwright` (ADR-023), pinned per 12-agent-rules; `pnpm workshop` opens with its own `apps/workshop/src/Welcome.stories.tsx`; `pnpm test:stories` runs stories as tests in Chromium; a story with a planted a11y violation fails (then revert); baselines are written to `apps/workshop/__vis__/`. Plus the Definition of Done.
+- **Acceptance:** Dependencies: `storybook`, `@storybook/react-vite`, `@storybook/addon-vitest`, `@storybook/addon-a11y` (ADR-008), `@vitest/browser`, `@vitest/browser-playwright` and `playwright` (ADR-023), pinned per 12-agent-rules; `pnpm workshop` opens with its own `apps/workshop/src/Welcome.stories.tsx`; `pnpm test:stories` runs stories as tests in Chromium; a story with a planted a11y violation fails (then revert); baselines are written to `apps/workshop/__vis__/`. Plus the Definition of Done.
 - **Out of scope:** Chromatic; component stories (each component ticket writes its own)
 - **Estimate:** M
 
