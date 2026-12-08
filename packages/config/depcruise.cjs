@@ -102,8 +102,10 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "(?:^|/)node_modules/" },
+    // Only the repo's own build output. Installed libraries often resolve into their dist/
+    // folders, and excluding those would hide them from every fence.
     exclude: {
-      path: "(?:^|/)(?:dist|coverage|\\.turbo)/|^apps/[^/]+/(?:test-results|playwright-report)/",
+      path: "^(?:packages|apps)/[^/]+/(?:dist|coverage|\\.turbo)/|^apps/[^/]+/(?:test-results|playwright-report)/",
     },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.base.json" },
