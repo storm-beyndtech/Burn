@@ -15,10 +15,10 @@
   /* Tab strip */
   --dv-tabs-and-actions-container-height: var(--tab-height);
   --dv-tabs-and-actions-container-background-color: var(--surface-1);
-  --dv-tabs-and-actions-container-font-size: var(--text-md);
+  --dv-tabs-and-actions-container-font-size: var(--text-sm);
   --dv-tabs-container-scrollbar-color: var(--scrollbar-thumb);
   --dv-scrollbar-background-color: var(--scrollbar-thumb);
-  --dv-tab-font-size: var(--text-md);
+  --dv-tab-font-size: var(--text-sm);
   --dv-tab-close-icon-size: var(--icon-sm);
   --dv-tab-border-radius: var(--radius-pane);
   --dv-tab-divider-color: var(--border);
