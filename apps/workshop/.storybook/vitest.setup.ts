@@ -11,5 +11,9 @@ afterEach(async (context) => {
   if (context.task.result?.state === "fail" || !story?.tags.includes("snapshot")) return;
   const root = document.querySelector<HTMLElement>("[data-story-root]");
   if (!root) throw new Error("Story root missing: preview.tsx must wrap every story.");
+  const { width, height } = root.getBoundingClientRect();
+  if (!width || !height) {
+    throw new Error("A `snapshot` story must render something visible; this one has no size.");
+  }
   await expect.element(page.elementLocator(root)).toMatchScreenshot();
 });
