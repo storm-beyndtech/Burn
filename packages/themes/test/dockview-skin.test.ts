@@ -47,6 +47,16 @@ for (const [selector, body] of blocks(dockviewCss)) {
   for (const match of body.matchAll(/var\((--dv-[a-z0-9-]+)/g)) read.add(match[1]);
 }
 
+// Variables dockview re-declares on a descendant, which would override the skin's root value.
+// `.dockview-spaced` belongs to a theme option Burn does not use; `var(--x, …)` re-reads.
+const overrides: [string, string][] = [];
+for (const [selector, body] of blocks(dockviewCss)) {
+  if (/\.dockview-theme-|\.dockview-spaced/.test(selector)) continue;
+  for (const match of body.matchAll(/(--dv-[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+    if (!match[2].trim().startsWith(`var(${match[1]}`)) overrides.push([selector, match[1]]);
+  }
+}
+
 const mapped = new Map<string, string>();
 for (const [selector, body] of blocks(skin)) {
   if (selector !== ".burn-dockview") continue;
@@ -88,6 +98,19 @@ describe("dockview skin", () => {
       expect(used.length, `${name} must read a token`).toBeGreaterThan(0);
       for (const token of used) expect(tokens, `${name}: ${token}`).toContain(token);
       expect(value.replace(/var\(--[a-z0-9-]+\)/g, "").trim(), name).toMatch(/^(solid\s*)?$/);
+    }
+  });
+
+  it("re-declares every variable dockview overrides on a descendant", () => {
+    expect(overrides.length).toBeGreaterThan(0);
+    const skinBlocks = blocks(skin);
+    for (const [selector, name] of overrides) {
+      const covered = skinBlocks.some(
+        ([skinSelector, body]) =>
+          skinSelector.split(",").some((part) => part.trim() === `.burn-dockview ${selector}`) &&
+          new RegExp(`${name}\\s*:`).test(body),
+      );
+      expect(covered, `${selector} sets ${name}`).toBe(true);
     }
   });
 

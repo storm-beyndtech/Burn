@@ -82,3 +82,10 @@
 .burn-dockview .dv-sash.dv-enabled:active {
   background-color: var(--sash-active);
 }
+
+/* dockview re-declares the transition on its drop overlays (300ms and 70ms), which would
+   override the root value; Burn keeps them on the motion scale (and 0ms when reduced). */
+.burn-dockview .dv-drop-target-container,
+.burn-dockview .dv-drop-target {
+  --dv-transition-duration: var(--motion-fast);
+}
