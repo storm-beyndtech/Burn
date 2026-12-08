@@ -1,0 +1,69 @@
+.root {
+  font-family: var(--font-ui);
+  line-height: var(--leading-ui);
+  font-variant-numeric: var(--numeric);
+}
+
+.xs {
+  font-size: var(--text-xs);
+}
+
+.sm {
+  font-size: var(--text-sm);
+}
+
+.md {
+  font-size: var(--text-md);
+}
+
+.lg {
+  font-size: var(--text-lg);
+}
+
+.h2 {
+  font-size: var(--text-h2);
+}
+
+.h1 {
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+}
+
+.regular {
+  font-weight: var(--weight-regular);
+}
+
+.semibold {
+  font-weight: var(--weight-semibold);
+}
+
+.default {
+  color: var(--text);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.faint {
+  color: var(--text-faint);
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.success {
+  color: var(--success);
+}
+
+.truncate {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
