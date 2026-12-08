@@ -17,6 +17,8 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "e2e": "turbo e2e",
+    "workshop": "pnpm --filter @burn/workshop workshop",
+    "test:stories": "turbo test:stories",
     "docs:links": "node tools/link-check/check.mjs",
     "check": "pnpm lint && pnpm lint:boundaries && pnpm lint:styles && pnpm typecheck && pnpm test && pnpm docs:links"
   },

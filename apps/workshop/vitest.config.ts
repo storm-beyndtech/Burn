@@ -1,0 +1,35 @@
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig } from "vitest/config";
+
+// A story file's directory relative to the repo root. Vitest's root is apps/workshop, so
+// package stories arrive as ../../packages/<name>/src/... and workshop stories as src/...
+const fromRepoRoot = (testFileDirectory: string) => {
+  const directory = testFileDirectory.replaceAll("\\", "/");
+  return directory.startsWith("../../") ? directory.slice(6) : `apps/workshop/${directory}`;
+};
+
+export default defineConfig({
+  plugins: [storybookTest({ configDir: ".storybook" })],
+  test: {
+    name: "storybook",
+    setupFiles: ["./.storybook/vitest.setup.ts"],
+    // Baselines are written through the test API. addon-vitest turns writes off unless asked;
+    // the API stays on localhost and command execution stays off.
+    api: { allowWrite: true, allowExec: false },
+    browser: {
+      enabled: true,
+      headless: true,
+      provider: playwright(),
+      instances: [{ browser: "chromium" }],
+      expect: {
+        toMatchScreenshot: {
+          // Baselines: __vis__/<platform>/<story directory from the repo root>/<file>/<story>.
+          // CI compares against linux; baselines for other platforms stay local and untracked.
+          resolveScreenshotPath: ({ arg, ext, platform, root, testFileDirectory, testFileName }) =>
+            `${root}/__vis__/${platform}/${fromRepoRoot(testFileDirectory)}/${testFileName}/${arg}${ext}`,
+        },
+      },
+    },
+  },
+});

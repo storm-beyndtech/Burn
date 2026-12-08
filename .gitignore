@@ -3,6 +3,10 @@ dist/
 coverage/
 playwright-report/
 test-results/
+storybook-static/
+.vitest/
+apps/workshop/__vis__/*
+!apps/workshop/__vis__/linux/
 .turbo/
 *.tsbuildinfo
 packages/fixtures/generated/

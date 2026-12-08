@@ -24,6 +24,7 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:stories
       - run: pnpm e2e
 
   secrets:
