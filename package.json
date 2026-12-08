@@ -20,6 +20,7 @@
     "workshop": "pnpm --filter @burn/workshop workshop",
     "test:stories": "turbo test:stories",
     "docs:links": "node tools/link-check/check.mjs",
+    "new:component": "node tools/scaffold/new-component.mjs",
     "check": "pnpm lint && pnpm lint:boundaries && pnpm lint:styles && pnpm typecheck && pnpm test && pnpm docs:links"
   },
   "devDependencies": {
