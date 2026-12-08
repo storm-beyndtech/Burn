@@ -49,7 +49,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-02-05 · Storybook workshop
 
 - **Goal:** Storybook 10 + addon-vitest + addon-a11y in `apps/workshop`, with the built-in Vitest screenshot comparison, theme and viewport globals, reading stories from `packages/*/src/**/*.stories.tsx`.
-- **Files touched:** `apps/workshop/**`, `package.json` (scripts `workshop` and `test:stories`), `turbo.json` (task `test:stories`), `.gitignore` (`storybook-static`), `.github/workflows/ci.yml` (a `pnpm test:stories` step)
+- **Files touched:** `apps/workshop/**`, `package.json` (scripts `workshop` and `test:stories`), `turbo.json` (task `test:stories`), `.gitignore` (`storybook-static`), `biome.json` (ignore `storybook-static`), `.github/workflows/ci.yml` (a `pnpm test:stories` step)
 - **Depends on:** BW-02-02
 - **Acceptance:** Dependencies: `storybook`, `@storybook/react-vite`, `@storybook/addon-vitest`, `@storybook/addon-a11y` (ADR-008), `@vitest/browser`, `@vitest/browser-playwright` and `playwright` (ADR-023), pinned per 12-agent-rules; `pnpm workshop` opens with its own `apps/workshop/src/Welcome.stories.tsx`; `pnpm test:stories` runs stories as tests in Chromium; a story with a planted a11y violation fails (then revert); baselines are written to `apps/workshop/__vis__/`. Plus the Definition of Done.
 - **Out of scope:** Chromatic; component stories (each component ticket writes its own)
@@ -121,7 +121,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-02-13 · Token reconciliation with the replay
 
 - **Goal:** Settle the replay's values against `@burn/tokens` once, before any port (ADR-027). Burn Dark, the replay's own dark theme, becomes the `:root` default: surfaces, lines, text and the signal family from rugburn-client `app/tokens-tier1.css`, `app/tokens-tier2.css` and `app/casefiles/kylie-2026-001/case-surface.css` at `33d4a49`; ember `#ff751a` in dark (light keeps `#d9501a` for lines and marks) with `--map-edge-active` and `--viz-seq-9`; the replay's fonts (Geist for the interface, Geist Mono for IDs and figures, Plus Jakarta Sans for the case question); and the replay's frame sizes (`--titlebar-height` 40px).
-- **Files touched:** `packages/tokens/{src,test,fonts}/**`, `packages/tokens/package.json` (font packages only), `apps/workshop/.storybook/preview.tsx` (theme name only)
+- **Files touched:** `packages/tokens/{src,test,fonts}/**`, `packages/tokens/package.json` (font packages only), `docs/04-design-tokens.md`, `apps/workshop/.storybook/preview.tsx` (theme name only)
 - **Depends on:** BW-02-02, BW-02-04
 - **Acceptance:** The intake note `docs/intake/replay-tokens.md` maps every changed token to its replay variable, file and commit; the token test passes against the updated 04 tables; every contrast rule in 04 still passes; Rugburn Dark keeps its values for its M3 theme file; workshop baselines are regenerated and checked side by side with the replay. Plus the Definition of Done.
 - **Out of scope:** Tokens the replay does not have; theme files (M3); component ports
