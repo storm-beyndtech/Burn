@@ -1,0 +1,24 @@
+.root {
+  color: var(--text);
+}
+
+.level0 {
+  background: var(--surface-0);
+}
+
+.level1 {
+  background: var(--surface-1);
+}
+
+.level2 {
+  background: var(--surface-2);
+}
+
+.level3 {
+  background: var(--surface-3);
+  box-shadow: var(--shadow-popover);
+}
+
+.bordered {
+  border: var(--border-width) solid var(--border);
+}
