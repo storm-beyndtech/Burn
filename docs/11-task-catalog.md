@@ -13,7 +13,7 @@ The generator gives concern tickets stable keys in `gen/tickets.py` and turns th
 2. Commit the ticket's work in one or more commits whose subject names the ticket, for example `feat(ui): BW-02-C01 surface atom` or `fix: BW-02-05 snapshot stories at 1x and 2x`.
 3. Each commit touches only that ticket's Files touched, plus the standing exceptions: `docs/intake/*.md`, ADRs in `docs/adr/`, generated snapshots, and `pnpm-lock.yaml` when the ticket lists a `package.json`. The ticket-scope check (BW-02-12) checks every commit and fails the PR otherwise.
 4. Meet the ticket's acceptance checks and the Definition of Done below.
-5. When the milestone's tickets are done, open one PR titled `M<n>: <milestone title>` using the PR template. Storm reviews and squash-merges it.
+5. When the milestone's tickets are done, open one PR titled `M<n>: <milestone title>` using the PR template (if Storm asks for an early merge, add `(part 1)`, `(part 2)` and so on). Storm reviews and squash-merges it.
 
 If the ticket turns out to be wrong (missing a file, a dependency or a token), stop and fix the ticket first: change it in the handbook and sync it in a commit that touches only `docs/`. Don't work around it, and don't add a scope exemption.
 

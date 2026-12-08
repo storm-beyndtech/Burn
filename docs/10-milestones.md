@@ -32,7 +32,7 @@ The order follows four rules:
 - **The second chain is Base** ([ADR-028](adr/ADR-028-second-chain-base.md)); M12 opens with a benchmark that confirms it.
 - M1 and M2 ticket IDs are unchanged apart from the two new M2 tickets at the end. Later IDs were renumbered by the generator, and every reference in the handbook was updated with them.
 
-A milestone is a group of tickets, shipped as **one pull request per milestone** from a milestone branch. Each commit in it belongs to exactly one ticket: its subject names the ticket ID, and it touches only that ticket's files. The ticket-scope check (BW-02-12) enforces this commit by commit (see 12-agent-rules). Inside a milestone, a ticket starts once its prerequisites from the same milestone are committed and verified on the branch.
+A milestone is a group of tickets, shipped from a milestone branch as **one pull request**, or as more than one when Storm asks for an early merge; a pull request never mixes two milestones. Each commit in it belongs to exactly one ticket: its subject names the ticket ID, and it touches only that ticket's files. The ticket-scope check (BW-02-12) enforces this commit by commit (see 12-agent-rules). Inside a milestone, a ticket starts once its prerequisites from the same milestone are committed and verified on the branch.
 
 A milestone is closed when:
 1. all its tickets meet the Definition of Done ([11-task-catalog](11-task-catalog.md#definition-of-done));

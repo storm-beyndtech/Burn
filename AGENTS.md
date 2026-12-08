@@ -12,7 +12,7 @@ These rules apply to every coding agent (Codex, DeepSeek, anything else) and eve
 
 ## While you work
 
-1. **One PR per milestone, one ticket per commit.** Every commit's subject names exactly one ticket ID, and the commit touches only that ticket's Files touched, plus the standing exceptions: `docs/intake/*.md`, ADRs in `docs/adr/`, generated snapshots, and `pnpm-lock.yaml` in a ticket that lists a `package.json`. A commit that only syncs the handbook touches only `docs/`, `AGENTS.md` and `CONTRIBUTING.md`. The ticket-scope check (BW-02-12) enforces this on every commit.
+1. **One PR per milestone (more only when Storm asks for an early merge), one ticket per commit.** A PR never mixes two milestones. Every commit's subject names exactly one ticket ID, and the commit touches only that ticket's Files touched, plus the standing exceptions: `docs/intake/*.md`, ADRs in `docs/adr/`, generated snapshots, and `pnpm-lock.yaml` in a ticket that lists a `package.json`. A commit that only syncs the handbook touches only `docs/`, `AGENTS.md` and `CONTRIBUTING.md`. The ticket-scope check (BW-02-12) enforces this on every commit.
 2. **Values come from tokens.** No raw colour, size, spacing, radius, shadow, duration or z-index. If you need one, the ticket is wrong, so stop and say so.
 3. **Components come from the inventory.** Don't create a component, prop, variant or state that isn't in 05-components.
 4. **Icons go through `<Icon name>` and `<FileIcon path>`.** Never import an icon library directly.
