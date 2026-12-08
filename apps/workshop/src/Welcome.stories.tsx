@@ -23,6 +23,7 @@ function Welcome() {
 const meta = {
   title: "Workshop/Welcome",
   component: Welcome,
+  tags: ["snapshot"],
 } satisfies Meta<typeof Welcome>;
 
 export default meta;

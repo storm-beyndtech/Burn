@@ -24,6 +24,9 @@ export default defineConfig({
       instances: [{ browser: "chromium" }],
       expect: {
         toMatchScreenshot: {
+          // 13-contributing: a diff over 0.1% of the story's pixels fails.
+          comparatorName: "pixelmatch",
+          comparatorOptions: { allowedMismatchedPixelRatio: 0.001 },
           // Baselines: __vis__/<platform>/<story directory from the repo root>/<file>/<story>.
           // CI compares against linux; baselines for other platforms stay local and untracked.
           resolveScreenshotPath: ({ arg, ext, platform, root, testFileDirectory, testFileName }) =>

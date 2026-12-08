@@ -16,7 +16,11 @@ const withTheme: Decorator = (Story, { globals }) => {
   const root = document.documentElement;
   root.dataset.theme = id;
   root.dataset.polarity = themes[id].polarity;
-  return <Story />;
+  return (
+    <div data-story-root>
+      <Story />
+    </div>
+  );
 };
 
 const preview: Preview = {
