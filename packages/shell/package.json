@@ -1,0 +1,26 @@
+{
+  "name": "@burn/shell",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "dependencies": {
+    "@burn/themes": "workspace:*",
+    "@burn/tokens": "workspace:*",
+    "@burn/ui": "workspace:*",
+    "dockview-react": "8.11.1"
+  },
+  "devDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

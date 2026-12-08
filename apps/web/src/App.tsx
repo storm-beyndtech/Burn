@@ -1,3 +1,5 @@
+import { Frame } from "@burn/shell";
+
 export function App() {
-  return <main data-testid="app-root">Burn Workstation</main>;
+  return <Frame />;
 }

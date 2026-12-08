@@ -1,0 +1,18 @@
+/* Fills the viewport; the bars take their sizes from tokens and the Workspace takes the rest. */
+.root {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-areas:
+    "title title"
+    "activity workspace"
+    "status status";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--surface-0);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading-ui);
+}
