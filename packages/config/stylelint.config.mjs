@@ -5,12 +5,13 @@ const borderGrammar =
 const borderProperties = `/^border${borderGrammar}$/`;
 
 export default {
+  // Relative ignore globs resolve from this file's folder, so they climb to the repo root first.
   ignoreFiles: [
-    "**/node_modules/**",
-    "**/dist/**",
-    "**/coverage/**",
-    "**/test-results/**",
-    "**/storybook-static/**",
+    "../../**/node_modules/**",
+    "../../**/dist/**",
+    "../../**/coverage/**",
+    "../../**/test-results/**",
+    "../../**/storybook-static/**",
   ],
   plugins: ["stylelint-declaration-strict-value"],
   rules: {
