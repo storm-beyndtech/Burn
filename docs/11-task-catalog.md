@@ -9,13 +9,13 @@ The generator gives concern tickets stable keys in `gen/tickets.py` and turns th
 
 ## How to take a ticket
 
-1. Pick a ticket whose "Depends on" items are all merged (or, inside M1's single PR, done and verified locally; see 12-agent-rules).
-2. Create the branch `bw-MM-nn-slug`.
-3. Touch only the files listed, plus `docs/intake/*.md` and, if the ticket changes dependencies, `pnpm-lock.yaml`. The ticket-scope check (BW-02-12) fails the PR otherwise.
+1. Work on the milestone branch (`git fetch origin`, then branch from the latest `origin/main`; see 12-agent-rules). Pick a ticket whose "Depends on" items are on `origin/main`, or committed and verified on this milestone branch.
+2. Commit the ticket's work in one or more commits whose subject names the ticket, for example `feat(ui): BW-02-C01 surface atom` or `fix: BW-02-05 snapshot stories at 1x and 2x`.
+3. Each commit touches only that ticket's Files touched, plus the standing exceptions: `docs/intake/*.md`, ADRs in `docs/adr/`, generated snapshots, and `pnpm-lock.yaml` when the ticket lists a `package.json`. The ticket-scope check (BW-02-12) checks every commit and fails the PR otherwise.
 4. Meet the ticket's acceptance checks and the Definition of Done below.
-5. Open a PR titled `BW-MM-nn: <title>` using the PR template.
+5. When the milestone's tickets are done, open one PR titled `M<n>: <milestone title>` using the PR template. Storm reviews and squash-merges it.
 
-If the ticket turns out to be wrong (missing a file, a dependency or a token), stop and open a PR to the ticket file first. Don't work around it.
+If the ticket turns out to be wrong (missing a file, a dependency or a token), stop and fix the ticket first: change it in the handbook and sync it in a commit that touches only `docs/`. Don't work around it, and don't add a scope exemption.
 
 ## Estimates
 
@@ -49,7 +49,7 @@ Every ticket, every time:
 1. **Scope:** only the listed files changed (ticket-scope check green).
 2. **Checks:** `pnpm check` (lint, boundaries, stylelint, typecheck, unit tests) and `pnpm e2e` pass locally and in CI.
 3. **Workshop:** for UI, every listed state has a story, `AllStates` is snapshotted, and the a11y addon reports zero violations.
-4. **Themes:** for UI, it looks right in all five built-in themes, and the theme coverage test passes.
+4. **Themes:** for UI, it looks right in all three built-in themes, and the theme coverage test passes.
 5. **Keyboard:** everything interactive is reachable and operable by keyboard, with a visible focus ring.
 6. **Reduced motion:** with `prefers-reduced-motion`, nothing animates.
 7. **Fixtures:** anything showing data is tested on the launch-desk and worst-case fixtures.
@@ -64,7 +64,7 @@ Every ticket, every time:
     - no `console.log`;
     - no disabled lint rules without a comment naming the reason.
 11. **Commits:** Conventional Commits with the ticket ID, authored as `Victor Nwachukwu <84206541+storm-beyndtech@users.noreply.github.com>`, with no AI labels or trailers.
-12. **Preview:** the Vercel preview link is in the PR, plus screenshots at 1440px and 390px for UI.
+12. **Preview:** screenshots at 1440px and 390px for UI are in the PR, plus the Vercel preview link once Storm has set Vercel up (until then the screenshots stand alone).
 13. **Fluid:** a new view passes the fluid acceptance suite in every placement (group, edge group, floating, maximised, popout, 390px).
 
 ### M1 DoD (staged)
@@ -83,31 +83,28 @@ M1 is plumbing with no UI, no ticket-scope check yet and no remote, so it uses t
 
 ## Index
 
+<!-- gen:ticket-index -->
 | M | Milestone | Component tickets | Concern tickets | File |
 |---|---|---|---|---|
 | 1 | Repo skeleton | 0 | 6 | [tickets/M01-repo-skeleton.md](tickets/M01-repo-skeleton.md) |
-| 2 | Chrome, tokens, workshop, workspace host | 6 | 12 | [tickets/M02-chrome-tokens-workshop-workspace-host.md](tickets/M02-chrome-tokens-workshop-workspace-host.md) |
-| 3 | Themes | 5 | 9 | [tickets/M03-themes.md](tickets/M03-themes.md) |
-| 4 | Case model, knowledge graph, fixtures | 0 | 16 | [tickets/M04-case-model-knowledge-graph-fixtures.md](tickets/M04-case-model-knowledge-graph-fixtures.md) |
-| 5 | Icons and Explorer | 18 | 4 | [tickets/M05-icons-and-explorer.md](tickets/M05-icons-and-explorer.md) |
-| 6 | Commands and palette | 6 | 5 | [tickets/M06-commands-and-palette.md](tickets/M06-commands-and-palette.md) |
-| 7 | Fluid layout | 4 | 13 | [tickets/M07-fluid-layout.md](tickets/M07-fluid-layout.md) |
-| 8 | Viewers v1 | 17 | 3 | [tickets/M08-viewers-v1.md](tickets/M08-viewers-v1.md) |
-| 9 | Inspector, wikilinks, claims | 15 | 3 | [tickets/M09-inspector-wikilinks-claims.md](tickets/M09-inspector-wikilinks-claims.md) |
-| 10 | Projections and shared selection | 0 | 4 | [tickets/M10-projections-and-shared-selection.md](tickets/M10-projections-and-shared-selection.md) |
-| 11 | Graph View | 7 | 8 | [tickets/M11-graph-view.md](tickets/M11-graph-view.md) |
-| 12 | Operation map | 2 | 2 | [tickets/M12-operation-map.md](tickets/M12-operation-map.md) |
-| 13 | Timeline | 3 | 1 | [tickets/M13-timeline.md](tickets/M13-timeline.md) |
-| 14 | Heatmap | 1 | 1 | [tickets/M14-heatmap.md](tickets/M14-heatmap.md) |
-| 15 | Sankey | 1 | 1 | [tickets/M15-sankey.md](tickets/M15-sankey.md) |
-| 16 | Agent-request waterfall | 4 | 2 | [tickets/M16-agent-request-waterfall.md](tickets/M16-agent-request-waterfall.md) |
-| 17 | Analyst workflows | 8 | 9 | [tickets/M17-analyst-workflows.md](tickets/M17-analyst-workflows.md) |
-| 18 | Work modes | 1 | 3 | [tickets/M18-work-modes.md](tickets/M18-work-modes.md) |
-| 19 | Guided novice mode | 7 | 7 | [tickets/M19-guided-novice-mode.md](tickets/M19-guided-novice-mode.md) |
-| 20 | FolderSource | 3 | 2 | [tickets/M20-foldersource.md](tickets/M20-foldersource.md) |
-| 21 | VS Code theme importer | 0 | 3 | [tickets/M21-vs-code-theme-importer.md](tickets/M21-vs-code-theme-importer.md) |
-| 22 | Tauri desktop | 0 | 4 | [tickets/M22-tauri-desktop.md](tickets/M22-tauri-desktop.md) |
-| 23 | Signed releases | 0 | 3 | [tickets/M23-signed-releases.md](tickets/M23-signed-releases.md) |
-| 24 | Terminal pane (optional) | 0 | 1 | [tickets/M24-terminal-pane-optional.md](tickets/M24-terminal-pane-optional.md) |
-| 25 | Burn Icons (optional) | 0 | 8 | [tickets/M25-burn-icons-optional.md](tickets/M25-burn-icons-optional.md) |
-| | **Total** | **108** | **130** | **238 tickets** |
+| 2 | Chrome, tokens, workshop, workspace host | 6 | 14 | [tickets/M02-chrome-tokens-workshop-workspace-host.md](tickets/M02-chrome-tokens-workshop-workspace-host.md) |
+| 3 | Themes and reference intake | 5 | 10 | [tickets/M03-themes-and-reference-intake.md](tickets/M03-themes-and-reference-intake.md) |
+| 4 | Case model and knowledge graph | 0 | 17 | [tickets/M04-case-model-and-knowledge-graph.md](tickets/M04-case-model-and-knowledge-graph.md) |
+| 5 | Rust core and burn verify | 0 | 9 | [tickets/M05-rust-core-and-burn-verify.md](tickets/M05-rust-core-and-burn-verify.md) |
+| 6 | Knowledge-graph views | 18 | 18 | [tickets/M06-knowledge-graph-views.md](tickets/M06-knowledge-graph-views.md) |
+| 7 | Commands, Explorer and fluid layout | 24 | 20 | [tickets/M07-commands-explorer-and-fluid-layout.md](tickets/M07-commands-explorer-and-fluid-layout.md) |
+| 8 | Desktop | 4 | 5 | [tickets/M08-desktop.md](tickets/M08-desktop.md) |
+| 9 | Inspector, claims and viewers | 26 | 6 | [tickets/M09-inspector-claims-and-viewers.md](tickets/M09-inspector-claims-and-viewers.md) |
+| 10 | Agent harness | 4 | 7 | [tickets/M10-agent-harness.md](tickets/M10-agent-harness.md) |
+| 11 | Automated and analyst workflows | 8 | 13 | [tickets/M11-automated-and-analyst-workflows.md](tickets/M11-automated-and-analyst-workflows.md) |
+| 12 | Second chain: Base | 0 | 3 | [tickets/M12-second-chain-base.md](tickets/M12-second-chain-base.md) |
+| 13 | Work modes | 1 | 3 | [tickets/M13-work-modes.md](tickets/M13-work-modes.md) |
+| 14 | Signed releases | 0 | 3 | [tickets/M14-signed-releases.md](tickets/M14-signed-releases.md) |
+| 15 | Guided novice mode | 7 | 7 | [tickets/M15-guided-novice-mode.md](tickets/M15-guided-novice-mode.md) |
+| 16 | FolderSource | 3 | 2 | [tickets/M16-foldersource.md](tickets/M16-foldersource.md) |
+| 17 | Heatmap and Sankey | 2 | 2 | [tickets/M17-heatmap-and-sankey.md](tickets/M17-heatmap-and-sankey.md) |
+| 18 | VS Code theme importer | 0 | 4 | [tickets/M18-vs-code-theme-importer.md](tickets/M18-vs-code-theme-importer.md) |
+| 19 | Terminal pane (optional) | 0 | 1 | [tickets/M19-terminal-pane-optional.md](tickets/M19-terminal-pane-optional.md) |
+| 20 | Burn Icons (optional) | 0 | 8 | [tickets/M20-burn-icons-optional.md](tickets/M20-burn-icons-optional.md) |
+| | **Total** | **108** | **158** | **266 tickets** |
+<!-- /gen:ticket-index -->

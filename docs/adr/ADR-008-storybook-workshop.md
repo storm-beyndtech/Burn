@@ -14,7 +14,7 @@ Storybook 10 (`@storybook/react-vite`) in `apps/workshop`, with `@storybook/addo
 Ladle (lighter and faster, but no equivalent test, a11y and visual stack), Chromatic only (paid and hosted; optional later), Histoire (Vue-first).
 
 ## Consequences
-States become reviewable and tested in one place. CI runs about 79 components × states × 5 themes. Snapshots are pinned to Linux Chromium in CI to avoid font-rendering noise.
+States become reviewable and tested in one place. CI runs every component × states × the three built-in themes. Snapshots are pinned to Linux Chromium in CI to avoid font-rendering noise.
 
 ## Amendment (2026-12-08)
 `storybook-addon-vis` is replaced by Vitest's built-in screenshot comparison. Every release of the addon, up to 5.0.0, requires Vitest 4, and the repo is on Vitest 5. Vitest has compared screenshots itself since version 4, so the baselines stay committed files with no service and one dependency fewer. A story that passes its play function and a11y check is compared with `__vis__/linux/…` in CI. Baselines for other platforms stay local and untracked. `@vitest/browser-playwright` joins the dependencies as Vitest's Playwright provider (ADR-023).

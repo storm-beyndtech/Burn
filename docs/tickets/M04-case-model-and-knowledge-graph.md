@@ -1,6 +1,6 @@
-# M04 · Case model, knowledge graph, fixtures
+# M04 · Case model and knowledge graph
 
-Framework-free case model, the typed knowledge-graph index (extractors, worker build, incremental updates, query API, unresolved links) and seeded real-shape fixtures; the prepared-case v2 import (ADR-021) and the `packages/sources` package for I/O adapters (ADR-022).
+Framework-free case model and the knowledge graph: the typed index that is the system brain (extractors, worker build, incremental updates, query API, unresolved links), seeded real-shape fixtures, the prepared-case v2 import (ADR-021), the `packages/sources` package for I/O adapters (ADR-022), and the case-format JSON Schema shared with the Rust core (ADR-025).
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
@@ -39,11 +39,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-04-04 · CaseSource and FixtureSource
 
-- **Goal:** `CaseSource` interface (list, read, watch) and the bundled fixture implementation. `write` and `rename` are added in M17 (BW-17-02).
+- **Goal:** `CaseSource` interface (list, read, watch) and the bundled fixture implementation. `write` and `rename` are added in M11 (BW-11-02).
 - **Files touched:** `packages/case-model/src/sources/{CaseSource,FixtureSource}.ts`
 - **Depends on:** BW-04-02
 - **Acceptance:** Contract test suite any source must pass; FixtureSource passes it. Plus the Definition of Done.
-- **Out of scope:** FolderSource (M20), ApiSource (M17), write/rename (M17)
+- **Out of scope:** FolderSource (M16), ApiSource (M11), write/rename (M11)
 - **Estimate:** S
 
 ### BW-04-05 · Fixture generator
@@ -88,7 +88,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Files touched:** `packages/sources/src/folder/*`
 - **Depends on:** BW-04-07, BW-04-08
 - **Acceptance:** The fork's folder-machine tests that touched I/O pass here against a fake handle; the machine's pure tests still pass without it. Plus the Definition of Done.
-- **Out of scope:** FolderSource as a CaseSource (M20)
+- **Out of scope:** FolderSource as a CaseSource (M16)
 - **Estimate:** S
 
 ### BW-04-10 · Knowledge-graph types
@@ -124,7 +124,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Files touched:** `packages/case-model/src/graph/incremental.ts`
 - **Depends on:** BW-04-12
 - **Acceptance:** Changing one note updates the index within the budget; full rebuild and incremental produce identical graphs (property test over random edits). Plus the Definition of Done.
-- **Out of scope:** FolderSource polling (M20)
+- **Out of scope:** FolderSource polling (M16)
 - **Estimate:** M
 
 ### BW-04-14 · Query API
@@ -133,7 +133,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Files touched:** `packages/case-model/src/graph/query.ts`
 - **Depends on:** BW-04-12
 - **Acceptance:** Depth-2 neighbourhood within budget; `subscribe` fires once per relevant change, not per file; tests for every filter. Plus the Definition of Done.
-- **Out of scope:** A query language (M17 adds saved JSON queries on top)
+- **Out of scope:** A query language (M11 adds saved JSON queries on top)
 - **Estimate:** M
 
 ### BW-04-15 · Unresolved links
@@ -151,5 +151,14 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Files touched:** `packages/case-model/bench/*.bench.ts`, `.github/workflows/perf.yml`
 - **Depends on:** BW-04-14
 - **Acceptance:** Numbers posted as an artifact; > 10% regression fails. Plus the Definition of Done.
-- **Out of scope:** UI perf (M11, M12)
+- **Out of scope:** UI perf (M6, M6)
 - **Estimate:** S
+
+### BW-04-17 · Case-format JSON Schema
+
+- **Goal:** One JSON Schema for the case folder (ADR-020, ADR-021), checked in. The zod schemas are tested against it now, and the Rust core is tested against it in M5.
+- **Files touched:** `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/schema-conformance.test.ts`
+- **Depends on:** BW-04-02
+- **Acceptance:** Every fixture validates; zod and the JSON Schema agree on a generated fixture set in both directions; a field present in one and not the other fails the test. Plus the Definition of Done.
+- **Out of scope:** Rust code
+- **Estimate:** M

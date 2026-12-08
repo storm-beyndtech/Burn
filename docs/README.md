@@ -23,8 +23,8 @@ This is the single source of truth for building the Burn Workstation, the IDE-st
 | 07 | [Themes](07-themes.md) | Theme format, built-in themes, the importer |
 | 08 | [Guardrails](08-guardrails.md) | Fixed chrome and fluid workspace, the fence, density, motion, perf budgets, fixtures |
 | 09 | [Visualization](09-visualization.md) | Projections over the index, Graph View, the chart views, work modes |
-| 10 | [Milestones](10-milestones.md) | The 25 milestones in order, and what moved |
-| 11 | [Task catalog](11-task-catalog.md) | 238 tickets, the ticket template, Definition of Done (and the staged M1 DoD) |
+| 10 | [Milestones](10-milestones.md) | The 24 milestones in order, and what moved |
+| 11 | [Task catalog](11-task-catalog.md) | 264 tickets, the ticket template, Definition of Done (and the staged M1 DoD) |
 | 12 | [Agent rules](12-agent-rules.md) | The rules every agent and human follows (also `AGENTS.md`) |
 | 13 | [Contributing](13-contributing.md) | Setup, commands, PR flow, review checklist |
 | 14 | [Release](14-release.md) | CI, previews, web deploy, desktop builds, signing |

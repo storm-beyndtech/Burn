@@ -7,7 +7,7 @@ Every chart reads a **projection** of the knowledge-graph index (02-architecture
 | Projection or store | Built from | Holds | Used by |
 |---|---|---|---|
 | `projections/graph.ts` | the whole index | All node and edge kinds, filtered by kind, tier, confidence and time | GraphView |
-| `projections/operation.ts` | wallet, token, tx and program nodes, plus funds and signs-for edges | Entities and flows with amounts (lamports) and time | OperationMap, SankeyView, HeatmapView |
+| `projections/operation.ts` | wallet, token, tx and program nodes, plus funds and signs-for edges | Entities and flows with amounts (integer base units: lamports or wei, with chain and asset) and time | OperationMap, SankeyView, HeatmapView |
 | `projections/timeline.ts` | transfers, observations, agent runs | Time-sorted events with node ids | TimelineView, WaterfallView, replay |
 | `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow` | everything, including popouts |
 
@@ -16,11 +16,29 @@ Projections subscribe to the index, so a changed file updates every open view in
 **GraphView and OperationMap are two views of the same index.**
 - Selecting a wallet in either one highlights it in the other, in the Inspector, and in any popout window.
 - They also share the layout worker and the camera controls.
-- The contract test BW-11-07 checks this.
+- The contract test BW-06-13 checks this.
 
 How the views share the store:
 - Brushing the timeline writes `timeWindow`, and the map, graph, Sankey and heatmap filter to it.
-- A contract harness (BW-10-04) checks that every view reads and writes the store the same way.
+- A contract harness (BW-06-06) checks that every view reads and writes the store the same way.
+
+## The replay is the reference, sigma is the stack
+
+The KYLIE replay draws its operation map with its own canvas renderer (rugburn-client `app/casefiles/kylie-2026-001/case/map-renderer.ts` at `33d4a49`). That renderer is the **visual and behavioural reference** for GraphView, OperationMap and TimelineView (ADR-027): directional funding paths, recognisable branches, deliberate negative space, distinct convergence points, layer toggles, hover and the timeline clock. It is not the architecture. The views are built on the stack below and the shared knowledge-graph index, and their acceptance is parity with the replay's reference captures. Don't replace the stack to copy another app's behaviour, and don't port the replay's renderer as a second engine.
+
+## Spatial continuity
+
+An analyst moving through a case should see an operation evolve, not a diagram that rearranges itself. So the graph views keep the analyst's mental map:
+
+- **Positions persist.** Layout positions are per-view state, seeded from the previous positions. When nodes are added, filtered or revealed by time, only the new or changed nodes are placed; everything else stays where it was (incremental layout).
+- **No movement for its own sake.** No full-graph re-layout on a timeline step, a layer toggle or a filter change; no recentring when you select something; no force-directed drift during analysis. The layout worker runs when the analyst asks, or when new nodes need a place.
+- **A reset is explicit.** "Re-layout" is a command with its own name and an undoable result, so it can't be mistaken for an ordinary state change.
+- **Stability isn't rigidity.** When kept positions start to mislead (overlaps, false closeness, large empty areas as the case grows), the view offers a re-layout rather than silently keeping them.
+- **Layout is not evidence.** Coordinates are presentation state. Two nodes sitting close together never means common ownership, coordination or confidence; only edges backed by receipts say that. Positions are never written to the case or shown as a finding.
+
+The acceptance test lives in M6 (BW-06-18): with the replay as the visual control, scrub the timeline forward and back, toggle each KYLIE layer (Funding, Buyers, Exit, Payouts, Cash-out), and confirm that unchanged entities keep their positions, that selection stays consistent across the graph, the map, the timeline and the Inspector, that an explicit re-layout is distinguishable from ordinary changes, and that nothing reads proximity as a relationship. The same test runs on a drainer fixture, checking that expanding a transfer path doesn't displace unrelated entities.
+
+This principle comes from research note R2.3 (8 December 2026), which drew on incremental-layout practice (yWorks), Cytoscape.js's split between layout and viewport, and the replay's own renderer. It is a design rule to validate in M6, not a known defect in the replay.
 
 ## The views
 
@@ -28,12 +46,12 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 
 | View | Shows | Library | Milestone |
 |---|---|---|---|
-| GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis) | sigma.js + graphology (MIT) | M11 |
-| OperationMap | Entities and flows as a network, with replay over time | sigma.js + graphology (MIT), ForceAtlas2 in a worker | M12 |
-| TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M13 |
-| HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M14 |
-| SankeyView | Value flow from funders through hubs to exits, reconciled to the lamport | d3-sankey (ISC) rendered with visx | M15 |
-| WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M16 |
+| GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis) | sigma.js + graphology (MIT) | M6 |
+| OperationMap | Entities and flows as a network, with replay over time, ported from the replay's map | sigma.js + graphology (MIT), ForceAtlas2 in a worker, run incrementally (see Spatial continuity) | M6 |
+| TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M6 |
+| HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M17 |
+| SankeyView | Value flow from funders through hubs to exits, reconciled to the base unit (lamport or wei) | d3-sankey (ISC) rendered with visx | M17 |
+| WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M10 |
 
 **Why sigma for GraphView too.** It's the same renderer as the map, so both share the layout worker, the camera, the skin and the perf harness.
 
@@ -84,7 +102,7 @@ PUBLISH                             AGENT OPS
 | Review | Checking a claim against its source | A note sits beside the receipt it cites |
 | Publish | Getting a write-up ready | The inspector lists every claim in the draft with its receipt and flags unsupported ones. That's how "we only publish what we verified" shows up in the UI |
 | Agent Ops | Seeing what agents did and what it cost | Waterfall plus rollup, and the Runs view |
-| Start | First-time users (M19) | QuickStart and Guide in the centre, Inspector with plain-language explanations. See [17-guided-mode](17-guided-mode.md) |
+| Start | First-time users (M15) | QuickStart and Guide in the centre, Inspector with plain-language explanations. See [17-guided-mode](17-guided-mode.md) |
 
 How modes behave:
 - Switching modes keeps the selection and the open files.

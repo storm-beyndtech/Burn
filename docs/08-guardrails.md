@@ -7,7 +7,7 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 | Risk | What catches it |
 |---|---|
 | A new pane or toolbar appears that doesn't fit the frame | The fence (below), plus review against 05-components |
-| Someone builds a drawer or slide-over and calls it a panel | The overlay allowlist check (BW-07-12) and the fluid acceptance suite |
+| Someone builds a drawer or slide-over and calls it a panel | The overlay allowlist check (BW-07-19) and the fluid acceptance suite |
 | A view only works in one spot | The fluid suite moves every view through every group type |
 | A third-party widget shows its default skin | Skins in `themes/skins`, plus the theme coverage test |
 | Two icon styles end up side by side | One UI set (Lucide via `<Icon>`), plus lint on direct imports |
@@ -15,7 +15,7 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 | Animations bounce or lag | Motion tokens capped at 140ms, plus reduced-motion tests |
 | Tidy demo data hides layout bugs | Real-shape and worst-case fixtures in every screenshot test |
 | The map stutters on a real case | The perf harness in CI, which fails on a 10% regression |
-| An agent "improves" things outside its ticket | Files-touched lists, plus a CI check that diffs against them (`tools/ticket-scope`) |
+| An agent "improves" things outside its ticket | Files-touched lists, plus a CI check that diffs every commit against its own ticket's list (`tools/ticket-scope`) |
 
 ## The frame: fixed chrome, fluid workspace
 
@@ -98,16 +98,16 @@ There are no sheets or drawers on mobile either. The ActivityBar switches tabs, 
   - a command;
   - a mode preset.
 - **Otherwise it waits** for a PR that changes this file, approved by Storm.
-- **Every view must work in every placement:** any group, an edge group, floating, maximised and popped out, and at 390px. The fluid acceptance suite (BW-07-13) runs each registered view through all of them.
+- **Every view must work in every placement:** any group, an edge group, floating, maximised and popped out, and at 390px. The fluid acceptance suite (BW-07-20) runs each registered view through all of them.
 - **No drawers, sheets, slide-overs or side panels that open over content.** If it needs space, it's a view.
-- **Only these overlays**, through the allowlist check (BW-07-12):
+- **Only these overlays**, through the allowlist check (BW-07-19):
   - CommandPalette;
   - Menu and context menu;
   - Popover (for small pickers only);
   - Tooltip;
   - Toast;
   - Dialog (for confirmations, permissions and cost confirmations only).
-- **No floating chrome.** No second toolbar row, no floating action buttons, and no chat panel.
+- **No floating chrome.** No second toolbar row, no floating action buttons, and no chat panel. Agent work is the Runs view in the layout tree (ADR-026).
 - **No one-off components.** A component that isn't in 05-components needs a PR to the inventory first.
 
 ## Type and density

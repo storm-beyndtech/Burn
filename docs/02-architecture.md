@@ -39,15 +39,27 @@ Rules, enforced by dependency-cruiser (see [03-folder-structure](03-folder-struc
 | `packages/icons` | `@burn/icons` | Icon names, registry, Lucide set, Material file-icon subset, the Burn set later |
 | `packages/ui` | `@burn/ui` | Atoms, molecules, organisms |
 | `packages/case-model` | `@burn/case-model` | Schemas, the prepared-case v2 import (ADR-021), models, the `CaseSource` interface and FixtureSource, the knowledge-graph index (extractors, indexer, query API), pivots, queries, traces, analyst log, audits, pure state machines |
-| `packages/sources` | `@burn/sources` | I/O adapters: the browser folder adapter (M4), ApiSource (M17), FolderSource (M20). Imports case-model; never imported by it (ADR-022) |
+| `packages/sources` | `@burn/sources` | I/O adapters: the browser folder adapter (M4), ApiSource (M11), FolderSource (M16). Imports case-model; never imported by it (ADR-022) |
 | `packages/fixtures` | `@burn/fixtures` | Seeded generators for real-shape and worst-case fixtures |
 | `packages/viewers` | `@burn/viewers` | One viewer per file type, and the viewer registry |
 | `packages/viz` | `@burn/viz` | Projections over the index, the selection store, chart parts, GraphView and the five chart views |
 | `packages/shell` | `@burn/shell` | Chrome, the Workspace (dockview), layout engine, shell views, registries, modes, keybindings, state |
-| `packages/burn-icons` | `@burn/burn-icons` | Optional, M25: our own icon set and its generator |
+| `packages/burn-icons` | `@burn/burn-icons` | Optional, M20: our own icon set and its generator |
 | `apps/web` | `@burn/web` | Boot: providers, source selection, mounting the shell |
 | `apps/workshop` | `@burn/workshop` | Storybook: the component workshop and visual tests |
 | `apps/desktop` | `@burn/desktop` | Tauri 2 wrapper and native adapters |
+
+### Rust crates (ADR-025, ADR-026)
+
+A Cargo workspace sits beside the pnpm workspace. It's outside the TypeScript layer ladder and joins it in two places only: the case-folder JSON Schema, which Rust (serde) and `case-model` (zod) are both tested against, and Tauri commands in `apps/desktop`.
+
+| Crate | Owns |
+|---|---|
+| `crates/burn-core` | Receipts, canonical hashing, the `ChainAdapter` trait, the case-folder writer, verification |
+| `crates/burn-chain-solana` | Solana adapter over JSON-RPC |
+| `crates/burn-chain-evm` | EVM adapter (second chain: Base first, ADR-028) |
+| `crates/burn-cli` | The `burn` binary: `fetch`, `verify`, `case` |
+| `crates/burn-mcp` | The agent harness: Burn's core as an MCP server |
 
 ## Registries (how things plug in)
 
@@ -67,7 +79,7 @@ Viewers have their own registry in `@burn/viewers` with `{ id, canOpen, componen
 
 ```
 CaseSource (Fixture | Folder | Tauri | Api)
-   │  list / read / watch  (+ write / rename from M17)
+   │  list / read / watch  (+ write / rename from M11)
    ▼
 case-model: parse + validate (zod)
    ▼
@@ -89,7 +101,7 @@ knowledge-graph index (worker) ◄── incremental updates from watch()
 
 ## The knowledge graph
 
-The index lives in `packages/case-model/src/graph` and is the core of the app. It's built in M4, before any UI needs it. Obsidian builds its graph from links between notes. Ours does the same, plus on-chain entities and evidence. The decision is in [ADR-019](adr/ADR-019-knowledge-graph.md).
+The index lives in `packages/case-model/src/graph` and is the brain of the app. It's built in M4, before any UI needs it, and its views (Graph View, the operation map and the timeline) are the first real views, at M6. Obsidian builds its graph from links between notes. Ours does the same, plus on-chain entities and evidence. The decision is in [ADR-019](adr/ADR-019-knowledge-graph.md).
 
 **Nodes**
 
@@ -107,7 +119,7 @@ The index lives in `packages/case-model/src/graph` and is the core of the app. I
 | Kind | Meaning |
 |---|---|
 | `wikilink` | A note links to anything with `[[ID]]` |
-| `funds` | Value moved from one wallet to another (amount in lamports, tx ref) |
+| `funds` | Value moved from one wallet to another (amount as an integer in the chain's base unit, lamports on Solana and wei on EVM chains, with the chain, the asset and its decimals; tx ref) |
 | `signs-for` | A key signs or pays fees for another wallet's transactions |
 | `cites` | A claim or note cites a receipt |
 | `supports` / `contradicts` | Evidence for or against a claim or hypothesis |
@@ -128,6 +140,10 @@ The index lives in `packages/case-model/src/graph` and is the core of the app. I
 - `backlinks(id)`
 - `unresolved()`
 - `subscribe(query, cb)`, which fires once per relevant change
+
+**One brain for agents and analysts.** The same query API serves the views, the workflows and the agent harness. Funding backtrace, clusters and timeline reconstruction (M11) are written once against it; an analyst runs them as pivots, and an agent runs them as harness tools (ADR-026). Whatever either one adds lands back in the index as derived or hypothesis records with receipts, so the graph an analyst looks at is the graph an agent reasoned over. Nothing keeps a second index or a private cache of relationships.
+
+**Positions are not part of the graph.** Layout coordinates belong to each view's state (09-visualization), never to the index or the case files, so no query can confuse "drawn nearby" with "related".
 
 **Unresolved links** become placeholder nodes that keep their edges and sources. They resolve automatically when the target appears, and the Unresolved view lists them.
 
@@ -161,7 +177,7 @@ The decision is in [ADR-018](adr/ADR-018-fluid-layout.md).
 | shown again | click it in the ActivityBar, or `view.show.<id>` | `addPanel` at the remembered position |
 | maximised | `group.maximise` (Esc restores) | `maximizeGroup` / `exitMaximizedGroup` |
 | floated | `group.float` | `addFloatingGroup` |
-| popped out | `group.popout` (a browser window now, a Tauri window in M22) | `addPopoutGroup` |
+| popped out | `group.popout` (a browser window now, a Tauri window in M8) | `addPopoutGroup` |
 | edge groups shown or hidden | Ctrl+B / Ctrl+Alt+B | `addEdgeGroup`, `setVisible` |
 | undone | `layout.undo` / `layout.redo` | `undo` / `redo` |
 
@@ -229,4 +245,4 @@ Each library is fenced to one place by lint, so swapping one later touches one p
 | zod | MIT | `case-model`, `themes/schema.ts`, `shell/layout/envelope.ts` |
 | fuzzysort | MIT | `shell/palette` |
 | @tauri-apps/* | MIT / Apache-2.0 | `apps/desktop` only |
-| xterm.js | MIT | `viewers/Terminal` (M24) |
+| xterm.js | MIT | `viewers/Terminal` (M19) |

@@ -41,17 +41,17 @@ pnpm fixtures:gen # generate fixtures (seeded)
 
 Storybook lives in `apps/workshop` and picks up every `*.stories.tsx` under `packages/`.
 
-- **Globals:** theme (the five built-ins) and viewport (1440, 390).
+- **Globals:** theme (the three built-ins) and viewport (1440, 390).
 - **Visual regression:** Vitest's built-in `toMatchScreenshot` snapshots every story tagged `snapshot`. CI runs `pnpm test:stories` in Chromium on Linux and compares against the committed baselines in `apps/workshop/__vis__/linux/`. A diff over 0.1% of pixels fails. `pnpm --filter @burn/workshop baselines:linux` renders new baselines in Docker, on the same OS as CI.
 - **Chromatic** (paid, hosted) is an option later if we want review UI for diffs. It isn't needed.
 - **Why not Ladle:** Ladle is lighter and faster, but Storybook 10 runs stories as Vitest browser tests, has a solid a11y addon and compares screenshots through Vitest with no service. Those three are the reason we picked it ([ADR-008](adr/ADR-008-storybook-workshop.md)).
 
 ## PR flow
 
-1. Take a ticket (11-task-catalog). Branch: `bw-MM-nn-slug`.
-2. Commits: `feat(ui): BW-05-C02 badge atom`, `fix(shell): BW-07-01 focus existing tab`.
-3. Open the PR with the template. CI then runs lint, boundaries, typecheck, unit tests, stories, e2e, ticket-scope, gitleaks, build and the Vercel preview.
-4. Storm reviews on the preview, and only Storm merges.
+1. Work on the milestone branch, `m<NN>-slug`, from the latest `origin/main` (11-task-catalog).
+2. Commit each ticket's work under its own ID: `feat(ui): BW-06-C01 badge atom`, `fix(shell): BW-07-09 focus existing tab`. One commit never mixes two tickets.
+3. When the milestone is done, open one PR with the template. CI then runs lint, boundaries, typecheck, unit tests, stories, e2e, the ticket-scope check on every commit, gitleaks, build and (once Storm has set it up) the Vercel preview.
+4. Storm reviews and squash-merges. Nobody else merges.
 
 ## Review checklist (for reviewers)
 

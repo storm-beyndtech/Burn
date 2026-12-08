@@ -32,7 +32,7 @@ packages/icons/src/
 - **Material Icon Theme** is MIT (Material Extensions / Philipp Kief). Its icons partly come from Material Design Icons (Apache-2.0, Google, and Pictogrammers), so keep the Apache-2.0 notice.
 - **Not used:** vscode-icons (its artwork is CC BY-SA), Codicons and Seti. None of them get bundled.
 
-## Burn Icons (optional, M25)
+## Burn Icons (optional, M20)
 
 This is our own set for the 42 icons people see most. It swaps in through the registry, so no call site changes. We only do this once the app is stable and the icons are the weak spot.
 
@@ -68,7 +68,7 @@ This is our own set for the 42 icons people see most. It swaps in through the re
 | Group | Icons |
 |---|---|
 | Chrome | explorer, search, entities, timeline, graph, settings, close, chevron-right, chevron-down, more, plus |
-| Layout | split-right, split-down, maximise, restore, float, popout, hide (Lucide glyphs from M7; if M25 goes ahead, add them as one more drawing batch) |
+| Layout | split-right, split-down, maximise, restore, float, popout, hide (Lucide glyphs from M7; if M20 goes ahead, add them as one more drawing batch) |
 | Actions | filter, sort, copy, check, external-link, split, maximize, pin, refresh, play, pause |
 | Status | warning, error, info, step, seal, publish, agent, cost, flow, heatmap |
 | Domain | wallet, token, transaction, program, receipt, observation, hypothesis, derived, trace, replay |

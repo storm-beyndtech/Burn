@@ -8,7 +8,7 @@
 Pivots, queries, traces, logs and claims must be repeatable, reviewable and safe to diff in git.
 
 ## Decision
-`queries/*.json`, `traces/*.json`, an append-only `analyst-log.jsonl`, `agent-runs.jsonl`, and claim blocks in Markdown (`> [!claim tier confidence] … ^id` with wikilink receipts). All are validated by zod schemas in case-model and indexed into the knowledge graph. They're written through `CaseSource.write` and `rename`, added in M17 (BW-17-02, ADR-022); read-only sources report `capabilities.write: false`.
+`queries/*.json`, `traces/*.json`, an append-only `analyst-log.jsonl`, `agent-runs.jsonl`, and claim blocks in Markdown (`> [!claim tier confidence] … ^id` with wikilink receipts). All are validated by zod schemas in case-model and indexed into the knowledge graph. They're written through `CaseSource.write` and `rename`, added in M11 (BW-11-02, ADR-022); read-only sources report `capabilities.write: false`.
 
 ## Alternatives considered
 A local database (opaque to git and review), app-only state (lost between machines).

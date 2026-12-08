@@ -1,4 +1,4 @@
-# 17 · Guided novice mode (M19)
+# 17 · Guided novice mode (M15)
 
 This is for someone with no idea how on-chain investigation works who wants to look into a wallet or a token. The aim is a useful first pass in a couple of minutes, with every signal explained in plain words, and nothing that pretends to be more certain than it is.
 

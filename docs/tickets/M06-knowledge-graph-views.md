@@ -1,0 +1,337 @@
+# M06 · Knowledge-graph views
+
+The first visual milestone: Graph View, the operation map and the timeline, all projections of the one knowledge-graph index, ported from the replay with spatial continuity (09-visualization). One selection store every view reads, the views registry, the sigma skin, layout worker and shared camera controls, replay, brushing and perf harnesses (ADR-019, ADR-027).
+
+Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
+
+Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
+
+Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2 days. Nothing bigger than L is allowed; split it.
+
+## Concern tickets
+
+### BW-06-01 · Views registry
+
+- **Goal:** Views registry: `{id, title, icon, component, defaultPlacement, singleton, renderer, stateKey}` (see 02-architecture). The Explorer placeholder registers through it.
+- **Files touched:** `packages/shell/src/registries/views.ts`
+- **Depends on:** BW-02-08
+- **Acceptance:** Registering a view is one entry; the ActivityBar lists registered views; type tests for the entry shape. Plus the Definition of Done.
+- **Out of scope:** Placement changes, hiding and popout (M7)
+- **Estimate:** M
+
+### BW-06-02 · View state store
+
+- **Goal:** Each view keeps its UI state (scroll, expanded rows, camera, filters) in a store keyed by `stateKey`, so unmounting a view never loses it. Heavy views (map, graph) register with `renderer: 'always'`.
+- **Files touched:** `packages/shell/src/layout/view-state.ts`
+- **Depends on:** BW-06-01
+- **Acceptance:** Hide → show, move to another group, and pop out all restore scroll and filters exactly (test per view type). Plus the Definition of Done.
+- **Out of scope:** Persisting view state across reloads beyond the layout envelope
+- **Estimate:** S
+
+### BW-06-03 · Operation projection
+
+- **Goal:** Projection of the knowledge graph to entities plus funds and signs-for edges with amounts and time, for the map, Sankey and heatmap.
+- **Files touched:** `packages/viz/src/projections/operation.ts`
+- **Depends on:** BW-04-14
+- **Acceptance:** Fixture projects within budget; edge totals equal ledger sums (test); updates incrementally through `subscribe`. Plus the Definition of Done.
+- **Out of scope:** Layout
+- **Estimate:** M
+
+### BW-06-04 · Event timeline projection
+
+- **Goal:** Time-sorted events (transfers, observations, agent runs) with node ids, from the index.
+- **Files touched:** `packages/viz/src/projections/timeline.ts`
+- **Depends on:** BW-06-03
+- **Acceptance:** Binary search by time; tests. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-06-05 · Selection store
+
+- **Goal:** zustand store: selectedIds and hoveredId (knowledge-graph node ids), timeWindow; shared by every view, the Inspector and popouts.
+- **Files touched:** `packages/viz/src/store/selection.ts`
+- **Depends on:** BW-06-03
+- **Acceptance:** No view imports another view (lint); selection syncs into popout windows; tests. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-06-06 · Cross-view contract harness
+
+- **Goal:** Test harness that mounts two dummy views and checks selection sync.
+- **Files touched:** `packages/viz/test/contract.test.tsx`
+- **Depends on:** BW-06-05
+- **Acceptance:** Each later view adds itself to the harness. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-06-07 · sigma skin
+
+- **Goal:** Node, edge and label styles from tokens; refresh on theme change.
+- **Files touched:** `packages/themes/src/skins/sigma.ts`
+- **Depends on:** BW-06-03
+- **Acceptance:** Theme switch recolours the map without rebuilding the graph. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-06-08 · Layout worker
+
+- **Goal:** ForceAtlas2 in a web worker, run incrementally: positions are per-view state cached per case, new or changed nodes are placed around the kept ones, and a full re-layout happens only through an explicit command (09-visualization, Spatial continuity).
+- **Files touched:** `packages/viz/src/layout/layout.worker.ts`
+- **Depends on:** BW-06-03
+- **Acceptance:** Main thread never blocks > 50ms during layout; adding ten nodes to the fixture moves no existing node by more than the visual-test threshold; the re-layout command is undoable. Plus the Definition of Done.
+- **Out of scope:** Manual pinning
+- **Estimate:** M
+
+### BW-06-09 · Camera controls (shared)
+
+- **Goal:** Zoom, fit and focus-selection in a corner Toolbar, shared by GraphView and OperationMap.
+- **Files touched:** `packages/viz/src/parts/Camera/*`
+- **Depends on:** Toolbar (BW-06-C07)
+- **Acceptance:** Keyboard reachable; fit frames all nodes. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-06-10 · Graph projection
+
+- **Goal:** Projection for GraphView: global (whole index) and local (depth 1–3 around the selection), honouring filters.
+- **Files touched:** `packages/viz/src/projections/graph.ts`
+- **Depends on:** BW-04-14
+- **Acceptance:** Local depth-2 opens within budget; global matches node count of the index minus filtered kinds. Plus the Definition of Done.
+- **Out of scope:** Layout (shared worker)
+- **Estimate:** S
+
+### BW-06-11 · Graph filter model
+
+- **Goal:** Filters by node kind, edge kind, tier, minimum confidence and time window, saved per view in view state.
+- **Files touched:** `packages/viz/src/views/GraphView/filters.ts`
+- **Depends on:** BW-06-10, BW-06-02
+- **Acceptance:** Each filter narrows the projection correctly (tests); filter change re-renders within budget. Plus the Definition of Done.
+- **Out of scope:** Saved queries (M11)
+- **Estimate:** S
+
+### BW-06-12 · Colour groups
+
+- **Goal:** Obsidian-style groups: an ordered list of `{query, colour token}` rules; first match colours the node; legend lists them.
+- **Files touched:** `packages/viz/src/views/GraphView/groups.ts`
+- **Depends on:** BW-06-11
+- **Acceptance:** Rule order respected; colours only from `--viz-group-*` tokens; groups persist with the view. Plus the Definition of Done.
+- **Out of scope:** Free colour pickers
+- **Estimate:** S
+
+### BW-06-13 · One index, two views
+
+- **Goal:** OperationMap and GraphView read the same index and selection store; selecting a wallet in either highlights it in both, and in popouts.
+- **Files touched:** `packages/viz/test/graph-map-sync.test.tsx`
+- **Depends on:** GraphView (BW-06-C14), BW-06-05
+- **Acceptance:** Contract harness passes for GraphView; once OperationMap lands (M6) it joins the same test. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** XS
+
+### BW-06-14 · Graph View perf harness
+
+- **Goal:** Measure global view at 20k nodes / 60k edges and local view open time in CI.
+- **Files touched:** `apps/web/e2e/perf/graph.perf.ts`
+- **Depends on:** GraphView (BW-06-C14), BW-04-16
+- **Acceptance:** Budgets from 08-guardrails; > 10% regression fails. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-06-15 · Replay engine
+
+- **Goal:** Time cursor drives visible edges; reduced motion shows order without particles.
+- **Files touched:** `packages/viz/src/views/OperationMap/replay.ts`
+- **Depends on:** Scrubber (BW-06-C15)
+- **Acceptance:** Seek to any time in < 16ms on the 5k fixture. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** M
+
+### BW-06-16 · Map perf harness
+
+- **Goal:** CI job measuring p95 frame time, idle paints and open time on the 5k/20k fixture.
+- **Files touched:** `apps/web/e2e/perf/map.perf.ts`, `.github/workflows/perf.yml`
+- **Depends on:** OperationMap (BW-06-C16)
+- **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** M
+
+### BW-06-17 · Brush to time window
+
+- **Goal:** Brushing the timeline writes the shared timeWindow; FilterChip shows it.
+- **Files touched:** `packages/viz/src/views/TimelineView/brush.ts`
+- **Depends on:** TimelineView (BW-06-C18)
+- **Acceptance:** Map and Sankey filter live; clearing restores. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-06-18 · Spatial continuity test
+
+- **Goal:** Prove the graph views keep the analyst's mental map, with the replay as the visual control: positions survive time, layer and filter changes, selection stays consistent across views, an explicit re-layout is distinguishable, and proximity is never read as a relationship.
+- **Files touched:** `apps/web/e2e/continuity.spec.ts`, `packages/viz/test/continuity/**`
+- **Depends on:** GraphView (BW-06-C14), OperationMap (BW-06-C16), TimelineView (BW-06-C18), BW-06-06, BW-06-08, BW-04-06
+- **Acceptance:** On the KYLIE fixture: scrubbing the timeline forward and back and toggling each layer (Funding, Buyers, Exit, Payouts, Cash-out) keeps every unchanged entity within the visual-test threshold of its position; selecting an entity never recentres the camera; graph, map, timeline and Inspector show the same selection throughout; the re-layout command is the only action that moves unchanged nodes, and it is named and undoable; no view, tooltip or export presents proximity or clustering as a finding. On the worst-case drainer fixture, expanding a transfer path moves no unrelated entity. Plus the Definition of Done.
+- **Out of scope:** Choosing a different renderer; new layout algorithms
+- **Estimate:** S
+
+## Component tickets
+
+### BW-06-C01 · Badge (atom)
+
+- **Goal:** A small count or label.
+- **Files touched:** `packages/ui/src/atoms/Badge/{Badge.tsx,Badge.module.css,Badge.test.tsx,Badge.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** XS
+
+### BW-06-C02 · IconButton (atom)
+
+- **Goal:** A square icon-only button. `label` is required and drives the tooltip and aria-label.
+- **Files touched:** `packages/ui/src/atoms/IconButton/{IconButton.tsx,IconButton.module.css,IconButton.test.tsx,IconButton.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C03 · TextInput (atom)
+
+- **Goal:** A single-line input.
+- **Files touched:** `packages/ui/src/atoms/TextInput/{TextInput.tsx,TextInput.module.css,TextInput.test.tsx,TextInput.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, disabled, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C04 · Timestamp (atom)
+
+- **Goal:** A time value in absolute, relative or clock form, with the zone label shown.
+- **Files touched:** `packages/ui/src/atoms/Timestamp/{Timestamp.tsx,Timestamp.module.css,Timestamp.test.tsx,Timestamp.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C05 · Slider (atom)
+
+- **Goal:** Radix slider, single or range, for confidence and time filters. Shows values in Mono.
+- **Files touched:** `packages/ui/src/atoms/Slider/{Slider.tsx,Slider.module.css,Slider.test.tsx,Slider.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C06 · SectionHeader (molecule)
+
+- **Goal:** A collapsible header for sidebar and inspector sections, with an action slot.
+- **Files touched:** `packages/ui/src/molecules/SectionHeader/{SectionHeader.tsx,SectionHeader.module.css,SectionHeader.test.tsx,SectionHeader.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Badge (BW-06-C01); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C07 · Toolbar (molecule)
+
+- **Goal:** A row of IconButtons in groups, with roving focus (arrow keys). Exports Toolbar and ToolbarGroup.
+- **Files touched:** `packages/ui/src/molecules/Toolbar/{Toolbar.tsx,Toolbar.module.css,Toolbar.test.tsx,Toolbar.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** IconButton (BW-06-C02), Separator (BW-02-C04); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, focus plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C08 · Legend (molecule)
+
+- **Goal:** A key for colours and line styles in a viz view.
+- **Files touched:** `packages/ui/src/molecules/Legend/{Legend.tsx,Legend.module.css,Legend.test.tsx,Legend.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Swatch (BW-03-C01), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C09 · FilterGroup (molecule)
+
+- **Goal:** A titled list of checkable values with counts and swatches (node kinds, edge kinds, tiers).
+- **Files touched:** `packages/ui/src/molecules/FilterGroup/{FilterGroup.tsx,FilterGroup.module.css,FilterGroup.test.tsx,FilterGroup.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Swatch (BW-03-C01), Text (BW-02-C02), Badge (BW-06-C01); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, disabled, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C10 · ColorGroupRow (molecule)
+
+- **Goal:** One colour-group rule: query text, swatch from the group palette, move up/down, delete.
+- **Files touched:** `packages/ui/src/molecules/ColorGroupRow/{ColorGroupRow.tsx,ColorGroupRow.module.css,ColorGroupRow.test.tsx,ColorGroupRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** TextInput (BW-06-C03), Swatch (BW-03-C01), IconButton (BW-06-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C11 · FilterChip (molecule)
+
+- **Goal:** A removable filter: time window, entity or tag.
+- **Files touched:** `packages/ui/src/molecules/FilterChip/{FilterChip.tsx,FilterChip.module.css,FilterChip.test.tsx,FilterChip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), IconButton (BW-06-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C12 · FilterPanel (organism)
+
+- **Goal:** Generic filter stack: FilterGroups, Sliders and colour-group rules, with reset.
+- **Files touched:** `packages/ui/src/organisms/FilterPanel/{FilterPanel.tsx,FilterPanel.module.css,FilterPanel.test.tsx,FilterPanel.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** FilterGroup (BW-06-C09), ColorGroupRow (BW-06-C10), SectionHeader (BW-06-C06); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M
+
+### BW-06-C13 · VizTooltip (viz)
+
+- **Goal:** The hover readout for every chart: same layout everywhere.
+- **Files touched:** `packages/viz/src/parts/VizTooltip/{VizTooltip.tsx,VizTooltip.module.css,VizTooltip.test.tsx,VizTooltip.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/parts/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C14 · GraphView (viz)
+
+- **Goal:** Obsidian-style knowledge graph over the index: local (depth 1–3 around the selection) or global, with FilterPanel, colour groups and the shared camera.
+- **Files touched:** `packages/viz/src/views/GraphView/{GraphView.tsx,GraphView.module.css,GraphView.test.tsx,GraphView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** FilterPanel (BW-06-C12), Legend (BW-06-C08), VizTooltip (BW-06-C13); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M
+
+### BW-06-C15 · Scrubber (viz)
+
+- **Goal:** Time cursor, play/pause and step for replay, bound to the shared time window.
+- **Files touched:** `packages/viz/src/parts/Scrubber/{Scrubber.tsx,Scrubber.module.css,Scrubber.test.tsx,Scrubber.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/parts/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** IconButton (BW-06-C02), Timestamp (BW-06-C04); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C16 · OperationMap (viz)
+
+- **Goal:** sigma.js map of entities and funds/signs-for edges from the knowledge graph, with replay and the shared camera controls.
+- **Files touched:** `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.module.css,OperationMap.test.tsx,OperationMap.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Toolbar (BW-06-C07), Legend (BW-06-C08), Scrubber (BW-06-C15); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M
+
+### BW-06-C17 · VizAxis (viz)
+
+- **Goal:** Axis ticks and labels styled from tokens (visx axis).
+- **Files touched:** `packages/viz/src/parts/VizAxis/{VizAxis.tsx,VizAxis.module.css,VizAxis.test.tsx,VizAxis.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/parts/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-06-C18 · TimelineView (viz)
+
+- **Goal:** Events on a time axis. Brushing sets the shared time window.
+- **Files touched:** `packages/viz/src/views/TimelineView/{TimelineView.tsx,TimelineView.module.css,TimelineView.test.tsx,TimelineView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** VizAxis (BW-06-C17), VizTooltip (BW-06-C13), FilterChip (BW-06-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M

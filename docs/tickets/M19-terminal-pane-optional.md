@@ -1,4 +1,4 @@
-# M24 · Terminal pane (optional)
+# M19 · Terminal pane (optional)
 
 xterm.js in a dock group, only if a real use shows up.
 
@@ -10,11 +10,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ## Concern tickets
 
-### BW-24-01 · Terminal pane
+### BW-19-01 · Terminal pane
 
 - **Goal:** xterm.js in the bottom dock group with our skin; local shell only on desktop.
 - **Files touched:** `packages/viewers/src/Terminal/*`
-- **Depends on:** M22
+- **Depends on:** M8
 - **Acceptance:** Opens via palette; theme follows tokens. Plus the Definition of Done.
 - **Out of scope:** Remote shells
 - **Estimate:** M

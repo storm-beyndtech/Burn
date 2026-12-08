@@ -1,0 +1,409 @@
+# M07 · Commands, Explorer and fluid layout
+
+Material file icons and the Explorer, the command registry, keybindings, context keys, Ctrl/Cmd-K and Ctrl/Cmd-P, the Search view, and the fluid layout: every view draggable, splittable, stackable, collapsible to the activity bar, maximisable, floatable and poppable, with a layout envelope per case and mode and a command for every layout action.
+
+Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
+
+Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
+
+Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2 days. Nothing bigger than L is allowed; split it.
+
+## Concern tickets
+
+### BW-07-01 · Material file-icon subset build
+
+- **Goal:** Script that reads material-icon-theme's manifest and copies the SVGs for our ~150 supported file types plus fallbacks.
+- **Files touched:** `packages/icons/scripts/build-material-subset.ts`, `packages/icons/src/file-icons/{resolve.ts,manifest.json}`
+- **Depends on:** BW-03-08
+- **Acceptance:** Subset ≤ 300KB total; `resolve('foo.rs')` returns the Rust icon; unknown ext → generic file; NOTICE credits Material Icon Theme (MIT) and Material Design Icons (Apache-2.0). Plus the Definition of Done.
+- **Out of scope:** Full 1,000+ icon set
+- **Estimate:** S
+
+### BW-07-02 · File-icon theme setting
+
+- **Goal:** Setting `fileIconTheme: 'material'|'minimal'` with a palette-free toggle in settings state.
+- **Files touched:** `packages/icons/src/file-icons/theme.ts`
+- **Depends on:** BW-07-01
+- **Acceptance:** Switching re-renders tree icons without reload. Plus the Definition of Done.
+- **Out of scope:** Burn file icons
+- **Estimate:** XS
+
+### BW-07-03 · Tree keyboard parity tests
+
+- **Goal:** Arrows, Home/End, Enter, Space, type-ahead, Shift-select, like VS Code.
+- **Files touched:** `packages/ui/src/organisms/FileTree/FileTree.keyboard.test.tsx`
+- **Depends on:** FileTree (BW-07-C20)
+- **Acceptance:** All listed keys pass; focus never lost on collapse. Plus the Definition of Done.
+- **Out of scope:** Rename and drag-and-drop
+- **Estimate:** S
+
+### BW-07-04 · Command registry
+
+- **Goal:** `{id, title, category, icon?, when?, run}`; menus, palette and keybindings read it.
+- **Files touched:** `packages/shell/src/registries/commands.ts`
+- **Depends on:** M6
+- **Acceptance:** Duplicate id throws in dev; unit tests. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-07-05 · Keybinding service
+
+- **Goal:** `keybindings.json` defaults, OS-aware modifiers, conflict test.
+- **Files touched:** `packages/shell/src/keybindings/*`
+- **Depends on:** BW-07-04
+- **Acceptance:** Conflict test fails on duplicates; Ctrl+B etc. move here from M2. Plus the Definition of Done.
+- **Out of scope:** User keybinding editor
+- **Estimate:** S
+
+### BW-07-06 · Context keys
+
+- **Goal:** Minimal `when` clause support (focusedRegion, activeViewer, hasSelection).
+- **Files touched:** `packages/shell/src/context-keys.ts`
+- **Depends on:** BW-07-04
+- **Acceptance:** Commands hide or disable correctly in tests. Plus the Definition of Done.
+- **Out of scope:** Full VS Code when-grammar
+- **Estimate:** S
+
+### BW-07-07 · File quick-open
+
+- **Goal:** Ctrl/Cmd-P fuzzy file search over the case (fuzzysort).
+- **Files touched:** `packages/shell/src/palette/files.ts`
+- **Depends on:** CommandPalette (BW-07-C21)
+- **Acceptance:** 10k-file fixture returns results in < 50ms. Plus the Definition of Done.
+- **Out of scope:** Full-text search
+- **Estimate:** S
+
+### BW-07-08 · Palette parity test
+
+- **Goal:** Every command reachable from a menu or button is also in the palette.
+- **Files touched:** `packages/shell/test/palette-parity.test.ts`
+- **Depends on:** BW-07-04
+- **Acceptance:** Test lists offenders by id. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** XS
+
+### BW-07-09 · Openers registry
+
+- **Goal:** Map item types to viewers; opening a tree item creates or focuses a tab; preview tabs on single click.
+- **Files touched:** `packages/shell/src/registries/openers.ts`
+- **Depends on:** BW-02-08, BW-06-01
+- **Acceptance:** Single click = preview (italic), double click = pinned; reopening focuses existing tab. Plus the Definition of Done.
+- **Out of scope:** Viewers themselves (M9)
+- **Estimate:** S
+
+### BW-07-10 · TitleBar content
+
+- **Goal:** Breadcrumbs, palette trigger (opens nothing until M7) and layout toggles in the TitleBar region.
+- **Files touched:** `packages/shell/src/chrome/TitleBar/*`
+- **Depends on:** Breadcrumbs (BW-07-C18), IconButton (BW-06-C02)
+- **Acceptance:** Matches the wireframe; every button has a tooltip and a command. Plus the Definition of Done.
+- **Out of scope:** Mode switch (M13)
+- **Estimate:** S
+
+### BW-07-11 · dockview tab adapter
+
+- **Goal:** Map dockview header and tab props onto `TabStripProps`, and register TabStrip as the Workspace tab header. This is the only file where TabStrip meets dockview.
+- **Files touched:** `packages/shell/src/chrome/Workspace/tab-adapter.tsx`, `packages/shell/src/chrome/Workspace/index.tsx`
+- **Depends on:** BW-02-08, TabStrip (BW-07-C22), GroupActions (BW-07-C19)
+- **Acceptance:** Every group uses TabStrip; `@burn/ui` has no dockview import (lint); adapter unit tests cover active, dirty, preview and overflow. Plus the Definition of Done.
+- **Out of scope:** Drag behaviour (BW-07-12)
+- **Estimate:** S
+
+### BW-07-12 · Drag, drop and stack
+
+- **Goal:** Drag any view tab into any group, onto an edge to split, or onto a tab strip to stack. Drop overlay skinned from tokens.
+- **Files touched:** `packages/shell/src/layout/dnd.ts`, `packages/themes/src/skins/dockview.css`
+- **Depends on:** BW-07-09, BW-07-11
+- **Acceptance:** E2E: drag Explorer from the left group into the centre group, onto the right edge (split), and back; tab order and focus correct each time. Plus the Definition of Done.
+- **Out of scope:** Custom drop zones beyond dockview's
+- **Estimate:** S
+
+### BW-07-13 · Collapse to the activity bar
+
+- **Goal:** Hiding a view removes it from the tree and parks it in the ActivityBar with its last placement; showing it puts it back where it was. Empty groups close.
+- **Files touched:** `packages/shell/src/layout/hide-show.ts`, `packages/shell/src/chrome/ActivityBar/*`
+- **Depends on:** BW-06-02, ActivityBarItem (BW-07-C13)
+- **Acceptance:** E2E: hide Inspector, reload, show it: it returns to the same group, index and size, with its state. Plus the Definition of Done.
+- **Out of scope:** Auto-hide on blur
+- **Estimate:** S
+
+### BW-07-14 · Maximise group
+
+- **Goal:** Toggle `maximizeGroup` for the active group; Esc or the same command restores.
+- **Files touched:** `packages/shell/src/layout/maximise.ts`
+- **Depends on:** BW-02-08
+- **Acceptance:** E2E: maximise the map group, all other groups hidden; restore returns every size exactly. Plus the Definition of Done.
+- **Out of scope:** Zen mode
+- **Estimate:** XS
+
+### BW-07-15 · Floating groups
+
+- **Goal:** Float a group over the Workspace with `addFloatingGroup`, snap it back with a command.
+- **Files touched:** `packages/shell/src/layout/float.ts`
+- **Depends on:** BW-02-08
+- **Acceptance:** E2E: float the timeline, move it, re-dock it; position persists in the layout JSON. Plus the Definition of Done.
+- **Out of scope:** Multiple floating layers
+- **Estimate:** S
+
+### BW-07-16 · Popout windows (browser)
+
+- **Goal:** Pop a group into its own browser window with `addPopoutGroup`; tokens, theme and selection stay live in the popout; closing it returns the group.
+- **Files touched:** `packages/shell/src/layout/popout.ts`, `apps/web/popout.html`
+- **Depends on:** BW-06-02
+- **Acceptance:** E2E (Playwright multi-page): pop out the Inspector, select in the main window, the popout updates; close it, the group comes back. Plus the Definition of Done.
+- **Out of scope:** Native windows (M8)
+- **Estimate:** M
+
+### BW-07-17 · Layout envelope and migrations
+
+- **Goal:** `{schema, dockview: toJSON(), hidden, popouts}` saved per case and per mode in IndexedDB; numbered migrations `vN → vN+1`; failed restore falls back to the preset with a toast.
+- **Files touched:** `packages/shell/src/layout/envelope.ts`, `packages/shell/src/layout/migrations/*.ts`
+- **Depends on:** BW-07-13, BW-07-15, BW-07-16
+- **Acceptance:** Unit test per migration on stored fixtures; corrupted JSON falls back without a crash; E2E: arrange, reload, identical layout. Plus the Definition of Done.
+- **Out of scope:** Cloud sync
+- **Estimate:** M
+
+### BW-07-18 · Layout commands and keybindings
+
+- **Goal:** Commands for every layout action: view.show/hide/toggle.<id>, group.splitRight/splitDown, group.moveLeft/Right/Up/Down, group.maximise, group.float, group.popout, group.close, layout.undo/redo, layout.reset. Default keybindings in `keybindings/defaults.json`.
+- **Files touched:** `packages/shell/src/commands/layout.ts`, `packages/shell/src/keybindings/defaults.json`
+- **Depends on:** BW-07-04, BW-07-05, BW-07-17
+- **Acceptance:** Palette parity test lists every layout command; every one has a keybinding or an explicit `none` with reason; undo/redo walks the last 20 layout changes. Plus the Definition of Done.
+- **Out of scope:** Mouse gestures
+- **Estimate:** S
+
+### BW-07-19 · Overlay allowlist check
+
+- **Goal:** CI check that bans drawer and sheet libraries and only allows Dialog, Popover, Menu, Tooltip, Toast and CommandPalette in an allowlist of files.
+- **Files touched:** `tools/overlay-check/**`, `.github/workflows/ci.yml`
+- **Depends on:** BW-02-03
+- **Acceptance:** Importing `vaul` or using Dialog in an unlisted file fails with the file named. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** XS
+
+### BW-07-20 · Fluid layout acceptance suite
+
+- **Goal:** One Playwright suite covering drag, split, stack, collapse, maximise, float, popout, restore after reload, keyboard-only layout changes, and a layout-slot swap between two test presets (reused by M13).
+- **Files touched:** `apps/web/e2e/fluid.spec.ts`
+- **Depends on:** BW-07-18
+- **Acceptance:** All scenarios pass in Chromium; each scenario ends by asserting the serialised JSON, not just pixels. Plus the Definition of Done.
+- **Out of scope:** Firefox/Safari popout
+- **Estimate:** S
+
+## Component tickets
+
+### BW-07-C01 · FileIcon (atom)
+
+- **Goal:** Renders the file or folder icon from the active file-icon theme.
+- **Files touched:** `packages/ui/src/atoms/FileIcon/{FileIcon.tsx,FileIcon.module.css,FileIcon.test.tsx,FileIcon.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** BW-07-01, BW-07-02; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C02 · StatusDot (atom)
+
+- **Goal:** A `--dot-size` (6px) state dot. No animation.
+- **Files touched:** `packages/ui/src/atoms/StatusDot/{StatusDot.tsx,StatusDot.module.css,StatusDot.test.tsx,StatusDot.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** XS
+
+### BW-07-C03 · Spinner (atom)
+
+- **Goal:** A `--spinner-sm` or `--spinner-md` (12 or 16px) activity indicator. Reduced motion shows a static ring.
+- **Files touched:** `packages/ui/src/atoms/Spinner/{Spinner.tsx,Spinner.module.css,Spinner.test.tsx,Spinner.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** XS
+
+### BW-07-C04 · Skeleton (atom)
+
+- **Goal:** A placeholder block while loading.
+- **Files touched:** `packages/ui/src/atoms/Skeleton/{Skeleton.tsx,Skeleton.module.css,Skeleton.test.tsx,Skeleton.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** XS
+
+### BW-07-C05 · Button (atom)
+
+- **Goal:** A text button.
+- **Files touched:** `packages/ui/src/atoms/Button/{Button.tsx,Button.module.css,Button.test.tsx,Button.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C06 · Kbd (atom)
+
+- **Goal:** A keyboard shortcut chip that renders the right glyphs per OS.
+- **Files touched:** `packages/ui/src/atoms/Kbd/{Kbd.tsx,Kbd.module.css,Kbd.test.tsx,Kbd.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** XS
+
+### BW-07-C07 · TreeRow (molecule)
+
+- **Goal:** One row of the tree: indent, twistie, FileIcon, label and trailing decorations.
+- **Files touched:** `packages/ui/src/molecules/TreeRow/{TreeRow.tsx,TreeRow.module.css,TreeRow.test.tsx,TreeRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02), Badge (BW-06-C01), Spinner (BW-07-C03); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C08 · ListRow (molecule)
+
+- **Goal:** A generic row: icon, primary and secondary text, trailing meta.
+- **Files touched:** `packages/ui/src/molecules/ListRow/{ListRow.tsx,ListRow.module.css,ListRow.test.tsx,ListRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C09 · EmptyState (molecule)
+
+- **Goal:** Icon, one-line title, body and an optional action. Used by every pane.
+- **Files touched:** `packages/ui/src/molecules/EmptyState/{EmptyState.tsx,EmptyState.module.css,EmptyState.test.tsx,EmptyState.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Button (BW-07-C05); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C10 · ErrorState (molecule)
+
+- **Goal:** Icon, title, copyable error detail and a retry action.
+- **Files touched:** `packages/ui/src/molecules/ErrorState/{ErrorState.tsx,ErrorState.module.css,ErrorState.test.tsx,ErrorState.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Button (BW-07-C05), Mono (BW-02-C03); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C11 · LoadingState (molecule)
+
+- **Goal:** Skeleton rows. Shows a label only after 300ms, to avoid flashing.
+- **Files touched:** `packages/ui/src/molecules/LoadingState/{LoadingState.tsx,LoadingState.module.css,LoadingState.test.tsx,LoadingState.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Skeleton (BW-07-C04), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C12 · Menu (molecule)
+
+- **Goal:** Radix dropdown and context menus. Exports Menu, ContextMenu, MenuItem, MenuCheckboxItem, MenuSeparator and MenuSub.
+- **Files touched:** `packages/ui/src/molecules/Menu/{Menu.tsx,Menu.module.css,Menu.test.tsx,Menu.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Kbd (BW-07-C06), Separator (BW-02-C04); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C13 · ActivityBarItem (molecule)
+
+- **Goal:** One view in the ActivityBar: icon, badge, active marker, hidden dot; draggable onto the Workspace.
+- **Files touched:** `packages/ui/src/molecules/ActivityBarItem/{ActivityBarItem.tsx,ActivityBarItem.module.css,ActivityBarItem.test.tsx,ActivityBarItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** IconButton (BW-06-C02), Badge (BW-06-C01), StatusDot (BW-07-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C14 · SearchField (molecule)
+
+- **Goal:** TextInput plus a search icon, clear button and a Kbd hint.
+- **Files touched:** `packages/ui/src/molecules/SearchField/{SearchField.tsx,SearchField.module.css,SearchField.test.tsx,SearchField.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** TextInput (BW-06-C03), Icon (BW-03-C03), IconButton (BW-06-C02), Kbd (BW-07-C06), Spinner (BW-07-C03); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C15 · CommandItem (molecule)
+
+- **Goal:** A cmdk row: icon, title, category and keybinding.
+- **Files touched:** `packages/ui/src/molecules/CommandItem/{CommandItem.tsx,CommandItem.module.css,CommandItem.test.tsx,CommandItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Kbd (BW-07-C06); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C16 · Popover (molecule)
+
+- **Goal:** A Radix popover with our surface level 3.
+- **Files touched:** `packages/ui/src/molecules/Popover/{Popover.tsx,Popover.module.css,Popover.test.tsx,Popover.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Surface (BW-02-C01); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, focus plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C17 · TabItem (molecule)
+
+- **Goal:** A view tab: icon, title, dirty dot, close button, italic preview state. Draggable to any group.
+- **Files touched:** `packages/ui/src/molecules/TabItem/{TabItem.tsx,TabItem.module.css,TabItem.test.tsx,TabItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02), IconButton (BW-06-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C18 · Breadcrumbs (molecule)
+
+- **Goal:** Case › folder › file. Middle items collapse into a menu when it overflows.
+- **Files touched:** `packages/ui/src/molecules/Breadcrumbs/{Breadcrumbs.tsx,Breadcrumbs.module.css,Breadcrumbs.test.tsx,Breadcrumbs.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Text (BW-02-C02), Icon (BW-03-C03), Menu (BW-07-C12); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C19 · GroupActions (molecule)
+
+- **Goal:** Buttons in a group header: split, maximise, float, pop out, more (menu). Each one runs a layout command.
+- **Files touched:** `packages/ui/src/molecules/GroupActions/{GroupActions.tsx,GroupActions.module.css,GroupActions.test.tsx,GroupActions.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** IconButton (BW-06-C02), Menu (BW-07-C12); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C20 · FileTree (organism)
+
+- **Goal:** A virtualised tree (react-arborist) with keyboard parity with VS Code, a context menu and a type-ahead.
+- **Files touched:** `packages/ui/src/organisms/FileTree/{FileTree.tsx,FileTree.module.css,FileTree.test.tsx,FileTree.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** TreeRow (BW-07-C07), Menu (BW-07-C12), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** L
+
+### BW-07-C21 · CommandPalette (organism)
+
+- **Goal:** Ctrl/Cmd-K for commands and Ctrl/Cmd-P for files (cmdk), with recent items first.
+- **Files touched:** `packages/ui/src/organisms/CommandPalette/{CommandPalette.tsx,CommandPalette.module.css,CommandPalette.test.tsx,CommandPalette.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SearchField (BW-07-C14), CommandItem (BW-07-C15), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M
+
+### BW-07-C22 · TabStrip (organism)
+
+- **Goal:** The custom dockview tab header: overflow menu, scroll, drag affordance, and the GroupActions slot.
+- **Files touched:** `packages/ui/src/organisms/TabStrip/{TabStrip.tsx,TabStrip.module.css,TabStrip.test.tsx,TabStrip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** TabItem (BW-07-C17), IconButton (BW-06-C02), Menu (BW-07-C12), GroupActions (BW-07-C19); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M
+
+### BW-07-C23 · Explorer (view)
+
+- **Goal:** The case's files as a tree, from the active CaseSource.
+- **Files touched:** `packages/shell/src/views/Explorer/{Explorer.tsx,Explorer.module.css,Explorer.test.tsx,Explorer.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** FileTree (BW-07-C20), BW-06-01; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Lists the fixture case; opening a file uses the openers registry; empty state offers 'Open folder' and 'Open sample case'. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-07-C24 · Search (view)
+
+- **Goal:** Filename and content search over the open case, results grouped by file.
+- **Files touched:** `packages/shell/src/views/Search/{Search.tsx,Search.module.css,Search.test.tsx,Search.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SearchField (BW-07-C14), ListRow (BW-07-C08), BW-07-07; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Results in < 100ms on the fixture; Enter opens at the match. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
