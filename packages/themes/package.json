@@ -1,0 +1,19 @@
+{
+  "name": "@burn/themes",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./skins/dockview.css": "./src/skins/dockview.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test"
+  },
+  "devDependencies": {
+    "@burn/tokens": "workspace:*",
+    "dockview": "8.11.1",
+    "vitest": "5.1.2"
+  }
+}
