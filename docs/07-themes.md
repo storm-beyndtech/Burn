@@ -6,8 +6,8 @@ A theme is one JSON file validated by `packages/themes/src/schema.ts` (zod). It 
 
 ```json
 {
-  "id": "burn-graphite",
-  "name": "Burn Graphite",
+  "id": "burn-dark",
+  "name": "Burn Dark",
   "polarity": "dark",
   "colors": { "surface-0": "#0f0f0f", "surface-1": "#141414", "…": "…" },
   "credits": null
@@ -27,20 +27,18 @@ The budget is under 100ms to visible switch, with open tabs and scroll positions
 
 ## Built-in themes (M3)
 
-**Rugburn Dark (default dark)** and **Rugburn Light (default light)**
+The built-in set is the three themes from the KYLIE replay (ADR-027). Their look is fixed by the replay's reference captures, and the token reconciliation ticket (BW-02-13, in M2) settles any value that differs.
+
+**Burn Dark (default)**
+- The replay's own dark theme. Every value traces to the reference captures.
+- Ember (`#ff751a` in dark) for active traces and navigation marks only, as in every theme.
+
+**Rugburn Dark** and **Rugburn Light (default light)**
+- Every value is fixed in the colour tables in [04-design-tokens](04-design-tokens.md#colour-set-per-theme-see-07-themes). The theme files copy them exactly.
 - Warm-neutral surfaces with ember orange (`--ember`) for active traces and navigation marks only.
 - The accent (links, focus, primary button) is a calmer amber in dark and a deep orange in light, separate from ember.
 
-**Burn Graphite (dark)**
-- Our own Cursor-style neutral dark.
-- Neutral greys: roughly `#0f0f0f` surface-0, `#141414` surface-1, `#181818` surface-2, `#222222` surface-3, `#2b2b2b` border, `#e6e6e6` text, `#9b9b9b` muted.
-- One blue accent, about `#3b82f6`, with hover a step lighter. It covers focus, selection, links and the primary button.
-- Muted syntax colours.
-- We pick and tune every value ourselves. We don't open, copy or import Cursor's theme file, and we never use Cursor's name for it.
-
-**Catppuccin Mocha (dark)** and **Catppuccin Latte (light)**
-- These map the official Catppuccin palette (MIT) onto our roles.
-- The credit goes in NOTICE.md.
+Catppuccin Mocha and Latte, and the imported themes, ship with the importer in M18.
 
 ## Rules every theme must pass
 
@@ -48,10 +46,10 @@ Tests run in CI for every theme.
 
 - **Contrast:** text on every surface is at least 4.5:1, large text and icons at least 3:1, the focus ring against neighbouring surfaces at least 3:1, and selection against its surface at least 1.3:1 (so it's visible but quiet).
 - **Accent discipline:** only `--accent`, `--ember`, the status colours and the viz palettes may have chroma above 20 (in OKLCH). Surfaces and text stay neutral or tinted.
-- **Coverage:** the workshop's AllStates stories, rendered in the theme, contain no computed colour outside the theme's token values (BW-03-07).
+- **Coverage:** the workshop's AllStates stories, rendered in the theme, contain no computed colour outside the theme's token values (BW-03-06).
 - **Colour-blind safety:** the `viz-cat` order stays distinguishable under deuteranopia and protanopia simulation (Storybook's a11y vision simulator plus a ΔE check).
 
-## Importer (M21)
+## Importer (M18)
 
 `importer/vscode.ts` maps a VS Code colour theme onto our tokens.
 

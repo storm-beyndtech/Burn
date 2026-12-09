@@ -1,3 +1,6 @@
+import "@burn/tokens/fonts.css";
+import "@burn/tokens/tokens.css";
+import "@burn/themes/skins/dockview.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

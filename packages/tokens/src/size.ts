@@ -1,0 +1,30 @@
+export const sizes = {
+  rowHeight: "22px",
+  tabHeight: "35px",
+  titlebarHeight: "36px",
+  statusbarHeight: "24px",
+  activitybarWidth: "48px",
+  paletteItemHeight: "32px",
+  controlSm: "24px",
+  controlMd: "28px",
+  iconSm: "14px",
+  iconMd: "16px",
+  iconLg: "20px",
+  iconActivity: "24px",
+  sidebarMin: "240px",
+  sidebarMax: "360px",
+  inspectorMin: "280px",
+  inspectorMax: "400px",
+  paletteWidth: "640px",
+  dotSize: "6px",
+  scrollbarSize: "8px",
+  spinnerSm: "12px",
+  spinnerMd: "16px",
+  edgeObserved: "none",
+  edgeDerived: "4 3",
+  edgeHypothesis: "1 3",
+} as const;
+
+export const breakpoints = {
+  bpMobile: 768,
+} as const;

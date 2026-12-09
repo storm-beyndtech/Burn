@@ -42,6 +42,10 @@
 | [022](adr/ADR-022-sources-package.md) | I/O adapters live in packages/sources; case-model stays pure |
 | [023](adr/ADR-023-test-stack.md) | Vitest, Testing Library, jsdom and Playwright |
 | [024](adr/ADR-024-licence-and-provenance.md) | Apache-2.0, and an intake note with provenance for anything brought in |
+| [025](adr/ADR-025-rust-core-receipts-chain-adapters.md) | A Rust core turns chain data into receipts that `burn verify` re-checks |
+| [026](adr/ADR-026-agent-harness-mcp.md) | Burn is an agent harness over MCP; agents are budgeted, tier-limited and reviewable |
+| [027](adr/ADR-027-replay-is-the-reference.md) | The KYLIE replay is the reference implementation; tickets port and harden it |
+| [028](adr/ADR-028-second-chain-base.md) | Base is the second chain; a benchmark confirms it against stated thresholds |
 
 ## Questions you'll get, and short answers
 

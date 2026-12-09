@@ -1,0 +1,301 @@
+# M09 · Inspector, claims and viewers
+
+Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable, the Inspector and Entities views, wikilinks rendered from the index, claims with tiers kept separate, receipts with their verify status, and the Unresolved view.
+
+Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
+
+Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
+
+Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2 days. Nothing bigger than L is allowed; split it.
+
+## Concern tickets
+
+### BW-09-01 · viewers package and Viewer interface
+
+- **Goal:** `{canOpen, component, title, icon}` interface and registry wiring into openers.
+- **Files touched:** `packages/viewers/src/{types,registry}.ts`
+- **Depends on:** M7
+- **Acceptance:** Registering a viewer needs one file + one registry line. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** XS
+
+### BW-09-02 · CodeMirror skin
+
+- **Goal:** EditorView theme and highlight style built from tokens.
+- **Files touched:** `packages/themes/src/skins/codemirror.ts`
+- **Depends on:** BW-09-01
+- **Acceptance:** Theme coverage passes with CodeViewer open; live switch reconfigures without remount. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** S
+
+### BW-09-03 · Shiki theme bridge
+
+- **Goal:** Generate a TextMate theme from syntax tokens so Shiki and CM6 match.
+- **Files touched:** `packages/themes/src/syntax/shiki-theme.ts`
+- **Depends on:** BW-09-02
+- **Acceptance:** Same keyword colour in CodeViewer and a Markdown code block (pixel test). Plus the Definition of Done.
+- **Out of scope:** Bundling every grammar (lazy-load per language)
+- **Estimate:** S
+
+### BW-09-04 · Wikilink remark plugin
+
+- **Goal:** `[[ID]]` and `[[ID|label]]` resolve to entities, notes or receipts.
+- **Files touched:** `packages/viewers/src/MarkdownViewer/wikilinks.ts`, `packages/viewers/src/MarkdownViewer/MarkdownViewer.tsx`
+- **Depends on:** MarkdownViewer (BW-09-C19), EntityChip (BW-09-C11)
+- **Acceptance:** Entity links render as EntityChip (they were plain Links in M9); unresolved links render in the missing style; tests. Plus the Definition of Done.
+- **Out of scope:** Link autocompletion
+- **Estimate:** S
+
+### BW-09-05 · Claims in notes
+
+- **Goal:** Markdown claim syntax `> [!claim derived 0.8] text ^c-12` with receipts as wikilinks; extractor adds claim nodes and cites/supports edges.
+- **Files touched:** `packages/case-model/src/graph/extract/claims.ts`, `packages/viewers/src/MarkdownViewer/claims.ts`
+- **Depends on:** BW-04-11, MarkdownViewer (BW-09-C19)
+- **Acceptance:** Claims render with tier gutter marks; a claim with no receipt renders the missing style; golden tests. Plus the Definition of Done.
+- **Out of scope:** Claim editing UI
+- **Estimate:** S
+
+### BW-09-06 · Tier separation test
+
+- **Goal:** Every place that lists claims or receipts groups them as Observed, Derived, Hypothesis in that order and never mixes them in one list.
+- **Files touched:** `apps/web/e2e/tiers.spec.ts`
+- **Depends on:** ClaimsSection (BW-09-C17), ReceiptsSection (BW-08-C04)
+- **Acceptance:** Test fails if any list mixes tiers. Plus the Definition of Done.
+- **Out of scope:** anything not named above
+- **Estimate:** XS
+
+## Component tickets
+
+### BW-09-C01 · Address (atom)
+
+- **Goal:** An on-chain address or signature: Mono plus MiddleTruncate. Display only.
+- **Files touched:** `packages/ui/src/atoms/Address/{Address.tsx,Address.module.css,Address.test.tsx,Address.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C02 · Amount (atom)
+
+- **Goal:** A number with its unit: fixed decimals per unit, tabular digits, sign tone. Takes a bigint in the base unit of its asset (lamports for SOL, wei for ETH on Base) and the decimals of that asset.
+- **Files touched:** `packages/ui/src/atoms/Amount/{Amount.tsx,Amount.module.css,Amount.test.tsx,Amount.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C03 · Link (atom)
+
+- **Goal:** An internal or external link. External links get an icon and open in a new tab.
+- **Files touched:** `packages/ui/src/atoms/Link/{Link.tsx,Link.module.css,Link.test.tsx,Link.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C04 · EvidenceTag (atom)
+
+- **Goal:** Marks a claim as observed, derived or hypothesis. Colour plus a letter, so it's never colour-only.
+- **Files touched:** `packages/ui/src/atoms/EvidenceTag/{EvidenceTag.tsx,EvidenceTag.module.css,EvidenceTag.test.tsx,EvidenceTag.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C05 · Confidence (atom)
+
+- **Goal:** Confidence 0–1 shown as a two-digit number plus a 4-step bar. Never colour alone.
+- **Files touched:** `packages/ui/src/atoms/Confidence/{Confidence.tsx,Confidence.module.css,Confidence.test.tsx,Confidence.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C06 · PaneHeader (molecule)
+
+- **Goal:** The header inside a dock pane: title and a toolbar slot.
+- **Files touched:** `packages/ui/src/molecules/PaneHeader/{PaneHeader.tsx,PaneHeader.module.css,PaneHeader.test.tsx,PaneHeader.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C07 · CopyableValue (molecule)
+
+- **Goal:** A value plus a copy button with an inline "Copied" confirmation for `--feedback-duration` (1200ms).
+- **Files touched:** `packages/ui/src/molecules/CopyableValue/{CopyableValue.tsx,CopyableValue.module.css,CopyableValue.test.tsx,CopyableValue.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** IconButton (BW-06-C02), Mono (BW-02-C03); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C08 · Toast (molecule)
+
+- **Goal:** A transient message (our skin over sonner). One line, with an optional action.
+- **Files touched:** `packages/ui/src/molecules/Toast/{Toast.tsx,Toast.module.css,Toast.test.tsx,Toast.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Button (BW-07-C05); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C09 · TableHeaderCell (molecule)
+
+- **Goal:** A sortable column header with a sort icon and resize handle.
+- **Files touched:** `packages/ui/src/molecules/TableHeaderCell/{TableHeaderCell.tsx,TableHeaderCell.module.css,TableHeaderCell.test.tsx,TableHeaderCell.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Text (BW-02-C02), Icon (BW-03-C03); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C10 · PropertyRow (molecule)
+
+- **Goal:** A `label : value` pair in the inspector. The value slot takes any atom.
+- **Files touched:** `packages/ui/src/molecules/PropertyRow/{PropertyRow.tsx,PropertyRow.module.css,PropertyRow.test.tsx,PropertyRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Text (BW-02-C02), CopyableValue (BW-09-C07); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C11 · EntityChip (molecule)
+
+- **Goal:** A clickable entity (wallet, token, tx, program) that opens it in a tab.
+- **Files touched:** `packages/ui/src/molecules/EntityChip/{EntityChip.tsx,EntityChip.module.css,EntityChip.test.tsx,EntityChip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Icon (BW-03-C03), Address (BW-09-C01), EvidenceTag (BW-09-C04); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C12 · ClaimRow (molecule)
+
+- **Goal:** One claim: EvidenceTag, text, Confidence, ReceiptChips. Missing receipt shows as a gap.
+- **Files touched:** `packages/ui/src/molecules/ClaimRow/{ClaimRow.tsx,ClaimRow.module.css,ClaimRow.test.tsx,ClaimRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** EvidenceTag (BW-09-C04), Confidence (BW-09-C05), ReceiptChip (BW-08-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C13 · DataTable (organism)
+
+- **Goal:** A virtualised table (TanStack Table + Virtual) with sort, column resize, sticky header and numeric alignment.
+- **Files touched:** `packages/ui/src/organisms/DataTable/{DataTable.tsx,DataTable.module.css,DataTable.test.tsx,DataTable.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** TableHeaderCell (BW-09-C09), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** L
+
+### BW-09-C14 · PropertiesSection (organism)
+
+- **Goal:** Inspector section: the selected item's properties.
+- **Files touched:** `packages/ui/src/organisms/PropertiesSection/{PropertiesSection.tsx,PropertiesSection.module.css,PropertiesSection.test.tsx,PropertiesSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SectionHeader (BW-06-C06), PropertyRow (BW-09-C10), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C15 · BacklinksSection (organism)
+
+- **Goal:** Inspector section: notes and entities linking to the selection.
+- **Files touched:** `packages/ui/src/organisms/BacklinksSection/{BacklinksSection.tsx,BacklinksSection.module.css,BacklinksSection.test.tsx,BacklinksSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SectionHeader (BW-06-C06), ListRow (BW-07-C08), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C16 · OutlineSection (organism)
+
+- **Goal:** Inspector section: headings of the active Markdown tab.
+- **Files touched:** `packages/ui/src/organisms/OutlineSection/{OutlineSection.tsx,OutlineSection.module.css,OutlineSection.test.tsx,OutlineSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SectionHeader (BW-06-C06), ListRow (BW-07-C08); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C17 · ClaimsSection (organism)
+
+- **Goal:** Inspector section listing claims about the selection, in three separate groups: Observed, Derived, Hypothesis.
+- **Files touched:** `packages/ui/src/organisms/ClaimsSection/{ClaimsSection.tsx,ClaimsSection.module.css,ClaimsSection.test.tsx,ClaimsSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** SectionHeader (BW-06-C06), ClaimRow (BW-09-C12), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty, loading, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C18 · CodeViewer (viewer)
+
+- **Goal:** CodeMirror 6 read-only (editable for notes later) with the token theme and folding.
+- **Files touched:** `packages/viewers/src/CodeViewer/{CodeViewer.tsx,CodeViewer.module.css,CodeViewer.test.tsx,CodeViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** PaneHeader (BW-09-C06), Toolbar (BW-06-C07), LoadingState (BW-07-C11), ErrorState (BW-07-C10); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M
+
+### BW-09-C19 · MarkdownViewer (viewer)
+
+- **Goal:** unified/remark/rehype rendering with GFM, sanitising, Shiki code blocks, wikilinks and claim blocks with tier gutter marks (from M9). In M9 wikilinks render as plain Links; M9 swaps in EntityChip and claim marks.
+- **Files touched:** `packages/viewers/src/MarkdownViewer/{MarkdownViewer.tsx,MarkdownViewer.module.css,MarkdownViewer.test.tsx,MarkdownViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Callout (BW-08-C02), Link (BW-09-C03); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** M
+
+### BW-09-C20 · JsonViewer (viewer)
+
+- **Goal:** CodeMirror JSON mode with folding, plus a "copy path" action.
+- **Files touched:** `packages/viewers/src/JsonViewer/{JsonViewer.tsx,JsonViewer.module.css,JsonViewer.test.tsx,JsonViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** CodeViewer parts (BW-09-C18), Toolbar (BW-06-C07); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C21 · CsvViewer (viewer)
+
+- **Goal:** A CSV or TSV file in a DataTable, with types detected (address, amount, time).
+- **Files touched:** `packages/viewers/src/CsvViewer/{CsvViewer.tsx,CsvViewer.module.css,CsvViewer.test.tsx,CsvViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** DataTable (BW-09-C13), Address (BW-09-C01), Amount (BW-09-C02), Timestamp (BW-06-C04); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C22 · ImageViewer (viewer)
+
+- **Goal:** Image with fit/actual size, zoom and pan.
+- **Files touched:** `packages/viewers/src/ImageViewer/{ImageViewer.tsx,ImageViewer.module.css,ImageViewer.test.tsx,ImageViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Toolbar (BW-06-C07); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C23 · ReceiptViewer (viewer)
+
+- **Goal:** One transaction or observation receipt: fields, accounts and links to entities.
+- **Files touched:** `packages/viewers/src/ReceiptViewer/{ReceiptViewer.tsx,ReceiptViewer.module.css,ReceiptViewer.test.tsx,ReceiptViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** PropertyRow (BW-09-C10), EntityChip (BW-09-C11), ReceiptChip (BW-08-C03); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C24 · Inspector (view)
+
+- **Goal:** Properties, Claims, Receipts, Backlinks and Outline for the current selection. A normal view: it can be moved, stacked, hidden or popped out.
+- **Files touched:** `packages/shell/src/views/Inspector/{Inspector.tsx,Inspector.module.css,Inspector.test.tsx,Inspector.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** PropertiesSection (BW-09-C14), ClaimsSection (BW-09-C17), ReceiptsSection (BW-08-C04), BacklinksSection (BW-09-C15), OutlineSection (BW-09-C16); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Selecting in Explorer, a tab, a link, GraphView or the map updates it; works inside a popout window. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C25 · Entities (view)
+
+- **Goal:** Wallets, tokens, programs and txs in the case, filterable by kind and tier.
+- **Files touched:** `packages/shell/src/views/Entities/{Entities.tsx,Entities.module.css,Entities.test.tsx,Entities.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** ListRow (BW-07-C08), EntityChip (BW-09-C11), SearchField (BW-07-C14); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; 1,400-row list scrolls at budget; selecting writes the shared selection. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C26 · Unresolved (view)
+
+- **Goal:** Wikilinks and receipts that point at nothing yet, with their sources; click jumps to the source.
+- **Files touched:** `packages/shell/src/views/Unresolved/{Unresolved.tsx,Unresolved.module.css,Unresolved.test.tsx,Unresolved.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** ListRow (BW-07-C08), Callout (BW-08-C02), BW-04-15; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Creating a missing note removes its entry live. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S

@@ -1,0 +1,15 @@
+export const spacing = {
+  space0: "0",
+  spaceHalf: "2px",
+  space1: "4px",
+  space2: "8px",
+  space3: "12px",
+  space4: "16px",
+  space5: "20px",
+  space6: "24px",
+  space8: "32px",
+  panePadX: "var(--space-3)",
+  panePadY: "var(--space-2)",
+  treeIndent: "var(--space-3)",
+  iconGap: "6px",
+} as const;

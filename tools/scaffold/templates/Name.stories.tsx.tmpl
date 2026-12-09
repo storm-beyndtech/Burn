@@ -1,0 +1,20 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { __Name__ } from "./__Name__";
+
+const meta = {
+  title: "__Title__/__Name__",
+  component: __Name__,
+  tags: ["snapshot"],
+} satisfies Meta<typeof __Name__>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {
+  args: { children: "__Name__" },
+};
+
+export const AllStates: Story = {
+  render: () => <__Name__>__Name__</__Name__>,
+};

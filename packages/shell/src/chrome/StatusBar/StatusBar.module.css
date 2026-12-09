@@ -1,0 +1,9 @@
+.root {
+  box-sizing: border-box;
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  height: var(--statusbar-height);
+  padding: var(--space-0) var(--space-2);
+  border-block-start: var(--border-width) solid var(--border);
+}

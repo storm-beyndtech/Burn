@@ -10,7 +10,7 @@
 | Main | Storm merges | the same checks, then the Vercel production deploy of `apps/web` (Storm approves the deploy) | `workstation.rugburn.io` |
 | Desktop | Storm pushes tag `vX.Y.Z` | `release.yml`: tauri-action builds Windows (`.msi`, `.exe`), macOS (`.dmg`, universal) and Linux (`.AppImage`, `.deb`), signs them, generates an SBOM (CycloneDX) and writes `latest.json` for the updater | Draft GitHub Release (Storm publishes) |
 
-## Signing (M23)
+## Signing (M14)
 
 | Platform | What | Cost / note |
 |---|---|---|
@@ -24,7 +24,7 @@ Secrets are referenced by name only in workflows. They're never printed, logged 
 ## Versioning
 
 - Semver, with changesets for change notes: each PR that users would notice adds a `.changeset/*.md`.
-- `0.x` until M19 is done. `1.0.0` is the first public desktop release.
+- `0.x` until M15 is done. `1.0.0` is the first public desktop release.
 
 ## Supply chain
 

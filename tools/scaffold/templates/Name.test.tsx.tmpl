@@ -1,0 +1,14 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { __Name__ } from "./__Name__";
+
+afterEach(cleanup);
+
+describe("__Name__", () => {
+  it("renders its root", () => {
+    render(<__Name__ />);
+
+    expect(screen.getByTestId("__kebab__")).toBeInTheDocument();
+  });
+});

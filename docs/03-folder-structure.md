@@ -23,10 +23,10 @@ Top level:
 ```
 burn-workstation/
 ├── .github/                       # CI, PR template, issue templates (one per ticket type)
-├── .changeset/                    # (M23) release notes
+├── .changeset/                    # (M14) release notes
 ├── apps/                          # web, workshop, desktop
 ├── packages/                      # config, tokens, themes, icons, ui, case-model,
-│                                  # sources, fixtures, viewers, viz, shell, burn-icons (M25)
+│                                  # sources, fixtures, viewers, viz, shell, burn-icons (M20)
 ├── tools/                         # scaffold, lint-fixtures, link-check
 ├── docs/                          # this handbook, plus docs/intake/ (one note per thing brought in)
 ├── AGENTS.md                      # = docs/12-agent-rules.md
@@ -67,7 +67,7 @@ apps/
 │   ├── .storybook/{main.ts, preview.tsx, vitest.setup.ts}
 │   ├── vitest.config.ts
 │   └── test/theme-coverage.spec.ts
-└── desktop/                       # Tauri 2 (M22)
+└── desktop/                       # Tauri 2 (M8)
     ├── src/TauriFolderSource.ts
     └── src-tauri/{Cargo.toml, tauri.conf.json, capabilities/, src/main.rs}
 ```
@@ -84,11 +84,11 @@ packages/
 ├── themes/
 │   └── src/
 │       ├── schema.ts, load.ts
-│       ├── themes/                # rugburn-dark.json … imported/ (M21)
+│       ├── themes/                # rugburn-dark.json … imported/ (M18)
 │       ├── provider/{ThemeProvider.tsx, useTheme.ts}
 │       ├── skins/{dockview.css, codemirror.ts, sigma.ts, visx.ts, sonner.css}
 │       ├── syntax/shiki-theme.ts
-│       └── importer/vscode.ts     # M21
+│       └── importer/vscode.ts     # M18
 └── icons/
     ├── scripts/build-material-subset.ts
     └── src/
@@ -128,18 +128,18 @@ packages/
 │       ├── schema/                # case, entity, observation, hypothesis, receipt, note, claim, agent-run (ADR-021)
 │       ├── model/                 # ported from rugburn-client
 │       ├── import/prepared-case-v2.ts   # ADR-021
-│       ├── sources/{CaseSource, FixtureSource}.ts   # interface + in-memory source; write/rename in M17
+│       ├── sources/{CaseSource, FixtureSource}.ts   # interface + in-memory source; write/rename in M11
 │       ├── graph/                 # knowledge graph: types, extract/, index(.worker), incremental,
 │       │                          # query, unresolved
 │       ├── links/                 # wikilink parsing (used by graph/extract)
-│       ├── pivots/  queries/  traces/  log/  audit/   # analyst workflows (M17)
+│       ├── pivots/  queries/  traces/  log/  audit/   # analyst workflows (M11)
 │       └── machines/              # folder and draft state machines (pure transitions only)
 │   └── bench/                     # index benchmarks
 ├── sources/                       # @burn/sources: I/O adapters (ADR-022)
 │   └── src/{folder/, ApiSource.ts, FolderSource.ts}
 └── fixtures/
     ├── scripts/{generate.ts, worst-case.ts}
-    ├── sample-case/               # small synthetic case + guide.json for Start mode (M19)
+    ├── sample-case/               # small synthetic case + guide.json for Start mode (M15)
     └── generated/                 # gitignored, CI regenerates
 ```
 
@@ -173,9 +173,9 @@ packages/
 │       ├── palette/files.ts
 │       ├── commands/              # one file per command group
 │       ├── modes/{start,investigate,review,publish,agent-ops}.json
-│       ├── cost/  log/  start/  glossary/  explain/   # M17 and M19 wiring
+│       ├── cost/  log/  start/  glossary/  explain/   # M11 and M15 wiring
 │       └── empty-states.ts
-└── burn-icons/                    # M25: spec/, svg/, scripts/, src/generated/
+└── burn-icons/                    # M20: spec/, svg/, scripts/, src/generated/
 ```
 
 `tools/`:
@@ -184,7 +184,7 @@ packages/
 tools/
 ├── scaffold/                      # pnpm new:component <layer> <Name>
 ├── lint-fixtures/                 # files that must fail lint (proves the rules work)
-├── ticket-scope/                  # PR diff vs the ticket's file list
+├── ticket-scope/                  # each commit vs its own ticket's file list
 ├── overlay-check/                 # drawer/sheet ban + overlay allowlist
 └── link-check/                    # checks docs links
 ```
@@ -238,7 +238,7 @@ Optional files, only when needed:
   - Non-component modules are kebab-case (`dock-layout.ts`).
   - JSON data is kebab-case.
 - **Branches** are `bw-05-c03-badge`, the ticket ID plus a slug.
-- **Commits** follow Conventional Commits with the ticket ID: `feat(ui): BW-05-C02 badge atom`.
+- **Commits** follow Conventional Commits with the ticket ID: `feat(ui): BW-06-C01 badge atom`.
 
 ## Import boundaries
 
@@ -259,6 +259,7 @@ The ladder and the library fences are enforced in CI by `pnpm lint:boundaries`, 
 | `apps/*` | package barrels only (`@burn/ui`, never `@burn/ui/src/atoms/Button/Button`) | deep imports |
 
 Some general rules on top of that table:
+- **Package manifests.** Every package under `packages/` has `package.json` (name `@burn/<dir>`, `"private": true`, `"type": "module"`, `"exports": { ".": "./src/index.ts" }`; packages ship TypeScript source and Vite compiles it, so there's no per-package build step except `tokens`), `tsconfig.json` (extends the shared library config from `packages/config`, sets only `include`) and `src/index.ts`. The first ticket that touches a package creates all three: `tokens` BW-02-02, `ui` BW-02-06 (with the three layer barrels), `themes` BW-02-07, `shell` BW-02-08, `case-model` BW-04-01, `sources` BW-04-08. Later tickets edit `package.json` only to add a dependency their ADR covers.
 - **Barrels only across packages.** Inside a package, import from the layer barrel (`../atoms`), not from a sibling's internals.
 - **No cycles anywhere.** dependency-cruiser's `no-circular` rule enforces this.
 - **Proof the rules work.** `tools/lint-fixtures/` contains one file per rule that must fail. CI runs lint on it and expects every one of them to fail, so a silently broken rule gets caught.
@@ -270,8 +271,9 @@ Here's a sample of the dependency-cruiser config. The full file lands in BW-02-0
 forbidden: [
   { name: 'atoms-no-molecules', from: { path: 'packages/ui/src/atoms' },
     to: { path: 'packages/ui/src/(molecules|organisms)' } },
-  { name: 'molecules-no-molecules', from: { path: 'packages/ui/src/molecules/([^/]+)/' },
-    to: { path: 'packages/ui/src/molecules/(?!$1)[^/]+/' } },
+  // molecules may compose other molecules; the 'no-circular' rule below keeps that graph acyclic
+  { name: 'molecules-no-up', from: { path: 'packages/ui/src/molecules' },
+    to: { path: 'packages/(ui/src/organisms|case-model)' } },
   { name: 'ui-domain-free', from: { path: 'packages/ui' }, to: { path: 'packages/case-model' } },
   { name: 'case-model-pure', from: { path: 'packages/case-model' },
     to: { path: '(node_modules/(react|react-dom)|packages/(?!case-model))' } },

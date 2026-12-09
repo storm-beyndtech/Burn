@@ -5,13 +5,14 @@ These rules apply to every coding agent (Codex, DeepSeek, anything else) and eve
 ## Before you start
 
 1. Read the ticket. Then read only the docs it links to. You don't need the whole handbook.
-2. Check that every "Depends on" item is merged. If one isn't, stop. **Exception for a milestone that ships as one PR** (M1, through BRIEF-01): a ticket may start once its prerequisite tickets are done and verified locally (their acceptance checks run and pass) in that same change.
+2. Check that every "Depends on" item is merged. The remote is `origin` (https://github.com/storm-beyndtech/Burn), and "merged" means merged into `origin/main` through a pull request that Storm squash-merges. If one isn't, stop. **Inside a milestone:** a ticket may start once its prerequisite tickets from the same milestone are committed and verified (their acceptance checks run and pass) on that milestone branch. Prerequisites from earlier milestones must be on `origin/main`. Start each milestone branch from the latest `origin/main` (run `git fetch origin` first).
 3. Read the inventory row in 05-components for every component you touch. The inventory wins on props and states.
-4. **Intake notes first.** Before you copy any file into the repo from somewhere else (this handbook, the OpenCode fork, rugburn-client), write its intake note in `docs/intake/<name>.md` from `docs/templates/intake.md`, with sources, provenance and licence (ADR-024), destination and permitted changes. Copy only after the note is approved.
+4. **Replay first (ADR-027).** If the ticket or the inventory row names a replay source, open it before writing anything. You port and harden it; you don't design a new one. Where the replay and a generic default disagree, the replay wins unless an ADR says otherwise. If the ticket asks for something generic where the replay has a reference, the ticket is wrong: stop and say so.
+5. **Intake notes first.** Before you copy any file into the repo from somewhere else (this handbook, the OpenCode fork, rugburn-client), write its intake note in `docs/intake/<name>.md` from `docs/templates/intake.md`, with sources, provenance and licence (ADR-024), destination and permitted changes. Copy only after the note is approved.
 
 ## While you work
 
-1. **One ticket per PR** (M1 is the one exception: one PR for the milestone). Touch only the files the ticket names, plus the two standing exceptions: `docs/intake/*.md`, and `pnpm-lock.yaml` in a ticket that changes dependencies.
+1. **One PR per milestone (more only when Storm asks for an early merge), one ticket per commit.** A PR never mixes two milestones. Every commit's subject names exactly one ticket ID, and the commit touches only that ticket's Files touched, plus the standing exceptions: `docs/intake/*.md`, ADRs in `docs/adr/`, generated snapshots, and `pnpm-lock.yaml` in a ticket that lists a `package.json`. A commit that only syncs the handbook touches only `docs/`, `AGENTS.md` and `CONTRIBUTING.md`. The ticket-scope check (BW-02-12) enforces this on every commit.
 2. **Values come from tokens.** No raw colour, size, spacing, radius, shadow, duration or z-index. If you need one, the ticket is wrong, so stop and say so.
 3. **Components come from the inventory.** Don't create a component, prop, variant or state that isn't in 05-components.
 4. **Icons go through `<Icon name>` and `<FileIcon path>`.** Never import an icon library directly.
@@ -19,7 +20,7 @@ These rules apply to every coding agent (Codex, DeepSeek, anything else) and eve
    - **Versions:** the latest stable release compatible with the fixed majors (React 19, Node 22, pnpm 9), pinned exactly in `package.json` and the lockfile. No major upgrades and no pre-releases without an ADR.
 6. **Views, not drawers.** Anything that needs space is a view in the dockview layout tree. Never build a drawer, sheet, slide-over or fixed side panel. Never assume where a view lives. It must work in any group, floating, maximised and popped out. See the fence in 08-guardrails.
 7. **Relationships come from the knowledge graph.** Never build a second index or compute links inside a view. Use the query API or a projection.
-8. **Keep tiers apart.** Observed, derived and hypothesis are never mixed in one list, and no claim is shown without its receipts or a visible gap.
+8. **Keep tiers apart.** Observed, derived and hypothesis are never mixed in one list, and no claim is shown without its receipts or a visible gap. Layout is not evidence: where a node sits, and what it sits near, never implies ownership, coordination or confidence (09-visualization).
 9. **Respect the ladder.** Imports go down it only (03-folder-structure). Don't silence the boundary lint.
 10. **Use real-shape fixtures.** Never invent tidy sample data.
 11. **No cleanups outside the ticket.** Don't refactor, reformat, rename or "improve" anything the ticket doesn't name.
@@ -28,7 +29,7 @@ These rules apply to every coding agent (Codex, DeepSeek, anything else) and eve
 ## Safety
 
 1. Never commit secrets, `.env` files, API keys or private case data. `fixtures/` holds synthetic data only.
-2. Never push to `main`, force-push, merge, deploy, publish a release or create repos. Storm does those.
+2. Never push to `main`, force-push, merge, deploy, publish a release, create repos or change repo settings. Storm does those. You may push your own milestone branch to `origin` and open a pull request into `main` (`gh pr create`) only when Storm explicitly authorises it in the session. A milestone ends when that pull request is open with its checks green; Storm reviews and squash-merges it. Never a merge commit, rebase of pushed history, or local fast-forward of `main`; after Storm merges, update local `main` with `git pull --ff-only`.
 3. Commit author: `Victor Nwachukwu <84206541+storm-beyndtech@users.noreply.github.com>`. No AI labels, no `Co-authored-by`, no "generated by" text in code, docs or commit messages.
 4. Third-party code: keep its licence header and add a NOTICE.md entry. No code from GPL, AGPL, EPL or CC BY-SA projects (Zed, Logseq, SiYuan, Theia, vscode-icons artwork).
 5. **Licence and provenance:** the repo is Apache-2.0 (ADR-024). From the fork, upstream OpenCode files are MIT (keep the header, credit OpenCode) and Burn files under `LICENSE-BURN` are Apache-2.0 (never relabel them MIT). rugburn-client is Storm's own code and becomes Apache-2.0 as it enters. Record which applies in the intake note; if it's unclear, stop and ask.

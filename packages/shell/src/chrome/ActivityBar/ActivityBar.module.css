@@ -1,0 +1,9 @@
+.root {
+  box-sizing: border-box;
+  grid-area: activity;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--activitybar-width);
+  border-inline-end: var(--border-width) solid var(--border);
+}

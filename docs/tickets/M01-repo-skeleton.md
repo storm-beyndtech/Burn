@@ -1,6 +1,6 @@
 # M01 · Repo skeleton
 
-Empty monorepo with lint, typecheck, tests, CI and the handbook. Covered by BRIEF-01 as one PR (the only multi-ticket PR).
+Empty monorepo with lint, typecheck, tests, CI and the handbook. Covered by BRIEF-01 as one PR.
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 

@@ -1,0 +1,12 @@
+{
+  "name": "@burn/config",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tsconfig.react.json": "./tsconfig.react.json",
+    "./stylelint": "./stylelint.config.mjs",
+    "./dependency-cruiser": "./depcruise.cjs"
+  }
+}

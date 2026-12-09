@@ -11,7 +11,7 @@
 - **Prepared-case v2 stays the import format.** `importPreparedCaseV2()` in case-model converts a v2 case into the new types. Checksums, citations and source-folder guarantees must survive the import (tested).
 - **Mapped from v2:** the v2 manifest becomes `Case` (id, title, checksum, sourceFolders); v2 records become `Observation`, each with one `Receipt` per citation; v2 claims become `Claim`, with their citations as receipts. The field-by-field table is written from the real file into `docs/intake/case-format.md` during M4 (BW-04-02), and any v2 field with no home is listed there, never dropped quietly.
 - **New types (not in v2), defined here:**
-  - `Entity`: `{ id, kind: 'wallet'|'token'|'tx'|'program', address, label?, firstSeen?, lastSeen? }`. Addresses are base58; amounts are bigint lamports.
+  - `Entity`: `{ id, kind: 'wallet'|'token'|'tx'|'program', address, label?, firstSeen?, lastSeen? }`. Addresses are base58; amounts are bigint lamports. (Amended by ADR-028: on EVM chains addresses are 0x hex and amounts are bigint wei; every amount carries its chain and asset.)
   - `Hypothesis`: `{ id, text, status: 'open'|'supported'|'rejected', confidence (0–1), supports: id[], contradicts: id[] }`.
   - `Note`: `{ path, title, body (Markdown), frontmatter }`. Wikilinks and claim blocks are parsed out by extractors, not stored twice.
   - `AgentRun`: one line of `agent-runs.jsonl`: `{ id, agent, request, startedAt, endedAt, credits, result: 'ok'|'error'|'cancelled', outputs: path[] }`.

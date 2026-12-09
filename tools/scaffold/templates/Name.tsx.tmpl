@@ -1,0 +1,9 @@
+import type { ComponentProps } from "react";
+import styles from "./__Name__.module.css";
+
+export type __Name__Props = ComponentProps<"div">;
+
+export function __Name__({ className, ...props }: __Name__Props) {
+  const classes = className ? `${styles.root} ${className}` : styles.root;
+  return <div data-testid="__kebab__" {...props} className={classes} />;
+}

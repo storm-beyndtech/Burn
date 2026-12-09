@@ -1,0 +1,7 @@
+{
+  "extends": "../../packages/config/tsconfig.react.json",
+  "compilerOptions": {
+    "types": ["react", "react-dom", "vite/client"]
+  },
+  "include": [".storybook", "src", "vitest.config.ts"]
+}

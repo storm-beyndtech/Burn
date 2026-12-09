@@ -1,0 +1,109 @@
+[
+  {
+    "name": "atoms-no-up",
+    "rule": "atoms-no-up",
+    "edges": [["packages/ui/src/atoms/Probe/index.ts", "packages/ui/src/molecules/Target/index.ts"]]
+  },
+  {
+    "name": "type-only-upward",
+    "rule": "atoms-no-up",
+    "typeOnly": true,
+    "edges": [["packages/ui/src/atoms/Probe/index.ts", "packages/ui/src/molecules/Target/index.ts"]]
+  },
+  {
+    "name": "molecules-no-up",
+    "rule": "molecules-no-up",
+    "edges": [
+      ["packages/ui/src/molecules/Probe/index.ts", "packages/ui/src/organisms/Target/index.ts"]
+    ]
+  },
+  {
+    "name": "ui-domain-free",
+    "rule": "ui-domain-free",
+    "edges": [["packages/ui/src/atoms/Probe/index.ts", "packages/case-model/src/index.ts"]]
+  },
+  {
+    "name": "case-model-pure",
+    "rule": "case-model-pure",
+    "edges": [["packages/case-model/src/index.ts", "packages/sources/src/index.ts"]]
+  },
+  {
+    "name": "tokens-downward-only",
+    "rule": "tokens-downward-only",
+    "edges": [["packages/tokens/src/probe.ts", "packages/ui/src/atoms/Target/index.ts"]]
+  },
+  {
+    "name": "themes-icons-downward-only",
+    "rule": "themes-icons-downward-only",
+    "edges": [["packages/themes/src/probe.ts", "packages/ui/src/atoms/Target/index.ts"]]
+  },
+  {
+    "name": "sources-downward-only",
+    "rule": "sources-downward-only",
+    "edges": [["packages/sources/src/probe.ts", "packages/viz/src/index.ts"]]
+  },
+  {
+    "name": "viewers-no-viz-shell",
+    "rule": "viewers-no-viz-shell",
+    "edges": [["packages/viewers/src/probe.ts", "packages/viz/src/index.ts"]]
+  },
+  {
+    "name": "viz-no-viewers-shell",
+    "rule": "viz-no-viewers-shell",
+    "edges": [["packages/viz/src/probe.ts", "packages/viewers/src/index.ts"]]
+  },
+  {
+    "name": "atoms-isolated",
+    "rule": "atoms-isolated",
+    "edges": [["packages/ui/src/atoms/Probe/index.ts", "packages/ui/src/atoms/Other/index.ts"]]
+  },
+  {
+    "name": "organisms-isolated",
+    "rule": "organisms-isolated",
+    "edges": [
+      ["packages/ui/src/organisms/Probe/index.ts", "packages/ui/src/organisms/Other/index.ts"]
+    ]
+  },
+  {
+    "name": "viz-views-isolated",
+    "rule": "viz-views-isolated",
+    "edges": [["packages/viz/src/views/Probe/index.ts", "packages/viz/src/views/Other/index.ts"]]
+  },
+  {
+    "name": "shell-views-isolated",
+    "rule": "shell-views-isolated",
+    "edges": [
+      ["packages/shell/src/views/Probe/index.ts", "packages/shell/src/views/Other/index.ts"]
+    ]
+  },
+  {
+    "name": "apps-barrels-only",
+    "rule": "apps-barrels-only",
+    "edges": [["apps/web/src/probe.ts", "packages/ui/src/atoms/Other/index.ts"]]
+  },
+  {
+    "name": "molecule-cycle",
+    "rule": "no-circular",
+    "edges": [
+      ["packages/ui/src/molecules/First/index.ts", "packages/ui/src/molecules/Second/index.ts"],
+      ["packages/ui/src/molecules/Second/index.ts", "packages/ui/src/molecules/First/index.ts"]
+    ]
+  },
+  {
+    "name": "acyclic-molecules",
+    "rule": null,
+    "edges": [
+      ["packages/ui/src/molecules/First/index.ts", "packages/ui/src/molecules/Second/index.ts"]
+    ]
+  },
+  {
+    "name": "allowed-atom",
+    "rule": null,
+    "edges": [["packages/ui/src/atoms/Probe/index.ts", "packages/ui/src/atoms/Icon/index.ts"]]
+  },
+  {
+    "name": "allowed-barrel",
+    "rule": null,
+    "edges": [["apps/web/src/probe.ts", "packages/ui/src/index.ts"]]
+  }
+]

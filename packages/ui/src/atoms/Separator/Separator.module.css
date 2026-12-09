@@ -1,0 +1,38 @@
+.root {
+  flex: none;
+  border: 0;
+  margin: var(--space-0);
+}
+
+.horizontal {
+  border-block-start: var(--border-width) solid var(--border);
+}
+
+.vertical {
+  align-self: stretch;
+  border-inline-start: var(--border-width) solid var(--border);
+}
+
+.horizontal.inset0 {
+  margin-inline: var(--space-0);
+}
+
+.horizontal.inset1 {
+  margin-inline: var(--space-1);
+}
+
+.horizontal.inset2 {
+  margin-inline: var(--space-2);
+}
+
+.vertical.inset0 {
+  margin-block: var(--space-0);
+}
+
+.vertical.inset1 {
+  margin-block: var(--space-1);
+}
+
+.vertical.inset2 {
+  margin-block: var(--space-2);
+}
