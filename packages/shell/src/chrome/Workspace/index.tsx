@@ -9,11 +9,13 @@ import {
   type DockviewReadyEvent,
   type IDockviewPanelProps,
 } from "dockview-react";
+import { useEffect, useRef } from "react";
 import {
   type ArrangedView,
   type Arrangement,
   defaultArrangement,
 } from "../../layout/default-arrangement";
+import { bindEdgeToggles } from "../../layout/edge-toggles";
 import { PlaceholderView } from "../../layout/PlaceholderView";
 import styles from "./Workspace.module.css";
 
@@ -71,7 +73,14 @@ export function applyArrangement(api: DockviewApi, arrangement: Arrangement) {
 
 /** The one dockview instance between the bars. Every view lives in its layout tree. */
 export function Workspace() {
-  const onReady = ({ api }: DockviewReadyEvent) => applyArrangement(api, defaultArrangement);
+  // The toggles bind in onReady, together with the arrangement, so no key press falls between them.
+  const unbind = useRef<() => void>(undefined);
+  useEffect(() => () => unbind.current?.(), []);
+  const onReady = ({ api }: DockviewReadyEvent) => {
+    applyArrangement(api, defaultArrangement);
+    unbind.current?.();
+    unbind.current = bindEdgeToggles(api);
+  };
   return (
     <main className={styles.root} data-testid="workspace">
       <DockviewReact
