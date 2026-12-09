@@ -11,7 +11,7 @@ If a value you need isn't here, open a token ticket. Never write a raw value.
 
 ## Colour (set per theme, see 07-themes)
 
-Every colour token has an exact value in Burn Dark, Rugburn Dark and Rugburn Light below. Burn Dark is the M2 default (the values `tokens.css` ships before themes exist), settled against the replay by BW-02-13; M3's `burn-dark.json` copies it unchanged. The Rugburn columns still hold the handbook's earlier warm values: BW-03-02 reconciles them with the replay's cool dark and neutral light before `rugburn-dark.json` and `rugburn-light.json` copy them. Other themes set the same tokens with their own values. `#rrggbbaa` means hex with alpha.
+Every colour token has an exact value in Burn Dark, Rugburn Dark and Rugburn Light below. Burn Dark is the M2 default (the values `tokens.css` ships before themes exist), settled against the replay by BW-02-13; M3's `burn-dark.json` copies it unchanged. The Rugburn columns are the replay's cool dark and neutral paper light, reconciled by BW-03-02 (`docs/intake/replay-themes.md` traces each value); `rugburn-dark.json` and `rugburn-light.json` copy them unchanged. Other themes set the same tokens with their own values. `#rrggbbaa` means hex with alpha.
 
 The table is generated from `gen/tokens.py`, and the generator fails if any pair in the contrast rules (07-themes) drops below its minimum, so edit the data, not this table.
 
@@ -20,35 +20,35 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--surface-0` | Chrome: title bar, activity bar, status bar | `#0a0a0a` | `#0e0d0c` | `#eceae5` |
-| `--surface-1` | Working panes: edge groups (left and right) | `#121111` | `#141311` | `#f4f2ee` |
-| `--surface-2` | Centre group content, editor background, the map. Burn Dark recesses it below the panes | `#0d0d0d` | `#191816` | `#fbfaf8` |
-| `--surface-3` | Raised: popovers, menus, palette, tooltips, floating groups | `#1c1a18` | `#23211e` | `#ffffff` |
-| `--border` | Hairlines between groups and inside panes | `#262424` | `#2c2a26` | `#e0dcd5` |
-| `--border-strong` | Input borders, focused pane outline | `#45413b` | `#45413b` | `#bdb6ab` |
-| `--hover-bg` | Row and button hover fill | `#1c1a18` | `#211f1c` | `#ebe7e1` |
-| `--active-bg` | Pressed fill | `#050505` | `#2a2824` | `#e2ddd5` |
-| `--selection-bg` | Selected row and active tab | `#2b2927` | `#3a2d20` | `#ecceae` |
-| `--selection-bg-inactive` | Selection when the pane isn't focused | `#232120` | `#2a2723` | `#ebe6de` |
+| `--surface-0` | Chrome: title bar, activity bar, status bar | `#0a0a0a` | `#111216` | `#efefed` |
+| `--surface-1` | Working panes: edge groups (left and right) | `#121111` | `#15171b` | `#f8f8f6` |
+| `--surface-2` | Centre group content, editor background, the map, recessed below the working panes | `#0d0d0d` | `#0e0f12` | `#e9e9e7` |
+| `--surface-3` | Raised: popovers, menus, palette, tooltips, floating groups | `#1c1a18` | `#1c1e23` | `#fdfdfb` |
+| `--border` | Hairlines between groups and inside panes | `#262424` | `#25282e` | `#d9d9d5` |
+| `--border-strong` | Input borders, focused pane outline | `#45413b` | `#404347` | `#bebebd` |
+| `--hover-bg` | Row and button hover fill | `#1c1a18` | `#1c1e23` | `#fdfdfb` |
+| `--active-bg` | Pressed fill | `#050505` | `#0b0c0f` | `#dedfdd` |
+| `--selection-bg` | Selected row and active tab | `#2b2927` | `#2b2d31` | `#cdcdcc` |
+| `--selection-bg-inactive` | Selection when the pane isn't focused | `#232120` | `#23252a` | `#e2e2e1` |
 
 **Text and icons**
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--text` | Primary text | `#cccccc` | `#e8e4de` | `#1c1a17` |
-| `--text-muted` | Secondary text and labels | `#909090` | `#b0aaa1` | `#57524a` |
-| `--text-faint` | Placeholders and disabled text | `#909090` | `#9a948b` | `#6b655c` |
-| `--icon-fg` | Icons at rest | `#7f7f7f` | `#a8a29a` | `#5c574f` |
-| `--icon-fg-active` | Icons when active or hovered | `#cccccc` | `#e8e4de` | `#1c1a17` |
+| `--text` | Primary text | `#cccccc` | `#d7d9dd` | `#242426` |
+| `--text-muted` | Secondary text and labels | `#909090` | `#9c9fa6` | `#55575c` |
+| `--text-faint` | Placeholders and disabled text | `#909090` | `#9c9fa6` | `#55575c` |
+| `--icon-fg` | Icons at rest | `#7f7f7f` | `#878c96` | `#535860` |
+| `--icon-fg-active` | Icons when active or hovered | `#cccccc` | `#d7d9dd` | `#242426` |
 
 **Accent and status**
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--accent` | The one accent: links, focus, primary button | `#de9d69` | `#e3a456` | `#b0440b` |
-| `--accent-hover` | Accent hover | `#edb66f` | `#edb66f` | `#943909` |
-| `--accent-fg` | Text on an accent fill | `#1a1206` | `#1a1206` | `#ffffff` |
-| `--focus-ring` | 1px focus outline | `#de9d69` | `#e3a456` | `#b0440b` |
+| `--accent` | The one accent: links, focus, primary button | `#de9d69` | `#ff9e5c` | `#b0440b` |
+| `--accent-hover` | Accent hover | `#edb66f` | `#ffb07c` | `#943909` |
+| `--accent-fg` | Text on an accent fill | `#1a1206` | `#0d0d0d` | `#ffffff` |
+| `--focus-ring` | 1px focus outline | `#de9d69` | `#ff9e5c` | `#b0440b` |
 | `--danger` | Error and destructive | `#f2766f` | `#f2766f` | `#b42318` |
 | `--danger-bg` | Fill behind danger text | `#3a1d1b` | `#3a1d1b` | `#fbe4e1` |
 | `--warning` | Warning | `#e8b84a` | `#e8b84a` | `#855600` |
@@ -63,9 +63,9 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--evidence-observed` | EvidenceTag colour for observed. Always paired with a letter | `#e6e6e6` | `#62c68c` | `#1d7442` |
-| `--evidence-derived` | EvidenceTag colour for derived | `#9bacbf` | `#6fb1f0` | `#1f60a3` |
-| `--evidence-hypothesis` | EvidenceTag colour for hypothesis | `#e4ba58` | `#c69cf0` | `#7a3fb8` |
+| `--evidence-observed` | EvidenceTag colour for observed. Always paired with a letter | `#e6e6e6` | `#e6e6e6` | `#27633e` |
+| `--evidence-derived` | EvidenceTag colour for derived | `#9bacbf` | `#9bacbf` | `#395c7f` |
+| `--evidence-hypothesis` | EvidenceTag colour for hypothesis | `#e4ba58` | `#e4ba58` | `#855200` |
 | `--receipt-missing` | Dashed outline for a missing receipt | `#f2766f` | `#f2766f` | `#b42318` |
 
 **Syntax**
@@ -75,13 +75,13 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--syntax-keyword` | Keywords | `#c69cf0` | `#c69cf0` | `#7a3fb8` |
 | `--syntax-string` | Strings | `#a9d08c` | `#a9d08c` | `#3d6b1f` |
 | `--syntax-number` | Numbers | `#e8b06a` | `#e8b06a` | `#9a4f1c` |
-| `--syntax-comment` | Comments | `#948e85` | `#948e85` | `#6b655c` |
+| `--syntax-comment` | Comments | `#948e85` | `#888a8e` | `#69696a` |
 | `--syntax-function` | Function names | `#7fb8f0` | `#7fb8f0` | `#1f60a3` |
 | `--syntax-type` | Types | `#e6c07a` | `#e6c07a` | `#7a5600` |
-| `--syntax-variable` | Variables | `#e8e4de` | `#e8e4de` | `#1c1a17` |
+| `--syntax-variable` | Variables | `#e8e4de` | `#d7d9dd` | `#242426` |
 | `--syntax-constant` | Constants | `#f0a07a` | `#f0a07a` | `#a0461b` |
-| `--syntax-operator` | Operators | `#bcb6ad` | `#bcb6ad` | `#4a463f` |
-| `--syntax-punctuation` | Punctuation | `#a8a29a` | `#a8a29a` | `#57524a` |
+| `--syntax-operator` | Operators | `#bcb6ad` | `#adafb3` | `#505051` |
+| `--syntax-punctuation` | Punctuation | `#a8a29a` | `#9a9da1` | `#5c5c5d` |
 | `--syntax-tag` | Markup tags | `#f08a7a` | `#f08a7a` | `#b42318` |
 | `--syntax-attribute` | Markup attributes | `#d9b07a` | `#d9b07a` | `#7a5a14` |
 
@@ -110,7 +110,7 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--viz-div-2` | Diverging 2 | `#3f84c8` | `#3f84c8` | `#2f6cb0` |
 | `--viz-div-3` | Diverging 3 | `#6aa2d8` | `#6aa2d8` | `#6a9bd0` |
 | `--viz-div-4` | Diverging 4 | `#a3c3e3` | `#a3c3e3` | `#b3cde8` |
-| `--viz-div-5` | Diverging 5 | `#4a4641` | `#4a4641` | `#e2ddd5` |
+| `--viz-div-5` | Diverging 5 | `#4a4641` | `#45474c` | `#e4e4e2` |
 | `--viz-div-6` | Diverging 6 | `#e8b48a` | `#e8b48a` | `#f0c3a0` |
 | `--viz-div-7` | Diverging 7 | `#e08f5a` | `#e08f5a` | `#e2925e` |
 | `--viz-div-8` | Diverging 8 | `#d26a30` | `#d26a30` | `#c9632a` |
@@ -132,12 +132,12 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--map-node` | Node at rest | `#a8a29a` | `#a8a29a` | `#6b655c` |
-| `--map-node-selected` | Selected node | `#de9d69` | `#e3a456` | `#b0440b` |
-| `--map-edge` | Edge at rest | `#4a4641` | `#4a4641` | `#c8c2b8` |
+| `--map-node` | Node at rest | `#a8a29a` | `#9a9da1` | `#6f6f70` |
+| `--map-node-selected` | Selected node | `#de9d69` | `#ff9e5c` | `#b0440b` |
+| `--map-edge` | Edge at rest | `#4a4641` | `#45474c` | `#cacac9` |
 | `--map-edge-active` | Edge on the active trace | `#ff751a` | `#ff751a` | `#d9501a` |
-| `--map-label` | Node labels | `#c8c2b9` | `#c8c2b9` | `#3a3631` |
-| `--kind-note` | Default node colour: note | `#b0aaa1` | `#b0aaa1` | `#57524a` |
+| `--map-label` | Node labels | `#c8c2b9` | `#b8babe` | `#404042` |
+| `--kind-note` | Default node colour: note | `#b0aaa1` | `#a2a4a8` | `#5c5c5d` |
 | `--kind-wallet` | wallet | `#56b4e9` | `#56b4e9` | `#0072b2` |
 | `--kind-token` | token | `#e6c07a` | `#e6c07a` | `#7a5600` |
 | `--kind-tx` | tx | `#a58fd6` | `#a58fd6` | `#6a52b0` |
@@ -146,19 +146,19 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--kind-hypothesis` | hypothesis | `#c69cf0` | `#c69cf0` | `#7a3fb8` |
 | `--kind-receipt` | receipt | `#e8b06a` | `#e8b06a` | `#9a4f1c` |
 | `--kind-claim` | claim | `#f0c070` | `#f0c070` | `#946200` |
-| `--kind-unresolved` | unresolved (drawn hollow) | `#8a847c` | `#8a847c` | `#8f897f` |
+| `--kind-unresolved` | unresolved (drawn hollow) | `#8a847c` | `#7f8185` | `#858586` |
 
 **Layout**
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--drop-target-bg` | Drop overlay fill while dragging a view | `#de9d692e` | `#e3a4562e` | `#b0440b1f` |
-| `--drop-target-border` | Drop overlay outline | `#de9d69` | `#e3a456` | `#b0440b` |
-| `--sash` | Resize handle between groups at rest (same as border) | `#262424` | `#2c2a26` | `#e0dcd5` |
-| `--sash-hover` | Resize handle on hover | `#6b5a42` | `#6b5a42` | `#c9a888` |
-| `--sash-active` | Resize handle while dragging | `#de9d69` | `#e3a456` | `#b0440b` |
-| `--scrollbar-thumb` | ScrollArea thumb at rest (the track is transparent) | `#3a3733` | `#3a3733` | `#cdc7bd` |
-| `--scrollbar-thumb-hover` | ScrollArea thumb on hover or drag | `#55504a` | `#55504a` | `#a9a296` |
+| `--drop-target-bg` | Drop overlay fill while dragging a view | `#de9d692e` | `#ff9e5c2e` | `#b0440b1f` |
+| `--drop-target-border` | Drop overlay outline | `#de9d69` | `#ff9e5c` | `#b0440b` |
+| `--sash` | Resize handle between groups at rest (same as border) | `#262424` | `#25282e` | `#d9d9d5` |
+| `--sash-hover` | Resize handle on hover | `#6b5a42` | `#5a5c60` | `#b6b6b6` |
+| `--sash-active` | Resize handle while dragging | `#de9d69` | `#ff9e5c` | `#b0440b` |
+| `--scrollbar-thumb` | ScrollArea thumb at rest (the track is transparent) | `#3a3733` | `#37393d` | `#cfcfce` |
+| `--scrollbar-thumb-hover` | ScrollArea thumb on hover or drag | `#55504a` | `#4f5155` | `#ababaa` |
 
 **Contrast rules the values pass** (WCAG ratio; checked by the generator now and by the M3 contrast test for every theme): accent on surface-1 ≥ 4.5; accent on surface-2 ≥ 4.5; accent on surface-3 ≥ 4.5; accent-fg on accent ≥ 4.5; danger on danger-bg ≥ 4.5; danger on surface-2 ≥ 4.5; ember on surface-2 ≥ 3; evidence-derived on surface-2 ≥ 3; evidence-hypothesis on surface-2 ≥ 3; evidence-observed on surface-2 ≥ 3; focus-ring on surface-0 ≥ 3; focus-ring on surface-1 ≥ 3; focus-ring on surface-2 ≥ 3; focus-ring on surface-3 ≥ 3; icon-fg on surface-0 ≥ 3; icon-fg on surface-1 ≥ 3; icon-fg on surface-2 ≥ 3; icon-fg on surface-3 ≥ 3; info on info-bg ≥ 4.5; info on surface-2 ≥ 4.5; kind-claim on surface-2 ≥ 3; kind-hypothesis on surface-2 ≥ 3; kind-note on surface-2 ≥ 3; kind-observation on surface-2 ≥ 3; kind-program on surface-2 ≥ 3; kind-receipt on surface-2 ≥ 3; kind-token on surface-2 ≥ 3; kind-tx on surface-2 ≥ 3; kind-unresolved on surface-2 ≥ 3; kind-wallet on surface-2 ≥ 3; map-edge-active on surface-2 ≥ 3; map-label on surface-2 ≥ 3; map-node on surface-2 ≥ 3; map-node-selected on surface-2 ≥ 3; receipt-missing on surface-2 ≥ 3; selection-bg on surface-1 ≥ 1.3; selection-bg on surface-2 ≥ 1.3; success on success-bg ≥ 4.5; success on surface-2 ≥ 4.5; syntax-attribute on surface-2 ≥ 4.5; syntax-comment on surface-2 ≥ 4.5; syntax-constant on surface-2 ≥ 4.5; syntax-function on surface-2 ≥ 4.5; syntax-keyword on surface-2 ≥ 4.5; syntax-number on surface-2 ≥ 4.5; syntax-operator on surface-2 ≥ 4.5; syntax-punctuation on surface-2 ≥ 4.5; syntax-string on surface-2 ≥ 4.5; syntax-tag on surface-2 ≥ 4.5; syntax-type on surface-2 ≥ 4.5; syntax-variable on surface-2 ≥ 4.5; text on active-bg ≥ 4.5; text on hover-bg ≥ 4.5; text on selection-bg ≥ 4.5; text on selection-bg-inactive ≥ 4.5; text on surface-0 ≥ 4.5; text on surface-1 ≥ 4.5; text on surface-2 ≥ 4.5; text on surface-3 ≥ 4.5; text-faint on surface-0 ≥ 4.5; text-faint on surface-1 ≥ 4.5; text-faint on surface-2 ≥ 4.5; text-faint on surface-3 ≥ 4.5; text-muted on active-bg ≥ 4.5; text-muted on hover-bg ≥ 4.5; text-muted on selection-bg ≥ 4.5; text-muted on selection-bg-inactive ≥ 4.5; text-muted on surface-0 ≥ 4.5; text-muted on surface-1 ≥ 4.5; text-muted on surface-2 ≥ 4.5; text-muted on surface-3 ≥ 4.5; viz-cat-1 on surface-2 ≥ 3; viz-cat-2 on surface-2 ≥ 3; viz-cat-3 on surface-2 ≥ 3; viz-cat-4 on surface-2 ≥ 3; viz-cat-5 on surface-2 ≥ 3; viz-cat-6 on surface-2 ≥ 3; viz-cat-7 on surface-2 ≥ 3; viz-cat-8 on surface-2 ≥ 3; viz-group-1 on surface-2 ≥ 3; viz-group-10 on surface-2 ≥ 3; viz-group-11 on surface-2 ≥ 3; viz-group-12 on surface-2 ≥ 3; viz-group-2 on surface-2 ≥ 3; viz-group-3 on surface-2 ≥ 3; viz-group-4 on surface-2 ≥ 3; viz-group-5 on surface-2 ≥ 3; viz-group-6 on surface-2 ≥ 3; viz-group-7 on surface-2 ≥ 3; viz-group-8 on surface-2 ≥ 3; viz-group-9 on surface-2 ≥ 3; warning on surface-2 ≥ 4.5; warning on warning-bg ≥ 4.5.
 <!-- /gen:colour -->
