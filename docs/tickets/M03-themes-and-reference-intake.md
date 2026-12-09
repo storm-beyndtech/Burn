@@ -76,7 +76,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-08 · Icon registry and names
 
 - **Goal:** `IconName` union, registry map, `<Icon>` resolves through it; Lucide set wrapper with fixed props.
-- **Files touched:** `packages/icons/**` (the package, its `src/{names,registry,index}.ts`, `src/sets/lucide.ts` and tests), `packages/config/depcruise.cjs` and `tools/lint-fixtures/cases.json` (the Lucide fence only)
+- **Files touched:** `packages/icons/**` (the package, its `src/{names,registry,index}.ts`, `src/sets/lucide.ts` and tests), `packages/config/depcruise.cjs` and `tools/lint-fixtures/cases.json` (the Lucide fence only), `NOTICE.md` (the Lucide and Feather credit, 06-icons)
 - **Depends on:** M2
 - **Acceptance:** Unknown name is a type error; every `IconName` has a glyph (test); Lucide imported only here (lint). Plus the Definition of Done.
 - **Out of scope:** Burn Icons (M20)
