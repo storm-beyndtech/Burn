@@ -2,7 +2,15 @@
 // skins/dockview.css; no built-in dockview theme class is ever applied.
 export const dockviewTheme = { name: "burn", className: "burn-dockview" } as const;
 
+export { builtinThemes, defaultThemes } from "./builtins";
 export { applyTheme, loadTheme, type ThemeTarget } from "./load";
+export {
+  type ThemeContextValue,
+  ThemeProvider,
+  type ThemeProviderProps,
+  themeStorageKey,
+} from "./provider/ThemeProvider";
+export { useTheme } from "./provider/useTheme";
 export {
   colorTokens,
   type Polarity,

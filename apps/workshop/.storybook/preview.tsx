@@ -1,21 +1,16 @@
+import { applyTheme, builtinThemes, defaultThemes } from "@burn/themes";
 import type { Decorator, Preview } from "@storybook/react-vite";
 import "@burn/tokens/fonts.css";
 import "@burn/tokens/tokens.css";
 import "./preview.css";
 
-// The tokens package ships one colour set today. BW-02-07 and M3 add the theme files
-// and extend this list; each entry names the polarity its colours are built for.
-const themes = {
-  "burn-dark": { title: "Burn Dark", polarity: "dark" },
-} as const;
-
-type ThemeId = keyof typeof themes;
-
+// The toolbar lists the built-in themes (07-themes). A story renders in the chosen one through
+// the same loader the app uses; vitest.setup.ts captures each snapshot story in all of them.
 const withTheme: Decorator = (Story, { globals }) => {
-  const id = (globals.theme in themes ? globals.theme : "burn-dark") as ThemeId;
-  const root = document.documentElement;
-  root.dataset.theme = id;
-  root.dataset.polarity = themes[id].polarity;
+  const theme =
+    builtinThemes.find((item) => item.id === globals.theme) ??
+    builtinThemes.find((item) => item.id === defaultThemes.dark);
+  if (theme) applyTheme(theme, document.documentElement);
   return (
     <div data-story-root>
       <Story />
@@ -32,12 +27,12 @@ const preview: Preview = {
         title: "Theme",
         icon: "paintbrush",
         dynamicTitle: true,
-        items: Object.entries(themes).map(([value, theme]) => ({ value, title: theme.title })),
+        items: builtinThemes.map((theme) => ({ value: theme.id, title: theme.name })),
       },
     },
   },
   initialGlobals: {
-    theme: "burn-dark",
+    theme: defaultThemes.dark,
     viewport: { value: "desktop", isRotated: false },
   },
   parameters: {

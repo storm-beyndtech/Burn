@@ -1,3 +1,4 @@
+import { applyTheme, builtinThemes, defaultThemes } from "@burn/themes";
 import { afterEach, expect } from "vitest";
 import { page } from "vitest/browser";
 
@@ -31,4 +32,19 @@ afterEach(async (context) => {
     await page.elementLocator(root.querySelector(hover) as HTMLElement).hover();
   }
   await expect.element(page.elementLocator(root)).toMatchScreenshot();
+
+  // Then once in every other built-in theme (07-themes), named <story>-<theme>. Only the colour
+  // variables change, so the story keeps its state and the pointer stays where it was.
+  const name = context.task.name.replace(/[^a-z0-9]/gi, "-");
+  try {
+    for (const theme of builtinThemes) {
+      if (theme.id === defaultThemes.dark) continue;
+      applyTheme(theme, document.documentElement);
+      await new Promise(requestAnimationFrame);
+      await expect.element(page.elementLocator(root)).toMatchScreenshot(`${name}-${theme.id}`);
+    }
+  } finally {
+    const initial = builtinThemes.find((theme) => theme.id === defaultThemes.dark);
+    if (initial) applyTheme(initial, document.documentElement);
+  }
 });

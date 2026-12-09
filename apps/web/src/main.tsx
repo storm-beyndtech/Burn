@@ -1,6 +1,7 @@
 import "@burn/tokens/fonts.css";
 import "@burn/tokens/tokens.css";
 import "@burn/themes/skins/dockview.css";
+import { ThemeProvider } from "@burn/themes";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -13,6 +14,8 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ThemeProvider>
+      <App />
+    </ThemeProvider>
   </StrictMode>,
 );
