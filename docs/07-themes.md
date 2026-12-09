@@ -45,7 +45,7 @@ Catppuccin Mocha and Latte, and the imported themes, ship with the importer in M
 
 Tests run in CI for every theme.
 
-- **Contrast:** text on every surface is at least 4.5:1, large text and icons at least 3:1, the focus ring against neighbouring surfaces at least 3:1, and selection against its surface at least 1.3:1 (so it's visible but quiet).
+- **Contrast:** text on every surface is at least 4.5:1, large text and icons at least 3:1, the focus ring against neighbouring surfaces at least 3:1, and selection against its surface at least 1.3:1 (so it's visible but quiet). A theme may skip a pair only through a waiver named in 04 with its reason; the generator prints it and fails once the pair passes again. Burn Dark has one open waiver: its sunken current fill.
 - **Accent discipline:** only `--accent`, `--ember`, the status colours and the viz palettes may have chroma above 20 (in OKLCH). Surfaces and text stay neutral or tinted.
 - **Coverage:** the workshop's AllStates stories, rendered in the theme, contain no computed colour outside the theme's token values (BW-03-06).
 - **Colour-blind safety:** the `viz-cat` order stays distinguishable under deuteranopia and protanopia simulation (Storybook's a11y vision simulator plus a ΔE check).

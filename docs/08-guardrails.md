@@ -25,7 +25,7 @@ There are three fixed bars, and the Workspace between them is **one dockview lay
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ TitleBar: case · breadcrumbs · ⌘K · mode switch · layout menu      36px  │
+│ TitleBar: case · breadcrumbs · ⌘K · mode switch · layout menu      44px  │
 ├────┬──────────────┬──────────────────────────────────────┬───────────────┤
 │ A  │ left edge    │ centre group(s)                      │ right edge    │
 │ c  │ group        │ ┌ map ─┬ WAL-001.md ─┬ graph ┐        │ group         │
@@ -115,7 +115,7 @@ There are no sheets or drawers on mobile either. The ActivityBar switches tabs, 
 The tokens are in [04-design-tokens](04-design-tokens.md), and they land in M2.
 
 - **Six sizes only:** 11, 12, 13, 14, 16 and 20px. **Two weights:** 400 and 600.
-- **Fixed heights:** rows 22px, tabs 35px, title bar 36px, status bar 24px, palette items 32px. Nothing changes these heights.
+- **Fixed heights:** rows 22px, tabs 35px, title bar 44px (the replay's, BW-02-13), status bar 24px, palette items 32px. Nothing changes these heights.
 - **4px grid.** Pane padding is 8px vertical and 12px horizontal, the tree indents 12px per level, and the icon-to-label gap is 6px.
 - **Monospace with tabular digits** for addresses, signatures, tx IDs, source IDs, amounts and timestamps. Always.
 - **Truncation:**
