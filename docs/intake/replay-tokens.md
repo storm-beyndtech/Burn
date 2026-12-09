@@ -37,11 +37,11 @@
 | `--border` | `#262424` | L `--study-line` |
 | `--hover-bg` | `#1c1a18` | L: hover fills use `--study-raised` |
 | `--active-bg` | `#050505` | L `--study-rail-recess`: pressed rail item |
-| `--selection-bg` | `#050505` | L `--study-rail-recess`: `.ws-pane li button[data-active]` |
-| `--selection-bg-inactive` | `#0a0a0a` | L `--study-chrome`, one step above the current fill (the replay has no unfocused pane) |
+| `--selection-bg` | `#2b2927` | Storm's choice, 2026-12-09: a lighter current-row fill that meets 07's 1.3:1 rule, instead of the layer's sunken `--study-rail-recess` |
+| `--selection-bg-inactive` | `#232120` | between hover and the current-row fill (the replay has no unfocused pane) |
 | `--text` | `#cccccc` | L `--study-text` |
-| `--text-muted` | `#8c8c8c` | L `--study-muted` |
-| `--text-faint` | `#8c8c8c` | L `--study-muted`; the layer has two text tiers |
+| `--text-muted` | `#909090` | L `--study-muted` `#8c8c8c`, lifted four steps so muted text keeps 4.5:1 on the current-row fill |
+| `--text-faint` | `#909090` | follows `--text-muted`; the layer has two text tiers |
 | `--icon-fg` | `#7f7f7f` | L `--study-icon` |
 | `--icon-fg-active` | `#cccccc` | L: icon hover colour is `--study-text` |
 | `--accent` | `#de9d69` | L `--study-focus`; accent and focus share a value, as in the other themes |
@@ -80,12 +80,12 @@ columns changes here.
 
 ## Decisions and gaps
 
-- **Selection contrast is waived for Burn Dark, pending Storm.** 07 asks for
-  selection at least 1.3:1 against its surface. The replay's current fill is
-  sunken (`#050505`), 1.08:1 against the panes and 1.05:1 against the centre.
-  With muted text at `#8c8c8c`, no fill can be 1.3:1 from the panes and still
-  keep muted text at 4.5:1 on it, so one of the three has to give. The generator
-  names the waiver in 04 and fails once it is no longer needed.
+- **Selection follows the contrast rule, not the replay.** The replay marks the
+  current row with a sunken fill (`#050505`, 1.08:1 against the panes), below
+  07's 1.3:1 selection rule. Storm chose a lighter fill that meets it (2026-12-09):
+  `#2b2927`, 1.30:1 against the panes and 1.34:1 against the centre. Muted
+  `#8c8c8c` reaches only 4.31:1 on any fill that light, so muted moves to
+  `#909090` (4.54:1). The sunken fill stays for pressed controls (`--active-bg`).
 - **Map kind colours do not follow the evidence colours yet.** In the Rugburn
   columns `--kind-observation` and `--kind-hypothesis` equal the evidence
   colours. Burn Dark keeps the earlier kind colours because the replay's amber

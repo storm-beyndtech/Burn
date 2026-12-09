@@ -28,16 +28,16 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--border-strong` | Input borders, focused pane outline | `#45413b` | `#45413b` | `#bdb6ab` |
 | `--hover-bg` | Row and button hover fill | `#1c1a18` | `#211f1c` | `#ebe7e1` |
 | `--active-bg` | Pressed fill | `#050505` | `#2a2824` | `#e2ddd5` |
-| `--selection-bg` | Selected row and active tab | `#050505` | `#3a2d20` | `#ecceae` |
-| `--selection-bg-inactive` | Selection when the pane isn't focused | `#0a0a0a` | `#2a2723` | `#ebe6de` |
+| `--selection-bg` | Selected row and active tab | `#2b2927` | `#3a2d20` | `#ecceae` |
+| `--selection-bg-inactive` | Selection when the pane isn't focused | `#232120` | `#2a2723` | `#ebe6de` |
 
 **Text and icons**
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
 | `--text` | Primary text | `#cccccc` | `#e8e4de` | `#1c1a17` |
-| `--text-muted` | Secondary text and labels | `#8c8c8c` | `#b0aaa1` | `#57524a` |
-| `--text-faint` | Placeholders and disabled text | `#8c8c8c` | `#9a948b` | `#6b655c` |
+| `--text-muted` | Secondary text and labels | `#909090` | `#b0aaa1` | `#57524a` |
+| `--text-faint` | Placeholders and disabled text | `#909090` | `#9a948b` | `#6b655c` |
 | `--icon-fg` | Icons at rest | `#7f7f7f` | `#a8a29a` | `#5c574f` |
 | `--icon-fg-active` | Icons when active or hovered | `#cccccc` | `#e8e4de` | `#1c1a17` |
 
@@ -161,8 +161,6 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--scrollbar-thumb-hover` | ScrollArea thumb on hover or drag | `#55504a` | `#55504a` | `#a9a296` |
 
 **Contrast rules the values pass** (WCAG ratio; checked by the generator now and by the M3 contrast test for every theme): accent on surface-1 ≥ 4.5; accent on surface-2 ≥ 4.5; accent on surface-3 ≥ 4.5; accent-fg on accent ≥ 4.5; danger on danger-bg ≥ 4.5; danger on surface-2 ≥ 4.5; ember on surface-2 ≥ 3; evidence-derived on surface-2 ≥ 3; evidence-hypothesis on surface-2 ≥ 3; evidence-observed on surface-2 ≥ 3; focus-ring on surface-0 ≥ 3; focus-ring on surface-1 ≥ 3; focus-ring on surface-2 ≥ 3; focus-ring on surface-3 ≥ 3; icon-fg on surface-0 ≥ 3; icon-fg on surface-1 ≥ 3; icon-fg on surface-2 ≥ 3; icon-fg on surface-3 ≥ 3; info on info-bg ≥ 4.5; info on surface-2 ≥ 4.5; kind-claim on surface-2 ≥ 3; kind-hypothesis on surface-2 ≥ 3; kind-note on surface-2 ≥ 3; kind-observation on surface-2 ≥ 3; kind-program on surface-2 ≥ 3; kind-receipt on surface-2 ≥ 3; kind-token on surface-2 ≥ 3; kind-tx on surface-2 ≥ 3; kind-unresolved on surface-2 ≥ 3; kind-wallet on surface-2 ≥ 3; map-edge-active on surface-2 ≥ 3; map-label on surface-2 ≥ 3; map-node on surface-2 ≥ 3; map-node-selected on surface-2 ≥ 3; receipt-missing on surface-2 ≥ 3; selection-bg on surface-1 ≥ 1.3; selection-bg on surface-2 ≥ 1.3; success on success-bg ≥ 4.5; success on surface-2 ≥ 4.5; syntax-attribute on surface-2 ≥ 4.5; syntax-comment on surface-2 ≥ 4.5; syntax-constant on surface-2 ≥ 4.5; syntax-function on surface-2 ≥ 4.5; syntax-keyword on surface-2 ≥ 4.5; syntax-number on surface-2 ≥ 4.5; syntax-operator on surface-2 ≥ 4.5; syntax-punctuation on surface-2 ≥ 4.5; syntax-string on surface-2 ≥ 4.5; syntax-tag on surface-2 ≥ 4.5; syntax-type on surface-2 ≥ 4.5; syntax-variable on surface-2 ≥ 4.5; text on active-bg ≥ 4.5; text on hover-bg ≥ 4.5; text on selection-bg ≥ 4.5; text on selection-bg-inactive ≥ 4.5; text on surface-0 ≥ 4.5; text on surface-1 ≥ 4.5; text on surface-2 ≥ 4.5; text on surface-3 ≥ 4.5; text-faint on surface-0 ≥ 4.5; text-faint on surface-1 ≥ 4.5; text-faint on surface-2 ≥ 4.5; text-faint on surface-3 ≥ 4.5; text-muted on active-bg ≥ 4.5; text-muted on hover-bg ≥ 4.5; text-muted on selection-bg ≥ 4.5; text-muted on selection-bg-inactive ≥ 4.5; text-muted on surface-0 ≥ 4.5; text-muted on surface-1 ≥ 4.5; text-muted on surface-2 ≥ 4.5; text-muted on surface-3 ≥ 4.5; viz-cat-1 on surface-2 ≥ 3; viz-cat-2 on surface-2 ≥ 3; viz-cat-3 on surface-2 ≥ 3; viz-cat-4 on surface-2 ≥ 3; viz-cat-5 on surface-2 ≥ 3; viz-cat-6 on surface-2 ≥ 3; viz-cat-7 on surface-2 ≥ 3; viz-cat-8 on surface-2 ≥ 3; viz-group-1 on surface-2 ≥ 3; viz-group-10 on surface-2 ≥ 3; viz-group-11 on surface-2 ≥ 3; viz-group-12 on surface-2 ≥ 3; viz-group-2 on surface-2 ≥ 3; viz-group-3 on surface-2 ≥ 3; viz-group-4 on surface-2 ≥ 3; viz-group-5 on surface-2 ≥ 3; viz-group-6 on surface-2 ≥ 3; viz-group-7 on surface-2 ≥ 3; viz-group-8 on surface-2 ≥ 3; viz-group-9 on surface-2 ≥ 3; warning on surface-2 ≥ 4.5; warning on warning-bg ≥ 4.5.
-
-**Waived for Burn Dark** (the generator skips these pairs, and fails once one passes again so the waiver is removed): selection-bg on surface-1 is 1.08, because the replay marks the current row with a sunken fill (#050505); with muted #8c8c8c no fill can be 1.3:1 from the panes and keep muted text at 4.5:1. Open decision for Storm; selection-bg on surface-2 is 1.05, because it is the same sunken current fill, set against the recessed centre.
 <!-- /gen:colour -->
 
 ## Type
