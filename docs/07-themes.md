@@ -30,13 +30,14 @@ The budget is under 100ms to visible switch, with open tabs and scroll positions
 The built-in set is the three themes from the KYLIE replay (ADR-027). Their look is fixed by the replay's reference captures, and the token reconciliation ticket (BW-02-13, in M2) settles any value that differs.
 
 **Burn Dark (default)**
-- The replay's own dark theme. Every value traces to the reference captures.
-- Ember (`#ff751a` in dark) for active traces and navigation marks only, as in every theme.
+- The replay's local default: the Burn appearance layer (`burn-replay-study/candidate.css`) over the KYLIE workstation. Neutral near-black surfaces with the map recessed below the working panes, chrome quieter still, and a sunken fill for the current item.
+- Every value is in the Burn Dark column of [04-design-tokens](04-design-tokens.md#colour-set-per-theme-see-07-themes), settled by BW-02-13. The theme file copies it exactly.
+- Ember (`#ff751a`) for active traces and navigation marks only, as in every theme. The accent (links, focus, primary button) is the layer's soft amber, separate from ember.
 
 **Rugburn Dark** and **Rugburn Light (default light)**
-- Every value is fixed in the colour tables in [04-design-tokens](04-design-tokens.md#colour-set-per-theme-see-07-themes). The theme files copy them exactly.
-- Warm-neutral surfaces with ember orange (`--ember`) for active traces and navigation marks only.
-- The accent (links, focus, primary button) is a calmer amber in dark and a deep orange in light, separate from ember.
+- Rugburn Dark is the replay's cool blue-grey dark; Rugburn Light is its neutral paper light. BW-03-02 reconciles their 04 columns with the replay before writing the theme files, which then copy them exactly. Until then the 04 columns hold the handbook's earlier warm values and nothing ships them.
+- Ember orange (`--ember`) for active traces and navigation marks only.
+- The accent (links, focus, primary button) is separate from ember.
 
 Catppuccin Mocha and Latte, and the imported themes, ship with the importer in M18.
 
