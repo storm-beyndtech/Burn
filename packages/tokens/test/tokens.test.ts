@@ -23,16 +23,23 @@ function readTables() {
     );
     if (!names.length) continue;
 
+    // Colour rows: Token | Role | Burn Dark | Rugburn Dark | Rugburn Light. Burn Dark is the M2 default.
+    if (cells.length === 5) {
+      const burnDark = cells[2]?.match(/`([^`]+)`/)?.[1];
+      if (!burnDark) throw new Error(`Missing Burn Dark value: ${line}`);
+      defaults[names[0]] = burnDark;
+      colors.push(names[0]);
+      continue;
+    }
+
+    // Shadow rows: Token | Use | Dark polarity | Light polarity.
     if (cells.length === 4) {
       const dark = cells[2]?.match(/`([^`]+)`/)?.[1];
       const light = cells[3]?.match(/`([^`]+)`/)?.[1];
       if (!dark || !light) throw new Error(`Missing polarity values: ${line}`);
+      if (!names[0].startsWith("--shadow-")) throw new Error(`Unexpected four-column row: ${line}`);
       defaults[names[0]] = dark;
-      if (names[0].startsWith("--shadow-")) {
-        lightShadows[names[0]] = light;
-      } else {
-        colors.push(names[0]);
-      }
+      lightShadows[names[0]] = light;
       continue;
     }
 

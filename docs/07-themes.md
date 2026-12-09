@@ -30,13 +30,14 @@ The budget is under 100ms to visible switch, with open tabs and scroll positions
 The built-in set is the three themes from the KYLIE replay (ADR-027). Their look is fixed by the replay's reference captures, and the token reconciliation ticket (BW-02-13, in M2) settles any value that differs.
 
 **Burn Dark (default)**
-- The replay's own dark theme. Every value traces to the reference captures.
-- Ember (`#ff751a` in dark) for active traces and navigation marks only, as in every theme.
+- The replay's local default: the Burn appearance layer (`burn-replay-study/candidate.css`) over the KYLIE workstation. Neutral near-black surfaces with the map recessed below the working panes, chrome quieter still, a sunken fill for pressed controls, and a lighter fill for the current row.
+- Every value is in the Burn Dark column of [04-design-tokens](04-design-tokens.md#colour-set-per-theme-see-07-themes), settled by BW-02-13. The theme file copies it exactly.
+- Ember (`#ff751a`) for active traces and navigation marks only, as in every theme. The accent (links, focus, primary button) is the layer's soft amber, separate from ember.
 
 **Rugburn Dark** and **Rugburn Light (default light)**
-- Every value is fixed in the colour tables in [04-design-tokens](04-design-tokens.md#colour-set-per-theme-see-07-themes). The theme files copy them exactly.
-- Warm-neutral surfaces with ember orange (`--ember`) for active traces and navigation marks only.
-- The accent (links, focus, primary button) is a calmer amber in dark and a deep orange in light, separate from ember.
+- Rugburn Dark is the replay's cool blue-grey dark; Rugburn Light is its neutral paper light. BW-03-02 reconciles their 04 columns with the replay before writing the theme files, which then copy them exactly. Until then the 04 columns hold the handbook's earlier warm values and nothing ships them.
+- Ember orange (`--ember`) for active traces and navigation marks only.
+- The accent (links, focus, primary button) is separate from ember.
 
 Catppuccin Mocha and Latte, and the imported themes, ship with the importer in M18.
 
@@ -44,7 +45,7 @@ Catppuccin Mocha and Latte, and the imported themes, ship with the importer in M
 
 Tests run in CI for every theme.
 
-- **Contrast:** text on every surface is at least 4.5:1, large text and icons at least 3:1, the focus ring against neighbouring surfaces at least 3:1, and selection against its surface at least 1.3:1 (so it's visible but quiet).
+- **Contrast:** text on every surface is at least 4.5:1, large text and icons at least 3:1, the focus ring against neighbouring surfaces at least 3:1, and selection against its surface at least 1.3:1 (so it's visible but quiet). A theme may skip a pair only through a waiver named in 04 with its reason; the generator prints it and fails once the pair passes again. None is open today.
 - **Accent discipline:** only `--accent`, `--ember`, the status colours and the viz palettes may have chroma above 20 (in OKLCH). Surfaces and text stay neutral or tinted.
 - **Coverage:** the workshop's AllStates stories, rendered in the theme, contain no computed colour outside the theme's token values (BW-03-06).
 - **Colour-blind safety:** the `viz-cat` order stays distinguishable under deuteranopia and protanopia simulation (Storybook's a11y vision simulator plus a ΔE check).

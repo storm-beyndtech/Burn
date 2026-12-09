@@ -1,7 +1,7 @@
 export const sizes = {
   rowHeight: "22px",
   tabHeight: "35px",
-  titlebarHeight: "36px",
+  titlebarHeight: "44px",
   statusbarHeight: "24px",
   activitybarWidth: "48px",
   paletteItemHeight: "32px",

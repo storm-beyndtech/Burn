@@ -21,16 +21,16 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-03-02 · Rugburn Dark and Rugburn Light
 
-- **Goal:** The two default themes, with exactly the Rugburn Dark and Rugburn Light values in 04-design-tokens.
-- **Files touched:** `packages/themes/src/themes/rugburn-{dark,light}.json`
+- **Goal:** Rugburn Dark and Rugburn Light as the replay draws them (ADR-027). First reconcile the Rugburn Dark and Rugburn Light columns of 04-design-tokens with the replay: the cool dark (`#0e0f12` recess, `#15171b` panes) and the neutral light (`#e9e9e7` recess, `#f8f8f6` panes) from the Burn appearance layer (`burn-replay-study/candidate.css`, `data-burn-theme` rugburn and light) and rugburn-client `app/tokens-tier1.css` and `app/tokens-tier2.css` at `33d4a49`. The handbook's earlier warm values are withdrawn. Then write the two theme files with exactly the reconciled values.
+- **Files touched:** `packages/themes/src/themes/rugburn-{dark,light}.json`, `docs/04-design-tokens.md`
 - **Depends on:** BW-03-01
-- **Acceptance:** Pass contrast test; ember used only for active trace and navigation tokens. Plus the Definition of Done.
+- **Acceptance:** The intake note `docs/intake/replay-themes.md` maps every changed value to its replay variable and file; pass contrast test; ember used only for active trace and navigation tokens. Plus the Definition of Done.
 - **Out of scope:** Other themes
 - **Estimate:** S
 
 ### BW-03-03 · Burn Dark
 
-- **Goal:** The Burn Dark theme from the replay study, the default theme (ADR-027), matching its reference captures.
+- **Goal:** The Burn Dark theme file, the default theme (ADR-027), with exactly the Burn Dark column of 04-design-tokens that BW-02-13 settled.
 - **Files touched:** `packages/themes/src/themes/burn-dark.json`
 - **Depends on:** BW-03-01, BW-02-13
 - **Acceptance:** Pass contrast test; every value traces to the replay reference captures; ember used only for active trace and navigation tokens. Plus the Definition of Done.

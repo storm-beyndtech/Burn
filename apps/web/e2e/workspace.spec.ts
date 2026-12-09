@@ -19,11 +19,50 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   await expect(tabsOf("Inspector")).toHaveText(["Inspector"]);
 
   const box = async (testId: string) => page.getByTestId(testId).boundingBox();
-  expect((await box("titlebar"))?.height).toBe(36);
+  expect((await box("titlebar"))?.height).toBe(44);
   expect((await box("activitybar"))?.width).toBe(48);
   expect((await box("statusbar"))?.height).toBe(24);
   expect((await group(page, "Explorer").boundingBox())?.width).toBe(240);
   expect((await group(page, "Inspector").boundingBox())?.width).toBe(280);
+});
+
+test("draws the bars as the replay chrome", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+
+  // Colours are read back from the tokens, so the test checks roles, not hex codes.
+  const token = (name: string) =>
+    page.evaluate((variable) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(${variable})`;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, name);
+  const chrome = await token("--surface-0");
+  const line = await token("--border");
+  const muted = await token("--text-muted");
+
+  const title = page.getByTestId("titlebar");
+  await expect(title).toHaveCSS("background-color", chrome);
+  await expect(title).toHaveCSS("border-bottom-color", line);
+
+  const rail = page.getByTestId("activitybar");
+  await expect(rail).toHaveCSS("background-color", chrome);
+  await expect(rail).toHaveCSS("border-right-color", line);
+
+  const status = page.getByTestId("statusbar");
+  await expect(status).toHaveCSS("background-color", chrome);
+  await expect(status).toHaveCSS("border-top-color", line);
+  await expect(status).toHaveCSS("color", muted);
+  await expect(status).toHaveCSS("font-family", /Geist Mono/);
+
+  const question = page.getByRole("banner").getByText("Burn Workstation");
+  await expect(question).toHaveCSS("font-family", /Plus Jakarta Sans/);
+  expect(await page.evaluate(() => document.fonts.check('600 14px "Plus Jakarta Sans"'))).toBe(
+    true,
+  );
 });
 
 test("drags a placeholder tab into another group", async ({ page }) => {
