@@ -1,10 +1,19 @@
+/* Replay `.ws-title`: chrome surface, one line under it, the question in the editorial face. */
 .root {
   box-sizing: border-box;
   grid-area: title;
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   min-width: 0;
   height: var(--titlebar-height);
-  padding: var(--space-0) var(--space-3);
+  padding-block: var(--space-0);
+  padding-inline: var(--space-2) var(--space-3);
   border-block-end: var(--border-width) solid var(--border);
+}
+
+/* Two classes, so the editorial face wins over Text's own font family. */
+.root .question {
+  min-width: 0;
+  font-family: var(--font-editorial);
 }

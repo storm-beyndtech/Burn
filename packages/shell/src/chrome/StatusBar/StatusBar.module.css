@@ -1,9 +1,15 @@
+/* Replay `.ws-status` on the `.ws-dock` chrome: a muted mono line above one line on top. */
 .root {
   box-sizing: border-box;
   grid-area: status;
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   height: var(--statusbar-height);
-  padding: var(--space-0) var(--space-2);
+  padding-block: var(--space-0);
+  padding-inline: var(--space-2) var(--space-3);
   border-block-start: var(--border-width) solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }

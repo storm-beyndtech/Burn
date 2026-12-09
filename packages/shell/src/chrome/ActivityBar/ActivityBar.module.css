@@ -1,9 +1,12 @@
+/* Replay `.ws-rail`: chrome surface, items stacked from the top, one line on the workspace side. */
 .root {
   box-sizing: border-box;
   grid-area: activity;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: var(--space-1);
   width: var(--activitybar-width);
+  padding-block-start: var(--space-2);
   border-inline-end: var(--border-width) solid var(--border);
 }
