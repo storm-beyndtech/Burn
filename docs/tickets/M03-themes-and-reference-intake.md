@@ -13,7 +13,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-01 · Theme schema and loader
 
 - **Goal:** zod schema for a theme JSON; loader that writes CSS variables.
-- **Files touched:** `packages/themes/src/schema.ts`, `packages/themes/src/load.ts`
+- **Files touched:** `packages/themes/src/{schema,load}.ts`, `packages/themes/src/index.ts` (exports only), `packages/themes/test/{schema,load}.test.ts`, `packages/themes/package.json` (zod only)
 - **Depends on:** M2
 - **Acceptance:** Invalid theme JSON fails with the missing token named; unit tests. Plus the Definition of Done.
 - **Out of scope:** Importer (M18)
@@ -40,7 +40,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-04 · ThemeProvider and live switch
 
 - **Goal:** Switch themes with no remount, persist choice, follow OS preference by default, and set `data-polarity` so the light shadows apply.
-- **Files touched:** `packages/themes/src/provider/ThemeProvider.tsx`, `packages/themes/src/provider/useTheme.ts`, `apps/web/e2e/frame.spec.ts`, `apps/web/e2e/frame.spec.ts-snapshots/**`
+- **Files touched:** `packages/themes/src/provider/{ThemeProvider.tsx,useTheme.ts}`, `packages/themes/src/{index,builtins}.ts`, `packages/themes/test/provider.test.tsx`, `packages/themes/package.json` (react only), `apps/web/src/main.tsx` (mount the provider), `apps/workshop/.storybook/preview.tsx` (theme from the toolbar), `apps/web/e2e/frame.spec.ts`, `apps/web/e2e/frame.spec.ts-snapshots/**`
 - **Depends on:** BW-03-01, BW-03-02
 - **Acceptance:** Switch completes in < 100ms (measured); React DevTools shows no remount of the Frame; choice persists; `apps/web/e2e/frame.spec.ts` gains Rugburn Light baselines at 1440 and 390. Plus the Definition of Done.
 - **Out of scope:** Skins for third-party libs (each lib's milestone)
@@ -76,7 +76,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-08 · Icon registry and names
 
 - **Goal:** `IconName` union, registry map, `<Icon>` resolves through it; Lucide set wrapper with fixed props.
-- **Files touched:** `packages/icons/src/{names,registry}.ts`, `packages/icons/src/sets/lucide.ts`
+- **Files touched:** `packages/icons/**` (the package, its `src/{names,registry,index}.ts`, `src/sets/lucide.ts` and tests), `packages/config/depcruise.cjs` and `tools/lint-fixtures/cases.json` (the Lucide fence only)
 - **Depends on:** M2
 - **Acceptance:** Unknown name is a type error; every `IconName` has a glyph (test); Lucide imported only here (lint). Plus the Definition of Done.
 - **Out of scope:** Burn Icons (M20)
