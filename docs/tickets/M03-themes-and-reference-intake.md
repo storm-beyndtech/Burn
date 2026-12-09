@@ -40,9 +40,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-04 · ThemeProvider and live switch
 
 - **Goal:** Switch themes with no remount, persist choice, follow OS preference by default, and set `data-polarity` so the light shadows apply.
-- **Files touched:** `packages/themes/src/provider/{ThemeProvider.tsx,useTheme.ts}`, `packages/themes/src/{index,builtins}.ts`, `packages/themes/test/provider.test.tsx`, `packages/themes/package.json` (react only), `apps/web/src/main.tsx` (mount the provider), `apps/workshop/.storybook/preview.tsx` (theme from the toolbar), `apps/web/e2e/frame.spec.ts`, `apps/web/e2e/frame.spec.ts-snapshots/**`
+- **Files touched:** `packages/themes/src/provider/{ThemeProvider.tsx,useTheme.ts}`, `packages/themes/src/{index,builtins}.ts`, `packages/themes/test/provider.test.tsx`, `packages/themes/{package.json,tsconfig.json}` (React, and the test libraries the workspace already has), `apps/web/src/main.tsx` (mount the provider), `apps/workshop/.storybook/{preview.tsx,vitest.setup.ts}` and `apps/workshop/package.json` (the toolbar lists the built-in themes, and every snapshot story is captured in each of them), `apps/web/e2e/frame.spec.ts`, `apps/web/e2e/frame.spec.ts-snapshots/**`
 - **Depends on:** BW-03-01, BW-03-02
-- **Acceptance:** Switch completes in < 100ms (measured); React DevTools shows no remount of the Frame; choice persists; `apps/web/e2e/frame.spec.ts` gains Rugburn Light baselines at 1440 and 390. Plus the Definition of Done.
+- **Acceptance:** Switch completes in < 100ms (measured); React DevTools shows no remount of the Frame; choice persists; `apps/web/e2e/frame.spec.ts` gains Rugburn Light baselines at 1440 and 390; workshop baselines exist for every snapshot story in each built-in theme. Plus the Definition of Done.
 - **Out of scope:** Skins for third-party libs (each lib's milestone)
 - **Estimate:** S
 
