@@ -13,3 +13,8 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
+
+/* BW-02-10: the StatusBar steps aside on mobile, as the replay's compact layout drops `.ws-status`. */
+:global([data-layout="mobile"]) > .root {
+  display: none;
+}

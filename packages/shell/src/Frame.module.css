@@ -9,11 +9,22 @@
     "activity workspace"
     "status status";
   grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* The rail's track carries its width, so on mobile the same track becomes the bottom row. */
+  grid-template-columns: var(--activitybar-width) minmax(0, 1fr);
   overflow: hidden;
   background: var(--surface-2);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--text-md);
   line-height: var(--leading-ui);
+}
+
+/* BW-02-10, the mobile wireframe: one column, the ActivityBar along the bottom, no StatusBar. */
+.root[data-layout="mobile"] {
+  grid-template-areas:
+    "title"
+    "workspace"
+    "activity";
+  grid-template-rows: auto minmax(0, 1fr) var(--activitybar-width);
+  grid-template-columns: minmax(0, 1fr);
 }

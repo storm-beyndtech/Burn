@@ -1,4 +1,5 @@
-/* Replay `.ws-rail`: chrome surface, items stacked from the top, one line on the workspace side. */
+/* Replay `.ws-rail`: chrome surface, items stacked from the top, one line on the workspace side.
+   The Frame's grid track gives it `--activitybar-width`. */
 .root {
   box-sizing: border-box;
   grid-area: activity;
@@ -6,7 +7,15 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
-  width: var(--activitybar-width);
   padding-block-start: var(--space-2);
   border-inline-end: var(--border-width) solid var(--border);
+}
+
+/* BW-02-10: on mobile the rail lies along the bottom, in a track as thick as the desktop column. */
+:global([data-layout="mobile"]) > .root {
+  flex-direction: row;
+  justify-content: center;
+  padding-block-start: var(--space-0);
+  border-inline-end: 0;
+  border-block-start: var(--border-width) solid var(--border);
 }
