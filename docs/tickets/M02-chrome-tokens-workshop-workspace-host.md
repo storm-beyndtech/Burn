@@ -93,8 +93,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-02-10 · Mobile arrangement
 
-- **Goal:** Under `bp-mobile` (768px) the Workspace switches to a single group with every visible view as a tab, `data-layout="mobile"` goes on the Frame, and the ActivityBar moves to the bottom and switches tabs. No sheets or drawers.
-- **Files touched:** `packages/shell/src/layout/mobile.ts`, `packages/shell/src/Frame.tsx`, `packages/shell/src/Frame.module.css`, `packages/shell/src/chrome/ActivityBar/*`, `apps/web/e2e/mobile.spec.ts`
+- **Goal:** Under `bp-mobile` (768px) the Workspace switches to a single group with every visible view as a tab, `data-layout="mobile"` goes on the Frame, the ActivityBar moves to the bottom and the StatusBar steps aside, as in the mobile wireframe and the replay's compact layout. The desktop arrangement is saved and reloaded with dockview's `reuseExistingPanels`, so no view remounts. Until ActivityBarItem (BW-07-C13) gives the bottom bar its items, the group's own tab strip switches tabs. No sheets or drawers.
+- **Files touched:** `packages/shell/src/layout/mobile.ts`, `packages/shell/src/Frame.tsx`, `packages/shell/src/Frame.module.css`, `packages/shell/src/chrome/{ActivityBar,StatusBar,Workspace}/*`, `apps/web/e2e/mobile.spec.ts`
 - **Depends on:** BW-02-08
 - **Acceptance:** `apps/web/e2e/mobile.spec.ts` at 390px matches the mobile wireframe; widening back to 1440px restores the previous arrangement; a placeholder counter survives. Plus the Definition of Done.
 - **Out of scope:** Touch gestures beyond tap
