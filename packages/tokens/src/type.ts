@@ -1,6 +1,7 @@
 export const typography = {
-  fontUi: '"Plus Jakarta Sans", system-ui, sans-serif',
-  fontMono: '"IBM Plex Mono", ui-monospace, monospace',
+  fontUi: '"Geist", system-ui, sans-serif',
+  fontMono: '"Geist Mono", ui-monospace, monospace',
+  fontEditorial: '"Plus Jakarta Sans", system-ui, sans-serif',
   textXs: "11px",
   textSm: "12px",
   textMd: "13px",

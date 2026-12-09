@@ -64,3 +64,46 @@
   Commit uses the required author and ticket subject. No handbook changes.
 - **Not brought in:** Other subsets, italics, variable fonts, weights, upstream
   CSS/source code, or npm dependencies.
+
+## BW-02-13: the replay's fonts
+
+- **Ticket:** BW-02-13 (token reconciliation with the replay, ADR-027).
+- **Reason:** The replay workstation sets the interface in Geist, IDs and figures
+  in Geist Mono, and the case question in Plus Jakarta Sans (rugburn-client
+  `app/layout.tsx` at `33d4a49`, loaded through `next/font/google`). IBM Plex
+  Mono leaves; Plus Jakarta Sans stays, now only behind `--font-editorial`.
+- **Sources:** Official Fontsource npm packages, retrieved with `npm pack`. Both
+  repackage the Google Fonts build the replay loads.
+  - `@fontsource/geist@5.3.1`, archive
+    `https://registry.npmjs.org/@fontsource/geist/-/geist-5.3.1.tgz`;
+    `package/files/geist-latin-{400,600}-normal.woff2` and `package/LICENSE`.
+    Registry integrity:
+    `sha512-6qMzazwZ7/0dEGlaMOdLrTa79YpWIEs/OLQ7OOD2K2dSnAguZj08gcVa6/6rviX7Gp+OLMaUYRpA8xnW37A0+w==`.
+  - `@fontsource/geist-mono@5.3.1`, archive
+    `https://registry.npmjs.org/@fontsource/geist-mono/-/geist-mono-5.3.1.tgz`;
+    `package/files/geist-mono-latin-{400,600}-normal.woff2` and `package/LICENSE`.
+    Registry integrity:
+    `sha512-Zln23k+Zpo++dJfjTYZ0rJ9fBmWoNBP2b2F60kkeViwTzx1J0EmpEvSMpP4IBrpxJvNTnp3AVCCjgZA4hffS5g==`.
+- **Provenance and licence:** Copyright 2024 The Geist Project Authors, SIL Open
+  Font License 1.1, as each package's `LICENSE` states. The font assets remain
+  OFL, not relabelled Apache-2.0.
+- **Destination:** Four unchanged woff2 files and two complete licences
+  (`geist-LICENSE.txt`, `geist-mono-LICENSE.txt`) under `packages/tokens/fonts/`;
+  face declarations in `fonts.css`; attribution in `NOTICE.md`. The three IBM
+  Plex Mono files and its NOTICE entry are removed.
+- **Permitted changes:** As for BW-02-04: no transformation, subsetting, renaming
+  or licence edits; latin normal 400 and 600 only. The replay uses the variable
+  Geist face and weights such as 550; Burn keeps its two weight tokens (400, 600)
+  and the static files for them.
+- **Approval:** Storm approved the Burn Dark mapping with Geist, Geist Mono and
+  Plus Jakarta Sans on 2026-12-09.
+- **SHA-256 of the copied files:**
+  - `geist-latin-400-normal.woff2` (12,956 bytes):
+    `ead637fd0b6b887d829b3ce3f25fdc242b1de0cfb69c0d97987933675d1315ba`
+  - `geist-latin-600-normal.woff2` (13,372 bytes):
+    `edde7cc4e2719898f981a6d970a756030fff75a8ed36dd6a457a60181b889ebf`
+  - `geist-mono-latin-400-normal.woff2` (9,864 bytes):
+    `3f98383b122fe015a48536cd4a1cda855a201718923ffe74931a01597107b9b5`
+  - `geist-mono-latin-600-normal.woff2` (10,144 bytes):
+    `8b111a81bab818cf5393b81149c69d6a1756f3acc3a846decafef01974d12bd3`
+  - Total woff2 payload with Plus Jakarta Sans: 70,340 bytes (budget 120KB).

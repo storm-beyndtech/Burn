@@ -6,13 +6,13 @@ import "./preview.css";
 // The tokens package ships one colour set today. BW-02-07 and M3 add the theme files
 // and extend this list; each entry names the polarity its colours are built for.
 const themes = {
-  "rugburn-dark": { title: "Rugburn Dark", polarity: "dark" },
+  "burn-dark": { title: "Burn Dark", polarity: "dark" },
 } as const;
 
 type ThemeId = keyof typeof themes;
 
 const withTheme: Decorator = (Story, { globals }) => {
-  const id = (globals.theme in themes ? globals.theme : "rugburn-dark") as ThemeId;
+  const id = (globals.theme in themes ? globals.theme : "burn-dark") as ThemeId;
   const root = document.documentElement;
   root.dataset.theme = id;
   root.dataset.polarity = themes[id].polarity;
@@ -37,7 +37,7 @@ const preview: Preview = {
     },
   },
   initialGlobals: {
-    theme: "rugburn-dark",
+    theme: "burn-dark",
     viewport: { value: "desktop", isRotated: false },
   },
   parameters: {

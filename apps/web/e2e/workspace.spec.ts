@@ -19,7 +19,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   await expect(tabsOf("Inspector")).toHaveText(["Inspector"]);
 
   const box = async (testId: string) => page.getByTestId(testId).boundingBox();
-  expect((await box("titlebar"))?.height).toBe(36);
+  expect((await box("titlebar"))?.height).toBe(44);
   expect((await box("activitybar"))?.width).toBe(48);
   expect((await box("statusbar"))?.height).toBe(24);
   expect((await group(page, "Explorer").boundingBox())?.width).toBe(240);
