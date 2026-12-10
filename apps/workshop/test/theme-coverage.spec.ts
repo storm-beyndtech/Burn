@@ -116,8 +116,9 @@ function offThemeColours(root: Element, themeId: string): string[] {
 
 const nextFrame = () => new Promise(requestAnimationFrame);
 
+// The page is left as it is: Storybook unmounts the previous story itself when the next one runs,
+// portals included, and would fail on nodes removed behind its back.
 afterEach(() => {
-  document.body.replaceChildren();
   const initial = builtinThemes[0];
   if (initial) applyTheme(initial, document.documentElement);
 });
@@ -130,11 +131,15 @@ describe("theme coverage", () => {
     planted.style.color = "#123456";
     document.body.append(planted);
 
-    for (const theme of builtinThemes) {
-      applyTheme(theme, document.documentElement);
-      expect(offThemeColours(document.body, theme.id)).toContain(
-        `span[data-testid=planted]: color rgb(18, 52, 86) is not in ${theme.id}`,
-      );
+    try {
+      for (const theme of builtinThemes) {
+        applyTheme(theme, document.documentElement);
+        expect(offThemeColours(document.body, theme.id)).toContain(
+          `span[data-testid=planted]: color rgb(18, 52, 86) is not in ${theme.id}`,
+        );
+      }
+    } finally {
+      planted.remove();
     }
   });
 
