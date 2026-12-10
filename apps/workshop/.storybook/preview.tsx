@@ -4,6 +4,19 @@ import "@burn/tokens/fonts.css";
 import "@burn/tokens/tokens.css";
 import "./preview.css";
 
+// Every built-in theme's colours under `[data-theme-scope=<id>]`, so a part that samples another
+// theme (ThemeOption's swatch strip) shows it whatever theme the story renders in. The theme
+// picker does the same in the app.
+const scopes = document.createElement("style");
+scopes.dataset.themeScopes = "";
+scopes.textContent = builtinThemes
+  .map((theme) => {
+    const colors = Object.entries(theme.colors).map(([token, value]) => `--${token}: ${value};`);
+    return `[data-theme-scope="${theme.id}"] { ${colors.join(" ")} }`;
+  })
+  .join(" ");
+document.head.append(scopes);
+
 // The toolbar lists the built-in themes (07-themes). A story renders in the chosen one through
 // the same loader the app uses; vitest.setup.ts captures each snapshot story in all of them.
 const withTheme: Decorator = (Story, { globals }) => {
