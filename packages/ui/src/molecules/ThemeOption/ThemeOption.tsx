@@ -36,6 +36,8 @@ export function ThemeOption({
       aria-selected={selected}
       data-testid="theme-option"
       data-theme-id={themeId}
+      // Focusable, not tabbable: the picker moves focus between rows itself.
+      tabIndex={-1}
       {...props}
       className={classes}
     >

@@ -16,7 +16,7 @@ A row in the theme picker: swatch strip, name and polarity.
 | `swatches` | `ColorToken[]`      | required | The colours to sample, in order, each read from the theme in scope on the strip |
 | `selected` | `boolean`           | `false`  | The theme in use; sets `aria-selected`                                          |
 
-Other `div` attributes pass through, so the picker sets `id`, `tabIndex` and its handlers.
+The row is focusable but outside the tab order (`tabIndex={-1}`), since the picker moves focus between rows. Other `div` attributes pass through, so the picker sets `id` and its handlers.
 
 ## Theme scope
 

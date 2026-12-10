@@ -78,6 +78,12 @@ describe("ThemeOption", () => {
     });
   });
 
+  it("can take focus without joining the tab order", () => {
+    render(<ThemeOption {...base} />);
+
+    expect(row()).toHaveAttribute("tabindex", "-1");
+  });
+
   it("passes the picker's focus and click handling through", () => {
     const onClick = vi.fn();
     render(<ThemeOption {...base} tabIndex={-1} id="theme-rugburn-light" onClick={onClick} />);
