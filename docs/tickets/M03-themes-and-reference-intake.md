@@ -58,7 +58,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-06 · Theme coverage test
 
 - **Goal:** Playwright renders the workshop's AllStates stories per theme and fails on any computed colour not in that theme.
-- **Files touched:** `apps/workshop/test/theme-coverage.spec.ts`, `apps/workshop/vitest.config.ts` (a second browser project, so `test:stories` runs the spec beside the stories)
+- **Files touched:** `apps/workshop/test/theme-coverage.spec.ts`, `apps/workshop/vitest.config.ts` (a second browser project, so `test:stories` runs the spec beside the stories), and the two stories it first catches painting browser-default colours: `packages/ui/src/atoms/VisuallyHidden/VisuallyHidden.stories.tsx` (a bare button) and `packages/ui/src/atoms/Tooltip/Tooltip.stories.tsx` (the browser focus ring on its stand-in trigger)
 - **Depends on:** BW-03-04, BW-02-05
 - **Acceptance:** Planting a hex colour in a story fails the test. Plus the Definition of Done.
 - **Out of scope:** anything not named above
