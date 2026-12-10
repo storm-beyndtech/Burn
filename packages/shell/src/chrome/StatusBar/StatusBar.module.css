@@ -14,6 +14,16 @@
   font-size: var(--text-xs);
 }
 
+/* The theme control takes the rest of the bar and sits at its end, as the replay's status
+   read-out does; the picker anchors to that end. */
+.theme {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  align-self: stretch;
+}
+
 /* BW-02-10: the StatusBar steps aside on mobile, as the replay's compact layout drops `.ws-status`. */
 :global([data-layout="mobile"]) > .root {
   display: none;
