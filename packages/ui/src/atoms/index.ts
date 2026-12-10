@@ -3,5 +3,6 @@ export * from "./Mono";
 export * from "./ScrollArea";
 export * from "./Separator";
 export * from "./Surface";
+export * from "./Swatch";
 export * from "./Text";
 export * from "./VisuallyHidden";

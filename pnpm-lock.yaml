@@ -188,6 +188,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@burn/tokens':
+        specifier: workspace:*
+        version: link:../tokens
       '@radix-ui/react-scroll-area':
         specifier: 1.4.3
         version: 1.4.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
