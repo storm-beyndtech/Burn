@@ -141,7 +141,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-C05 · ThemeOption (molecule)
 
 - **Goal:** A row in the theme picker: swatch strip, name and polarity.
-- **Files touched:** `packages/ui/src/molecules/ThemeOption/{ThemeOption.tsx,ThemeOption.module.css,ThemeOption.test.tsx,ThemeOption.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Files touched:** `packages/ui/src/molecules/ThemeOption/{ThemeOption.tsx,ThemeOption.module.css,ThemeOption.test.tsx,ThemeOption.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `apps/workshop/.storybook/preview.tsx` to give each built-in theme's colours to `[data-theme-scope=<id>]`, since `ui` can't import `themes` (03-folder-structure)
 - **Depends on:** Swatch (BW-03-C01), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
