@@ -67,7 +67,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-03-07 · Theme picker command and status bar item
 
 - **Goal:** Status bar shows the theme; clicking opens a picker of ThemeOptions.
-- **Files touched:** `packages/shell/src/chrome/StatusBar/*`, `packages/shell/src/theme-picker/*`, `apps/web/e2e/theme-picker.spec.ts` (the keyboard checks; shell has no unit-test setup)
+- **Files touched:** `packages/shell/src/chrome/StatusBar/*`, `packages/shell/src/theme-picker/*`, `apps/web/e2e/theme-picker.spec.ts` (the keyboard checks; shell has no unit-test setup), `apps/web/src/App.test.tsx` (the status bar now reads the theme, so the test renders under the ThemeProvider as `main.tsx` does)
 - **Depends on:** StatusBarItem (BW-03-C04), ThemeOption (BW-03-C05)
 - **Acceptance:** Keyboard-only switching works; picker previews on arrow, commits on Enter, reverts on Esc. Plus the Definition of Done.
 - **Out of scope:** Palette integration (M7)
