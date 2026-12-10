@@ -9,6 +9,9 @@ const trigger = {
   background: "var(--surface-1)",
   color: "var(--text)",
   font: "inherit",
+  // The browser's focus ring, in the theme's colour (theme coverage, BW-03-06).
+  outlineColor: "var(--focus-ring)",
+  outlineOffset: "var(--focus-offset)",
 } as const;
 
 /** Focuses a trigger and resolves once its tooltip is in the page (portalled to the body). */
