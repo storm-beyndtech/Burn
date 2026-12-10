@@ -188,6 +188,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@burn/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@burn/tokens':
         specifier: workspace:*
         version: link:../tokens
