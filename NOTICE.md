@@ -24,3 +24,26 @@ upstream notices and OFL text: `packages/tokens/fonts/geist-LICENSE.txt` and
 
 Font sources, package integrity and per-file SHA-256 hashes are recorded in
 `docs/intake/fonts.md`. These font assets remain OFL-1.1, not Apache-2.0.
+
+### Lucide
+
+Copyright (c) 2026 Lucide Icons and Contributors (https://lucide.dev).
+
+UI icons from `lucide-react@1.89.0`, unchanged, under the ISC License, through
+`packages/icons/src/sets/lucide.ts`:
+
+> Permission to use, copy, modify, and/or distribute this software for any
+> purpose with or without fee is hereby granted, provided that the above
+> copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+> WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+> ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Some Lucide icons derive from Feather, Copyright (c) 2013-present Cole Bemis
+(https://feathericons.com), under the MIT License; the list of those icons and the
+MIT text ship in the package's `LICENSE` file.
