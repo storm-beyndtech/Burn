@@ -13,7 +13,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-01 · case-model package skeleton
 
 - **Goal:** Framework-free package with a lint rule banning React and DOM imports.
-- **Files touched:** `packages/case-model/**`
+- **Files touched:** `packages/case-model/**`, including `packages/case-model/package.json` (zod and graphology, the two libraries the package may use)
 - **Depends on:** M1
 - **Acceptance:** Importing `react` in case-model fails lint. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -76,7 +76,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-08 · packages/sources skeleton
 
 - **Goal:** New `@burn/sources` package for I/O adapters (browser filesystem, API). It may import case-model; case-model never imports it (ADR-022).
-- **Files touched:** `packages/sources/**` (package.json, tsconfig, `src/index.ts`), `packages/config/depcruise.cjs`
+- **Files touched:** `packages/sources/**` (`packages/sources/package.json`, tsconfig, `src/index.ts`), `packages/config/depcruise.cjs`
 - **Depends on:** BW-04-01
 - **Acceptance:** Importing `@burn/sources` from case-model fails lint; the package builds and typechecks empty. Plus the Definition of Done.
 - **Out of scope:** Any adapter
