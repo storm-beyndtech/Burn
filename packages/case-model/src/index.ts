@@ -1,0 +1,5 @@
+// @burn/case-model: the case types, their import from prepared-case v2, the case sources and the
+// knowledge graph (ADR-021, ADR-022). Framework-free: no React, no DOM, no internal package; only
+// zod and graphology (03-folder-structure, the ladder). The base tsconfig carries no DOM library,
+// and dependency-cruiser's `l0-no-react` and `case-model-pure` rules fail any other import.
+export {};
