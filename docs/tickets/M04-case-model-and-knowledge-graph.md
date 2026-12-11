@@ -22,7 +22,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-02 · Case schemas
 
 - **Goal:** zod schemas for the types in ADR-021: Case, Observation, Receipt and Claim map from prepared-case v2 (BURN-CASE-FORMAT.md); Entity (wallet, token, tx, program), Hypothesis, Note and AgentRun are new and defined in ADR-021. `importPreparedCaseV2()` converts a v2 case into these types.
-- **Files touched:** `packages/case-model/src/schema/*.ts`, `packages/case-model/src/import/prepared-case-v2.ts`
+- **Files touched:** `packages/case-model/src/schema/*.ts`, `packages/case-model/src/import/prepared-case-v2.ts`, `packages/case-model/src/index.ts`, `packages/case-model/test/*.test.ts`, `packages/case-model/test/fixtures/prepared-case-v2/**`
 - **Depends on:** BW-04-01
 - **Acceptance:** Round-trip tests on fixture files; a synthetic prepared-case v2 file imports with checksums and citations intact; amounts are bigint lamports; addresses validated as base58; the field mapping is recorded in `docs/intake/case-format.md`. Plus the Definition of Done.
 - **Out of scope:** UI
