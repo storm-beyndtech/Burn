@@ -22,7 +22,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-11-02 · CaseSource write and rename
 
 - **Goal:** Add `write(path, bytes)` and `rename(from, to)` to `CaseSource`, with `capabilities.write` so read-only sources say so. FixtureSource implements them in memory; ApiSource stays read-only.
-- **Files touched:** `packages/case-model/src/sources/{CaseSource,FixtureSource}.ts`, `packages/case-model/src/sources/contract.test.ts`
+- **Files touched:** `packages/case-model/src/sources/{CaseSource,FixtureSource,contract}.ts`, `packages/case-model/test/case-source.test.ts`
 - **Depends on:** BW-04-04
 - **Acceptance:** Contract suite covers write, rename and the read-only error; a write fires one `watch()` change and the index updates; writes outside the case root are rejected. Plus the Definition of Done.
 - **Out of scope:** Delete; conflict resolution

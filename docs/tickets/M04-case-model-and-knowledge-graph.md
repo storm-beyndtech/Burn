@@ -40,7 +40,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-04 · CaseSource and FixtureSource
 
 - **Goal:** `CaseSource` interface (list, read, watch) and the bundled fixture implementation. `write` and `rename` are added in M11 (BW-11-02).
-- **Files touched:** `packages/case-model/src/sources/{CaseSource,FixtureSource}.ts`
+- **Files touched:** `packages/case-model/src/sources/{CaseSource,FixtureSource,contract}.ts`, `packages/case-model/test/case-source.test.ts`, `packages/case-model/src/index.ts`
 - **Depends on:** BW-04-02
 - **Acceptance:** Contract test suite any source must pass; FixtureSource passes it. Plus the Definition of Done.
 - **Out of scope:** FolderSource (M16), ApiSource (M11), write/rename (M11)
