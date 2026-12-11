@@ -12,3 +12,6 @@ export * from "./schema/hypothesis";
 export * from "./schema/note";
 export * from "./schema/prepared-case-v2";
 export * from "./schema/primitives";
+export * from "./sources/CaseSource";
+export * from "./sources/contract";
+export * from "./sources/FixtureSource";
