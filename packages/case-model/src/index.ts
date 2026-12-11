@@ -2,4 +2,13 @@
 // knowledge graph (ADR-021, ADR-022). Framework-free: no React, no DOM, no internal package; only
 // zod and graphology (03-folder-structure, the ladder). The base tsconfig carries no DOM library,
 // and dependency-cruiser's `l0-no-react` and `case-model-pure` rules fail any other import.
-export {};
+
+export * from "./import/prepared-case-v2";
+export * from "./schema/agent-run";
+export * from "./schema/case";
+export * from "./schema/chain";
+export * from "./schema/entity";
+export * from "./schema/hypothesis";
+export * from "./schema/note";
+export * from "./schema/prepared-case-v2";
+export * from "./schema/primitives";
