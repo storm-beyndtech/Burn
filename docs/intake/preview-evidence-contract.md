@@ -10,18 +10,20 @@
   | `lib/investigation/lineage.ts` | `3db6e63522387288583bcb4574b3e37dc5be1f2fdc083e02249772069a3706bd` |
   | `lib/investigation/case-contract.test.ts` | `431ab1043e51f1b7fc52bd4f99a990fb7acc2f46af9bf43df85c559ba9e67083` |
   | `lib/cases/workstation-view.ts` | `2a85c39fc7a710f3f244417aa2a81d3c6dc44ae0ee833788e667936f831cb824` |
+  | `tests/lib/workspace-model.test.ts` | (hash recorded at copy) |
 
   The ticket names `workstation-view.ts` beside the others, but in rugburn-client it lives in `lib/cases/`, not `lib/investigation/`.
 - **Purpose:** The replay's investigation record (`InvestigationCase`: sources with lineage, entities, relations, observations, hypotheses, threads, corrections, disputes, events), its lineage rule for corroboration, the V2 selection model and the workstation lens. They're the reference the case graph and the views port against (ADR-027).
 - **Provenance and licence:** rugburn-client is Storm's own code and becomes Apache-2.0 as it enters (ADR-024). No third-party code is in these files. No NOTICE.md entry.
-- **Destination:** `packages/case-model/src/model/` (all five files, the test beside them as in the source); synthetic fixtures in `packages/case-model/test/fixtures/`.
+- **Destination:** `packages/case-model/src/model/` for the four sources; `packages/case-model/test/` for the two tests (the `case-model-pure` boundary rule keeps vitest out of `src/`); synthetic fixtures in `packages/case-model/test/fixtures/`.
 - **Permitted changes (ticket acceptance):**
   - imports: `@/lib/investigation/case-model` becomes `./case-model`, and `import "server-only"` (Next) is dropped from `workstation-view.ts`;
   - the real-case JSON fixtures (`lib/cases/kylie-2026-001/case-data.json`, `lib/cases/rain-2026-001/case-data.json`) are swapped for synthetic ones, and the case-specific assertions are rewritten to match them (each listed below);
-  - formatting by Biome (whitespace and line breaks only).
+  - formatting by Biome (whitespace and line breaks only);
+  - type-only changes the stricter compiler options need (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), such as non-null assertions, each listed under "Changes made", with no change to what the code does (Storm, 2026-12-12).
 
   Nothing else in the logic changes (the ticket's "Out of scope: refactoring the logic").
-- **Approval:** pending. Copy only after Storm approves this note.
+- **Approval:** Storm approved this note, the type-only changes and bringing in `workspace-model.test.ts` with a synthetic presentation fixture on 2026-12-12.
 
 ## Fixture swaps (planned)
 
@@ -48,14 +50,14 @@ The final list is filled in under "Changes made" after the copy.
 | Item | Why |
 |---|---|
 | `lib/cases/kylie-2026-001/case-data.json`, `lib/cases/rain-2026-001/case-data.json` | real case data |
-| `lib/investigation/kylie-presentation-fixture.ts` and `tests/lib/workspace-model.test.ts` | the ticket doesn't name them. The fixture is a summary of the real case. `workspace-model.ts` comes over without its test; see the issues below. |
+| `lib/investigation/kylie-presentation-fixture.ts` | it summarises the real case. `workspace-model.test.ts` comes over with a synthetic presentation fixture of the same shape in its place. |
 | The views that call `buildWorkstationView` (`app/casefiles/kylie-2026-001/case/*`, `figures/plate-tools/map-svg.mjs`) | views port in later milestones |
 
 ## Issues found before the copy
 
-1. **Strict compiler options.** Burn's base tsconfig has `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. rugburn-client has only `strict`. `workstation-view.ts` indexes arrays freely (`ids[row]`, `beats[index]`, `edges[edges.length - 1]`), so it won't type-check unchanged. The acceptance allows only import changes to the ported tests and says nothing about type-only changes to the sources. Options: allow type-only changes (non-null assertions, no logic change), each listed here; or relax the two options for `src/model/` alone. Storm decides.
+1. **Strict compiler options.** Resolved: type-only changes are allowed (Storm, 2026-12-12). Burn's base tsconfig has `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. rugburn-client has only `strict`. `workstation-view.ts` indexes arrays freely (`ids[row]`, `beats[index]`, `edges[edges.length - 1]`), so it won't type-check unchanged. The acceptance allows only import changes to the ported tests and says nothing about type-only changes to the sources. Options: allow type-only changes (non-null assertions, no logic change), each listed here; or relax the two options for `src/model/` alone. Storm decides.
 2. **`workstation-view.ts` is a KYLIE lens.** It hard-codes KYLIE's ids (`HYP-001`–`HYP-003`, `T-2` and its "astra" label rule, `C-1`–`C-4`, `D-1`–`D-4`, `E-4`) and assumes exactly one origin, one deployer and one exit hub. It contains no case data, but a synthetic case only lights those items if it reuses the ids. Porting it unchanged is what the ticket asks. Generalising it belongs to the view tickets.
 3. **Lamports are numbers here.** `CaseRelation.lamports?: number` conflicts with ADR-021's bigint lamports (BW-04-02's `Amount`). `amount.raw` is already an exact integer string. Unchanged in the port (no logic refactor); the conflict is for the graph-types ticket (BW-04-10) to settle.
 4. **Two `EvidenceLevel`s.** `case-model.ts` and `workspace-model.ts` each declare it, and BW-04-02 has `Tier` with the same values. Nothing is exported from the package barrel in this ticket, so they don't collide yet.
-5. **`workspace-model.ts` arrives untested** unless its test and a synthetic presentation fixture are added to the ticket.
-6. **The test can't live in `src/model/`.** The `case-model-pure` boundary rule refuses any import other than zod and graphology under `packages/case-model/src`, test files included, so `case-contract.test.ts` (which imports vitest) fails `pnpm lint:boundaries` there. BW-04-04 met the same rule and moved its contract test to `test/`. This ticket's file list needs `packages/case-model/test/case-contract.test.ts` in place of the test's `src/model/` path.
+5. **`workspace-model.ts` would arrive untested.** Resolved: its test comes over with a synthetic presentation fixture (Storm, 2026-12-12).
+6. **The test can't live in `src/model/`.** The `case-model-pure` boundary rule refuses any import other than zod and graphology under `packages/case-model/src`, test files included, so `case-contract.test.ts` (which imports vitest) fails `pnpm lint:boundaries` there. BW-04-04 met the same rule and moved its contract test to `test/`. Resolved: the ticket now puts both tests in `test/`.

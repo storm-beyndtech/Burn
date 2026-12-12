@@ -30,8 +30,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-04-03 · Port preview models
 
-- **Goal:** Move case-model.ts, workspace-model.ts, workstation-view.ts, lineage.ts and case-contract.test.ts from rugburn-client.
-- **Files touched:** `packages/case-model/src/model/*`, `packages/case-model/test/fixtures/*.json`
+- **Goal:** Move case-model.ts, workspace-model.ts, lineage.ts and case-contract.test.ts (`lib/investigation/`), workstation-view.ts (`lib/cases/`) and workspace-model.test.ts (`tests/lib/`) from rugburn-client. Tests go in `test/`: the boundary rule keeps vitest out of `src/`.
+- **Files touched:** `packages/case-model/src/model/*`, `packages/case-model/test/{case-contract,workspace-model}.test.ts`, `packages/case-model/test/fixtures/*.json`
 - **Depends on:** BW-04-02
 - **Acceptance:** Ported tests pass with only these changes: imports (including dropping Next `server-only`), and the real-case JSON fixtures swapped for synthetic fixtures with the case-specific assertions rewritten to match them. Every swap and rewritten assertion is listed in `docs/intake/preview-evidence-contract.md`; no real case data enters the repo; no React imports. Plus the Definition of Done.
 - **Out of scope:** Refactoring the logic
