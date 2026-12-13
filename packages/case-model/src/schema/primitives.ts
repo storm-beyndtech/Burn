@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 /**
- * Text that is a string with something other than whitespace in it. The value
+ * Text that is a string with something other than whitespace in it (a pattern, so the case-format
+ * JSON Schema can say the same; ADR-029). The value
  * is kept exactly as written: prepared-case v2 pins the evidence bytes, so
  * nothing here trims or normalises.
  */
-export const Text = z.string().refine((value) => value.trim().length > 0, "must not be blank");
+export const Text = z.string().regex(/\S/, "must not be blank");
 
 /** The three evidence tiers. They are never mixed in one list (AGENTS.md). */
 export const Tier = z.enum(["observed", "derived", "hypothesis"]);
@@ -23,12 +24,8 @@ export const Timestamp = z.iso.datetime({ offset: true });
  */
 export const RelativePath = z
   .string()
-  .min(1)
-  .refine(
-    (path) =>
-      !path.includes("\\") &&
-      !/^[A-Za-z]:/.test(path) &&
-      path.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
+  .regex(
+    /^(?![A-Za-z]:)(?!\.{1,2}(?:\/|$))[^/\\]+(?:\/(?!\.{1,2}(?:\/|$))[^/\\]+)*$/,
     "must be a relative path inside the case folder",
   );
 

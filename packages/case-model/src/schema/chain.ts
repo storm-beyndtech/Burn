@@ -20,14 +20,21 @@ export function base58ByteLength(text: string): number {
   return zeros + bytes;
 }
 
-const base58Of = (bytes: number, what: string) =>
-  z.string().refine((text) => base58ByteLength(text) === bytes, `must be a base58 ${what}`);
+/**
+ * The alphabet and length range are a pattern, which the case-format JSON Schema carries too; the
+ * exact decoded length is a zod-only rule (ADR-029).
+ */
+const base58Of = (bytes: number, length: string, what: string) =>
+  z
+    .string()
+    .regex(new RegExp(`^[1-9A-HJ-NP-Za-km-z]{${length}}$`), `must be a base58 ${what}`)
+    .refine((text) => base58ByteLength(text) === bytes, `must be a base58 ${what}`);
 
 /** A Solana public key: a wallet, a token mint or a program. 32 bytes, base58. */
-export const SolanaAddress = base58Of(32, "Solana address (32 bytes)");
+export const SolanaAddress = base58Of(32, "32,44", "Solana address (32 bytes)");
 
 /** A Solana transaction signature. 64 bytes, base58. */
-export const SolanaSignature = base58Of(64, "Solana signature (64 bytes)");
+export const SolanaSignature = base58Of(64, "64,88", "Solana signature (64 bytes)");
 
 /**
  * The chains a case can hold. Solana is the first chain; Base joins with the
@@ -47,3 +54,23 @@ export const Amount = z.strictObject({
   units: z.bigint().nonnegative(),
 });
 export type Amount = z.infer<typeof Amount>;
+
+/** Base units as written in a file: a whole number in decimal, no sign, no leading zeros. */
+export const DecimalUnits = z.string().regex(/^(?:0|[1-9][0-9]*)$/, "must be whole base units");
+
+/**
+ * An amount as written in a case file (ADR-029): `units` is a decimal string, because JSON numbers
+ * lose precision above 2^53. Decoding gives an `Amount` with a bigint; encoding writes it back.
+ */
+export const AmountRecord = z.codec(
+  z.strictObject({
+    chain: z.literal("solana"),
+    asset: z.union([z.literal("SOL"), SolanaAddress]),
+    units: DecimalUnits,
+  }),
+  Amount,
+  {
+    decode: (record) => ({ ...record, units: BigInt(record.units) }),
+    encode: (amount) => ({ ...amount, units: amount.units.toString() }),
+  },
+);
