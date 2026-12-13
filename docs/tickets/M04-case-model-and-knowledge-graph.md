@@ -85,7 +85,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-09 · Browser folder adapter
 
 - **Goal:** Run the folder machine's effects with the File System Access API: pick, read, permission checks, disposal.
-- **Files touched:** `packages/sources/src/folder/*`
+- **Files touched:** `packages/sources/src/folder/*`, `packages/sources/src/index.ts`, `packages/sources/tsconfig.json`, `packages/case-model/src/index.ts`
 - **Depends on:** BW-04-07, BW-04-08
 - **Acceptance:** New tests run `readFolderEntry` against a fake handle (the fork has no I/O tests to port); the machine's pure tests still pass without it. Plus the Definition of Done.
 - **Out of scope:** FolderSource as a CaseSource (M16)
