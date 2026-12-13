@@ -112,7 +112,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-12 · Index build
 
 - **Goal:** Build the full index from a CaseSource in a worker (graphology `MultiDirectedGraph` plus adjacency maps by kind).
-- **Files touched:** `packages/case-model/src/graph/index.ts`, `packages/case-model/src/graph/index.worker.ts`
+- **Files touched:** `packages/case-model/src/graph/index.ts`, `packages/case-model/src/graph/index.worker.ts`, `packages/case-model/src/graph/extract/*.ts`, `packages/case-model/src/schema/chain.ts`, `packages/case-model/src/index.ts`, `packages/case-model/package.json`, `packages/case-model/test/graph-index.test.ts`, `packages/fixtures/test/*.test.ts`, `packages/fixtures/{package.json,vitest.config.ts,vitest.browser.config.ts}`, `package.json`, `turbo.json`, `.github/workflows/ci.yml`
 - **Depends on:** BW-04-11, BW-04-04
 - **Acceptance:** Launch-desk fixture builds within the budget in 08-guardrails; main thread never blocks > 50ms; deterministic output for the same input. Plus the Definition of Done.
 - **Out of scope:** Persisting the index to disk
