@@ -1,0 +1,1708 @@
+{
+  "id": "syn-2026-101",
+  "title": "SYN-2026-101: a synthetic launch with a funding mesh",
+  "domain": "market-operator",
+  "chain": "Solana",
+  "status": "active",
+  "question": "Did one operator fund the deployer and the buyer structures from a single origin?",
+  "standing": "Synthetic: generated for tests. Every address, signature and amount is random.",
+  "builtFrom": {
+    "repository": "synthetic/fixtures",
+    "branch": "main",
+    "commit": "d1c743a3c2859a49eb22bb9590a86301b9b1340e",
+    "builtAt": "2026-12-12T09:00:00.000Z"
+  },
+  "sources": [
+    {
+      "id": "block-sweep",
+      "path": "SYN-2026-101/data/raw/block-sweep.json",
+      "note": "getBlock sweep across the launch window",
+      "activity": "acquired",
+      "provider": "helius",
+      "method": "getBlock",
+      "tool": "SYN-2026-101/tools/block_sweep.py",
+      "sha256": "f40e8414db2e3aeee32cc26d33e6b9458c11b0afb837139b844df751cdce78cc"
+    },
+    {
+      "id": "funding-set",
+      "path": "SYN-2026-101/data/raw/funding-set.json",
+      "activity": "acquired",
+      "provider": "helius",
+      "method": "getTransaction",
+      "tool": "SYN-2026-101/tools/funding_set.py",
+      "sha256": "2a8123414b68f8d520570be69542b40bf24ae5006ca3c044f89c24ec5c6ec527"
+    },
+    {
+      "id": "rpc-flow-edges",
+      "path": "SYN-2026-101/data/raw/rpc-flow-edges.json",
+      "note": "Flow edges reduced from the block sweep",
+      "activity": "derived",
+      "derivedFrom": ["block-sweep"],
+      "tool": "SYN-2026-101/tools/flow_edges.py",
+      "sha256": "d82e7ffa1647c2bc761cff23dbc6752bcfc91e86e5571643fec5b32238b07197"
+    },
+    {
+      "id": "sibling-termini",
+      "path": "SYN-2026-101/data/raw/sibling-termini.json",
+      "note": "Termini list exported before providers were recorded",
+      "activity": "acquired",
+      "sha256": "21b3fbe12e15d25e1c5e748ff5ce90a4d49761c8d7445269b5ead3077e733ea9"
+    },
+    {
+      "id": "dune-pnl",
+      "path": "SYN-2026-101/data/raw/dune-pnl.json",
+      "activity": "acquired",
+      "provider": "dune",
+      "method": "Q-PNL-101",
+      "sha256": "cad622deb2d9069e9afc19122de67ba170228b2f58cc651e27f25f1ef43b3de8"
+    },
+    {
+      "id": "exit-map",
+      "path": "SYN-2026-101/data/raw/exit-map.json",
+      "note": "Exit destinations classified from the flow edges",
+      "activity": "derived",
+      "derivedFrom": ["rpc-flow-edges", "dune-pnl"],
+      "sha256": "fe48fe2af30ca87af82e0aa5608532c06a6431ee325c2c6baaa26d11320c1c7e"
+    },
+    {
+      "id": "analyst-log",
+      "path": "SYN-2026-101/data/analysis/analyst-log.json",
+      "activity": "recorded",
+      "note": "Analyst log",
+      "sha256": "43b98541de097684a5ee5849ef40c9a69203fa41c70d512e3ed287cab07312b6"
+    },
+    {
+      "id": "OBS-001",
+      "path": "SYN-2026-101/data/analysis/OBS-001.json",
+      "activity": "recorded",
+      "sha256": "bf474f66363fa372a960ecdc80c22ec8fc2b6ed719aa9878b922c87b02cfc9d7"
+    },
+    {
+      "id": "OBS-002",
+      "path": "SYN-2026-101/data/analysis/OBS-002.json",
+      "activity": "recorded",
+      "sha256": "62ad2b004e4bf7d370cd99921bb7dea6fbb13abd19955295989a1051a1c1eb62"
+    },
+    {
+      "id": "OBS-003",
+      "path": "SYN-2026-101/data/analysis/OBS-003.json",
+      "activity": "recorded",
+      "sha256": "d0cfbee84c59fe1c32b0055619530eeb9a73fb9096d382111c0cf7390f701773"
+    },
+    {
+      "id": "OBS-004",
+      "path": "SYN-2026-101/data/analysis/OBS-004.json",
+      "activity": "recorded",
+      "sha256": "3c033089c45536e7bb95db9a739ae7474f8a265d0b68326a23f8e6a9509a43b8"
+    },
+    {
+      "id": "HYP-001",
+      "path": "SYN-2026-101/data/analysis/HYP-001.json",
+      "activity": "recorded",
+      "sha256": "644eb0ab2188ba7043bb064d22003a341197fbf9fcabc9b4663133645b41bdd1"
+    },
+    {
+      "id": "HYP-002",
+      "path": "SYN-2026-101/data/analysis/HYP-002.json",
+      "activity": "recorded",
+      "sha256": "e04819aafa67c6e9b42b6fc0c5b9db5a56559e95d3d664a1586028f36718ab09"
+    },
+    {
+      "id": "HYP-003",
+      "path": "SYN-2026-101/data/analysis/HYP-003.json",
+      "activity": "recorded",
+      "sha256": "b3da6c78936db6448fef133b59fe8dc1e93a05c91242a757670aaadf48fd2e9d"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "HYP-001",
+      "title": "One origin funds the deployer through a relay mesh",
+      "status": "open",
+      "statusText": "OPEN",
+      "body": "The mesh routes origin funds to the deployer in six collectors.",
+      "wouldStrengthen": ["A second provider reproducing the relay edges"],
+      "wouldWeaken": ["A collector funded from outside the mesh"],
+      "links": [
+        {
+          "observationId": "OBS-001",
+          "effect": "strengthens"
+        },
+        {
+          "observationId": "OBS-002",
+          "effect": "strengthens"
+        }
+      ],
+      "sourceIds": ["HYP-001"]
+    },
+    {
+      "id": "HYP-002",
+      "title": "The relays are a payment service",
+      "status": "closed",
+      "statusText": "CLOSED, 2026-12-01",
+      "body": "The relays only ever moved this origin's funds.",
+      "wouldStrengthen": [],
+      "wouldWeaken": [],
+      "links": [
+        {
+          "observationId": "OBS-003",
+          "effect": "closes"
+        }
+      ],
+      "sourceIds": ["HYP-002"]
+    },
+    {
+      "id": "HYP-003",
+      "title": "The deployer profits through the top termini",
+      "status": "weakened",
+      "statusText": "WEAKENED",
+      "body": "Only three termini match the preserved query.",
+      "wouldStrengthen": ["Profit traced past the termini"],
+      "wouldWeaken": ["Termini funded by unrelated buyers"],
+      "links": [
+        {
+          "observationId": "OBS-004",
+          "effect": "weakens"
+        }
+      ],
+      "sourceIds": ["HYP-003", "dune-pnl"]
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS-001",
+      "title": "Six collectors fund the deployer",
+      "state": "verified",
+      "level": "observed",
+      "kind": "finding",
+      "basis": "Helius getTransaction, reproduced from the block sweep",
+      "body": "# OBS-001\n\nSix collectors each paid the deployer once.",
+      "sourceIds": ["OBS-001", "funding-set"]
+    },
+    {
+      "id": "OBS-002",
+      "title": "The relay layer is a ring",
+      "state": "cross-verified",
+      "level": "derived",
+      "kind": "finding",
+      "body": "# OBS-002\n\nEach relay passes funds to the next.",
+      "corrects": ["OBS-003"],
+      "sourceIds": ["OBS-002", "rpc-flow-edges"]
+    },
+    {
+      "id": "OBS-003",
+      "title": "Relays read as a service",
+      "state": "superseded",
+      "level": "derived",
+      "kind": "finding",
+      "body": "# OBS-003\n\nFirst reading of the relays.",
+      "correctedBy": "OBS-002",
+      "sourceIds": ["OBS-003"]
+    },
+    {
+      "id": "OBS-004",
+      "title": "How the termini were matched",
+      "state": "verified",
+      "level": "hypothesis",
+      "kind": "methods",
+      "body": "# OBS-004\n\nTermini matched against a preserved query.",
+      "sourceIds": ["OBS-004", "dune-pnl"]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T-1",
+      "priority": 1,
+      "question": "Who funded the origin?",
+      "nextStep": "Trace the origin two hops back.",
+      "hypothesisId": "HYP-001",
+      "entityIds": ["3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T"],
+      "sourceIds": ["analyst-log"]
+    },
+    {
+      "id": "T-2",
+      "priority": 2,
+      "question": "What are the exit hub and the astra cluster?",
+      "nextStep": "Find a label source; the case has none.",
+      "entityIds": ["CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ"],
+      "sourceIds": ["analyst-log"]
+    },
+    {
+      "id": "T-3",
+      "priority": 3,
+      "question": "Which buyers are uncontrolled?",
+      "nextStep": "Keep private until reviewed.",
+      "entityIds": [
+        "AuwfCkrxbnrD3cVcAohw1fy1RqUJCWivWcJbWGHJsZg6",
+        "FkbfEZfep76MGJoPxq4b6i5vWirwDFnu71n1NmZhaJuq",
+        "DXZduCngt4RVt767NRaudGf9mUvNwYG3s3pjHfYDmqVc",
+        "Eq8zZoVTdqFfzhJ45GXprhiW917zixqrYubLxiXD7QVR",
+        "223m1TJt5r6DGNjujsnXqbqA9wjpUBEkvY5CByDL1bsN"
+      ],
+      "doNotPublish": true,
+      "sourceIds": ["analyst-log"]
+    }
+  ],
+  "corrections": [
+    {
+      "id": "C-1",
+      "date": "2026-12-01",
+      "believed": "The relays were a payment service.",
+      "replacedBy": "The relays form a ring that only moved this origin's funds.",
+      "observationId": "OBS-002"
+    },
+    {
+      "id": "C-2",
+      "date": "2026-12-02",
+      "believed": "The deployer was funded once.",
+      "replacedBy": "Six collectors paid it.",
+      "observationId": "OBS-001"
+    }
+  ],
+  "disputes": [
+    {
+      "id": "D-1",
+      "subject": "Who controls the exit hub",
+      "positions": ["The hub is a service", "The hub belongs to the operator"],
+      "treatment": "Shown as open.",
+      "resolved": false
+    },
+    {
+      "id": "D-2",
+      "subject": "Service versus operator",
+      "positions": ["Relays are a service", "Relays are the operator's"],
+      "treatment": "Vault status stands.",
+      "resolved": true,
+      "ruling": "HYP-002 closed."
+    }
+  ],
+  "events": [
+    {
+      "id": "E-1",
+      "time": "2026-08-24T19:38:55Z",
+      "slot": 441201542,
+      "title": "Origin funds the dispensers",
+      "level": "observed",
+      "observationIds": ["OBS-001"],
+      "entityIds": ["3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T"]
+    },
+    {
+      "id": "E-2",
+      "time": "2026-08-27T19:47:56Z",
+      "title": "Deployer funding ends",
+      "level": "observed",
+      "observationIds": ["OBS-001", "OBS-002"],
+      "entityIds": ["CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg"]
+    },
+    {
+      "id": "E-3",
+      "time": "2026-08-27T19:47:12Z",
+      "title": "Termini empty into the exit hub",
+      "level": "derived",
+      "observationIds": ["OBS-004"],
+      "entityIds": [
+        "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+        "9VbTqi81vh4WPUkEW1Ffe46VH71BRRoxoZvEQEpQYuY9",
+        "62pz6wdxajuxukyErzmi8zLd65V7pSvaDZ2KsjJiYwVM",
+        "A9EuQuh2THv9rFYG5NjA6HbynhTHcwxwMjN91p2cWTDb",
+        "FPrhc1chLNu6f3y4ofTmADNgh4pYBqy8Rvtd1XmQ72an",
+        "HDMaQu1sVY9eydtwAAQbaM84wYQqe83srVVPvuMVyywY"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "address": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "kind": "origin",
+      "label": "ORG-001",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "vaultId": "WAL-001"
+    },
+    {
+      "id": "D8rJ4DYLxAGXfs6uKTKYZ5vgV2xCpM9QbDRwsGwprZ8N",
+      "address": "D8rJ4DYLxAGXfs6uKTKYZ5vgV2xCpM9QbDRwsGwprZ8N",
+      "kind": "dispenser",
+      "label": "DSP-001",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "41EJzUvRNdHyJYSkgRLi8drdF2Hqj1HcnBz1jasEDNeV",
+      "address": "41EJzUvRNdHyJYSkgRLi8drdF2Hqj1HcnBz1jasEDNeV",
+      "kind": "dispenser",
+      "label": "DSP-002",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "GUbWbXjspsUNciNym9d1uaXRewp9W4DigAb5QwsGqJjR",
+      "address": "GUbWbXjspsUNciNym9d1uaXRewp9W4DigAb5QwsGqJjR",
+      "kind": "dispenser",
+      "label": "DSP-003",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "66HDv8svRcapjJzN6NhxQF8HrdLnfBfFTTtfhDb3dfS7",
+      "address": "66HDv8svRcapjJzN6NhxQF8HrdLnfBfFTTtfhDb3dfS7",
+      "kind": "branch",
+      "label": "BRN-001",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "6ZW4fww5NBykzEj6dCbPzmCHC6eT1VXxCBHQgxSqPd92",
+      "address": "6ZW4fww5NBykzEj6dCbPzmCHC6eT1VXxCBHQgxSqPd92",
+      "kind": "branch",
+      "label": "BRN-002",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "77y4dsTzFsgNCUAVeThhJUNhHtLKL6vvZBuC2VZmcv5S",
+      "address": "77y4dsTzFsgNCUAVeThhJUNhHtLKL6vvZBuC2VZmcv5S",
+      "kind": "branch",
+      "label": "BRN-003",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "5oZ698r27KS2PUQA6YbiVes3kYRjFr97SQr8CoX7mYTu",
+      "address": "5oZ698r27KS2PUQA6YbiVes3kYRjFr97SQr8CoX7mYTu",
+      "kind": "branch",
+      "label": "BRN-004",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "7bfEc27TzShao8661s8g6dp4BHQNbPXG1NdChg7CF6fW",
+      "address": "7bfEc27TzShao8661s8g6dp4BHQNbPXG1NdChg7CF6fW",
+      "kind": "relay",
+      "label": "RLY-001",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 0
+      }
+    },
+    {
+      "id": "EqhFVH4Jf42Wias82WkM4qE3yPgJoPPEie3p3K8vjonS",
+      "address": "EqhFVH4Jf42Wias82WkM4qE3yPgJoPPEie3p3K8vjonS",
+      "kind": "relay",
+      "label": "RLY-002",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 1
+      }
+    },
+    {
+      "id": "3GeMwj1LKJMXv2iV9nf58udeSYZuqvAThfmfNX7CvetU",
+      "address": "3GeMwj1LKJMXv2iV9nf58udeSYZuqvAThfmfNX7CvetU",
+      "kind": "relay",
+      "label": "RLY-003",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 2
+      }
+    },
+    {
+      "id": "HoAWGEBSDvsLyUuTZt1ZnBY1uN8TSgsP9tAoNNuCDa4N",
+      "address": "HoAWGEBSDvsLyUuTZt1ZnBY1uN8TSgsP9tAoNNuCDa4N",
+      "kind": "relay",
+      "label": "RLY-004",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 3
+      }
+    },
+    {
+      "id": "2SyrGpLCbgQoG8nkBGq67GSwk86UxE1GHfbYxQBkeqBN",
+      "address": "2SyrGpLCbgQoG8nkBGq67GSwk86UxE1GHfbYxQBkeqBN",
+      "kind": "relay",
+      "label": "RLY-005",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 0
+      }
+    },
+    {
+      "id": "F93PP3a87ynQn8cyFXMG9ZJSiDRfc2vKHQ6q3PSES1Qd",
+      "address": "F93PP3a87ynQn8cyFXMG9ZJSiDRfc2vKHQ6q3PSES1Qd",
+      "kind": "relay",
+      "label": "RLY-006",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 1
+      }
+    },
+    {
+      "id": "7vwUP2hfHkiXbj6QsYuEpmo1A19rGk6Ay8tdnB8nZuTi",
+      "address": "7vwUP2hfHkiXbj6QsYuEpmo1A19rGk6Ay8tdnB8nZuTi",
+      "kind": "relay",
+      "label": "RLY-007",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 2
+      }
+    },
+    {
+      "id": "GkjTVpLyDPG9CjmMvzPPhQCA4P8FmArDDz7KG6nmZSQ3",
+      "address": "GkjTVpLyDPG9CjmMvzPPhQCA4P8FmArDDz7KG6nmZSQ3",
+      "kind": "relay",
+      "label": "RLY-008",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set"],
+      "mesh": {
+        "layer": "L3",
+        "ring": 3
+      }
+    },
+    {
+      "id": "7yRyo3QPEtGHXZVCJWX4vZ1qCDC9nTcBEd1xWJETZWcF",
+      "address": "7yRyo3QPEtGHXZVCJWX4vZ1qCDC9nTcBEd1xWJETZWcF",
+      "kind": "collector",
+      "label": "INT-010",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set", "rpc-flow-edges"],
+      "vaultId": "INT-010"
+    },
+    {
+      "id": "4nHZ2GtZh8k8XoJQXjcqaJPeU2SRdPxJAS99HHpKMAdY",
+      "address": "4nHZ2GtZh8k8XoJQXjcqaJPeU2SRdPxJAS99HHpKMAdY",
+      "kind": "collector",
+      "label": "INT-011",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set", "rpc-flow-edges"],
+      "vaultId": "INT-011"
+    },
+    {
+      "id": "5C7HyzheMs5SN9tysQf4WVKDS8EVnza9z4w5xoQHrAcE",
+      "address": "5C7HyzheMs5SN9tysQf4WVKDS8EVnza9z4w5xoQHrAcE",
+      "kind": "collector",
+      "label": "INT-012",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set", "rpc-flow-edges"],
+      "vaultId": "INT-012"
+    },
+    {
+      "id": "4C39UTZ2fcBHR1XMTVovwSJbc6rJeaoW1M3rmwqiYr7i",
+      "address": "4C39UTZ2fcBHR1XMTVovwSJbc6rJeaoW1M3rmwqiYr7i",
+      "kind": "collector",
+      "label": "INT-013",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set", "rpc-flow-edges"],
+      "vaultId": "INT-013"
+    },
+    {
+      "id": "CZwkt1suMPajotdQxc5EUTWAHyE6MetWcYfgPS6bN4BR",
+      "address": "CZwkt1suMPajotdQxc5EUTWAHyE6MetWcYfgPS6bN4BR",
+      "kind": "collector",
+      "label": "INT-014",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set", "rpc-flow-edges"],
+      "vaultId": "INT-014"
+    },
+    {
+      "id": "EX3E8R6uDNRDhqA1XYiX4HMRVj8xJTuhvSKjfB9eWkx6",
+      "address": "EX3E8R6uDNRDhqA1XYiX4HMRVj8xJTuhvSKjfB9eWkx6",
+      "kind": "collector",
+      "label": "INT-015",
+      "layers": ["funding"],
+      "sourceIds": ["funding-set", "rpc-flow-edges"],
+      "vaultId": "INT-015"
+    },
+    {
+      "id": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "address": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "kind": "deployer",
+      "label": "Deployer",
+      "layers": ["funding", "payouts"],
+      "sourceIds": ["funding-set"],
+      "vaultId": "WAL-010"
+    },
+    {
+      "id": "AuwfCkrxbnrD3cVcAohw1fy1RqUJCWivWcJbWGHJsZg6",
+      "address": "AuwfCkrxbnrD3cVcAohw1fy1RqUJCWivWcJbWGHJsZg6",
+      "kind": "structure-root",
+      "label": "SR-1",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "FkbfEZfep76MGJoPxq4b6i5vWirwDFnu71n1NmZhaJuq",
+      "address": "FkbfEZfep76MGJoPxq4b6i5vWirwDFnu71n1NmZhaJuq",
+      "kind": "structure-root",
+      "label": "SR-2",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "DXZduCngt4RVt767NRaudGf9mUvNwYG3s3pjHfYDmqVc",
+      "address": "DXZduCngt4RVt767NRaudGf9mUvNwYG3s3pjHfYDmqVc",
+      "kind": "structure-root",
+      "label": "SR-3",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "Eq8zZoVTdqFfzhJ45GXprhiW917zixqrYubLxiXD7QVR",
+      "address": "Eq8zZoVTdqFfzhJ45GXprhiW917zixqrYubLxiXD7QVR",
+      "kind": "structure-root",
+      "label": "SR-4",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "223m1TJt5r6DGNjujsnXqbqA9wjpUBEkvY5CByDL1bsN",
+      "address": "223m1TJt5r6DGNjujsnXqbqA9wjpUBEkvY5CByDL1bsN",
+      "kind": "structure-root",
+      "label": "SR-5",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "2yAETjLsMsxdvN9uxx4b7sfgCVTJKLhwYErv6TtwGVkk",
+      "address": "2yAETjLsMsxdvN9uxx4b7sfgCVTJKLhwYErv6TtwGVkk",
+      "kind": "structure-hop",
+      "label": "SH-1",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "44njupFTJXuyLEBX5Uy49TzUWDDJz9AbidxpKXpWDkXQ",
+      "address": "44njupFTJXuyLEBX5Uy49TzUWDDJz9AbidxpKXpWDkXQ",
+      "kind": "structure-hop",
+      "label": "SH-2",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "7GbJjRsTSE83nYGzXxEmdhXCyAGRcVjHJiAdZnXGKP3C",
+      "address": "7GbJjRsTSE83nYGzXxEmdhXCyAGRcVjHJiAdZnXGKP3C",
+      "kind": "structure-hop",
+      "label": "SH-3",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "JAee3T6sGxP81UZHT3R1bGjS5vWmEanQvMCGepwfQKHb",
+      "address": "JAee3T6sGxP81UZHT3R1bGjS5vWmEanQvMCGepwfQKHb",
+      "kind": "structure-hop",
+      "label": "SH-4",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "Fsau7QfRFwASB9gAAWwy9DxV5abSoNu1BgPjmYFNMPjj",
+      "address": "Fsau7QfRFwASB9gAAWwy9DxV5abSoNu1BgPjmYFNMPjj",
+      "kind": "structure-hop",
+      "label": "SH-5",
+      "layers": ["buyers"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "9VbTqi81vh4WPUkEW1Ffe46VH71BRRoxoZvEQEpQYuY9",
+      "address": "9VbTqi81vh4WPUkEW1Ffe46VH71BRRoxoZvEQEpQYuY9",
+      "kind": "terminus",
+      "label": "TRM-1",
+      "layers": ["buyers", "exit"],
+      "sourceIds": ["sibling-termini", "rpc-flow-edges"],
+      "top300": {
+        "rank": 17,
+        "pnlUsd": 48211.4
+      }
+    },
+    {
+      "id": "62pz6wdxajuxukyErzmi8zLd65V7pSvaDZ2KsjJiYwVM",
+      "address": "62pz6wdxajuxukyErzmi8zLd65V7pSvaDZ2KsjJiYwVM",
+      "kind": "terminus",
+      "label": "TRM-2",
+      "layers": ["buyers", "exit"],
+      "sourceIds": ["sibling-termini", "rpc-flow-edges"],
+      "top300": {
+        "rank": 88,
+        "pnlUsd": 9120.05
+      }
+    },
+    {
+      "id": "A9EuQuh2THv9rFYG5NjA6HbynhTHcwxwMjN91p2cWTDb",
+      "address": "A9EuQuh2THv9rFYG5NjA6HbynhTHcwxwMjN91p2cWTDb",
+      "kind": "terminus",
+      "label": "TRM-3",
+      "layers": ["buyers", "exit"],
+      "sourceIds": ["sibling-termini", "rpc-flow-edges"],
+      "top300": {
+        "rank": 241,
+        "pnlUsd": 1307.9
+      }
+    },
+    {
+      "id": "FPrhc1chLNu6f3y4ofTmADNgh4pYBqy8Rvtd1XmQ72an",
+      "address": "FPrhc1chLNu6f3y4ofTmADNgh4pYBqy8Rvtd1XmQ72an",
+      "kind": "terminus",
+      "label": "TRM-4",
+      "layers": ["buyers", "exit"],
+      "sourceIds": ["sibling-termini", "rpc-flow-edges"]
+    },
+    {
+      "id": "HDMaQu1sVY9eydtwAAQbaM84wYQqe83srVVPvuMVyywY",
+      "address": "HDMaQu1sVY9eydtwAAQbaM84wYQqe83srVVPvuMVyywY",
+      "kind": "terminus",
+      "label": "TRM-5",
+      "layers": ["buyers", "exit"],
+      "sourceIds": ["sibling-termini", "rpc-flow-edges"]
+    },
+    {
+      "id": "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+      "address": "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+      "kind": "exit-hub",
+      "label": "Exit hub",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "BvmmcvBAcJMLFQwCboQZi8jd922FNzXp67stQLZQjXY1",
+      "address": "BvmmcvBAcJMLFQwCboQZi8jd922FNzXp67stQLZQjXY1",
+      "kind": "exit-wallet",
+      "label": "EXW-1",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "3zfS9jTvMwUgXLK3686jHq8F6GUAfxMxRGveCQCnqVar",
+      "address": "3zfS9jTvMwUgXLK3686jHq8F6GUAfxMxRGveCQCnqVar",
+      "kind": "exit-wallet",
+      "label": "EXW-2",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "EuHszRrtva8RmK3uPRvhvm8zQMvTajPDDrJ4KWU6pvCd",
+      "address": "EuHszRrtva8RmK3uPRvhvm8zQMvTajPDDrJ4KWU6pvCd",
+      "kind": "exit-wallet",
+      "label": "EXW-3",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "2r52Yh6dXrDithoYbffqWuY7CzX1qxHMYwBigSTKTFhH",
+      "address": "2r52Yh6dXrDithoYbffqWuY7CzX1qxHMYwBigSTKTFhH",
+      "kind": "exit-wallet",
+      "label": "EXW-4",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "HAVvy6tbSiNt1Et4N4n2EvQw6gceCS8MmZssYcWxswTn",
+      "address": "HAVvy6tbSiNt1Et4N4n2EvQw6gceCS8MmZssYcWxswTn",
+      "kind": "exit-wallet",
+      "label": "EXW-5",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "HaRR6M4WeF4guBNH4HZ22dNqG7dUDsSfhgQU7H9nTrJ5",
+      "address": "HaRR6M4WeF4guBNH4HZ22dNqG7dUDsSfhgQU7H9nTrJ5",
+      "kind": "exit-wallet",
+      "label": "EXW-6",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "8DBriSMFd4eiQcaD4He28iTbiAz9kWWDumo3JKvZCrP2",
+      "address": "8DBriSMFd4eiQcaD4He28iTbiAz9kWWDumo3JKvZCrP2",
+      "kind": "unclassified",
+      "label": "astra2GiE-1",
+      "layers": ["payouts"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "BH48bcjF1NaCwTjsz2DKtLZDtd2ePnqAKhd9FM1eN7ji",
+      "address": "BH48bcjF1NaCwTjsz2DKtLZDtd2ePnqAKhd9FM1eN7ji",
+      "kind": "unclassified",
+      "label": "astra9xw7-2",
+      "layers": ["payouts"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "3Gc594p18MS138UFLjaJbcQU2UfP4vR3jA78nVBUVEJu",
+      "address": "3Gc594p18MS138UFLjaJbcQU2UfP4vR3jA78nVBUVEJu",
+      "kind": "unclassified",
+      "label": "astraBegD-3",
+      "layers": ["payouts"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "9Q2ietpBjjxJSxf4Kz2Ga8dwSDCrD63b7uF2e96tzn7i",
+      "address": "9Q2ietpBjjxJSxf4Kz2Ga8dwSDCrD63b7uF2e96tzn7i",
+      "kind": "destination",
+      "label": "DST-1",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"],
+      "destinationKind": "SERVICE"
+    },
+    {
+      "id": "HLKNfZMi33Z1W9sseCKxwQHyN6cZzymMSbPZSc3K2zSc",
+      "address": "HLKNfZMi33Z1W9sseCKxwQHyN6cZzymMSbPZSc3K2zSc",
+      "kind": "destination",
+      "label": "DST-2",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"],
+      "destinationKind": "SINK"
+    },
+    {
+      "id": "5PfDzNqYsrrS5p7scnJgsB8erYjAc352PJkAvCL8Fj4w",
+      "address": "5PfDzNqYsrrS5p7scnJgsB8erYjAc352PJkAvCL8Fj4w",
+      "kind": "destination",
+      "label": "DST-3",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"],
+      "destinationKind": "ONWARD"
+    },
+    {
+      "id": "9f6EiS15ujR28g8p3RF64mDzpJd9KvSUVknGgiBVwNAN",
+      "address": "9f6EiS15ujR28g8p3RF64mDzpJd9KvSUVknGgiBVwNAN",
+      "kind": "destination",
+      "label": "DST-4",
+      "layers": ["exit"],
+      "sourceIds": ["exit-map"],
+      "destinationKind": "SERVICE"
+    },
+    {
+      "id": "2io4bsB9AvPLnSFCmJSw7WTuiXrMBa1qxzrzz6bj4tCs",
+      "address": "2io4bsB9AvPLnSFCmJSw7WTuiXrMBa1qxzrzz6bj4tCs",
+      "kind": "earner",
+      "label": "EARN-1",
+      "layers": ["payouts"],
+      "sourceIds": ["funding-set"]
+    },
+    {
+      "id": "FM33Bjq56qfAHV6UfXAgeLMZxye527k1ApKpKNtKQsFB",
+      "address": "FM33Bjq56qfAHV6UfXAgeLMZxye527k1ApKpKNtKQsFB",
+      "kind": "token",
+      "label": "SYN token mint",
+      "layers": ["funding"],
+      "sourceIds": ["block-sweep"]
+    }
+  ],
+  "relations": [
+    {
+      "id": "f:3DeWXwc63T3V:0",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "D8rJ4DYLxAGXfs6uKTKYZ5vgV2xCpM9QbDRwsGwprZ8N",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 217809366072,
+      "slot": 441201542,
+      "blockTime": 1787600335,
+      "signature": "4vPywaLxV7bNtsGKcy3UGc8tmVcmcZrBZGsm7sbcsL6JWPo9JHzkQXR4WJ2UmPx94Fhd2T5AeYoaFD6dNWw525K9",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3DeWXwc63T3V:1",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "41EJzUvRNdHyJYSkgRLi8drdF2Hqj1HcnBz1jasEDNeV",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 87914802605,
+      "slot": 441201566,
+      "blockTime": 1787600345,
+      "signature": "27DynDH1cmRhLTziptzwNFp8T5iJq8Gz4PSaXznW6WbZZsCyHgrrGzYfHedFmMuskHY3GPBkVeKpgDkAoowzx9dd",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3DeWXwc63T3V:2",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "GUbWbXjspsUNciNym9d1uaXRewp9W4DigAb5QwsGqJjR",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 164671894192,
+      "slot": 441201582,
+      "blockTime": 1787600351,
+      "signature": "4kJnUVJnVEbadJ2ysLVfPLQN8d6eJqEegSjRRjyrktRziVJ16dh79FSuZPfWB41VVZHVrUfaaT7nWJdsV9ATrfye",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:D8rJ4DYLxAGX:3",
+      "kind": "funded",
+      "from": "D8rJ4DYLxAGXfs6uKTKYZ5vgV2xCpM9QbDRwsGwprZ8N",
+      "to": "66HDv8svRcapjJzN6NhxQF8HrdLnfBfFTTtfhDb3dfS7",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 694845668864,
+      "slot": 441201596,
+      "blockTime": 1787600357,
+      "signature": "5poJFc5TFRGdvkZ3qkss9hV85PYyUvH6hCKYicNDdYbBNvW2utfKmbRetttv9Ruk2q9x3K1SexVzqtqqRy1JjVRL",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:41EJzUvRNdHy:4",
+      "kind": "funded",
+      "from": "41EJzUvRNdHyJYSkgRLi8drdF2Hqj1HcnBz1jasEDNeV",
+      "to": "6ZW4fww5NBykzEj6dCbPzmCHC6eT1VXxCBHQgxSqPd92",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 148162023167,
+      "slot": 441201600,
+      "blockTime": 1787600359,
+      "signature": "2BRRmJ1Zj49zCAz9AAkwuFTWRQWSdh4MFuEJUwADFxsp4w2S3bFdGJZQ3kkYNfHeGbdUfJaEVUEumJEgoWVj4Kyo",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:GUbWbXjspsUN:5",
+      "kind": "funded",
+      "from": "GUbWbXjspsUNciNym9d1uaXRewp9W4DigAb5QwsGqJjR",
+      "to": "77y4dsTzFsgNCUAVeThhJUNhHtLKL6vvZBuC2VZmcv5S",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 414324649362,
+      "slot": 441201630,
+      "blockTime": 1787600371,
+      "signature": "48vRiKkxmZiBbZwV6zczRWbetjr94xYLMW25DUN2KMwnby1v6g8Jaf4zJJwEYWsUTZEitN6TCfW19SboTmB2pnH9",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:D8rJ4DYLxAGX:6",
+      "kind": "funded",
+      "from": "D8rJ4DYLxAGXfs6uKTKYZ5vgV2xCpM9QbDRwsGwprZ8N",
+      "to": "5oZ698r27KS2PUQA6YbiVes3kYRjFr97SQr8CoX7mYTu",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 438379468313,
+      "slot": 441201668,
+      "blockTime": 1787600386,
+      "signature": "4YxTWX9JEDgf8Wqd7VhJDxJ47EnuGD8cVJjtKADFCLuhxsVwNvgEm8qSMFNUw7EFVmmdxkm2KBsktspBUDYe3cba",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:66HDv8svRcap:7",
+      "kind": "funded",
+      "from": "66HDv8svRcapjJzN6NhxQF8HrdLnfBfFTTtfhDb3dfS7",
+      "to": "7bfEc27TzShao8661s8g6dp4BHQNbPXG1NdChg7CF6fW",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 505761892111,
+      "slot": 441201707,
+      "blockTime": 1787600402,
+      "signature": "EX1AQEBGwDgBQKXt5mNwYHZFKbUYReYpbFytqA7HgAQspFPDkBEt63w3j8Lz6pazgpmv3PixsrRqAvQVnUTBtso",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:6ZW4fww5NByk:8",
+      "kind": "funded",
+      "from": "6ZW4fww5NBykzEj6dCbPzmCHC6eT1VXxCBHQgxSqPd92",
+      "to": "EqhFVH4Jf42Wias82WkM4qE3yPgJoPPEie3p3K8vjonS",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 374918982733,
+      "slot": 441201743,
+      "blockTime": 1787600416,
+      "signature": "3NCgA2SBTxviqy3uAVCrQWTKKzzM1dwd4Vf4qU7uRt1ZCdVBW2oySsBJWgM56A5DD6GNxCZdA8NB4T22tXrunMPG",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:77y4dsTzFsgN:9",
+      "kind": "funded",
+      "from": "77y4dsTzFsgNCUAVeThhJUNhHtLKL6vvZBuC2VZmcv5S",
+      "to": "3GeMwj1LKJMXv2iV9nf58udeSYZuqvAThfmfNX7CvetU",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 226079317852,
+      "slot": 441201764,
+      "blockTime": 1787600424,
+      "signature": "55eDn1i4YJfz1rmYbvvBjvujGD4Yw5FJtyk6MhjKwT11zq3wVSqvxvRHSBjCaAdi93n3mvdD35bSfwKZvXGP9fU6",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:5oZ698r27KS2:10",
+      "kind": "funded",
+      "from": "5oZ698r27KS2PUQA6YbiVes3kYRjFr97SQr8CoX7mYTu",
+      "to": "HoAWGEBSDvsLyUuTZt1ZnBY1uN8TSgsP9tAoNNuCDa4N",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 435237115165,
+      "slot": 441201803,
+      "blockTime": 1787600440,
+      "signature": "Fvv9f5NMj47z6aATjM6d7ZibvXyjQc1UD4mjxf6WuinfzsdaUorAuJTaMqTmjamWC8Bp3XuQYJBckmHaQ7gdLUF",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:66HDv8svRcap:11",
+      "kind": "funded",
+      "from": "66HDv8svRcapjJzN6NhxQF8HrdLnfBfFTTtfhDb3dfS7",
+      "to": "2SyrGpLCbgQoG8nkBGq67GSwk86UxE1GHfbYxQBkeqBN",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 445071895282,
+      "slot": 441201810,
+      "blockTime": 1787600443,
+      "signature": "28mTyQSAmuGhfNwny8buA2Vvu9FyDaML46CeYuuCjUWXo3eo9oeN5meeKWh3Acd7tetoAGVE4DAeJ5Fgiyt6yLy1",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:6ZW4fww5NByk:12",
+      "kind": "funded",
+      "from": "6ZW4fww5NBykzEj6dCbPzmCHC6eT1VXxCBHQgxSqPd92",
+      "to": "F93PP3a87ynQn8cyFXMG9ZJSiDRfc2vKHQ6q3PSES1Qd",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 438403282321,
+      "slot": 441201838,
+      "blockTime": 1787600454,
+      "signature": "U8ioAA2yMiAYZVG22CLWXLW6i64JHGaH1P3qW1n4vJgFPyymXT2bgzJsaZD5c16muqbMz15YfDtFRrGEu5L1yaN",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:77y4dsTzFsgN:13",
+      "kind": "funded",
+      "from": "77y4dsTzFsgNCUAVeThhJUNhHtLKL6vvZBuC2VZmcv5S",
+      "to": "7vwUP2hfHkiXbj6QsYuEpmo1A19rGk6Ay8tdnB8nZuTi",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 257948119006,
+      "slot": 441201849,
+      "blockTime": 1787600458,
+      "signature": "idpTGqiUBX1BPStJkS812nvj4jnSbuEAFGejwCkr5W1TD9NnMnVJ71otCsBxWGyRbNM3cu2CqfW46J58knQgxZt",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:5oZ698r27KS2:14",
+      "kind": "funded",
+      "from": "5oZ698r27KS2PUQA6YbiVes3kYRjFr97SQr8CoX7mYTu",
+      "to": "GkjTVpLyDPG9CjmMvzPPhQCA4P8FmArDDz7KG6nmZSQ3",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 798980020054,
+      "slot": 441201887,
+      "blockTime": 1787600473,
+      "signature": "UUpiNdqTzuQhq44kVuDfZZB2jMmNwzaiofEG2gXUfvPVupv4eeiNxCZ87PEuYuqx7VhLePFqN52WMY6XwATKCCs",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:7bfEc27TzSha:15",
+      "kind": "sent_to",
+      "from": "7bfEc27TzShao8661s8g6dp4BHQNbPXG1NdChg7CF6fW",
+      "to": "EqhFVH4Jf42Wias82WkM4qE3yPgJoPPEie3p3K8vjonS",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 562426443344,
+      "slot": 441201892,
+      "blockTime": 1787600475,
+      "signature": "246pjXcMFJkBJWHaBDUrQXv43pznk6jkegMUnHzczJ36u8jJTgc87uWug3fcsTSgGi4QLRogcaV3y3jvVyWLuSE7",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:EqhFVH4Jf42W:16",
+      "kind": "sent_to",
+      "from": "EqhFVH4Jf42Wias82WkM4qE3yPgJoPPEie3p3K8vjonS",
+      "to": "3GeMwj1LKJMXv2iV9nf58udeSYZuqvAThfmfNX7CvetU",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 193649076913,
+      "slot": 441201913,
+      "blockTime": 1787600483,
+      "signature": "5iqsWjpiUDMSLyD5ssKZg5U7WCHKAdVjQyY2jqTnfvxddXUPj51Tu7sfr8JwNZvMBgxjSkHngJDFPgNf2bjAZMSG",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3GeMwj1LKJMX:17",
+      "kind": "sent_to",
+      "from": "3GeMwj1LKJMXv2iV9nf58udeSYZuqvAThfmfNX7CvetU",
+      "to": "HoAWGEBSDvsLyUuTZt1ZnBY1uN8TSgsP9tAoNNuCDa4N",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 355046870261,
+      "slot": 441201915,
+      "blockTime": 1787600484,
+      "signature": "3sHTFWmpqVB3vuJ2hjVjRvo1gL2hSeGL3SuAoURuN8rvaGKt7MXFofcCkaPd6qdHGSarxrFVHD3bdKuF2wpJ2FvD",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:HoAWGEBSDvsL:18",
+      "kind": "sent_to",
+      "from": "HoAWGEBSDvsLyUuTZt1ZnBY1uN8TSgsP9tAoNNuCDa4N",
+      "to": "2SyrGpLCbgQoG8nkBGq67GSwk86UxE1GHfbYxQBkeqBN",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 199702955491,
+      "slot": 441201940,
+      "blockTime": 1787600494,
+      "signature": "4Jf6j1HpogQw5YrN3iK4iu8bFTtEW8VAtKTTjKqD612NSP44UEdevj4zMJMz8NgTNPVepZLkZobn2ggpT21GJZMP",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:2SyrGpLCbgQo:19",
+      "kind": "sent_to",
+      "from": "2SyrGpLCbgQoG8nkBGq67GSwk86UxE1GHfbYxQBkeqBN",
+      "to": "F93PP3a87ynQn8cyFXMG9ZJSiDRfc2vKHQ6q3PSES1Qd",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 34539078326,
+      "slot": 441201958,
+      "blockTime": 1787600501,
+      "signature": "qTP6UcpLdhuyrgowxMNfPLqVpcRP2dkvvHoweETcnZkv7Y4cXbGABi4gzT5TtUh9wvv3ZcFzKiDKxDriQyrhXAc",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:F93PP3a87ynQ:20",
+      "kind": "sent_to",
+      "from": "F93PP3a87ynQn8cyFXMG9ZJSiDRfc2vKHQ6q3PSES1Qd",
+      "to": "7vwUP2hfHkiXbj6QsYuEpmo1A19rGk6Ay8tdnB8nZuTi",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 709387215144,
+      "slot": 441201996,
+      "blockTime": 1787600516,
+      "signature": "5p3hmD2r2rX8Wf6poxLPBdMhDsYnmg89msoA8vzgubjuZx3NnNxTbJjPLrDo4JMP6MnnmLt4PCzEb1qxAFyDrEja",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:7vwUP2hfHkiX:21",
+      "kind": "sent_to",
+      "from": "7vwUP2hfHkiXbj6QsYuEpmo1A19rGk6Ay8tdnB8nZuTi",
+      "to": "GkjTVpLyDPG9CjmMvzPPhQCA4P8FmArDDz7KG6nmZSQ3",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 677067589009,
+      "slot": 441202021,
+      "blockTime": 1787600526,
+      "signature": "5qNL5VnmMbcwzYJdtHLtbedXoqk7iJTMb837Ex3s4o6Pf7WSsWR6SNcFPwbn8GgQTjBHTGdTP7hPf2sxa79p11ax",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:GkjTVpLyDPG9:22",
+      "kind": "sent_to",
+      "from": "GkjTVpLyDPG9CjmMvzPPhQCA4P8FmArDDz7KG6nmZSQ3",
+      "to": "7bfEc27TzShao8661s8g6dp4BHQNbPXG1NdChg7CF6fW",
+      "level": "derived",
+      "scope": "internal",
+      "lamports": 829623291514,
+      "slot": 441202029,
+      "blockTime": 1787600529,
+      "signature": "5fdSNQPrRMH4wFM97Cip6bRtBtuSZ2SaxtzPqvqfVaQVBZaSyEiFfpp1PJR4uBtpYpwSej1RoYbAqcHULKxho1ui",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:7bfEc27TzSha:23",
+      "kind": "funded",
+      "from": "7bfEc27TzShao8661s8g6dp4BHQNbPXG1NdChg7CF6fW",
+      "to": "7yRyo3QPEtGHXZVCJWX4vZ1qCDC9nTcBEd1xWJETZWcF",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 689459714070,
+      "slot": 441202067,
+      "blockTime": 1787600544,
+      "signature": "4y8X7EBsXLEin8Dne1Acmq7BCcjiSAusA4gVPU3x8eQP9RvDPwEKHbAj7pfQvpFmXkEm1UTXpLhia6RV4wGRGs41",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3GeMwj1LKJMX:24",
+      "kind": "funded",
+      "from": "3GeMwj1LKJMXv2iV9nf58udeSYZuqvAThfmfNX7CvetU",
+      "to": "4nHZ2GtZh8k8XoJQXjcqaJPeU2SRdPxJAS99HHpKMAdY",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 247857183812,
+      "slot": 441202070,
+      "blockTime": 1787600545,
+      "signature": "3PSgjEHtQwkFZMGtAXRiFon4mQt6W98e489zBQt8zqQTFx5US8pwsVwzXcwAu4vac5UsjcHSNuohAzuuNAN3CL1s",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:2SyrGpLCbgQo:25",
+      "kind": "funded",
+      "from": "2SyrGpLCbgQoG8nkBGq67GSwk86UxE1GHfbYxQBkeqBN",
+      "to": "5C7HyzheMs5SN9tysQf4WVKDS8EVnza9z4w5xoQHrAcE",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 731166538295,
+      "slot": 441202097,
+      "blockTime": 1787600556,
+      "signature": "3oXp2nwydG4aMySrrXqFQ93nevjApNecPpDH6qdoi7fYTrF7MTN42fNqf9qCSePQBgJtAtdTpBUkfhHq6QK3Bh4G",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:7vwUP2hfHkiX:26",
+      "kind": "funded",
+      "from": "7vwUP2hfHkiXbj6QsYuEpmo1A19rGk6Ay8tdnB8nZuTi",
+      "to": "4C39UTZ2fcBHR1XMTVovwSJbc6rJeaoW1M3rmwqiYr7i",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 44691880907,
+      "slot": 441202124,
+      "blockTime": 1787600567,
+      "signature": "jEJgxDjvXLafS1pcwQ171sHyZPtxaQP9Cdj78do9Aiy1xW9vjsx84HH2uo1iw5LnwKCy68S93GmdksuiDacCaA5",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:7bfEc27TzSha:27",
+      "kind": "funded",
+      "from": "7bfEc27TzShao8661s8g6dp4BHQNbPXG1NdChg7CF6fW",
+      "to": "CZwkt1suMPajotdQxc5EUTWAHyE6MetWcYfgPS6bN4BR",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 694652397898,
+      "slot": 441202147,
+      "blockTime": 1787600576,
+      "signature": "BarVaukujhxEpp4NnMMhwibXpZiVrC3srwDsqrD1D5f4iUXDBJncpk2AknytFw1zqDq3TWA6EmenvQALpVLgvxm",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3GeMwj1LKJMX:28",
+      "kind": "funded",
+      "from": "3GeMwj1LKJMXv2iV9nf58udeSYZuqvAThfmfNX7CvetU",
+      "to": "EX3E8R6uDNRDhqA1XYiX4HMRVj8xJTuhvSKjfB9eWkx6",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 350009884931,
+      "slot": 441202153,
+      "blockTime": 1787600578,
+      "signature": "2cpzEqMoksPJw6MsU2nwkBibD7vGUEUtid4gqGraxc6yxrw6pYycoGsrjMgUznMUhjSJRahLsSM8oy7HSSdq4KBp",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:7yRyo3QPEtGH:29",
+      "kind": "funded",
+      "from": "7yRyo3QPEtGHXZVCJWX4vZ1qCDC9nTcBEd1xWJETZWcF",
+      "to": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 850969771781,
+      "slot": 441202165,
+      "blockTime": 1787600583,
+      "signature": "62LJkhytks9LE7Lq7MywKVdrVsD2VHbvcu4BRZZJukedSkdafEaEbjyrn89KJ5tHtnNr5jWmnuk4bWdNeoc1JKRh",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:4nHZ2GtZh8k8:30",
+      "kind": "funded",
+      "from": "4nHZ2GtZh8k8XoJQXjcqaJPeU2SRdPxJAS99HHpKMAdY",
+      "to": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 60286888124,
+      "slot": 441202178,
+      "blockTime": 1787600588,
+      "signature": "4uChmbY3ZE5yYPDWjX3sRrospYqGD2DiRrbt5EWEvRwh37ZNZ53avyghT6mtEyosa6TrLjvfGWm1uwvqrpJ9fin9",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:5C7HyzheMs5S:31",
+      "kind": "funded",
+      "from": "5C7HyzheMs5SN9tysQf4WVKDS8EVnza9z4w5xoQHrAcE",
+      "to": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 104678817890,
+      "slot": 441202193,
+      "blockTime": 1787600594,
+      "signature": "3Bbv5PWoSCCv5uoJZ8SbcQzZHQfCifm4fb59zRuv4iTaNyhjgyquf5SPTANDFEc1xWsep1Q1tCQcoe63JGinZetz",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:4C39UTZ2fcBH:32",
+      "kind": "funded",
+      "from": "4C39UTZ2fcBHR1XMTVovwSJbc6rJeaoW1M3rmwqiYr7i",
+      "to": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 158395810978,
+      "slot": 441202198,
+      "blockTime": 1787600596,
+      "signature": "4m4e1xAM1iAVLmCCWvCbpdy571gKwzHhSpXmPXE3HwZ2XiZH1nzJ4MFMACjxp9GVUhkUG1tgVWK48sV7TEFHCHHZ",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:CZwkt1suMPaj:33",
+      "kind": "funded",
+      "from": "CZwkt1suMPajotdQxc5EUTWAHyE6MetWcYfgPS6bN4BR",
+      "to": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 502780955379,
+      "slot": 441202228,
+      "blockTime": 1787600608,
+      "signature": "5GWR3QPLmrFu9dEef8GhbeoEVxgyw93wA289QxmRQpVsnSyLv7FWE8JrGDdVvKaJWfLhsXoSjbBiZkXQsE4WMt7s",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:EX3E8R6uDNRD:34",
+      "kind": "funded",
+      "from": "EX3E8R6uDNRDhqA1XYiX4HMRVj8xJTuhvSKjfB9eWkx6",
+      "to": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "level": "observed",
+      "scope": "internal",
+      "lamports": 175962359282,
+      "slot": 441202260,
+      "blockTime": 1787600621,
+      "signature": "PWYgdDEwKz5Z6Ex9c1GejEjXok213VS2Zim4KQRkQgJDWpYJTKH62xJBZ874xHXA3jGVTCeWhnEs7UbPXK1e1fr",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3DeWXwc63T3V:35",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "AuwfCkrxbnrD3cVcAohw1fy1RqUJCWivWcJbWGHJsZg6",
+      "level": "observed",
+      "scope": "leaving",
+      "lamports": 680795330901,
+      "slot": 441202294,
+      "blockTime": 1787600635,
+      "signature": "48g8TmDdYQD3kzpdLA4QCmqTtSbems6NTA8Db2q8zyL5vxf5179WMoz7WgVzJ7QzVqJSENLsP5DE73BMUituY1zS",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:AuwfCkrxbnrD:36",
+      "kind": "sent_to",
+      "from": "AuwfCkrxbnrD3cVcAohw1fy1RqUJCWivWcJbWGHJsZg6",
+      "to": "2yAETjLsMsxdvN9uxx4b7sfgCVTJKLhwYErv6TtwGVkk",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 55280272072,
+      "slot": 441202298,
+      "blockTime": 1787600637,
+      "signature": "3qK4vdtLSL2JfZnq9YesVrUfzMQdMF2tFu97w12WpSujXGvXGM91PfA5aMq91DbrSccfs1jcQEDQJxZJbLgGN6dS",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:2yAETjLsMsxd:37",
+      "kind": "sent_to",
+      "from": "2yAETjLsMsxdvN9uxx4b7sfgCVTJKLhwYErv6TtwGVkk",
+      "to": "9VbTqi81vh4WPUkEW1Ffe46VH71BRRoxoZvEQEpQYuY9",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 339766783160,
+      "slot": 441202320,
+      "blockTime": 1787600646,
+      "signature": "4PFGi16aYDkQos5iLuSHsQ8ABVxeeZLzs56HmNAACBafH2ojd6cTMT6z6CyGY3niFrwLabLW1vpr1AqcdUFYM9vh",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3DeWXwc63T3V:38",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "FkbfEZfep76MGJoPxq4b6i5vWirwDFnu71n1NmZhaJuq",
+      "level": "observed",
+      "scope": "leaving",
+      "lamports": 492177574664,
+      "slot": 441202346,
+      "blockTime": 1787600656,
+      "signature": "2Pdw5HA1PuAqsJH8eLFSKwktnUMdDPWztbSkXJDdEqpaUvRqsLtDq8a8z5szqM2CPDyedQSDyFN64ru4Kr61TKkS",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:FkbfEZfep76M:39",
+      "kind": "sent_to",
+      "from": "FkbfEZfep76MGJoPxq4b6i5vWirwDFnu71n1NmZhaJuq",
+      "to": "44njupFTJXuyLEBX5Uy49TzUWDDJz9AbidxpKXpWDkXQ",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 338630989813,
+      "slot": 441202372,
+      "blockTime": 1787600666,
+      "signature": "56knPjnyw6MmdGfzXReLQ7gdDqqM9BmwmRoXHaKcNNLk9Cdzr9HtE9wVVW4SApVjSsY334NtP3i1hiiX1kKNmh2w",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:44njupFTJXuy:40",
+      "kind": "sent_to",
+      "from": "44njupFTJXuyLEBX5Uy49TzUWDDJz9AbidxpKXpWDkXQ",
+      "to": "62pz6wdxajuxukyErzmi8zLd65V7pSvaDZ2KsjJiYwVM",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 167269903265,
+      "slot": 441202384,
+      "blockTime": 1787600671,
+      "signature": "4BCeoNhwbbtgRCHXyq29KurZKoVr6pyD4e4tYq8Rnxmv7KTNGt2ADactcXZHY4jGDWkiGLth7HZF8DyrxS4CvXNX",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3DeWXwc63T3V:41",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "DXZduCngt4RVt767NRaudGf9mUvNwYG3s3pjHfYDmqVc",
+      "level": "observed",
+      "scope": "leaving",
+      "lamports": 64517899039,
+      "slot": 441202411,
+      "blockTime": 1787600682,
+      "signature": "3VXust68XBUSB7VifqMXCmdy2NAkQ9p2y1Zc9rE4y8xRMLycT9NYRuFb2a41WJmSrJkfpJ8vAuzHuVHmf2MHECUr",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:DXZduCngt4RV:42",
+      "kind": "sent_to",
+      "from": "DXZduCngt4RVt767NRaudGf9mUvNwYG3s3pjHfYDmqVc",
+      "to": "7GbJjRsTSE83nYGzXxEmdhXCyAGRcVjHJiAdZnXGKP3C",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 716101757111,
+      "slot": 441202426,
+      "blockTime": 1787600688,
+      "signature": "4o6Hg3wpKjo5fLrQYccmqrkLgPXzRs7C5QAgJuCdnxUSPHNjt3shWuf16H6e6yxNU3Qre49rcecsKzRLRxrDHTuv",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:7GbJjRsTSE83:43",
+      "kind": "sent_to",
+      "from": "7GbJjRsTSE83nYGzXxEmdhXCyAGRcVjHJiAdZnXGKP3C",
+      "to": "A9EuQuh2THv9rFYG5NjA6HbynhTHcwxwMjN91p2cWTDb",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 643507144818,
+      "slot": 441202455,
+      "blockTime": 1787600700,
+      "signature": "4cCfLQRjxbGNBwMmUXR8GThseMoXbWKRUVXLX7P1hhzwKRD36y4wt6mvwp6Pq4P1dv3pnHsm9QeMZXjS7SyB7pyv",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3DeWXwc63T3V:44",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "Eq8zZoVTdqFfzhJ45GXprhiW917zixqrYubLxiXD7QVR",
+      "level": "observed",
+      "scope": "leaving",
+      "lamports": 150702988214,
+      "slot": 441202484,
+      "blockTime": 1787600712,
+      "signature": "mq1fGK7V7cawZHV89YfWpkfkNowsKMcE7yTTgEHF1E85rGyDD6ggTqjNfHhQqf3eozjANi2kwTGJr9uwaoNiinD",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:Eq8zZoVTdqFf:45",
+      "kind": "sent_to",
+      "from": "Eq8zZoVTdqFfzhJ45GXprhiW917zixqrYubLxiXD7QVR",
+      "to": "JAee3T6sGxP81UZHT3R1bGjS5vWmEanQvMCGepwfQKHb",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 30594316211,
+      "slot": 441202517,
+      "blockTime": 1787600725,
+      "signature": "Kx4hepkjNwai6QdMp17grZJGhW5uqfhoH2vVr31LhoyRB8XrwmRoKqDTCFgtuN8PRyXWttPpNxaa8kxDGEsZExu",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:JAee3T6sGxP8:46",
+      "kind": "sent_to",
+      "from": "JAee3T6sGxP81UZHT3R1bGjS5vWmEanQvMCGepwfQKHb",
+      "to": "FPrhc1chLNu6f3y4ofTmADNgh4pYBqy8Rvtd1XmQ72an",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 63565609027,
+      "slot": 441202557,
+      "blockTime": 1787600741,
+      "signature": "4gQnn59vHtokdUaUDB1dWZYitV7gGsrpvNQe8uiNiH4SAt4hs9mskne2BgMYgiSdipukMkTCv6iewK7uB8WfTH6s",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:3DeWXwc63T3V:47",
+      "kind": "funded",
+      "from": "3DeWXwc63T3VbP4w9eC3TLL7xWZPhRMR7ZXRkYGgHU8T",
+      "to": "223m1TJt5r6DGNjujsnXqbqA9wjpUBEkvY5CByDL1bsN",
+      "level": "observed",
+      "scope": "leaving",
+      "lamports": 849439686813,
+      "slot": 441202578,
+      "blockTime": 1787600749,
+      "signature": "3Nr6Msh7zTnrS1hmUASZoH2hUQD8hHJeEgr9USdFi63hh76Rc8XuVQ3DGmJ6uBiq784BVUFHE9wdX2qXF71vfgJD",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:223m1TJt5r6D:48",
+      "kind": "sent_to",
+      "from": "223m1TJt5r6DGNjujsnXqbqA9wjpUBEkvY5CByDL1bsN",
+      "to": "Fsau7QfRFwASB9gAAWwy9DxV5abSoNu1BgPjmYFNMPjj",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 682312189240,
+      "slot": 441202593,
+      "blockTime": 1787600755,
+      "signature": "35eXBfyaSsaJ6AUBVWgBqUirwup53CWwayvhXrNCLetdWGoMf9gEy6ekZaK4cCvGVEVKzEyGWD1EHAN61RXNxTNh",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:Fsau7QfRFwAS:49",
+      "kind": "sent_to",
+      "from": "Fsau7QfRFwASB9gAAWwy9DxV5abSoNu1BgPjmYFNMPjj",
+      "to": "HDMaQu1sVY9eydtwAAQbaM84wYQqe83srVVPvuMVyywY",
+      "level": "observed",
+      "scope": "buyer-structure",
+      "lamports": 853300631247,
+      "slot": 441202632,
+      "blockTime": 1787600771,
+      "signature": "26vbUWNXGHCNv9GiyRjk9vmMsMvGV7ZDTFp9MKzQ6XGCd2NAbLXb1koykksrXMWEoyNfivzfPJANYjZyuRSfvbRf",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:9VbTqi81vh4W:50",
+      "kind": "sent_to",
+      "from": "9VbTqi81vh4WPUkEW1Ffe46VH71BRRoxoZvEQEpQYuY9",
+      "to": "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+      "level": "observed",
+      "scope": "other",
+      "lamports": 527055191985,
+      "slot": 441202669,
+      "blockTime": 1787859986,
+      "signature": "4s1yWoJQGPHMn5SxkW3q14XHf2XR2NWADZnp7fGL1NRh3hbsjTYmJiQ6Vc2sgSU3Z31K3L2Rc8JDTUTxAMm2StXJ",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:62pz6wdxajux:51",
+      "kind": "sent_to",
+      "from": "62pz6wdxajuxukyErzmi8zLd65V7pSvaDZ2KsjJiYwVM",
+      "to": "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+      "level": "observed",
+      "scope": "other",
+      "lamports": 525977807656,
+      "slot": 441202705,
+      "blockTime": 1787860000,
+      "signature": "5i5eUUkFEBKZvc1V18gxPQUHJRem5tgckCtMUZ5evVqCvpqFQ8PUPVxjnuayNG4VB7aoDFR6t1jHdbDGG8CjQZJX",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:A9EuQuh2THv9:52",
+      "kind": "sent_to",
+      "from": "A9EuQuh2THv9rFYG5NjA6HbynhTHcwxwMjN91p2cWTDb",
+      "to": "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+      "level": "observed",
+      "scope": "other",
+      "lamports": 508012892664,
+      "slot": 441202732,
+      "blockTime": 1787860011,
+      "signature": "35a7erLFivS8AEtRYMxMXqqgb2xsLPA1MvrnUG1vUV6dGeUX6huncMntxC9fiMnqQ9RsejM35CrQa5QVYV3f1dTf",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:FPrhc1chLNu6:53",
+      "kind": "sent_to",
+      "from": "FPrhc1chLNu6f3y4ofTmADNgh4pYBqy8Rvtd1XmQ72an",
+      "to": "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+      "level": "observed",
+      "scope": "other",
+      "lamports": 534439122474,
+      "slot": 441202769,
+      "blockTime": 1787860026,
+      "signature": "5nEAAc3QgNGECfpeKJK3wCfmFNj6m1CBDWtuKscU2Jtmt4F12f2E7tQ9MXo8ySngeWy6WCaUCmEmiJGhUSsh2xRD",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:HDMaQu1sVY9e:54",
+      "kind": "sent_to",
+      "from": "HDMaQu1sVY9eydtwAAQbaM84wYQqe83srVVPvuMVyywY",
+      "to": "CjmFnqXRbD8T6XumFNB8CasLjfrpwVH7G4bzXwivtvmJ",
+      "level": "observed",
+      "scope": "other",
+      "lamports": 164869595408,
+      "slot": 441202783,
+      "blockTime": 1787860032,
+      "signature": "46oD5HAvphAqygiEiHsZ4KXgmpSVcagqssYKZHAF3M4rvXTa2iLi6bce1EK2g9ajojqd9wzjUDMfGpZDD2pHgeQd",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:CRoSeDKibm98:55",
+      "kind": "sent_to",
+      "from": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "to": "8DBriSMFd4eiQcaD4He28iTbiAz9kWWDumo3JKvZCrP2",
+      "level": "observed",
+      "scope": "deployer-outbound",
+      "lamports": 350491588181,
+      "slot": 441202800,
+      "blockTime": 1787860039,
+      "signature": "UZVns1NXrnpnxda5QAC816BrUevBfYyHu3mgUQXejRAwv6M3v12Mqz2ZSjyjUrV5tAqQuS3vwTfwHAHbBU7o6WU",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:CRoSeDKibm98:56",
+      "kind": "sent_to",
+      "from": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "to": "BH48bcjF1NaCwTjsz2DKtLZDtd2ePnqAKhd9FM1eN7ji",
+      "level": "observed",
+      "scope": "deployer-outbound",
+      "lamports": 456273192318,
+      "slot": 441202817,
+      "blockTime": 1787860046,
+      "signature": "5hkHnnTVqHHgjtW64n3NDFQJPMhHEkPa28eGTk3gRUsthZ4mp2hwAMLSk3szvRqYRkB8Ni2J1vdj8GzZrRJWPttB",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:CRoSeDKibm98:57",
+      "kind": "sent_to",
+      "from": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "to": "3Gc594p18MS138UFLjaJbcQU2UfP4vR3jA78nVBUVEJu",
+      "level": "observed",
+      "scope": "deployer-outbound",
+      "lamports": 880898030815,
+      "slot": 441202846,
+      "blockTime": 1787860058,
+      "signature": "49eMwMyg3LMYieng1QSJskB5GbeCoi7w3QdZXt4LBN1eGE9SsQacLrFwnZdziq5e6Uq2EBKhssgVmh7i3i7evD1v",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:CRoSeDKibm98:58",
+      "kind": "sent_to",
+      "from": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "to": "9Q2ietpBjjxJSxf4Kz2Ga8dwSDCrD63b7uF2e96tzn7i",
+      "level": "observed",
+      "scope": "deployer-outbound",
+      "lamports": 236571116910,
+      "slot": 441202858,
+      "blockTime": 1787860063,
+      "signature": "5ahzafY635EemANyCt94ySfDwppzk83pYRyd8XVzh8Y9aUSY2mCDygoCiL5T4GnpWnNEWruASEFvvj3znp94h2Xq",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:CRoSeDKibm98:59",
+      "kind": "sent_to",
+      "from": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "to": "2io4bsB9AvPLnSFCmJSw7WTuiXrMBa1qxzrzz6bj4tCs",
+      "level": "observed",
+      "scope": "deployer-outbound",
+      "lamports": 625009271714,
+      "slot": 441202888,
+      "blockTime": 1787860075,
+      "signature": "5QT42wjg81x9Kook62KJQsZk8oWZ8r72bG8Lz7QGFypbrB7Tis4wx3asq184Hce69C1XFuGMHRqMKeZQNhxP1ZUR",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:BH48bcjF1NaC:60",
+      "kind": "sent_to",
+      "from": "BH48bcjF1NaCwTjsz2DKtLZDtd2ePnqAKhd9FM1eN7ji",
+      "to": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "level": "observed",
+      "scope": "other",
+      "lamports": 354579593299,
+      "slot": 441202891,
+      "blockTime": 1787860076,
+      "signature": "4EheYvuJc6b9QvcZAY5euvdAXseW9huKM8uLMHdRCoWALWiRZZqpvSSPUJnuTMbFfJMovCgjs2Gx5xdM6CnJgefe",
+      "sourceIds": ["rpc-flow-edges", "block-sweep"]
+    },
+    {
+      "id": "f:9VbTqi81vh4W:61",
+      "kind": "sent_to",
+      "from": "9VbTqi81vh4WPUkEW1Ffe46VH71BRRoxoZvEQEpQYuY9",
+      "to": "9Q2ietpBjjxJSxf4Kz2Ga8dwSDCrD63b7uF2e96tzn7i",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 847856617589,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:9VbTqi81vh4W:62",
+      "kind": "sent_to",
+      "from": "9VbTqi81vh4WPUkEW1Ffe46VH71BRRoxoZvEQEpQYuY9",
+      "to": "5PfDzNqYsrrS5p7scnJgsB8erYjAc352PJkAvCL8Fj4w",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 735800042305,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:62pz6wdxajux:63",
+      "kind": "sent_to",
+      "from": "62pz6wdxajuxukyErzmi8zLd65V7pSvaDZ2KsjJiYwVM",
+      "to": "HLKNfZMi33Z1W9sseCKxwQHyN6cZzymMSbPZSc3K2zSc",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 639260345767,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:62pz6wdxajux:64",
+      "kind": "sent_to",
+      "from": "62pz6wdxajuxukyErzmi8zLd65V7pSvaDZ2KsjJiYwVM",
+      "to": "9f6EiS15ujR28g8p3RF64mDzpJd9KvSUVknGgiBVwNAN",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 84923257749,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:A9EuQuh2THv9:65",
+      "kind": "sent_to",
+      "from": "A9EuQuh2THv9rFYG5NjA6HbynhTHcwxwMjN91p2cWTDb",
+      "to": "9Q2ietpBjjxJSxf4Kz2Ga8dwSDCrD63b7uF2e96tzn7i",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 436317770737,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:A9EuQuh2THv9:66",
+      "kind": "sent_to",
+      "from": "A9EuQuh2THv9rFYG5NjA6HbynhTHcwxwMjN91p2cWTDb",
+      "to": "5PfDzNqYsrrS5p7scnJgsB8erYjAc352PJkAvCL8Fj4w",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 230589170487,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:FPrhc1chLNu6:67",
+      "kind": "sent_to",
+      "from": "FPrhc1chLNu6f3y4ofTmADNgh4pYBqy8Rvtd1XmQ72an",
+      "to": "HLKNfZMi33Z1W9sseCKxwQHyN6cZzymMSbPZSc3K2zSc",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 753782349937,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:FPrhc1chLNu6:68",
+      "kind": "sent_to",
+      "from": "FPrhc1chLNu6f3y4ofTmADNgh4pYBqy8Rvtd1XmQ72an",
+      "to": "9f6EiS15ujR28g8p3RF64mDzpJd9KvSUVknGgiBVwNAN",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 635605137014,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:HDMaQu1sVY9e:69",
+      "kind": "sent_to",
+      "from": "HDMaQu1sVY9eydtwAAQbaM84wYQqe83srVVPvuMVyywY",
+      "to": "9Q2ietpBjjxJSxf4Kz2Ga8dwSDCrD63b7uF2e96tzn7i",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 655199871663,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:HDMaQu1sVY9e:70",
+      "kind": "sent_to",
+      "from": "HDMaQu1sVY9eydtwAAQbaM84wYQqe83srVVPvuMVyywY",
+      "to": "5PfDzNqYsrrS5p7scnJgsB8erYjAc352PJkAvCL8Fj4w",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 242156313722,
+      "sourceIds": ["exit-map"]
+    },
+    {
+      "id": "f:CRoSeDKibm98:71",
+      "kind": "sent_to",
+      "from": "CRoSeDKibm98WwXwdnoj67CpeRpoaV16x9TBjBR74XZg",
+      "to": "HLKNfZMi33Z1W9sseCKxwQHyN6cZzymMSbPZSc3K2zSc",
+      "level": "derived",
+      "scope": "exit-trace",
+      "lamports": 521169937623,
+      "sourceIds": ["exit-map"]
+    }
+  ]
+}

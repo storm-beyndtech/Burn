@@ -10,7 +10,7 @@
   | `lib/investigation/lineage.ts` | `3db6e63522387288583bcb4574b3e37dc5be1f2fdc083e02249772069a3706bd` |
   | `lib/investigation/case-contract.test.ts` | `431ab1043e51f1b7fc52bd4f99a990fb7acc2f46af9bf43df85c559ba9e67083` |
   | `lib/cases/workstation-view.ts` | `2a85c39fc7a710f3f244417aa2a81d3c6dc44ae0ee833788e667936f831cb824` |
-  | `tests/lib/workspace-model.test.ts` | (hash recorded at copy) |
+  | `tests/lib/workspace-model.test.ts` | `ef9c33394b6680edd4fa5725ba30d9aeb02c15873b5db339dd4c2352a5483520` |
 
   The ticket names `workstation-view.ts` beside the others, but in rugburn-client it lives in `lib/cases/`, not `lib/investigation/`.
 - **Purpose:** The replay's investigation record (`InvestigationCase`: sources with lineage, entities, relations, observations, hypotheses, threads, corrections, disputes, events), its lineage rule for corroboration, the V2 selection model and the workstation lens. They're the reference the case graph and the views port against (ADR-027).
@@ -25,7 +25,7 @@
   Nothing else in the logic changes (the ticket's "Out of scope: refactoring the logic").
 - **Approval:** Storm approved this note, the type-only changes and bringing in `workspace-model.test.ts` with a synthetic presentation fixture on 2026-12-12.
 
-## Fixture swaps (planned)
+## Fixture swaps
 
 No real case data enters the repo. The two real cases are replaced by two synthetic cases of the same shape, one per domain. They're generated with random base58 keys and signatures, with real-sized slots, block times and lamport values. Source ids that name a method rather than a case fact (`block-sweep`, `rpc-flow-edges`, `sibling-termini`, `proceeds-bridge`) are kept so that the lineage assertions read the same.
 
@@ -34,7 +34,7 @@ No real case data enters the repo. The two real cases are replaced by two synthe
 | `kylie-2026-001/case-data.json` (market-operator, 1,145 entities, 1,708 relations) | `test/fixtures/market-operator-case.json` | every field the real file uses on every record type; providers `helius`, `dune` and one acquired source with no recorded provider; derived and recorded sources; all six scopes; origin, dispensers, relays, deployer, termini, exit hub and exit wallets, so `buildWorkstationView` can run on it |
 | `rain-2026-001/case-data.json` (financial-exploit, 16 entities, 20 relations) | `test/fixtures/financial-exploit-case.json` | `amount` as integer strings with decimals and asset, `count`, `via`, a per-entity `chain`; providers `helius`, `blockscout`, `blockaid`, `debridge`; scopes funding, drain, exit, bridge and mixer; no `victim` entity |
 
-## Assertions to rewrite (planned)
+## Assertions to rewrite
 
 | Test | Real-case assertion | Rewritten to |
 |---|---|---|
@@ -43,7 +43,59 @@ No real case data enters the repo. The two real cases are replaced by two synthe
 | case regressions: market-operator | "KYLIE keeps the deployer's ten direct funders (C02)": `funders.size` is 10 | the synthetic case's own funder count, named after the synthetic case |
 | case regressions: financial-exploit | four deployments drained, 2,714 withdrawals, 1,118,596.99 total, bridge ≥ mixer, no victims | the synthetic case's own drained deployments, withdrawal count and total; bridge ≥ mixer and no victims kept as written |
 
-The final list is filled in under "Changes made" after the copy.
+The final list is under "Changes made".
+
+## Changes made
+
+Copied on 2026-12-12. Line endings went from CRLF to LF, and Biome reformatted every file (whitespace and line breaks only). Beyond that, these are all the changes.
+
+### Imports
+
+| File | Change |
+|---|---|
+| `src/model/workstation-view.ts` | dropped `import "server-only"`; `@/lib/investigation/case-model` → `./case-model` |
+| `test/case-contract.test.ts` | `./case-model` and `./lineage` → `../src/model/…`; `@/lib/cases/kylie-2026-001/case-data.json` as `kylie` → `./fixtures/market-operator-case.json` as `marketOperator`; `@/lib/cases/rain-2026-001/case-data.json` as `rain` → `./fixtures/financial-exploit-case.json` as `financialExploit` (so the names don't claim real cases), and `CASES` lists the new names |
+| `test/workspace-model.test.ts` | `kyliePresentationFixture` from `@/lib/investigation/kylie-presentation-fixture` → `./fixtures/presentation-case.json`, cast once to `InvestigationFixture` (JSON imports widen string unions); `@/lib/investigation/workspace-model` → `../src/model/workspace-model` |
+
+`case-model.ts`, `lineage.ts` and `workspace-model.ts` needed no import change.
+
+### Type-only changes (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)
+
+None of these changes what the code does: each asserts what the original already assumed.
+
+| File | Change |
+|---|---|
+| `workstation-view.ts` | `!` on `of("origin")[0]`, `of("deployer")[0]` and `of("exit-hub")[0]` (the lens already assumed one of each) |
+| `workstation-view.ts` | `!` on array reads in the row swap (`ids[row]`, `ids[row + 1]`), `counterparties[index - 1]`, `placed[placed.length - 1]`, `edges[edges.length - 1]` (twice), `room[…]` and `moments[…]` in the clock, `beats[index]` (three times), `eventSeconds[…]` (twice), `density[…]++`, and on `startSeconds` (twice) |
+| `workstation-view.ts` | the working edge list's `seconds?: number` became `seconds?: number \| undefined`, because `secondsOf` can return `undefined` |
+| `test/case-contract.test.ts` | `!` on `CASES[0]` and `CASES[1]` (five places) |
+| `test/workspace-model.test.ts` | `!` on `fixture.events[0]` and `fixture.events[1]` (three places) |
+
+### Lint suppressions
+
+Biome flags patterns the replay uses throughout. Each ported file that needs it carries a suppression with its reason, instead of a rewrite or a `biome.json` override:
+
+- `workstation-view.ts`: file-level `noNonNullAssertion` and `useIterableCallbackReturn` (its `forEach` callbacks return `Map.set` results);
+- the two tests: file-level `noNonNullAssertion`;
+- `workspace-model.ts`: `noUnusedFunctionParameters` on `isEventRelated`'s unused `fixture` parameter, kept because callers pass arguments by position.
+
+### Rewritten assertions
+
+| Test | Before | After |
+|---|---|---|
+| independence, different providers | name: "the Tornado total rests on Blockscout and Blockaid" | name: "the mixer total rests on Blockscout and Blockaid"; assertions unchanged |
+| case regressions, market-operator | "KYLIE keeps the deployer's ten direct funders (C02)", `toBe(10)` | "SYN-2026-101 keeps the deployer's six direct funders (C-2)", `toBe(6)` |
+| case regressions, financial-exploit | "Rain accounts for every unit: four deployments drained, the bridge covers Tornado"; `toBe(4)`, `toBe(2714)`, `toBe("1118596.99")` | "SYN-2026-202 accounts for every unit: three deployments drained, the bridge covers the mixer"; `toBe(3)`, `toBe(1021)`, `toBe("324850.64")` |
+
+Everything else passes on the synthetic cases unchanged: the evidence contract for both domains, both lineage tests (same source ids and providers), and all five `workspace-model` tests. The presentation fixture keeps the real one's object, event and evidence ids, which name steps rather than case facts, with new text.
+
+### Synthetic fixtures
+
+Generated once by a seeded script (random base58 keys and 88-character signatures, random `0x` addresses for the EVM side, real-sized slots, block times and lamports) and committed as JSON:
+
+- `market-operator-case.json`: 54 entities and 72 relations covering all six scopes. `buildWorkstationView` runs on it: every lane is filled, a 3-day wait folds into one clock break, the do-not-publish thread is hidden, and no address reaches the view;
+- `financial-exploit-case.json`: 10 entities and 9 relations covering all five scopes, Solana and Ethereum entities, and grouped drains with `count` and `via`;
+- `presentation-case.json`: the `workspace-model` fixture.
 
 ## Not brought in
 
