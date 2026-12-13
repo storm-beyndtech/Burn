@@ -157,7 +157,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-17 · Case-format JSON Schema
 
 - **Goal:** One JSON Schema for the case folder (ADR-020, ADR-021), checked in. The zod schemas are tested against it now, and the Rust core is tested against it in M5.
-- **Files touched:** `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/schema-conformance.test.ts`, `packages/case-model/src/schema/*.ts`, `packages/case-model/src/index.ts`, `packages/case-model/package.json`
+- **Files touched:** `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/schema-conformance.test.ts`, `packages/case-model/src/schema/*.ts`, `packages/case-model/src/index.ts`, `packages/case-model/package.json`, `biome.json`
 - **Depends on:** BW-04-02
 - **Acceptance:** Every fixture validates; zod and the JSON Schema agree on a generated fixture set in both directions; a field present in one and not the other fails the test. Plus the Definition of Done.
 - **Out of scope:** Rust code
