@@ -1,0 +1,587 @@
+/**
+ * The launch-desk fixture (08-guardrails, "Fixtures: real shape, never tidy"): a synthetic case
+ * folder shaped like a real launch-desk investigation vault, at real scale, from a seed.
+ *
+ *   pnpm fixtures:gen --seed 1      writes packages/fixtures/generated/launch-desk/
+ *
+ * The same seed gives the same bytes on every machine: one seeded generator, fixed dates, no
+ * locale-dependent sorting and no clock. Every address, signature, amount and name is random;
+ * nothing comes from a real case. The layout is described in ../README.md.
+ */
+
+export interface GeneratedFile {
+  path: string;
+  content: string;
+}
+
+/** Scale, from 08-guardrails. */
+export const LAUNCH_DESK = {
+  deskWallets: 76,
+  cosignedWallets: 1_400,
+  loaders: 350,
+  tokens: 120,
+  transactions: 22_000,
+  observations: 40,
+  agentRuns: 2_000,
+  /** 2026-06-01T00:00:00Z to 2026-11-01T00:00:00Z: five months. */
+  start: Date.UTC(2026, 5, 1) / 1000,
+  end: Date.UTC(2026, 10, 1) / 1000,
+  /** 0.000005 SOL to 7,000 SOL, in lamports. */
+  minLamports: 5_000n,
+  maxLamports: 7_000_000_000_000n,
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// Seeded randomness (splitmix32 seeding sfc32): fast, and identical in every JS engine.
+
+type Random = () => number;
+
+function seeded(seed: number): Random {
+  let state = seed >>> 0;
+  const split = () => {
+    state = (state + 0x9e3779b9) | 0;
+    let z = state;
+    z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);
+    z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
+    return (z ^ (z >>> 16)) >>> 0;
+  };
+  let a = split();
+  let b = split();
+  let c = split();
+  let d = split();
+  return () => {
+    const t = (((a + b) | 0) + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    c = (c + t) | 0;
+    return (t >>> 0) / 4294967296;
+  };
+}
+
+const intIn = (random: Random, low: number, high: number) =>
+  low + Math.floor(random() * (high - low + 1));
+
+function pick<T>(random: Random, items: readonly T[]): T {
+  const item = items[Math.floor(random() * items.length)];
+  if (item === undefined) throw new Error("pick from an empty list");
+  return item;
+}
+
+const pad = (value: number, width: number) => String(value).padStart(width, "0");
+
+// ---------------------------------------------------------------------------------------------
+// Chain-shaped values.
+
+const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function base58(bytes: Uint8Array): string {
+  let value = 0n;
+  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
+  let text = "";
+  while (value > 0n) {
+    text = BASE58[Number(value % 58n)] + text;
+    value /= 58n;
+  }
+  for (const byte of bytes) {
+    if (byte !== 0) break;
+    text = `1${text}`;
+  }
+  return text;
+}
+
+const randomBytes = (random: Random, length: number) =>
+  Uint8Array.from({ length }, () => Math.floor(random() * 256));
+
+/** A full 44-character public key, never seen before in this case. */
+function addressMaker(random: Random) {
+  const seen = new Set<string>();
+  return () => {
+    for (;;) {
+      const address = base58(randomBytes(random, 32));
+      if (address.length === 44 && !seen.has(address)) {
+        seen.add(address);
+        return address;
+      }
+    }
+  };
+}
+
+const signature = (random: Random) => base58(randomBytes(random, 64));
+
+/** Log-uniform lamports between the guardrail bounds, so tiny dust and whale moves both appear. */
+function lamports(
+  random: Random,
+  low: bigint = LAUNCH_DESK.minLamports,
+  high: bigint = LAUNCH_DESK.maxLamports,
+): bigint {
+  const span = Math.log(Number(high)) - Math.log(Number(low));
+  const value = BigInt(Math.round(Math.exp(Math.log(Number(low)) + random() * span)));
+  return value < low ? low : value > high ? high : value;
+}
+
+/** Lamports as SOL text, exact: 9 decimals, trailing zeros trimmed. */
+function sol(value: bigint): string {
+  const whole = value / 1_000_000_000n;
+  const fraction = (value % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : `${whole}`;
+}
+
+const SLOT_AT_START = 395_000_000;
+const slotAt = (seconds: number) => SLOT_AT_START + Math.floor((seconds - LAUNCH_DESK.start) * 2.5);
+const iso = (seconds: number) => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
+const day = (seconds: number) => iso(seconds).slice(0, 10);
+
+// ---------------------------------------------------------------------------------------------
+// The case.
+
+interface Wallet {
+  id: string;
+  label: string;
+  address: string;
+  group: "desk" | "loader" | "cosigned";
+  role: string;
+}
+
+interface Leg {
+  source: Wallet;
+  target: Wallet;
+  kind: "transfer" | "wsol_close" | "create_fund" | "buy_fund" | "return";
+  lamports: bigint;
+}
+
+interface Transaction {
+  signature: string;
+  time: number;
+  feePayer: Wallet;
+  legs: Leg[];
+}
+
+const csvCell = (value: string) =>
+  /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+const csv = (rows: string[][]) => `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+/** YAML scalars: bare when YAML reads them back as the same string, quoted otherwise. */
+const yamlScalar = (value: string | number) =>
+  typeof value === "number" ||
+  (/^[A-Za-z][\w ./()-]*$/.test(value) && !/^(true|false|yes|no|on|off|null|y|n)$/i.test(value))
+    ? `${value}`
+    : JSON.stringify(value);
+const frontmatter = (fields: [string, string | number | string[]][]) =>
+  `---\n${fields
+    .map(([key, value]) =>
+      Array.isArray(value)
+        ? `${key}: [${value.map((item) => JSON.stringify(item)).join(", ")}]`
+        : `${key}: ${yamlScalar(value)}`,
+    )
+    .join("\n")}\n---\n`;
+
+export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]> {
+  const random = seeded(seed);
+  const nextAddress = addressMaker(random);
+  const files: GeneratedFile[] = [];
+  const add = (path: string, content: string) => files.push({ path, content });
+
+  // Wallets. The desk holds a hub, deployers and sinks; loaders feed co-signed wallets.
+  const deskRoles = (index: number) =>
+    index === 0 ? "hub" : index <= 24 ? `creator ${index}` : index <= 30 ? "sink" : "desk";
+  const desk: Wallet[] = Array.from({ length: LAUNCH_DESK.deskWallets }, (_, index) => ({
+    id: `WAL-${pad(index + 1, 3)}`,
+    label: index === 0 ? "Hub H" : `D-${index}`,
+    address: nextAddress(),
+    group: "desk",
+    role: deskRoles(index),
+  }));
+  const loaders: Wallet[] = Array.from({ length: LAUNCH_DESK.loaders }, (_, index) => ({
+    id: `INT-${pad(index + 1, 3)}`,
+    label: `L-${index + 1}`,
+    address: nextAddress(),
+    group: "loader",
+    role: "loader",
+  }));
+  const cosigned: Wallet[] = Array.from({ length: LAUNCH_DESK.cosignedWallets }, (_, index) => ({
+    id: `CSW-${pad(index + 1, 4)}`,
+    label: `C-${index + 1}`,
+    address: nextAddress(),
+    group: "cosigned",
+    role: "co-signed buyer",
+  }));
+  const hub = desk[0] as Wallet;
+  const creators = desk.filter((wallet) => wallet.role.startsWith("creator"));
+  const sinks = desk.filter((wallet) => wallet.role === "sink");
+
+  // Transactions: time-ordered, one to twelve legs each. A co-signed wallet's own moves are
+  // mostly paid for by a desk wallet, which is what the `signs-for` edge reads.
+  const times = Array.from({ length: LAUNCH_DESK.transactions }, () =>
+    intIn(random, LAUNCH_DESK.start, LAUNCH_DESK.end - 1),
+  ).sort((a, b) => a - b);
+  const transactions: Transaction[] = times.map((time) => {
+    const shape = random();
+    const legs: Leg[] = [];
+    let feePayer: Wallet;
+    if (shape < 0.3) {
+      // A loader fans SOL out to co-signed wallets.
+      const loader = pick(random, loaders);
+      feePayer = loader;
+      for (let leg = intIn(random, 2, 12); leg > 0; leg--) {
+        legs.push({
+          source: loader,
+          target: pick(random, cosigned),
+          kind: "transfer",
+          lamports: lamports(random),
+        });
+      }
+    } else if (shape < 0.55) {
+      // A co-signed wallet buys into a desk coin; a desk wallet pays the fee.
+      const buyer = pick(random, cosigned);
+      feePayer = random() < 0.8 ? pick(random, desk) : buyer;
+      for (let leg = intIn(random, 1, 6); leg > 0; leg--) {
+        legs.push({
+          source: buyer,
+          target: pick(random, creators),
+          kind: "buy_fund",
+          lamports: lamports(random),
+        });
+      }
+    } else if (shape < 0.75) {
+      // Co-signed wallets return funds to the desk.
+      const from = pick(random, cosigned);
+      feePayer = random() < 0.7 ? pick(random, desk) : from;
+      for (let leg = intIn(random, 1, 4); leg > 0; leg--) {
+        legs.push({
+          source: from,
+          target: pick(random, [...sinks, hub]),
+          kind: "return",
+          lamports: lamports(random),
+        });
+      }
+    } else if (shape < 0.9) {
+      // The hub's float loop with the desk.
+      feePayer = hub;
+      for (let leg = intIn(random, 2, 9); leg > 0; leg--) {
+        const peer = pick(random, desk.slice(1));
+        legs.push(
+          random() < 0.5
+            ? {
+                source: hub,
+                target: peer,
+                kind: "transfer",
+                lamports: lamports(random, 100_000_000n, 200_000_000_000n),
+              }
+            : {
+                source: peer,
+                target: hub,
+                kind: "transfer",
+                lamports: lamports(random, 100_000_000n, 200_000_000_000n),
+              },
+        );
+      }
+    } else {
+      // A creator is funded just before a create, partly from a closed wSOL account.
+      const creator = pick(random, creators);
+      const loader = pick(random, loaders);
+      feePayer = loader;
+      legs.push({
+        source: loader,
+        target: creator,
+        kind: "create_fund",
+        lamports: lamports(random),
+      });
+      if (random() < 0.6) {
+        legs.push({
+          source: pick(random, cosigned),
+          target: creator,
+          kind: "wsol_close",
+          lamports: lamports(random),
+        });
+      }
+    }
+    return { signature: signature(random), time, feePayer, legs };
+  });
+
+  // Funders: the first inbound transfer per wallet. Some wallets get two funders in the same
+  // block, the "duplicate funders" every real case has.
+  const funders = new Map<
+    string,
+    { funder: string; lamports: string; signature: string; time: string }[]
+  >();
+  for (const tx of transactions) {
+    for (const leg of tx.legs) {
+      const entry = {
+        funder: leg.source.address,
+        lamports: String(leg.lamports),
+        signature: tx.signature,
+        time: iso(tx.time),
+      };
+      const known = funders.get(leg.target.address);
+      if (!known) funders.set(leg.target.address, [entry]);
+      else if (
+        known[0]?.signature === tx.signature &&
+        known[0].funder !== entry.funder &&
+        known.length < 2
+      )
+        known.push(entry);
+    }
+  }
+  // Make sure the duplicates exist even if the draw had none.
+  for (const wallet of cosigned.slice(0, 30)) {
+    const first = funders.get(wallet.address)?.[0];
+    if (first && (funders.get(wallet.address)?.length ?? 0) < 2) {
+      funders.get(wallet.address)?.push({ ...first, funder: pick(random, loaders).address });
+    }
+  }
+
+  // Tokens created by the desk's creators.
+  const tokens = Array.from({ length: LAUNCH_DESK.tokens }, (_, index) => {
+    const created = intIn(random, LAUNCH_DESK.start, LAUNCH_DESK.end - 1);
+    return {
+      id: `TOK-${pad(index + 1, 3)}`,
+      mint: nextAddress(),
+      creator: pick(random, creators).id,
+      created: iso(created),
+      slot: slotAt(created),
+      signature: signature(random),
+    };
+  });
+
+  const walletsById = new Map(
+    [...desk, ...loaders, ...cosigned].map((wallet) => [wallet.id, wallet]),
+  );
+  const linkFor = (wallet: Wallet) =>
+    wallet.group === "cosigned" ? wallet.address : `[[${wallet.id}]]`;
+
+  // ---- derived data ----
+  add(
+    "data/derived/entity_index.csv",
+    csv([
+      ["id", "public_label", "address", "group"],
+      ...[...walletsById.values()].map((w) => [w.id, w.label, w.address, w.group]),
+    ]),
+  );
+  const legRows: string[][] = [
+    ["signature", "slot", "block_time", "source", "target", "kind", "lamports", "fee_payer"],
+  ];
+  for (const tx of transactions) {
+    for (const leg of tx.legs) {
+      legRows.push([
+        tx.signature,
+        String(slotAt(tx.time)),
+        iso(tx.time),
+        leg.source.address,
+        leg.target.address,
+        leg.kind,
+        String(leg.lamports),
+        tx.feePayer.address,
+      ]);
+    }
+  }
+  add("data/derived/transfers.csv", csv(legRows));
+  add("data/derived/funder_map.json", json(Object.fromEntries(funders)));
+  add("data/derived/desk_coins.json", json(tokens));
+  add(
+    "data/derived/hub.json",
+    json({
+      hub: hub.address,
+      peers: desk.slice(1).map((peer) => {
+        let out = 0n;
+        let back = 0n;
+        for (const tx of transactions) {
+          for (const leg of tx.legs) {
+            if (leg.source === hub && leg.target === peer) out += leg.lamports;
+            if (leg.source === peer && leg.target === hub) back += leg.lamports;
+          }
+        }
+        return { address: peer.address, out_lamports: String(out), back_lamports: String(back) };
+      }),
+    }),
+  );
+  add(
+    "queries/dune/Q-HANDOFF-001-token-transfers.sql",
+    "-- Token transfers from desk creators to wallets that only ever sell.\nselect * from tokens_solana.transfers\nwhere from_owner in (select address from desk_creators)\n",
+  );
+
+  // ---- entity notes ----
+  for (const wallet of [...desk, ...loaders]) {
+    const first = funders.get(wallet.address)?.[0];
+    const folder = wallet.group === "desk" ? "wallets" : "intermediaries";
+    add(
+      `entities/${folder}/${wallet.id}.md`,
+      `${frontmatter([
+        ["type", wallet.group === "desk" ? "wallet" : "intermediary"],
+        ["id", wallet.id],
+        ["address", wallet.address],
+        ["public_label", wallet.label],
+        ["classification", wallet.role],
+        ["evidence_state", "observed"],
+        [
+          "first_funder",
+          first ? `transfer ${first.funder} ${sol(BigInt(first.lamports))}` : "none in window",
+        ],
+        ["first_seen", first ? first.time : "not measured"],
+        ["fund_flow_in", "see data/derived/transfers.csv"],
+      ])}\n# ${wallet.id}\n\n## Observation\n${first ? `First funded ${sol(BigInt(first.lamports))} SOL on ${day(Date.parse(first.time) / 1000)}.` : "No inbound transfer in the window."}\n\n## Notes\nRole: ${wallet.role}. Funded by ${first ? first.funder : "unknown"}.\n`,
+    );
+  }
+
+  // ---- observations: claims with receipts, some missing; contradicting pairs ----
+  const citations = (count: number) =>
+    Array.from({ length: count }, () =>
+      random() < 0.1
+        ? signature(random) /* a receipt that isn't in the case */
+        : pick(random, transactions).signature,
+    );
+  const tiers = ["observed", "derived", "hypothesis"] as const;
+  for (let index = 1; index <= LAUNCH_DESK.observations; index++) {
+    const id = `OBS-${pad(index, 3)}`;
+    const tier = pick(random, tiers);
+    const subjects = Array.from({ length: intIn(random, 2, 6) }, () =>
+      pick(random, [...desk, ...loaders]),
+    );
+    const contradicts = index % 10 === 0 ? [`OBS-${pad(index - 1, 3)}`] : [];
+    const confidence = (intIn(random, 30, 95) / 100).toFixed(2);
+    const cited = citations(intIn(random, 1, 8));
+    add(
+      `observations/${id}.md`,
+      `${frontmatter([
+        ["type", "observation"],
+        ["id", id],
+        ["status", pick(random, ["verified", "cross-verified", "draft"])],
+        ["tier", tier],
+        ["related_wallets", subjects.map((wallet) => wallet.id)],
+        ...(contradicts.length ? ([["contradicts", contradicts]] as [string, string[]][]) : []),
+      ])}\n# ${id}: ${contradicts.length ? "The desk is not one operator" : `${subjects[0]?.label ?? "Desk"} moves with the desk`}\n\n## Observation\n${subjects.map((wallet) => `- ${linkFor(wallet)} (${wallet.role})`).join("\n")}\n\n> [!claim ${tier} ${confidence}] ${contradicts.length ? `Contrary to [[${contradicts[0]}]], these wallets` : "These wallets"} ${contradicts.length ? "show no common fee payer" : "share fee payers and funders"}. Receipts: ${cited.map((sig) => `[[${sig}]]`).join(" ")}\n> ^clm-${pad(index, 3)}\n\n## Evidence\ndata/derived/transfers.csv; data/derived/funder_map.json\n\n## What this does not establish\nCommon ownership. Shared fee payers can be a service.\n`,
+    );
+  }
+
+  // ---- case notes ----
+  add(
+    "00_CASE.md",
+    `${frontmatter([
+      ["case_id", "SYN-DESK-001"],
+      ["status", "active"],
+      ["chain", "Solana"],
+      ["evidence_standard", "falsifiable"],
+      ["opened", "2026-11-02"],
+      ["seed", seed],
+    ])}\n# SYN-DESK-001\n\n## Subject\nA synthetic launch desk: ${LAUNCH_DESK.deskWallets} desk wallets around [[WAL-001]] (Hub H), ${LAUNCH_DESK.loaders} loaders and ${LAUNCH_DESK.cosignedWallets} co-signed wallets.\n\n## Scope\n${day(LAUNCH_DESK.start)} to ${day(LAUNCH_DESK.end)}.\n\n## Evidence states\nobserved, derived, hypothesis. Receipts are transaction signatures.\n\n## Primary rule\nNo claim without receipts; a missing receipt stays a visible gap.\n`,
+  );
+  const timeline = tokens
+    .slice()
+    .sort((a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : 0))
+    .map(
+      (token) =>
+        `## ${token.created.slice(0, 10)}\n- [[${token.creator}]] creates ${token.id} (${token.mint}). [desk_coins.json] [[${token.signature}]]`,
+    );
+  add(
+    "01_TIMELINE.md",
+    `# Timeline\n\nAll times are UTC. Sources are in brackets.\n\n${timeline.join("\n\n")}\n`,
+  );
+  add(
+    "02_HYPOTHESES.md",
+    "# Hypotheses\n\n## HYP-001: Common control of the desk\n### Evidence that would increase confidence\n- Shared fee payers across creators ([[OBS-001]]).\n### Evidence that would weaken confidence\n- [[OBS-010]].\n### Current state\nOpen.\n\n## HYP-002: Service or tool infrastructure\n### Evidence that would increase confidence\n- Fee payers serving wallets outside the desk.\n### Evidence that would weaken confidence\n- Hub float loops ([[WAL-001]]).\n### The discriminating test\nA fee payer seen with an unrelated launch.\n",
+  );
+  add(
+    "03_ANALYST_LOG.md",
+    `# Analyst log\n\n${Array.from({ length: 12 }, (_, index) => `- ${iso(LAUNCH_DESK.end + index * 3600)}: reviewed [[OBS-${pad(index + 1, 3)}]].`).join("\n")}\n`,
+  );
+
+  // ---- agent runs ----
+  const agents = ["funding-backtrace", "common-funder", "timing-cluster", "timeline-rebuild"];
+  const results = ["ok", "ok", "ok", "ok", "error", "cancelled"] as const;
+  const runs: string[] = [];
+  let runStart = LAUNCH_DESK.end;
+  for (let index = 1; index <= LAUNCH_DESK.agentRuns; index++) {
+    runStart += intIn(random, 5, 600);
+    const agent = pick(random, agents);
+    const subject = pick(random, [...desk, ...loaders, ...cosigned]);
+    const result = pick(random, results);
+    runs.push(
+      JSON.stringify({
+        id: `run-${pad(index, 4)}`,
+        agent,
+        request: `${agent} on ${subject.address}`,
+        startedAt: iso(runStart),
+        endedAt: iso(runStart + intIn(random, 1, 240)),
+        credits: intIn(random, 0, 400) / 4,
+        result,
+        outputs: result === "ok" ? [`traces/${agent}-${pad(index, 4)}.json`] : [],
+      }),
+    );
+  }
+  add("agent-runs.jsonl", `${runs.join("\n")}\n`);
+
+  // ---- README and manifest ----
+  add(
+    "README.md",
+    `# SYN-DESK-001\n\nSynthetic launch-desk case generated by \`pnpm fixtures:gen --seed ${seed}\`. Every address, signature, amount and name is random. Start at [[00_CASE]].\n`,
+  );
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const manifest: string[] = [];
+  for (const file of files) {
+    if (file.path.startsWith("data/"))
+      manifest.push(`${await sha256Hex(file.content)}  ${file.path}`);
+  }
+  files.push({ path: "data/raw/MANIFEST.sha256", content: `${manifest.join("\n")}\n` });
+  return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Platform pieces, typed narrowly: the package has no Node or DOM types.
+
+interface Platform {
+  console: { log(message: string): void; error(message: string): void };
+  crypto: { subtle: { digest(algorithm: "SHA-256", data: Uint8Array): Promise<ArrayBuffer> } };
+  TextEncoder: new () => { encode(text: string): Uint8Array };
+  URL: new (path: string, base: string | object) => object;
+  process?: {
+    argv: string[];
+    exitCode?: number;
+    getBuiltinModule(id: "node:fs"): {
+      rmSync(path: object, options: { recursive: true; force: true }): void;
+      mkdirSync(path: object, options: { recursive: true }): void;
+      writeFileSync(path: object, data: string): void;
+    };
+  };
+}
+const platform = globalThis as unknown as Platform;
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await platform.crypto.subtle.digest(
+    "SHA-256",
+    new platform.TextEncoder().encode(text),
+  );
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Writes the fixture to `generated/launch-desk/`, replacing what was there. */
+export async function writeLaunchDesk(seed: number): Promise<number> {
+  const process = platform.process;
+  if (!process) throw new Error("writeLaunchDesk runs in Node");
+  const fs = process.getBuiltinModule("node:fs");
+  const here = (import.meta as unknown as { url: string }).url;
+  const root = new platform.URL("../generated/launch-desk/", here);
+  fs.rmSync(root, { recursive: true, force: true });
+  const files = await generateLaunchDesk(seed);
+  for (const file of files) {
+    const target = new platform.URL(file.path, root);
+    fs.mkdirSync(new platform.URL("./", target), { recursive: true });
+    fs.writeFileSync(target, file.content);
+  }
+  return files.length;
+}
+
+const argv = platform.process?.argv ?? [];
+if (argv[1]?.replaceAll("\\", "/").endsWith("scripts/generate.ts")) {
+  const flag = argv.indexOf("--seed");
+  const seed = flag > -1 ? Number(argv[flag + 1]) : 1;
+  if (!Number.isInteger(seed) || seed < 0) {
+    platform.console.error("--seed takes a whole number, for example --seed 1");
+    if (platform.process) platform.process.exitCode = 1;
+  } else {
+    const count = await writeLaunchDesk(seed);
+    platform.console.log(
+      `Wrote ${count} files to packages/fixtures/generated/launch-desk (seed ${seed}).`,
+    );
+  }
+}

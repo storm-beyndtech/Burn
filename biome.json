@@ -11,7 +11,8 @@
       "!**/test-results",
       "!**/.turbo",
       "!docs",
-      "!packages/case-model/test/fixtures/prepared-case-v2"
+      "!packages/case-model/test/fixtures/prepared-case-v2",
+      "!packages/fixtures/generated"
     ]
   },
   "formatter": {
