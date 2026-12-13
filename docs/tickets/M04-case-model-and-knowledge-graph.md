@@ -67,7 +67,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-07 · Port folder and draft state machines (pure part)
 
 - **Goal:** Bring the case-draft machine and the pure transitions of the folder machine (and their tests) from the fork's `packages/app/src/burn/`. All browser filesystem types and I/O move out to BW-04-09; the machine takes plain inputs and returns the next state plus effects to run.
-- **Files touched:** `packages/case-model/src/machines/*`
+- **Files touched:** `packages/case-model/src/machines/*`, `packages/case-model/test/{folder-machine,case-draft-machine}.test.ts`
 - **Depends on:** BW-04-02
 - **Acceptance:** Ported tests pass under Vitest; stale-read protection, disposal and export-only-after-preview are covered; no Solid, DOM or `FileSystem*Handle` types in case-model (lint); provenance recorded in `docs/intake/folder-draft-machines.md`. Plus the Definition of Done.
 - **Out of scope:** Folder UI; browser I/O
@@ -87,7 +87,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Goal:** Run the folder machine's effects with the File System Access API: pick, read, permission checks, disposal.
 - **Files touched:** `packages/sources/src/folder/*`
 - **Depends on:** BW-04-07, BW-04-08
-- **Acceptance:** The fork's folder-machine tests that touched I/O pass here against a fake handle; the machine's pure tests still pass without it. Plus the Definition of Done.
+- **Acceptance:** New tests run `readFolderEntry` against a fake handle (the fork has no I/O tests to port); the machine's pure tests still pass without it. Plus the Definition of Done.
 - **Out of scope:** FolderSource as a CaseSource (M16)
 - **Estimate:** S
 

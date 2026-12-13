@@ -21,9 +21,9 @@
   - the two tests in `packages/case-model/test/` (the `case-model-pure` boundary rule keeps vitest out of `src/`, as BW-04-03 and BW-04-04 found).
   
   `readFolderEntry` goes to `packages/sources/src/folder/` in BW-04-09.
-- **Approval:** pending. Copy only after Storm approves this note.
+- **Approval:** Storm approved this note on 2026-12-13.
 
-## Permitted changes (planned)
+## Permitted changes
 
 1. **The I/O split (the ticket's goal):**
    - `folder-machine.ts` loses `readFolderEntry` and its `/// <reference lib="dom.asynciterable" />`; both go to BW-04-09.
@@ -40,8 +40,8 @@
 
 ## Issues found before the copy
 
-1. **BW-04-07's file list has no test path.** It needs `packages/case-model/test/{folder-machine,case-draft-machine}.test.ts`.
-2. **BW-04-09's acceptance relies on tests that don't exist.** It says "the fork's folder-machine tests that touched I/O pass here against a fake handle". The fork's only folder-machine test exercises `transition` and nothing else, so no fork test touches I/O. BW-04-09 will need new tests for `readFolderEntry` against a fake handle. Its acceptance should say that.
+1. **BW-04-07's file list had no test path.** Resolved: it now names `packages/case-model/test/{folder-machine,case-draft-machine}.test.ts`.
+2. **BW-04-09's acceptance relies on tests that don't exist.** It says "the fork's folder-machine tests that touched I/O pass here against a fake handle". The fork's only folder-machine test exercises `transition` and nothing else, so no fork test touches I/O. BW-04-09 will need new tests for `readFolderEntry` against a fake handle. Resolved: its acceptance now says so.
 3. **`prepareCase` overlaps BW-04-02's export.** Both write the two v2 files in the same layout, `JSON.stringify(…, null, 2)` plus a newline. `prepareCase` builds them from a draft; `exportPreparedCaseV2` builds them from an imported case. They agree byte for byte today. Merging them would be a refactor, which is out of this ticket, so the overlap is only recorded here.
 
 ## Not brought in
