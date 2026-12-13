@@ -3,8 +3,10 @@
 // zod and graphology (03-folder-structure, the ladder). The base tsconfig carries no DOM library,
 // and dependency-cruiser's `l0-no-react` and `case-model-pure` rules fail any other import.
 
+export * from "./graph/extract";
 export * from "./graph/types";
 export * from "./import/prepared-case-v2";
+export * from "./links/parse";
 export * as caseDraftMachine from "./machines/case-draft-machine";
 export * as folderMachine from "./machines/folder-machine";
 export * from "./schema/agent-run";

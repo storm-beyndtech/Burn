@@ -1,0 +1,196 @@
+{
+  "notes": {
+    "files": 48,
+    "nodes": {
+      "claim": 3,
+      "note": 48,
+      "observation": 3,
+      "wallet": 40
+    },
+    "edges": {
+      "cites": 5,
+      "contradicts": 1,
+      "wikilink": 353
+    },
+    "problems": 0,
+    "sampleEdges": {
+      "wikilink": [
+        {
+          "id": "wikilink:00_CASE.md:10:42:note:00_CASE.md->unresolved:links-300",
+          "kind": "wikilink",
+          "from": "note:00_CASE.md",
+          "to": "unresolved:links-300",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "00_CASE.md",
+            "line": 10,
+            "column": 42
+          }
+        },
+        {
+          "id": "wikilink:00_CASE.md:10:57:note:00_CASE.md->unresolved:rtl",
+          "kind": "wikilink",
+          "from": "note:00_CASE.md",
+          "to": "unresolved:rtl",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "00_CASE.md",
+            "line": 10,
+            "column": 57
+          }
+        }
+      ],
+      "cites": [
+        {
+          "id": "cites:observations/OBS-001.md:9:26:claim:observations/OBS-001.md#^clm-001->unresolved:WAL-001",
+          "kind": "cites",
+          "from": "claim:observations/OBS-001.md#^clm-001",
+          "to": "unresolved:WAL-001",
+          "confidence": 0.9,
+          "tier": "observed",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "observations/OBS-001.md",
+            "line": 9,
+            "column": 26
+          }
+        },
+        {
+          "id": "cites:observations/OBS-001.md:9:70:claim:observations/OBS-001.md#^clm-001->unresolved:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
+          "kind": "cites",
+          "from": "claim:observations/OBS-001.md#^clm-001",
+          "to": "unresolved:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
+          "confidence": 0.9,
+          "tier": "observed",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "observations/OBS-001.md",
+            "line": 9,
+            "column": 70
+          }
+        }
+      ],
+      "contradicts": [
+        {
+          "id": "contradicts:observations/OBS-002.md:5:14:observation:OBS-002->unresolved:OBS-001",
+          "kind": "contradicts",
+          "from": "observation:OBS-002",
+          "to": "unresolved:OBS-001",
+          "confidence": 1,
+          "tier": "derived",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "observations/OBS-002.md",
+            "line": 5,
+            "column": 14
+          }
+        }
+      ]
+    },
+    "digest": "1ab798e7dd959b4fb3506a1e0ca9b9bccafa25f9647a9c9695525779e8bb1a00"
+  },
+  "transfers": {
+    "files": 1,
+    "nodes": {
+      "tx": 10000,
+      "wallet": 40
+    },
+    "edges": {
+      "funds": 10000,
+      "signs-for": 9757
+    },
+    "problems": 0,
+    "sampleEdges": {
+      "funds": [
+        {
+          "id": "funds:data/derived/transfers-10k.csv:2",
+          "kind": "funds",
+          "from": "wallet:solana:DBttRzBWMAxm8nuY2vDQQakuovAkybbRj77coanJ69zx",
+          "to": "wallet:solana:Au6tVZweBgVNNAv9VGPga37Y2dSPzg4yHDK48ADwjkrh",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "0n",
+            "decimals": 9
+          },
+          "tx": "2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:11:56Z",
+          "lastSeen": "2026-06-01T00:11:56Z",
+          "source": {
+            "file": "data/derived/transfers-10k.csv",
+            "line": 2,
+            "column": 121
+          }
+        },
+        {
+          "id": "funds:data/derived/transfers-10k.csv:3",
+          "kind": "funds",
+          "from": "wallet:solana:EtXXkJEjHe26ioEeBPNXVz1kYwpuHUWRGbSxjpBDXTpD",
+          "to": "wallet:solana:CipfbpvzVMHm5cWUmoScRhRR7UH4WXpVvY36Rwi45VyU",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "182543010n",
+            "decimals": 9
+          },
+          "tx": "4hgFEmBqWMXpSUyp5ECFTM6AUGu7vVpHDtvQoiudggc7cSqwRze9BDK1o3eAYpvokbj5jbM8X26jrneHTfjznwpM",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:23:24Z",
+          "lastSeen": "2026-06-01T00:23:24Z",
+          "source": {
+            "file": "data/derived/transfers-10k.csv",
+            "line": 3,
+            "column": 121
+          }
+        }
+      ],
+      "signs-for": [
+        {
+          "id": "signs-for:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ:CipfbpvzVMHm5cWUmoScRhRR7UH4WXpVvY36Rwi45VyU:DBttRzBWMAxm8nuY2vDQQakuovAkybbRj77coanJ69zx",
+          "kind": "signs-for",
+          "from": "wallet:solana:CipfbpvzVMHm5cWUmoScRhRR7UH4WXpVvY36Rwi45VyU",
+          "to": "wallet:solana:DBttRzBWMAxm8nuY2vDQQakuovAkybbRj77coanJ69zx",
+          "tx": "2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:11:56Z",
+          "lastSeen": "2026-06-01T00:11:56Z",
+          "source": {
+            "file": "data/derived/transfers-10k.csv",
+            "line": 2,
+            "column": 222
+          }
+        },
+        {
+          "id": "signs-for:4hgFEmBqWMXpSUyp5ECFTM6AUGu7vVpHDtvQoiudggc7cSqwRze9BDK1o3eAYpvokbj5jbM8X26jrneHTfjznwpM:23GMfkRzDRiyNvDr2EPJo7eAkPAVSmmeche1avZ2vwSS:EtXXkJEjHe26ioEeBPNXVz1kYwpuHUWRGbSxjpBDXTpD",
+          "kind": "signs-for",
+          "from": "wallet:solana:23GMfkRzDRiyNvDr2EPJo7eAkPAVSmmeche1avZ2vwSS",
+          "to": "wallet:solana:EtXXkJEjHe26ioEeBPNXVz1kYwpuHUWRGbSxjpBDXTpD",
+          "tx": "4hgFEmBqWMXpSUyp5ECFTM6AUGu7vVpHDtvQoiudggc7cSqwRze9BDK1o3eAYpvokbj5jbM8X26jrneHTfjznwpM",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:23:24Z",
+          "lastSeen": "2026-06-01T00:23:24Z",
+          "source": {
+            "file": "data/derived/transfers-10k.csv",
+            "line": 3,
+            "column": 230
+          }
+        }
+      ]
+    },
+    "digest": "5a3508c5b0263c1f6ba1c0d6b20425aae062a0e41b7ce164b4531e4badcb0600"
+  }
+}

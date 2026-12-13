@@ -448,6 +448,12 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
       pick(random, [...desk, ...loaders]),
     );
     const contradicts = index % 10 === 0 ? [`OBS-${pad(index - 1, 3)}`] : [];
+    // Every fourth observation supports a hypothesis; derived ones say what they were derived from.
+    const supports = index % 4 === 0 ? [`HYP-${pad(((index / 4) % 3) + 1, 3)}`] : [];
+    const derivedFrom =
+      tier === "derived" && index > 2
+        ? [`OBS-${pad(index - 1, 3)}`, `OBS-${pad(index - 2, 3)}`]
+        : [];
     const confidence = (intIn(random, 30, 95) / 100).toFixed(2);
     const cited = citations(intIn(random, 1, 8));
     add(
@@ -457,11 +463,54 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
         ["id", id],
         ["status", pick(random, ["verified", "cross-verified", "draft"])],
         ["tier", tier],
+        ["confidence", Number(confidence)],
         ["related_wallets", subjects.map((wallet) => wallet.id)],
         ...(contradicts.length ? ([["contradicts", contradicts]] as [string, string[]][]) : []),
+        ...(supports.length ? ([["supports", supports]] as [string, string[]][]) : []),
+        ...(derivedFrom.length ? ([["derived_from", derivedFrom]] as [string, string[]][]) : []),
       ])}\n# ${id}: ${contradicts.length ? "The desk is not one operator" : `${subjects[0]?.label ?? "Desk"} moves with the desk`}\n\n## Observation\n${subjects.map((wallet) => `- ${linkFor(wallet)} (${wallet.role})`).join("\n")}\n\n> [!claim ${tier} ${confidence}] ${contradicts.length ? `Contrary to [[${contradicts[0]}]], these wallets` : "These wallets"} ${contradicts.length ? "show no common fee payer" : "share fee payers and funders"}. Receipts: ${cited.map((sig) => `[[${sig}]]`).join(" ")}\n> ^clm-${pad(index, 3)}\n\n## Evidence\ndata/derived/transfers.csv; data/derived/funder_map.json\n\n## What this does not establish\nCommon ownership. Shared fee payers can be a service.\n`,
     );
   }
+
+  // ---- hypothesis records: what each one rests on, for and against ----
+  const hypotheses = [
+    { id: "HYP-001", title: "Common control of the desk", status: "open", confidence: 0.45 },
+    {
+      id: "HYP-002",
+      title: "Service or tool infrastructure",
+      status: "rejected",
+      confidence: 0.15,
+    },
+    {
+      id: "HYP-003",
+      title: "Token hand-offs to sell-only wallets",
+      status: "supported",
+      confidence: 0.7,
+    },
+  ];
+  hypotheses.forEach((hypothesis, slot) => {
+    const supportedBy = Array.from({ length: LAUNCH_DESK.observations }, (_, at) => at + 1)
+      .filter((index) => index % 4 === 0 && (index / 4) % 3 === slot)
+      .map((index) => `OBS-${pad(index, 3)}`);
+    const contradictedBy =
+      slot === 0
+        ? Array.from(
+            { length: LAUNCH_DESK.observations / 10 },
+            (_, at) => `OBS-${pad((at + 1) * 10, 3)}`,
+          )
+        : [];
+    add(
+      `hypotheses/${hypothesis.id}.md`,
+      `${frontmatter([
+        ["type", "hypothesis"],
+        ["id", hypothesis.id],
+        ["status", hypothesis.status],
+        ["confidence", hypothesis.confidence],
+        ["supports", supportedBy],
+        ["contradicts", contradictedBy],
+      ])}\n# ${hypothesis.title}\n\nSee [[02_HYPOTHESES]] for the tests that would move it.\n`,
+    );
+  });
 
   // ---- case notes ----
   add(
