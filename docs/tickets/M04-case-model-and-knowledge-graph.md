@@ -103,7 +103,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-11 · Extractors
 
 - **Goal:** Pure functions turning parsed case files into nodes and edges: wikilinks and claims from notes, funds and signs-for from transfers, cites from receipts, supports/contradicts/derived-from from observations and hypotheses.
-- **Files touched:** `packages/case-model/src/graph/extract/*.ts`, `packages/case-model/src/links/parse.ts`
+- **Files touched:** `packages/case-model/src/graph/extract/*.ts`, `packages/case-model/src/links/parse.ts`, `packages/case-model/src/index.ts`, `packages/case-model/test/extract-*.test.ts`, `packages/fixtures/scripts/generate.ts`, `packages/fixtures/README.md`, `packages/fixtures/test/*.test.ts`, `packages/fixtures/test/__golden__/*`
 - **Depends on:** BW-04-10
 - **Acceptance:** Each extractor has golden tests on the launch-desk fixture; every edge has a `source` pointing at a file and position. Plus the Definition of Done.
 - **Out of scope:** Remark rendering of wikilinks (M9)
