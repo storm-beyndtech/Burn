@@ -49,7 +49,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-05 · Fixture generator
 
 - **Goal:** Seeded generator producing a launch-desk-shaped case at real scale.
-- **Files touched:** `packages/fixtures/scripts/generate.ts`, `packages/fixtures/README.md`
+- **Files touched:** `packages/fixtures/scripts/generate.ts`, `packages/fixtures/README.md`, `packages/fixtures/package.json`, `packages/fixtures/tsconfig.json`, `packages/fixtures/test/*.test.ts`, `package.json`, `biome.json`, `.github/workflows/ci.yml`
 - **Depends on:** BW-04-02
 - **Acceptance:** `pnpm fixtures:gen --seed 1` is byte-identical across runs; shape matches 08-guardrails; output gitignored, CI regenerates. Plus the Definition of Done.
 - **Out of scope:** Real case data
