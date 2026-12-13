@@ -8,7 +8,7 @@ Seeded generators for the real-shape fixtures in [08-guardrails](../../docs/08-g
 pnpm fixtures:gen --seed 1
 ```
 
-This writes `packages/fixtures/generated/launch-desk/`, replacing what was there. The folder is gitignored, and CI regenerates it before `pnpm check`. The same seed gives the same bytes on every run; the test in `test/generate.test.ts` checks that, and the shape below.
+This writes `packages/fixtures/generated/launch-desk/` and `packages/fixtures/generated/worst-case/`, replacing what was there. The folder is gitignored, and CI regenerates it before `pnpm check`. The same seed gives the same bytes on every run; the test in `test/generate.test.ts` checks that, and the shape below.
 
 The layout follows a real launch-desk investigation vault: numbered case notes, one note per wallet, observation notes with claim blocks, and derived data with a manifest.
 
@@ -31,4 +31,22 @@ The window is five months, 2026-06-01 to 2026-11-01 UTC. Co-signed wallets' move
 
 `generateLaunchDesk(seed)` returns the files without touching the disk, for tests that want the fixture in memory, for example through `FixtureSource`.
 
-The worst-case fixture comes in BW-04-06.
+## The worst-case fixture
+
+The same command writes `packages/fixtures/generated/worst-case/`: one small case that holds every input known to break layouts and parsers. `test/worst-case.test.ts` checks each item.
+
+| Item                                | Where                                                                                                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 120-character names                 | the note `notes/Funding trace for the second desk cluster, … .md`, an empty folder at the root, and `WAL-001`'s `public_label`          |
+| Empty folders and an empty file     | `reviews/`, `evidence/raw/empty/`, the long-named root folder; `notes/empty.md` (0 bytes)                                               |
+| A 10,000-row CSV                    | `data/derived/transfers-10k.csv`, with every 25th transfer moving zero lamports and one at the u64 ceiling (18,446,744,073,709,551,615) |
+| A JSON file over 5MB                | `traces/TRC-001-full-export.json`, the size at which parsing moves to a worker (02-architecture)                                        |
+| 300 wikilinks, half unresolved      | `notes/links-300.md`                                                                                                                    |
+| Right-to-left text                  | `notes/rtl.md`: Arabic and Hebrew mixed with addresses, wikilinks and amounts                                                           |
+| Missing receipts and contradictions | `OBS-001` cites a signature the case doesn't hold, `OBS-002` contradicts it, and `OBS-003` is a claim with no receipts at all           |
+
+`generateWorstCase(seed)` returns `{ files, emptyFolders }`, the shape `FixtureSource` takes.
+
+## Scripts
+
+`scripts/generate.ts` holds the launch desk and the seeded helpers, `scripts/worst-case.ts` the worst case, and `scripts/cli.ts` writes both. Node runs them as TypeScript directly, so imports between them name the `.ts` file.

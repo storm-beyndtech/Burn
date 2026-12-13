@@ -4,10 +4,11 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    ".": "./scripts/generate.ts"
+    ".": "./scripts/generate.ts",
+    "./worst-case": "./scripts/worst-case.ts"
   },
   "scripts": {
-    "generate": "node --experimental-strip-types --no-warnings scripts/generate.ts",
+    "generate": "node --experimental-strip-types --no-warnings scripts/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

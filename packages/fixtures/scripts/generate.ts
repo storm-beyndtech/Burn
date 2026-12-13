@@ -2,7 +2,7 @@
  * The launch-desk fixture (08-guardrails, "Fixtures: real shape, never tidy"): a synthetic case
  * folder shaped like a real launch-desk investigation vault, at real scale, from a seed.
  *
- *   pnpm fixtures:gen --seed 1      writes packages/fixtures/generated/launch-desk/
+ *   pnpm fixtures:gen --seed 1      writes packages/fixtures/generated/launch-desk/ (scripts/cli.ts)
  *
  * The same seed gives the same bytes on every machine: one seeded generator, fixed dates, no
  * locale-dependent sorting and no clock. Every address, signature, amount and name is random;
@@ -12,6 +12,12 @@
 export interface GeneratedFile {
   path: string;
   content: string;
+}
+
+/** A generated case folder. Empty folders can't be files, so they're listed apart. */
+export interface GeneratedCase {
+  files: GeneratedFile[];
+  emptyFolders: string[];
 }
 
 /** Scale, from 08-guardrails. */
@@ -34,9 +40,9 @@ export const LAUNCH_DESK = {
 // ---------------------------------------------------------------------------------------------
 // Seeded randomness (splitmix32 seeding sfc32): fast, and identical in every JS engine.
 
-type Random = () => number;
+export type Random = () => number;
 
-function seeded(seed: number): Random {
+export function seeded(seed: number): Random {
   let state = seed >>> 0;
   const split = () => {
     state = (state + 0x9e3779b9) | 0;
@@ -60,23 +66,23 @@ function seeded(seed: number): Random {
   };
 }
 
-const intIn = (random: Random, low: number, high: number) =>
+export const intIn = (random: Random, low: number, high: number) =>
   low + Math.floor(random() * (high - low + 1));
 
-function pick<T>(random: Random, items: readonly T[]): T {
+export function pick<T>(random: Random, items: readonly T[]): T {
   const item = items[Math.floor(random() * items.length)];
   if (item === undefined) throw new Error("pick from an empty list");
   return item;
 }
 
-const pad = (value: number, width: number) => String(value).padStart(width, "0");
+export const pad = (value: number, width: number) => String(value).padStart(width, "0");
 
 // ---------------------------------------------------------------------------------------------
 // Chain-shaped values.
 
 const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
-function base58(bytes: Uint8Array): string {
+export function base58(bytes: Uint8Array): string {
   let value = 0n;
   for (const byte of bytes) value = (value << 8n) | BigInt(byte);
   let text = "";
@@ -91,11 +97,11 @@ function base58(bytes: Uint8Array): string {
   return text;
 }
 
-const randomBytes = (random: Random, length: number) =>
+export const randomBytes = (random: Random, length: number) =>
   Uint8Array.from({ length }, () => Math.floor(random() * 256));
 
 /** A full 44-character public key, never seen before in this case. */
-function addressMaker(random: Random) {
+export function addressMaker(random: Random) {
   const seen = new Set<string>();
   return () => {
     for (;;) {
@@ -108,10 +114,10 @@ function addressMaker(random: Random) {
   };
 }
 
-const signature = (random: Random) => base58(randomBytes(random, 64));
+export const signature = (random: Random) => base58(randomBytes(random, 64));
 
 /** Log-uniform lamports between the guardrail bounds, so tiny dust and whale moves both appear. */
-function lamports(
+export function lamports(
   random: Random,
   low: bigint = LAUNCH_DESK.minLamports,
   high: bigint = LAUNCH_DESK.maxLamports,
@@ -122,16 +128,18 @@ function lamports(
 }
 
 /** Lamports as SOL text, exact: 9 decimals, trailing zeros trimmed. */
-function sol(value: bigint): string {
+export function sol(value: bigint): string {
   const whole = value / 1_000_000_000n;
   const fraction = (value % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, "");
   return fraction ? `${whole}.${fraction}` : `${whole}`;
 }
 
 const SLOT_AT_START = 395_000_000;
-const slotAt = (seconds: number) => SLOT_AT_START + Math.floor((seconds - LAUNCH_DESK.start) * 2.5);
-const iso = (seconds: number) => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
-const day = (seconds: number) => iso(seconds).slice(0, 10);
+export const slotAt = (seconds: number) =>
+  SLOT_AT_START + Math.floor((seconds - LAUNCH_DESK.start) * 2.5);
+export const iso = (seconds: number) =>
+  new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
+export const day = (seconds: number) => iso(seconds).slice(0, 10);
 
 // ---------------------------------------------------------------------------------------------
 // The case.
@@ -160,15 +168,16 @@ interface Transaction {
 
 const csvCell = (value: string) =>
   /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-const csv = (rows: string[][]) => `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
-const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+export const csv = (rows: string[][]) =>
+  `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
+export const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 /** YAML scalars: bare when YAML reads them back as the same string, quoted otherwise. */
 const yamlScalar = (value: string | number) =>
   typeof value === "number" ||
   (/^[A-Za-z][\w ./()-]*$/.test(value) && !/^(true|false|yes|no|on|off|null|y|n)$/i.test(value))
     ? `${value}`
     : JSON.stringify(value);
-const frontmatter = (fields: [string, string | number | string[]][]) =>
+export const frontmatter = (fields: [string, string | number | string[]][]) =>
   `---\n${fields
     .map(([key, value]) =>
       Array.isArray(value)
@@ -530,58 +539,15 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
 // Platform pieces, typed narrowly: the package has no Node or DOM types.
 
 interface Platform {
-  console: { log(message: string): void; error(message: string): void };
   crypto: { subtle: { digest(algorithm: "SHA-256", data: Uint8Array): Promise<ArrayBuffer> } };
   TextEncoder: new () => { encode(text: string): Uint8Array };
-  URL: new (path: string, base: string | object) => object;
-  process?: {
-    argv: string[];
-    exitCode?: number;
-    getBuiltinModule(id: "node:fs"): {
-      rmSync(path: object, options: { recursive: true; force: true }): void;
-      mkdirSync(path: object, options: { recursive: true }): void;
-      writeFileSync(path: object, data: string): void;
-    };
-  };
 }
 const platform = globalThis as unknown as Platform;
 
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const digest = await platform.crypto.subtle.digest(
     "SHA-256",
     new platform.TextEncoder().encode(text),
   );
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** Writes the fixture to `generated/launch-desk/`, replacing what was there. */
-export async function writeLaunchDesk(seed: number): Promise<number> {
-  const process = platform.process;
-  if (!process) throw new Error("writeLaunchDesk runs in Node");
-  const fs = process.getBuiltinModule("node:fs");
-  const here = (import.meta as unknown as { url: string }).url;
-  const root = new platform.URL("../generated/launch-desk/", here);
-  fs.rmSync(root, { recursive: true, force: true });
-  const files = await generateLaunchDesk(seed);
-  for (const file of files) {
-    const target = new platform.URL(file.path, root);
-    fs.mkdirSync(new platform.URL("./", target), { recursive: true });
-    fs.writeFileSync(target, file.content);
-  }
-  return files.length;
-}
-
-const argv = platform.process?.argv ?? [];
-if (argv[1]?.replaceAll("\\", "/").endsWith("scripts/generate.ts")) {
-  const flag = argv.indexOf("--seed");
-  const seed = flag > -1 ? Number(argv[flag + 1]) : 1;
-  if (!Number.isInteger(seed) || seed < 0) {
-    platform.console.error("--seed takes a whole number, for example --seed 1");
-    if (platform.process) platform.process.exitCode = 1;
-  } else {
-    const count = await writeLaunchDesk(seed);
-    platform.console.log(
-      `Wrote ${count} files to packages/fixtures/generated/launch-desk (seed ${seed}).`,
-    );
-  }
 }
