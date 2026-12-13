@@ -94,7 +94,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-10 · Knowledge-graph types
 
 - **Goal:** Typed node and edge model: node kinds note, wallet, token, tx, program, observation, hypothesis, receipt, claim, unresolved; edge kinds wikilink, funds, signs-for, cites, supports, contradicts, derived-from; every edge carries `confidence` (0–1), `tier` (observed/derived/hypothesis), `firstSeen`, `lastSeen`, `source` (file + position).
-- **Files touched:** `packages/case-model/src/graph/types.ts`, `packages/case-model/src/graph/README.md`
+- **Files touched:** `packages/case-model/src/graph/types.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/graph-types.test.ts`
 - **Depends on:** BW-04-02
 - **Acceptance:** Type tests reject an edge without tier or confidence; README lists every kind with one example. Plus the Definition of Done.
 - **Out of scope:** Rendering
