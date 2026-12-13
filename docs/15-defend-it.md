@@ -46,6 +46,7 @@
 | [026](adr/ADR-026-agent-harness-mcp.md) | Burn is an agent harness over MCP; agents are budgeted, tier-limited and reviewable |
 | [027](adr/ADR-027-replay-is-the-reference.md) | The KYLIE replay is the reference implementation; tickets port and harden it |
 | [028](adr/ADR-028-second-chain-base.md) | Base is the second chain; a benchmark confirms it against stated thresholds |
+| [029](adr/ADR-029-case-format-json-schema.md) | The case-format JSON Schema is generated from zod and checked with ajv; amounts are written as decimal strings |
 
 ## Questions you'll get, and short answers
 
