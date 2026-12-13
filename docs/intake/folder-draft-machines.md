@@ -44,6 +44,19 @@
 2. **BW-04-09's acceptance relies on tests that don't exist.** It says "the fork's folder-machine tests that touched I/O pass here against a fake handle". The fork's only folder-machine test exercises `transition` and nothing else, so no fork test touches I/O. BW-04-09 will need new tests for `readFolderEntry` against a fake handle. Resolved: its acceptance now says so.
 3. **`prepareCase` overlaps BW-04-02's export.** Both write the two v2 files in the same layout, `JSON.stringify(…, null, 2)` plus a newline. `prepareCase` builds them from a draft; `exportPreparedCaseV2` builds them from an imported case. They agree byte for byte today. Merging them would be a refactor, which is out of this ticket, so the overlap is only recorded here.
 
+## Changes made
+
+Copied on 2026-12-13. Line endings went from CRLF to LF, and Biome reformatted every file (semicolons, line breaks). Beyond that, these are all the changes.
+
+| File | Change |
+|---|---|
+| `folder-machine.ts` | Dropped `/// <reference lib="dom.asynciterable" />` and `readFolderEntry` (to BW-04-09). `Entry`, the union of two `FileSystem*Handle` types, became a type parameter on `Content`, `State` and `Event`, which are now exported for the adapter; `transition` became `transition<Entry>`, with an unchanged body. Added a doc comment, `Effect` and `step`. |
+| `case-draft-machine.ts` | `prepareCase` reaches `crypto.subtle` and `TextEncoder` through a narrowly typed `platform` (same checks, same bytes). `Event` is exported. The preview state's `error?: ErrorKind` became `error?: ErrorKind \| undefined`, because `transition` passes `event.error` through as written (`exactOptionalPropertyTypes`). Added `Effect` and `step`. |
+| `test/folder-machine.test.ts` | `bun:test` → `vitest`, `./folder-machine` → `../src/machines/folder-machine`. The fork's test is unchanged. Added: one `step` test (read on open, nothing for a stale result or after disposal, release on dispose). |
+| `test/case-draft-machine.test.ts` | Same two import changes; the fork's test is unchanged. Added: one `step` test (no effect for an export before preview, `prepare`, `export` with exactly the previewed files, nothing after disposal), and one test that a prepared draft imports through `importPreparedCaseV2` with its citation present, which confirms the overlap in issue 3 agrees today. |
+
+No DOM, Solid or `FileSystem*Handle` type is left in case-model: its tsconfig has no DOM library, so any of them would fail `tsc`. Biome reports two `useTemplate` infos on the fork's `JSON.stringify(…) + "\n"` in `prepareCase`; they are left as ported.
+
 ## Not brought in
 
 | Item | Why |
