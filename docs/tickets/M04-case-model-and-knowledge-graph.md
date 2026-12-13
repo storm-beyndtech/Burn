@@ -58,7 +58,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-06 · Worst-case fixture
 
 - **Goal:** Long names, empty folders, 10k-row CSV, missing receipts, contradictory observations.
-- **Files touched:** `packages/fixtures/scripts/worst-case.ts`
+- **Files touched:** `packages/fixtures/scripts/{generate,worst-case,cli}.ts`, `packages/fixtures/{package.json,tsconfig.json,README.md}`, `packages/fixtures/test/*.test.ts`
 - **Depends on:** BW-04-05
 - **Acceptance:** Generated and used by at least one screenshot test per viewer later. Plus the Definition of Done.
 - **Out of scope:** anything not named above
