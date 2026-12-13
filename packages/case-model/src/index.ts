@@ -5,6 +5,8 @@
 
 export * from "./graph/types";
 export * from "./import/prepared-case-v2";
+export * as caseDraftMachine from "./machines/case-draft-machine";
+export * as folderMachine from "./machines/folder-machine";
 export * from "./schema/agent-run";
 export * from "./schema/case";
 export * from "./schema/chain";

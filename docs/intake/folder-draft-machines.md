@@ -57,6 +57,17 @@ Copied on 2026-12-13. Line endings went from CRLF to LF, and Biome reformatted e
 
 No DOM, Solid or `FileSystem*Handle` type is left in case-model: its tsconfig has no DOM library, so any of them would fail `tsc`. Biome reports two `useTemplate` infos on the fork's `JSON.stringify(…) + "\n"` in `prepareCase`; they are left as ported.
 
+## Changes made in BW-04-09
+
+`readFolderEntry` moved to `packages/sources/src/folder/read-entry.ts`, together with its `/// <reference lib="dom.asynciterable" />` and the `Entry` union of handle types. Its body is unchanged apart from Biome's formatting. The only edit is its return type, `Promise<Content>` → `Promise<folderMachine.Content<Entry>>`, the machine's now-generic type. case-model's barrel exports the machines as the namespaces `folderMachine` and `caseDraftMachine`, because both define `State`, `Event` and `step`.
+
+Written new around it, with no fork code:
+- `session.ts` runs the machine's effects. As in the fork's `FolderBrowser`, it starts `loading` and opens the root at once.
+- `pick.ts` follows the fork's habits: offer the picker only where `showDirectoryPicker` exists (`investigation.jsx`), and ask for permission only where the handle can be asked (`evidence.js`).
+- `folder.test.ts` covers the reader, the session (late reads dropped, disposal, failures), picking and permission, all against fake handles. The fork had no I/O tests to port.
+
+`packages/sources/tsconfig.json` gains the DOM libraries. The package extended the ES2022-only base, so the BW-04-08 comment saying it "has the DOM library" wasn't true until now.
+
 ## Not brought in
 
 | Item | Why |
