@@ -146,11 +146,17 @@ describe("shape (08-guardrails)", () => {
     const real = observations.filter((item) => !/^tier:/m.test(item.content));
     expect(real.length).toBeGreaterThan(5);
     for (const note of real) {
-      expect(note.content).toMatch(/^status: (verified|cross-verified|derived)$/m);
+      expect(note.content).toMatch(/^status: (verified|cross-verified)$/m);
       expect(note.content).toMatch(/^confidence: (high|medium|low)$/m);
       expect(note.content).toMatch(/^related_wallets:\n {2}- "\[\[/m);
     }
     expect(observations.length - real.length).toBeGreaterThan(5);
+    // An observation is always observed; derived and hypothesis reasoning lives in its claim.
+    for (const note of observations) {
+      expect(note.content).not.toMatch(/^tier: (derived|hypothesis)$/m);
+      expect(note.content).not.toMatch(/^derived_from:/m);
+    }
+    expect(observations.some((item) => /^status: draft$/m.test(item.content))).toBe(true);
     for (const id of ["HYP-001", "HYP-002", "HYP-003"])
       expect(file(`hypotheses/${id}.md`)).toMatch(/^status: (open|weakened|closed)$/m);
     expect(file("data/raw/orb/WAL-001.csv").split("\n")[0]).toBe(

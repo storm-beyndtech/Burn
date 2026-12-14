@@ -12,10 +12,9 @@
     "edges": {
       "cites": 193,
       "contradicts": 8,
-      "derived-from": 28,
       "funds": 12,
       "supports": 20,
-      "wikilink": 1051
+      "wikilink": 1091
     },
     "problems": 0,
     "sampleEdges": {
@@ -192,41 +191,9 @@
             "column": 79
           }
         }
-      ],
-      "derived-from": [
-        {
-          "id": "derived-from:observations/OBS-004.md:9:16:observation:OBS-004->unresolved:OBS-003",
-          "kind": "derived-from",
-          "from": "observation:OBS-004",
-          "to": "unresolved:OBS-003",
-          "confidence": 0.69,
-          "tier": "derived",
-          "firstSeen": null,
-          "lastSeen": null,
-          "source": {
-            "file": "observations/OBS-004.md",
-            "line": 9,
-            "column": 16
-          }
-        },
-        {
-          "id": "derived-from:observations/OBS-004.md:9:27:observation:OBS-004->unresolved:OBS-002",
-          "kind": "derived-from",
-          "from": "observation:OBS-004",
-          "to": "unresolved:OBS-002",
-          "confidence": 0.69,
-          "tier": "derived",
-          "firstSeen": null,
-          "lastSeen": null,
-          "source": {
-            "file": "observations/OBS-004.md",
-            "line": 9,
-            "column": 27
-          }
-        }
       ]
     },
-    "digest": "697970b23d138e38fc02d625be21e8f93004b0214e743865cb14717f496a32c6"
+    "digest": "2615fe063e4898ee4e6cb1487dfb0b99f77469d4e32fa54e68aba69c16b1fda0"
   },
   "transfers": {
     "files": 2,

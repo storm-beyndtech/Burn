@@ -80,23 +80,23 @@
       ],
       "contradicts": [
         {
-          "id": "contradicts:observations/OBS-002.md:5:15:observation:OBS-002->unresolved:OBS-001",
+          "id": "contradicts:observations/OBS-002.md:6:15:observation:OBS-002->unresolved:OBS-001",
           "kind": "contradicts",
           "from": "observation:OBS-002",
           "to": "unresolved:OBS-001",
           "confidence": 1,
-          "tier": "derived",
+          "tier": "observed",
           "firstSeen": null,
           "lastSeen": null,
           "source": {
             "file": "observations/OBS-002.md",
-            "line": 5,
+            "line": 6,
             "column": 15
           }
         }
       ]
     },
-    "digest": "d5955e54393a3536712753a3fae24679b3c9692292a351e8cf095de0dfef4629"
+    "digest": "600991615e6f4663c7caf0b2c5ad9d62dc3b5ef264c29bff6860d31e08d39d6b"
   },
   "transfers": {
     "files": 1,

@@ -121,7 +121,6 @@ describe("extractors on the launch-desk fixture", () => {
     expect([...kinds].sort()).toEqual([
       "cites",
       "contradicts",
-      "derived-from",
       "funds",
       "signs-for",
       "supports",

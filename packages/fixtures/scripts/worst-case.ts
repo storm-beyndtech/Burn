@@ -167,7 +167,8 @@ export async function generateWorstCase(seed: number): Promise<GeneratedCase> {
     `${frontmatter([
       ["type", "observation"],
       ["id", "OBS-002"],
-      ["tier", "derived"],
+      ["status", "verified"],
+      ["tier", "observed"],
       ["contradicts", ["OBS-001"]],
     ])}\n# OBS-002: The creators fund themselves\n\n> [!claim derived 0.55] Contrary to [[OBS-001]], each creator's first deposit is its own. Receipts: [[${known[1] ?? ""}]]\n> ^clm-002\n`,
   );
@@ -176,7 +177,8 @@ export async function generateWorstCase(seed: number): Promise<GeneratedCase> {
     `${frontmatter([
       ["type", "observation"],
       ["id", "OBS-003"],
-      ["tier", "hypothesis"],
+      ["status", "draft"],
+      ["tier", "observed"],
     ])}\n# OBS-003: A claim with no receipts at all\n\n> [!claim hypothesis 0.20] The hub is run by the same operator as the loaders.\n> ^clm-003\n`,
   );
 

@@ -552,6 +552,8 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
         ? signature(random) /* a receipt that isn't in the case */
         : pick(random, transactions).signature,
     );
+  // An observation is read from the chain, so it is always observed (ADR-031); its claim block
+  // carries the tier of what it argues, which can be derived or a hypothesis.
   const tiers = ["observed", "derived", "hypothesis"] as const;
   for (let index = 1; index <= LAUNCH_DESK.observations; index++) {
     const id = `OBS-${pad(index, 3)}`;
@@ -560,23 +562,20 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
       pick(random, [...desk, ...loaders]),
     );
     const contradicts = index % 10 === 0 ? [`OBS-${pad(index - 1, 3)}`] : [];
-    // Every fourth observation supports a hypothesis; derived ones say what they were derived from.
+    // Every fourth observation supports a hypothesis.
     const supports = index % 4 === 0 ? [`HYP-${pad(((index / 4) % 3) + 1, 3)}`] : [];
-    const derivedFrom =
-      tier === "derived" && index > 2
-        ? [`OBS-${pad(index - 1, 3)}`, `OBS-${pad(index - 2, 3)}`]
-        : [];
     const confidence = (intIn(random, 30, 95) / 100).toFixed(2);
     const cited = citations(intIn(random, 1, 8));
     const drawn = pick(random, ["verified", "cross-verified", "draft"] as const);
-    // Odd observations of the observed and derived tiers are written as real vaults write them
-    // (ADR-031): no `tier`, a `status` that says it, a confidence word, an `evidence_basis`, and
-    // block lists of links beside a plain label. The rest keep Burn's own fields.
-    const real = index % 2 === 1 && tier !== "hypothesis";
+    // Odd observations are written as real vaults write them (ADR-031): no `tier`, a checked
+    // `status`, a confidence word, an `evidence_basis`, and block lists of links beside a plain
+    // label. The rest keep Burn's own fields, `tier: observed` and a numeric confidence, and some
+    // are drafts: written down, not yet checked.
+    const real = index % 2 === 1;
     const transaction = txNotes[index % txNotes.length]?.id ?? "TX-001";
     const fields: [string, FrontmatterValue][] = real
       ? [
-          ["status", tier === "derived" ? "derived" : drawn === "draft" ? "verified" : drawn],
+          ["status", drawn === "draft" ? "verified" : drawn],
           ["confidence", confidenceWord(Number(confidence))],
           ["evidence_basis", "synthetic chain read; data/derived/transfers.csv"],
           [
@@ -592,7 +591,7 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
         ]
       : [
           ["status", drawn],
-          ["tier", tier],
+          ["tier", "observed"],
           ["confidence", Number(confidence)],
           ["related_wallets", subjects.map((wallet) => wallet.id)],
         ];
@@ -604,7 +603,6 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
         ...fields,
         ...(contradicts.length ? ([["contradicts", contradicts]] as [string, string[]][]) : []),
         ...(supports.length ? ([["supports", supports]] as [string, string[]][]) : []),
-        ...(derivedFrom.length ? ([["derived_from", derivedFrom]] as [string, string[]][]) : []),
       ])}\n# ${id}: ${contradicts.length ? "The desk is not one operator" : `${subjects[0]?.label ?? "Desk"} moves with the desk`}\n\n## Observation\n${subjects.map((wallet) => `- ${linkFor(wallet)} (${wallet.role})`).join("\n")}\n\n> [!claim ${tier} ${confidence}] ${contradicts.length ? `Contrary to [[${contradicts[0]}]], these wallets` : "These wallets"} ${contradicts.length ? "show no common fee payer" : "share fee payers and funders"}. Receipts: ${cited.map((sig) => `[[${sig}]]`).join(" ")}\n> ^clm-${pad(index, 3)}\n\n## Evidence\ndata/derived/transfers.csv; data/derived/funder_map.json${real ? `; transaction \`[[${transaction}]]\`` : ""}\n\n## What this does not establish\nCommon ownership. Shared fee payers can be a service.\n`,
     );
   }
