@@ -121,7 +121,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-13 · Incremental indexer
 
 - **Goal:** Apply `watch()` events (add, change, remove) by re-extracting only the changed file and diffing its nodes and edges.
-- **Files touched:** `packages/case-model/src/graph/incremental.ts`
+- **Files touched:** `packages/case-model/src/graph/incremental.ts`, `packages/case-model/src/graph/index.ts` (the rules both builds share), `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/incremental.test.ts`, `packages/fixtures/test/incremental.test.ts`
 - **Depends on:** BW-04-12
 - **Acceptance:** Changing one note updates the index within the budget; full rebuild and incremental produce identical graphs (property test over random edits). Plus the Definition of Done.
 - **Out of scope:** FolderSource polling (M16)
