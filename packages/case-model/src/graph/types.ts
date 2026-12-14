@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { Amount, Chain, SolanaAddress, SolanaSignature } from "../schema/chain";
-import { Confidence, RelativePath, Text, Tier, Timestamp } from "../schema/primitives";
+import { HypothesisStatus } from "../schema/hypothesis";
+import {
+  Confidence,
+  RelativePath,
+  StatedConfidence,
+  Text,
+  Tier,
+  Timestamp,
+} from "../schema/primitives";
 
 /**
  * The knowledge graph's node and edge model (ADR-019, 02-architecture "The knowledge graph").
@@ -30,6 +38,7 @@ export const EdgeKind = z.enum([
   "supports",
   "contradicts",
   "derived-from",
+  "mentions",
 ]);
 export type EdgeKind = z.infer<typeof EdgeKind>;
 
@@ -76,9 +85,14 @@ export const WalletNode = node("wallet", { chain: Chain, address: SolanaAddress 
 export const TokenNode = node("token", { chain: Chain, address: SolanaAddress });
 export const ProgramNode = node("program", { chain: Chain, address: SolanaAddress });
 export const TxNode = node("tx", { chain: Chain, signature: SolanaSignature });
-export const ObservationNode = node("observation", { tier: Tier });
+/** A record's confidence as the case states it, or null when it states none. */
+export const ObservationNode = node("observation", {
+  tier: Tier,
+  confidence: StatedConfidence.nullable(),
+});
 export const HypothesisNode = node("hypothesis", {
-  status: z.enum(["open", "supported", "rejected"]),
+  status: HypothesisStatus,
+  confidence: StatedConfidence.nullable(),
 });
 export const ReceiptNode = node("receipt", { path: RelativePath });
 export const ClaimNode = node("claim", { tier: Tier, confidence: Confidence });
@@ -116,7 +130,8 @@ const edge = <K extends EdgeKind, S extends z.ZodRawShape>(kind: K, shape: S) =>
       kind: z.literal(kind),
       from: Text,
       to: Text,
-      confidence: Confidence,
+      /** A number from 0 to 1, or a word kept as the case wrote it (ADR-031). */
+      confidence: StatedConfidence,
       tier: Tier,
       /** null when the case has no time for it, which is shown as undated, never guessed. */
       firstSeen: Timestamp.nullable(),
@@ -141,6 +156,12 @@ export const CitesEdge = edge("cites", {});
 export const SupportsEdge = edge("supports", {});
 export const ContradictsEdge = edge("contradicts", {});
 export const DerivedFromEdge = edge("derived-from", {});
+/**
+ * Plain text that names something the case defines: a record id, a wallet label, an address, a
+ * signature or a note's title. Told apart from a written `[[link]]`, and never stronger evidence
+ * than what it names (ADR-031).
+ */
+export const MentionsEdge = edge("mentions", {});
 
 export const GraphEdge = z.discriminatedUnion("kind", [
   WikilinkEdge,
@@ -150,6 +171,7 @@ export const GraphEdge = z.discriminatedUnion("kind", [
   SupportsEdge,
   ContradictsEdge,
   DerivedFromEdge,
+  MentionsEdge,
 ]);
 export type GraphEdge = z.infer<typeof GraphEdge>;
 export type GraphEdgeOf<K extends EdgeKind> = Extract<GraphEdge, { kind: K }>;

@@ -68,6 +68,23 @@ export const Amount = z.strictObject({
 });
 export type Amount = z.infer<typeof Amount>;
 
+/**
+ * A decimal amount as a case writes it (`0.918524820` SOL) in exact base units (918524820
+ * lamports), with no floating point on the way. Undefined when it isn't a plain decimal or has more
+ * places than the asset's `decimals`; a sign is dropped, because the columns around it give the
+ * direction.
+ */
+export function decimalToUnits(value: string, decimals: number): bigint | undefined {
+  const match = /^[+-]?(\d+)(?:\.(\d*))?$/.exec(value.trim());
+  if (!match) return undefined;
+  const fraction = (match[2] ?? "").replace(/0+$/, "");
+  if (fraction.length > decimals) return undefined;
+  return (
+    BigInt(match[1] ?? "0") * 10n ** BigInt(decimals) +
+    BigInt(fraction.padEnd(decimals, "0") || "0")
+  );
+}
+
 /** Base units as written in a file: a whole number in decimal, no sign, no leading zeros. */
 export const DecimalUnits = z.string().regex(/^(?:0|[1-9][0-9]*)$/, "must be whole base units");
 

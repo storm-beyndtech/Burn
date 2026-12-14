@@ -29,8 +29,15 @@ function withoutInlineCode(line: string): string {
   return line.replace(/(`+)(?:(?!\1)[\s\S])+?\1/g, (span) => " ".repeat(span.length));
 }
 
-/** Each line of `text` that isn't inside a fenced code block, with its 1-based number. */
-export function proseLines(text: string, firstLine = 1): { line: number; text: string }[] {
+/**
+ * Each line of `text` that isn't inside a fenced code block, with its 1-based number. Inline code is
+ * blanked unless `keepInlineCode` is set.
+ */
+export function proseLines(
+  text: string,
+  firstLine = 1,
+  keepInlineCode = false,
+): { line: number; text: string }[] {
   const lines: { line: number; text: string }[] = [];
   let fence: string | null = null;
   text.split("\n").forEach((raw, index) => {
@@ -44,7 +51,10 @@ export function proseLines(text: string, firstLine = 1): { line: number; text: s
       fence = opener;
       return;
     }
-    lines.push({ line: firstLine + index, text: withoutInlineCode(content) });
+    lines.push({
+      line: firstLine + index,
+      text: keepInlineCode ? content : withoutInlineCode(content),
+    });
   });
   return lines;
 }
@@ -77,6 +87,23 @@ function linksIn(line: string, lineNumber: number, offset = 0): Wikilink[] {
 /** Every wikilink in `text`, in reading order. */
 export function parseWikilinks(text: string, firstLine = 1): Wikilink[] {
   return proseLines(text, firstLine).flatMap(({ line, text: content }) => linksIn(content, line));
+}
+
+/**
+ * The text that can mention something by name (ADR-031): prose lines with every written wikilink
+ * blanked, so a link isn't also read as a mention. Inline code stays, because a case often writes
+ * an id or an address there (`` `[[TX-002]]` ``, which Obsidian shows as text); fenced code doesn't.
+ */
+export function mentionLines(text: string, firstLine = 1): { line: number; text: string }[] {
+  return proseLines(text, firstLine, true).map(({ line, text: content }) => {
+    let kept = content;
+    for (const match of withoutInlineCode(content).matchAll(LINK)) {
+      const start = match.index ?? 0;
+      kept =
+        kept.slice(0, start) + " ".repeat(match[0].length) + kept.slice(start + match[0].length);
+    }
+    return { line, text: kept };
+  });
 }
 
 export interface ClaimBlock {

@@ -3,7 +3,7 @@
     "files": 474,
     "nodes": {
       "claim": 40,
-      "hypothesis": 3,
+      "hypothesis": 1,
       "note": 474,
       "observation": 40,
       "wallet": 426
@@ -12,10 +12,10 @@
       "cites": 193,
       "contradicts": 8,
       "derived-from": 28,
-      "supports": 20,
-      "wikilink": 957
+      "supports": 13,
+      "wikilink": 955
     },
-    "problems": 0,
+    "problems": 2,
     "sampleEdges": {
       "wikilink": [
         {
@@ -51,7 +51,7 @@
       ],
       "supports": [
         {
-          "id": "supports:hypotheses/HYP-001.md:6:11:unresolved:OBS-012->hypothesis:HYP-001",
+          "id": "supports:hypotheses/HYP-001.md:6:12:unresolved:OBS-012->hypothesis:HYP-001",
           "kind": "supports",
           "from": "unresolved:OBS-012",
           "to": "hypothesis:HYP-001",
@@ -62,11 +62,11 @@
           "source": {
             "file": "hypotheses/HYP-001.md",
             "line": 6,
-            "column": 11
+            "column": 12
           }
         },
         {
-          "id": "supports:hypotheses/HYP-001.md:6:11:unresolved:OBS-024->hypothesis:HYP-001",
+          "id": "supports:hypotheses/HYP-001.md:6:23:unresolved:OBS-024->hypothesis:HYP-001",
           "kind": "supports",
           "from": "unresolved:OBS-024",
           "to": "hypothesis:HYP-001",
@@ -77,13 +77,13 @@
           "source": {
             "file": "hypotheses/HYP-001.md",
             "line": 6,
-            "column": 11
+            "column": 23
           }
         }
       ],
       "contradicts": [
         {
-          "id": "contradicts:hypotheses/HYP-001.md:7:14:unresolved:OBS-010->hypothesis:HYP-001",
+          "id": "contradicts:hypotheses/HYP-001.md:7:15:unresolved:OBS-010->hypothesis:HYP-001",
           "kind": "contradicts",
           "from": "unresolved:OBS-010",
           "to": "hypothesis:HYP-001",
@@ -94,11 +94,11 @@
           "source": {
             "file": "hypotheses/HYP-001.md",
             "line": 7,
-            "column": 14
+            "column": 15
           }
         },
         {
-          "id": "contradicts:hypotheses/HYP-001.md:7:14:unresolved:OBS-020->hypothesis:HYP-001",
+          "id": "contradicts:hypotheses/HYP-001.md:7:26:unresolved:OBS-020->hypothesis:HYP-001",
           "kind": "contradicts",
           "from": "unresolved:OBS-020",
           "to": "hypothesis:HYP-001",
@@ -109,7 +109,7 @@
           "source": {
             "file": "hypotheses/HYP-001.md",
             "line": 7,
-            "column": 14
+            "column": 26
           }
         }
       ],
@@ -147,7 +147,7 @@
       ],
       "derived-from": [
         {
-          "id": "derived-from:observations/OBS-004.md:9:15:observation:OBS-004->unresolved:OBS-003",
+          "id": "derived-from:observations/OBS-004.md:9:16:observation:OBS-004->unresolved:OBS-003",
           "kind": "derived-from",
           "from": "observation:OBS-004",
           "to": "unresolved:OBS-003",
@@ -158,11 +158,11 @@
           "source": {
             "file": "observations/OBS-004.md",
             "line": 9,
-            "column": 15
+            "column": 16
           }
         },
         {
-          "id": "derived-from:observations/OBS-004.md:9:15:observation:OBS-004->unresolved:OBS-002",
+          "id": "derived-from:observations/OBS-004.md:9:27:observation:OBS-004->unresolved:OBS-002",
           "kind": "derived-from",
           "from": "observation:OBS-004",
           "to": "unresolved:OBS-002",
@@ -173,12 +173,12 @@
           "source": {
             "file": "observations/OBS-004.md",
             "line": 9,
-            "column": 15
+            "column": 27
           }
         }
       ]
     },
-    "digest": "1bd5c7675825808de80688c6c75b4143a7f4e45a98c81c8b6112f57d677d8d4d"
+    "digest": "fa10dfea4013db8ab5e1c2dab252b703def648188c6cf18f80b5e378d5862f08"
   },
   "transfers": {
     "files": 1,

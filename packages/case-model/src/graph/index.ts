@@ -86,6 +86,108 @@ function resolver(nodes: Map<string, IndexedNode>): (name: string) => string | u
 
 const UNRESOLVED = "unresolved:";
 
+/**
+ * A name plain text can't use by accident: it has a digit or a space (`OBS-002`, `Farm B`, `D1`),
+ * or it's a chain key. A single ordinary word (`Timeline`) is never a mention.
+ */
+const mentionable = (name: string) =>
+  name.length >= 2 && (/\d/.test(name) || /\s/.test(name.trim()) || name.length >= 32);
+
+/** Words as mentions compare them: letters and digits, joined by `_`, `.` or `-` inside a word. */
+const WORD = /[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?/g;
+
+interface Mentionable {
+  words: string[];
+  target: string;
+}
+
+/**
+ * Finds mentions (ADR-031): plain text in a note that names a record by id, a note by its id,
+ * label, alias or title, a wallet by address or a transaction by signature. Names compare word by
+ * word and exactly; a name two things share is ambiguous and never matched. Each note mentions
+ * each thing once, at its first mention, and not at all when it already links to it.
+ */
+function mentionsFinder(
+  extractions: [path: string, Extraction][],
+  nodes: Map<string, IndexedNode>,
+  resolve: (name: string) => string | undefined,
+) {
+  const noteNames = new Map<string, string | null>();
+  for (const [path, out] of extractions) {
+    for (const name of out.names ?? []) {
+      const known = noteNames.get(name);
+      noteNames.set(
+        name,
+        known === undefined || known === nodeId.note(path) ? nodeId.note(path) : null,
+      );
+    }
+  }
+  const names = new Map<string, string | null>();
+  const add = (name: string, target: string | null | undefined) => {
+    if (!target || !mentionable(name) || names.has(name)) return;
+    names.set(name, target);
+  };
+  for (const node of nodes.values()) {
+    if (node.kind === "observation" || node.kind === "hypothesis")
+      add(node.id.slice(node.kind.length + 1), node.id);
+    else if (node.kind === "wallet") add(node.address, node.id);
+    else if (node.kind === "tx") add(node.signature, node.id);
+  }
+  for (const [name, target] of noteNames) {
+    if (names.has(name) || !mentionable(name)) continue;
+    // A record's id names the record, as a link does; otherwise the note.
+    const linked = resolve(name);
+    names.set(name, target === null ? null : (linked ?? target));
+  }
+
+  const byFirstWord = new Map<string, Mentionable[]>();
+  for (const [name, target] of names) {
+    if (!target) continue;
+    const words = name.match(WORD) ?? [];
+    const first = words[0];
+    if (!first || words.join(" ") !== name.trim().replace(/\s+/g, " ")) continue;
+    const list = byFirstWord.get(first) ?? [];
+    list.push({ words, target });
+    byFirstWord.set(first, list);
+  }
+  for (const list of byFirstWord.values()) list.sort((a, b) => b.words.length - a.words.length);
+
+  /** The mentions in one note's text, as [target, line, column], first mention of each only. */
+  return (text: NonNullable<Extraction["text"]>, skip: Set<string>) => {
+    const found: [target: string, line: number, column: number][] = [];
+    const seen = new Set(skip);
+    for (const span of text) {
+      const words = [...span.text.matchAll(WORD)];
+      for (let index = 0; index < words.length; index++) {
+        const word = words[index];
+        const candidates = word && byFirstWord.get(word[0]);
+        if (!word || !candidates) continue;
+        for (const candidate of candidates) {
+          const length = candidate.words.length;
+          let fits = index + length <= words.length;
+          for (let offset = 1; fits && offset < length; offset++) {
+            const before = words[index + offset - 1];
+            const next = words[index + offset];
+            const gap =
+              before && next
+                ? span.text.slice((before.index ?? 0) + before[0].length, next.index ?? 0)
+                : "";
+            fits = !!next && next[0] === candidate.words[offset] && /^\s+$/.test(gap);
+          }
+          if (!fits) continue;
+          if (!seen.has(candidate.target)) {
+            seen.add(candidate.target);
+            found.push([candidate.target, span.line, span.column + (word.index ?? 0)]);
+          }
+          index += length - 1;
+          break;
+        }
+      }
+    }
+    return found;
+  };
+}
+
 /** Work items between pauses while assembling. */
 const STEP = 1_000;
 
@@ -96,11 +198,14 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
   const edges = new Map<string, GraphEdge>();
   const files = new Map<string, { nodes: string[]; edges: string[] }>();
   const problems: Extraction["problems"] = [];
+  /** A wallet note and the wallet it's about. */
+  const subjects = new Map<string, string>();
 
   for (const [path, out] of extractions) {
     const entry = files.get(path) ?? { nodes: [], edges: [] };
     files.set(path, entry);
     problems.push(...out.problems);
+    if (out.subject) subjects.set(nodeId.note(path), out.subject);
     for (const node of out.nodes) {
       entry.nodes.push(node.id);
       if (++work % STEP === 0) yield;
@@ -139,14 +244,63 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
 
   const graph: CaseGraph = new MultiDirectedGraph<IndexedNode, GraphEdge>();
   const resolved: GraphEdge[] = [];
+  // The same transfer read from two files (a transaction note, a table, both sides' exports) is
+  // one edge, from the first file read. Within one file, identical rows are separate transfers.
+  const transferFile = new Map<string, string>();
+  const occurrences = new Map<string, number>();
+  const linked = new Map<string, Set<string>>();
   for (const edge of edges.values()) {
     if (++work % STEP === 0) yield;
-    const from = endpoint(edge.from, edge.source);
-    const to = endpoint(edge.to, edge.source);
+    let from = endpoint(edge.from, edge.source);
+    let to = endpoint(edge.to, edge.source);
+    if (edge.kind === "funds" || edge.kind === "signs-for") {
+      // Value moves between wallets: a link to a wallet note stands for its wallet.
+      from = subjects.get(from) ?? from;
+      to = subjects.get(to) ?? to;
+      let key = `${edge.kind}|${edge.tx}|${from}|${to}`;
+      if (edge.kind === "funds") {
+        key += `|${edge.amount.asset}|${edge.amount.units}`;
+        const inFile = `${edge.source.file}\n${key}`;
+        const count = occurrences.get(inFile) ?? 0;
+        occurrences.set(inFile, count + 1);
+        key += `|${count}`;
+      }
+      const first = transferFile.get(key);
+      if (first !== undefined && first !== edge.source.file) continue;
+      transferFile.set(key, edge.source.file);
+    }
+    const targets = linked.get(from) ?? new Set<string>();
+    targets.add(to);
+    linked.set(from, targets);
     // Most edges already point at real nodes; copy only the ones whose ends were resolved.
     resolved.push(
       from === edge.from && to === edge.to ? edge : ({ ...edge, from, to } as GraphEdge),
     );
+  }
+
+  const mentionsIn = mentionsFinder(extractions, nodes, resolve);
+  for (const [path, out] of extractions) {
+    if (!out.text?.length) continue;
+    if (++work % STEP === 0) yield;
+    const note = nodeId.note(path);
+    const skip = new Set(linked.get(note));
+    skip.add(note);
+    if (out.subject) skip.add(out.subject);
+    for (const [target, line, column] of mentionsIn(out.text, skip)) {
+      const id = `mentions:${path}:${line}:${column}:${note}->${target}`;
+      files.get(path)?.edges.push(id);
+      resolved.push({
+        id,
+        kind: "mentions",
+        from: note,
+        to: target,
+        confidence: 1,
+        tier: "observed",
+        firstSeen: null,
+        lastSeen: null,
+        source: { file: path, line, column },
+      });
+    }
   }
   const nodesByKind = new Map<NodeKind, Set<string>>();
   const edgesByKind = new Map<EdgeKind, Set<string>>();

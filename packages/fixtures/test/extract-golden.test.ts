@@ -127,7 +127,13 @@ describe("extractors on the launch-desk fixture", () => {
       "supports",
       "wikilink",
     ]);
-    expect(all.flatMap((extraction) => extraction.problems)).toEqual([]);
+    // The generator still writes ADR-021's hypothesis statuses; BW-04-20 moves it to the replay's.
+    expect(
+      all.flatMap((extraction) => extraction.problems).map((problem) => problem.message),
+    ).toEqual([
+      "HYP-002 has an unknown status: rejected",
+      "HYP-003 has an unknown status: supported",
+    ]);
   }, 60_000);
 
   it("keep a funds edge per transfer row and the fixture's exact lamports", () => {

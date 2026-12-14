@@ -85,6 +85,7 @@ describe("graph edge types", () => {
       "supports",
       "contradicts",
       "derived-from",
+      "mentions",
     ]);
     expect(GraphEdge.safeParse({ ...wikilink, kind: "controlled_by" }).success).toBe(false);
   });

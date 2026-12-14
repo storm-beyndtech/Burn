@@ -80,7 +80,7 @@
       ],
       "contradicts": [
         {
-          "id": "contradicts:observations/OBS-002.md:5:14:observation:OBS-002->unresolved:OBS-001",
+          "id": "contradicts:observations/OBS-002.md:5:15:observation:OBS-002->unresolved:OBS-001",
           "kind": "contradicts",
           "from": "observation:OBS-002",
           "to": "unresolved:OBS-001",
@@ -91,12 +91,12 @@
           "source": {
             "file": "observations/OBS-002.md",
             "line": 5,
-            "column": 14
+            "column": 15
           }
         }
       ]
     },
-    "digest": "1ab798e7dd959b4fb3506a1e0ca9b9bccafa25f9647a9c9695525779e8bb1a00"
+    "digest": "f785ab62c207923f116518c9065c31d107c24c6efe79655703136c9d2efe3204"
   },
   "transfers": {
     "files": 1,

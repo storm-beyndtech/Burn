@@ -9,6 +9,22 @@ export interface Extraction {
   nodes: GraphNode[];
   edges: GraphEdge[];
   problems: { source: SourcePosition; message: string }[];
+  /**
+   * The wallet a note is about (its `address`). A transfer that names the note (`[[WAL-010]]`)
+   * then runs between wallets, not notes.
+   */
+  subject?: string;
+  /** What else a note is called in plain text: its `id`, `public_label`, `aliases` and title. */
+  names?: string[];
+  /** The note's text the index scans for mentions, once every name in the case is known. */
+  text?: TextSpan[];
+}
+
+/** A run of plain text and where it starts. */
+export interface TextSpan {
+  line: number;
+  column: number;
+  text: string;
 }
 
 export const emptyExtraction = (): Extraction => ({ nodes: [], edges: [], problems: [] });

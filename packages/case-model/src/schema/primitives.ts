@@ -31,3 +31,11 @@ export const RelativePath = z
 
 /** A probability-style confidence from 0 to 1. */
 export const Confidence = z.number().min(0).max(1);
+
+/** Confidence as real cases write it, kept as the word and never turned into a number (ADR-031). */
+export const ConfidenceWord = z.enum(["high", "medium", "low"]);
+export type ConfidenceWord = z.infer<typeof ConfidenceWord>;
+
+/** What a record or an edge states: a number from 0 to 1, or one of the three words. */
+export const StatedConfidence = z.union([Confidence, ConfidenceWord]);
+export type StatedConfidence = z.infer<typeof StatedConfidence>;

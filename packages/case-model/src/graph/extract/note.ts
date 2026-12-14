@@ -1,16 +1,106 @@
-import { parseClaimBlocks, parseWikilinks } from "../../links/parse";
-import { SolanaAddress } from "../../schema/chain";
-import { Confidence, Tier } from "../../schema/primitives";
+import { mentionLines, parseClaimBlocks, parseWikilinks } from "../../links/parse";
+import { decimalToUnits, SolanaAddress, SolanaSignature } from "../../schema/chain";
+import { HypothesisStatus } from "../../schema/hypothesis";
+import {
+  Confidence,
+  ConfidenceWord,
+  type StatedConfidence,
+  Tier,
+  Timestamp,
+} from "../../schema/primitives";
 import { type EdgeKind, type GraphEdge, nodeId } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
-import { type FrontmatterField, items, parseFrontmatter, text } from "./frontmatter";
-
-const STATUSES = new Set(["open", "supported", "rejected"]);
+import { type FrontmatterField, type FrontmatterItem, parseFrontmatter, text } from "./frontmatter";
 
 /**
- * A Markdown note: the note itself; its wikilinks; its claim blocks with what they cite; a wallet
- * when its frontmatter names an address; and, when its frontmatter says `type: observation` or
- * `type: hypothesis` with an `id`, that record and its supports, contradicts and derived-from links.
+ * Fields with a meaning of their own. Any other field's `[[links]]` are wikilinks from the note,
+ * and its plain text can mention things (ADR-031).
+ */
+const OWN_FIELDS = new Set([
+  "id",
+  "type",
+  "tier",
+  "evidence_state",
+  "status",
+  "confidence",
+  "address",
+  "public_label",
+  "aliases",
+  "supports",
+  "contradicts",
+  "derived_from",
+  "signature",
+  "from_wallet",
+  "to_wallet",
+  "fee_payer",
+  "signers",
+  "asset",
+  "amount",
+  "amount_lamports",
+  "amount_lamports_verified",
+  "amount_sol_verified",
+  "amount_total",
+  "amount_observed",
+  "timestamp",
+]);
+
+/** `evidence_state` as real vaults write it, read as a tier (ADR-031). */
+const EVIDENCE_STATES: Record<string, Tier> = {
+  observed: "observed",
+  "cross-verified": "observed",
+  derived: "derived",
+  hypothesis: "hypothesis",
+};
+
+/**
+ * An observation's `status` when it states neither `tier` nor `evidence_state`, as every real
+ * vault does: a verified reading is observed; `derived` is derived. Any other status (`draft`)
+ * leaves the tier unstated, which is reported.
+ */
+const OBSERVATION_STATUSES: Record<string, Tier> = {
+  verified: "observed",
+  "cross-verified": "observed",
+  observed: "observed",
+  derived: "derived",
+};
+
+/** `tier`, else `evidence_state`, else (for an observation) its `status`. */
+function tierOf(fields: Map<string, FrontmatterField>, observation: boolean): Tier | undefined {
+  const tier = Tier.safeParse(text(fields.get("tier")));
+  if (tier.success) return tier.data;
+  const state = EVIDENCE_STATES[text(fields.get("evidence_state")) ?? ""];
+  if (state) return state;
+  return observation ? OBSERVATION_STATUSES[text(fields.get("status")) ?? ""] : undefined;
+}
+
+/** A number from 0 to 1 or one of the words, as stated; null when the field is absent or neither. */
+function confidenceOf(field: FrontmatterField | undefined): StatedConfidence | null {
+  if (!field) return null;
+  if (typeof field.value === "number")
+    return Confidence.safeParse(field.value).success ? field.value : null;
+  const word = ConfidenceWord.safeParse(text(field));
+  return word.success ? word.data : null;
+}
+
+/** What a link or list item names: the target of `[[WAL-001|label]]`, else the text as written. */
+const targetOf = (value: string) => parseWikilinks(value)[0]?.target ?? value.trim();
+
+type EdgeMaker = (
+  kind: EdgeKind,
+  from: string,
+  to: string,
+  source: { line: number; column: number },
+  tier?: Tier,
+  confidence?: StatedConfidence,
+) => void;
+
+/**
+ * A Markdown note: the note itself; its wikilinks, in the body and in frontmatter; its claim blocks
+ * with what they cite; a wallet when its frontmatter names an `address`; a record when it says
+ * `type: observation` or `type: hypothesis` with an `id`, with its supports, contradicts and
+ * derived-from links; and a transaction with its transfer and signers when it says
+ * `type: transaction`. Its names and plain text go to the index, which finds mentions once every
+ * name in the case is known.
  */
 export function extractNote(path: string, content: string): Extraction {
   const out = emptyExtraction();
@@ -22,22 +112,25 @@ export function extractNote(path: string, content: string): Extraction {
   const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.trim();
   const stem = path.replace(/^.*\//, "").replace(/\.md$/i, "");
   const note = nodeId.note(path);
+  const recordId = text(fields.get("id"));
   out.nodes.push({
     id: note,
     kind: "note",
-    label: text(fields.get("id")) ?? heading ?? stem,
+    label: recordId ?? heading ?? stem,
     path,
     source: at(path, 1),
   });
+  const names = [
+    recordId,
+    text(fields.get("public_label")),
+    ...(fields.get("aliases")?.entries.map((entry) => entry.value) ?? []),
+    heading,
+  ].filter((name): name is string => !!name);
+  out.names = [...new Set(names)];
+  const spans: NonNullable<Extraction["text"]> = [];
+  out.text = spans;
 
-  const edge = (
-    kind: EdgeKind,
-    from: string,
-    to: string,
-    source: { line: number; column: number },
-    tier: Tier = "observed",
-    confidence = 1,
-  ) => {
+  const edge: EdgeMaker = (kind, from, to, source, tier = "observed", confidence = 1) => {
     out.edges.push({
       id: `${kind}:${path}:${source.line}:${source.column}:${from}->${to}`,
       kind,
@@ -74,6 +167,24 @@ export function extractNote(path: string, content: string): Extraction {
     if (!claimLinks.has(`${link.line}:${link.column}`))
       edge("wikilink", note, nodeId.unresolved(link.target), link);
   }
+  for (const { line, text: words } of mentionLines(body, bodyLine)) {
+    if (words.trim()) spans.push({ line, column: 1, text: words });
+  }
+
+  // Fields without a meaning of their own: their links are links, their text can mention things.
+  for (const [name, field] of fields) {
+    if (OWN_FIELDS.has(name)) continue;
+    for (const entry of field.entries) {
+      const links = parseWikilinks(entry.value);
+      for (const link of links) edge("wikilink", note, nodeId.unresolved(link.target), entry);
+      const words = links.length
+        ? mentionLines(entry.value)
+            .map((line) => line.text)
+            .join(" ")
+        : entry.value;
+      if (words.trim()) spans.push({ line: entry.line, column: entry.column, text: words });
+    }
+  }
 
   // A wallet named by the note.
   const address = fields.get("address");
@@ -84,11 +195,12 @@ export function extractNote(path: string, content: string): Extraction {
       out.nodes.push({
         id: wallet,
         kind: "wallet",
-        label: text(fields.get("id")) ?? shorten(addressText),
+        label: recordId ?? shorten(addressText),
         chain: "solana",
         address: addressText,
         source: at(path, address.line, address.column),
       });
+      out.subject = wallet;
       edge("wikilink", note, wallet, address);
     } else {
       out.problems.push({
@@ -98,22 +210,30 @@ export function extractNote(path: string, content: string): Extraction {
     }
   }
 
-  // An observation or hypothesis record.
   const type = text(fields.get("type"));
+  if (type === "transaction") {
+    transaction(path, fields, out, note, edge);
+    return out;
+  }
   const idField = fields.get("id");
-  const recordId = text(idField);
   if ((type !== "observation" && type !== "hypothesis") || !idField || !recordId) return out;
+
+  // An observation or hypothesis record.
   const stated = fields.get("confidence");
-  const confidence =
-    typeof stated?.value === "number" && Confidence.safeParse(stated.value).success
-      ? stated.value
-      : 1;
-  const links = (field: FrontmatterField | undefined) =>
-    items(field).map((target) => ({ target, field }));
+  const confidence = confidenceOf(stated);
+  if (stated && confidence === null) {
+    out.problems.push({
+      source: at(path, stated.line, stated.column),
+      message: `${recordId} has a confidence that is not 0 to 1, high, medium or low`,
+    });
+  }
+  const weight = confidence ?? 1;
+  const links = (name: string) =>
+    (fields.get(name)?.entries ?? []).map((entry) => ({ target: targetOf(entry.value), entry }));
 
   if (type === "observation") {
-    const tier = Tier.safeParse(text(fields.get("tier")));
-    if (!tier.success) {
+    const tier = tierOf(fields, true);
+    if (!tier) {
       out.problems.push({
         source: at(path, idField.line, idField.column),
         message: `${recordId} has no tier`,
@@ -125,29 +245,25 @@ export function extractNote(path: string, content: string): Extraction {
       id: record,
       kind: "observation",
       label: heading ?? recordId,
-      tier: tier.data,
+      tier,
+      confidence,
       source: at(path, idField.line, idField.column),
     });
     edge("wikilink", note, record, idField);
-    for (const { target, field } of links(fields.get("supports"))) {
-      if (field) edge("supports", record, nodeId.unresolved(target), field, tier.data, confidence);
-    }
-    for (const { target, field } of links(fields.get("contradicts"))) {
-      if (field)
-        edge("contradicts", record, nodeId.unresolved(target), field, tier.data, confidence);
-    }
-    for (const { target, field } of links(fields.get("derived_from"))) {
-      if (field)
-        edge("derived-from", record, nodeId.unresolved(target), field, tier.data, confidence);
-    }
+    for (const { target, entry } of links("supports"))
+      edge("supports", record, nodeId.unresolved(target), entry, tier, weight);
+    for (const { target, entry } of links("contradicts"))
+      edge("contradicts", record, nodeId.unresolved(target), entry, tier, weight);
+    for (const { target, entry } of links("derived_from"))
+      edge("derived-from", record, nodeId.unresolved(target), entry, tier, weight);
     return out;
   }
 
-  const status = text(fields.get("status")) ?? "open";
-  if (!STATUSES.has(status)) {
+  const status = HypothesisStatus.safeParse(text(fields.get("status")) ?? "open");
+  if (!status.success) {
     out.problems.push({
       source: at(path, idField.line, idField.column),
-      message: `${recordId} has an unknown status: ${status}`,
+      message: `${recordId} has an unknown status: ${text(fields.get("status"))}`,
     });
     return out;
   }
@@ -156,17 +272,157 @@ export function extractNote(path: string, content: string): Extraction {
     id: record,
     kind: "hypothesis",
     label: heading ?? recordId,
-    status: status as "open" | "supported" | "rejected",
+    status: status.data,
+    confidence,
     source: at(path, idField.line, idField.column),
   });
   edge("wikilink", note, record, idField);
   // A hypothesis lists the evidence for and against it; the edge runs from the evidence to it.
-  for (const { target, field } of links(fields.get("supports"))) {
-    if (field) edge("supports", nodeId.unresolved(target), record, field, "hypothesis", confidence);
-  }
-  for (const { target, field } of links(fields.get("contradicts"))) {
-    if (field)
-      edge("contradicts", nodeId.unresolved(target), record, field, "hypothesis", confidence);
-  }
+  for (const { target, entry } of links("supports"))
+    edge("supports", nodeId.unresolved(target), record, entry, "hypothesis", weight);
+  for (const { target, entry } of links("contradicts"))
+    edge("contradicts", nodeId.unresolved(target), record, entry, "hypothesis", weight);
   return out;
+}
+
+/**
+ * A transaction note (`type: transaction`, ADR-031): its `tx` node; a `funds` edge from
+ * `from_wallet` to `to_wallet` in exact lamports; and a
+ * `signs-for` edge from each fee payer and signer that isn't the sender. A wallet is a link to its
+ * wallet note or an address; the index turns a wallet note into its wallet.
+ */
+function transaction(
+  path: string,
+  fields: Map<string, FrontmatterField>,
+  out: Extraction,
+  note: string,
+  edge: EdgeMaker,
+): void {
+  const signatureField = fields.get("signature");
+  const signature = text(signatureField);
+  if (!signatureField || !signature || !SolanaSignature.safeParse(signature).success) {
+    const where = signatureField ?? fields.get("type");
+    out.problems.push({
+      source: at(path, where?.line ?? 1, where?.column ?? 1),
+      message: "transaction note has no Solana signature",
+    });
+    return;
+  }
+  out.nodes.push({
+    id: nodeId.tx("solana", signature),
+    kind: "tx",
+    label: text(fields.get("id")) ?? shorten(signature, 8),
+    chain: "solana",
+    signature,
+    source: at(path, signatureField.line, signatureField.column),
+  });
+  edge("wikilink", note, nodeId.tx("solana", signature), signatureField);
+
+  const tier = tierOf(fields, false) ?? "observed";
+  const confidence = confidenceOf(fields.get("confidence")) ?? 1;
+  const time = text(fields.get("timestamp"));
+  const seen = time && Timestamp.safeParse(time).success ? time : null;
+  const wallet = (entry: FrontmatterItem) => {
+    const named = parseWikilinks(entry.value)[0]?.target;
+    if (named) return nodeId.unresolved(named);
+    const address = entry.value.trim();
+    if (!SolanaAddress.safeParse(address).success) {
+      out.problems.push({
+        source: at(path, entry.line, entry.column),
+        message: "transaction wallet is not a link or a Solana address",
+      });
+      return undefined;
+    }
+    const id = nodeId.wallet("solana", address);
+    out.nodes.push({
+      id,
+      kind: "wallet",
+      label: shorten(address),
+      chain: "solana",
+      address,
+      source: at(path, entry.line, entry.column),
+    });
+    return id;
+  };
+  const one = (name: string) => fields.get(name)?.entries[0];
+  const fromEntry = one("from_wallet");
+  const receivers = fields.get("to_wallet")?.entries ?? [];
+  const toEntry = receivers[0];
+  const from = fromEntry && wallet(fromEntry);
+  const to = toEntry && receivers.length === 1 ? wallet(toEntry) : undefined;
+
+  // The exact amount, most exact field first: whole lamports, then SOL as a decimal. A total over
+  // one receiver is that transfer; `amount_observed` is rounded for display and never read.
+  const whole = one("amount_lamports_verified") ?? one("amount_lamports");
+  const decimal = one("amount_sol_verified") ?? one("amount") ?? one("amount_total");
+  const written = whole ?? decimal;
+  const asset = (text(fields.get("asset")) ?? "SOL").toUpperCase();
+  const problem = (where: { line: number; column: number }, message: string) =>
+    out.problems.push({ source: at(path, where.line, where.column), message });
+  if (receivers.length > 1) {
+    problem(
+      toEntry ?? signatureField,
+      "transaction note sends to several wallets; its transfers come from tables",
+    );
+  } else if (!from || !to) {
+    problem(
+      fromEntry ?? toEntry ?? signatureField,
+      "transaction note names no sender or no receiver",
+    );
+  } else if (!written) {
+    problem(
+      one("amount_observed") ?? signatureField,
+      fields.has("amount_observed")
+        ? "transaction note gives only a rounded amount"
+        : "transaction note has no amount",
+    );
+  } else if (asset !== "SOL") {
+    problem(written, "transaction amount is in a token whose decimals are unknown");
+  } else {
+    const units = whole
+      ? /^(?:0|[1-9]\d*)$/.test(whole.value)
+        ? BigInt(whole.value)
+        : undefined
+      : decimalToUnits(written.value, 9);
+    if (units === undefined) {
+      problem(written, "transaction amount does not convert to whole lamports");
+    } else {
+      out.edges.push({
+        id: `funds:${path}:${written.line}`,
+        kind: "funds",
+        from,
+        to,
+        amount: { chain: "solana", asset: "SOL", units, decimals: 9 },
+        tx: signature,
+        confidence,
+        tier,
+        firstSeen: seen,
+        lastSeen: seen,
+        source: at(path, written.line, written.column),
+      });
+    }
+  }
+
+  if (!from) return;
+  const signers = new Set<string>();
+  for (const entry of [
+    ...(fields.get("fee_payer")?.entries ?? []),
+    ...(fields.get("signers")?.entries ?? []),
+  ]) {
+    const signer = wallet(entry);
+    if (!signer || signer === from || signers.has(signer)) continue;
+    signers.add(signer);
+    out.edges.push({
+      id: `signs-for:${signature}:${signer}:${from}`,
+      kind: "signs-for",
+      from: signer,
+      to: from,
+      tx: signature,
+      confidence,
+      tier,
+      firstSeen: seen,
+      lastSeen: seen,
+      source: at(path, entry.line, entry.column),
+    });
+  }
 }

@@ -55,10 +55,10 @@ describe("extractNote", () => {
       ["cites", "claim:observations/OBS-010.md#^clm-010", "unresolved:sig-a", 15, 84],
       ["wikilink", "note:observations/OBS-010.md", "unresolved:INT-143", 13, 3],
       ["wikilink", "note:observations/OBS-010.md", "observation:OBS-010", 3, 5],
-      ["supports", "observation:OBS-010", "unresolved:HYP-001", 7, 11],
-      ["contradicts", "observation:OBS-010", "unresolved:OBS-009", 6, 14],
-      ["derived-from", "observation:OBS-010", "unresolved:OBS-002", 8, 15],
-      ["derived-from", "observation:OBS-010", "unresolved:OBS-003", 8, 15],
+      ["supports", "observation:OBS-010", "unresolved:HYP-001", 7, 12],
+      ["contradicts", "observation:OBS-010", "unresolved:OBS-009", 6, 15],
+      ["derived-from", "observation:OBS-010", "unresolved:OBS-002", 8, 16],
+      ["derived-from", "observation:OBS-010", "unresolved:OBS-003", 8, 27],
     ]);
     const cites = out.edges.filter((edge) => edge.kind === "cites");
     expect(cites.every((edge) => edge.tier === "hypothesis" && edge.confidence === 0.32)).toBe(
