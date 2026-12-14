@@ -162,3 +162,30 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Acceptance:** Every fixture validates; zod and the JSON Schema agree on a generated fixture set in both directions; a field present in one and not the other fails the test. Plus the Definition of Done.
 - **Out of scope:** Rust code
 - **Estimate:** M
+
+### BW-04-18 · Real-case conformance check
+
+- **Goal:** A local tool that runs the extractors and the index over a real case folder and reports counts only: files read and skipped by type, records recognised and rejected (with why), tables recognised, links resolved and unresolved, problems. It runs on Storm's machine against his vaults and never writes case data into the repo or its output. Do this before BW-04-13.
+- **Files touched:** `tools/conformance/*`, `package.json`
+- **Depends on:** BW-04-12
+- **Acceptance:** `pnpm conformance <folder>` prints the report and exits 0; the report contains counts and field names only, no addresses, ids, text or amounts (tested on the worst-case fixture); a run on KYLIE, Farm B and Rain is summarised in the PR without case data. Plus the Definition of Done.
+- **Out of scope:** Fixing what it finds (BW-04-19)
+- **Estimate:** S
+
+### BW-04-19 · Extractors for real case conventions
+
+- **Goal:** Read what real vaults contain (ADR-031): `evidence_state` as the evidence tier, confidence as the words `high`, `medium` and `low`, `type: transaction` notes (signature, from and to wallets, fee payer, signers), the real transfer tables (`from_address`/`to_address` with `lamports`, `source`/`target` with `sol`, and wallet-history exports with `From`/`To`/`Amount`), and plain-text mentions of record ids, wallet labels, addresses and note titles as links marked as mentions.
+- **Files touched:** `packages/case-model/src/graph/**`, `packages/case-model/src/links/*.ts`, `packages/case-model/src/schema/*.ts`, `packages/case-model/src/index.ts`, `packages/case-model/test/*.test.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/fixtures/test/**`
+- **Depends on:** BW-04-18
+- **Acceptance:** The conformance report on KYLIE, Farm B and Rain shows every observation and transaction note and every transfer table read, or each gap named with its reason; SOL decimals convert to exact lamports; confidence words survive unchanged; mention links are told apart from written `[[links]]`. Plus the Definition of Done.
+- **Out of scope:** JSON data files (a later ticket once their formats are listed)
+- **Estimate:** M
+
+### BW-04-20 · Fixture mirrors real conventions
+
+- **Goal:** The launch-desk and worst-case generators write the conventions real vaults use (ADR-031), alongside Burn's own (claim blocks, `[[links]]`), so the synthetic cases exercise what real ones contain.
+- **Files touched:** `packages/fixtures/scripts/*.ts`, `packages/fixtures/README.md`, `packages/fixtures/test/**`
+- **Depends on:** BW-04-19
+- **Acceptance:** The conformance report on the launch-desk fixture reads the same kinds of things as on the real cases; golden files updated in the same commit. Plus the Definition of Done.
+- **Out of scope:** Real case data
+- **Estimate:** S
