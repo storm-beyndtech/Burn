@@ -83,21 +83,46 @@ describe("records as real vaults write them", () => {
       "# OBS-001: A finding",
       body,
     ].join("\n");
-  const tierOf = (fields: string[]) => {
+  const read = (fields: string[]) => {
     const out = extractNote("observations/OBS-001.md", observation(fields));
     valid(out);
     const record = out.nodes.find((node) => node.kind === "observation");
-    return record?.kind === "observation" ? record.tier : messages(out);
+    return { record, problems: messages(out) };
   };
 
-  it("reads the tier from tier, then evidence_state, then an observation's status", () => {
-    expect(tierOf(["evidence_state: cross-verified"])).toBe("observed");
-    expect(tierOf(["evidence_state: derived", "status: verified"])).toBe("derived");
-    expect(tierOf(["tier: hypothesis", "evidence_state: observed"])).toBe("hypothesis");
-    expect(tierOf(["status: verified"])).toBe("observed");
-    expect(tierOf(["status: cross-verified"])).toBe("observed");
-    expect(tierOf(["status: derived"])).toBe("derived");
-    expect(tierOf(["status: draft"])).toEqual(["OBS-001 has no tier"]);
+  it("are always observed, with a status that says whether the reading was checked", () => {
+    for (const status of ["verified", "cross-verified", "draft"] as const) {
+      expect(read([`status: ${status}`])).toEqual({
+        record: expect.objectContaining({ tier: "observed", status }),
+        problems: [],
+      });
+    }
+    expect(read([]).record).toMatchObject({ tier: "observed", status: null });
+    expect(read(["evidence_state: cross-verified", "status: draft"]).record).toMatchObject({
+      tier: "observed",
+      status: "draft",
+    });
+    expect(read(["status: derived"])).toEqual({
+      record: expect.objectContaining({ tier: "observed", status: null }),
+      problems: ["OBS-001 has an unknown status: derived"],
+    });
+  });
+
+  it("report reasoning filed as an observation, and never read it as observed", () => {
+    expect(read(["tier: hypothesis"])).toEqual({
+      record: undefined,
+      problems: ["OBS-001 states a hypothesis tier; an observation is always observed"],
+    });
+    expect(read(["evidence_state: derived", "status: verified"])).toEqual({
+      record: undefined,
+      problems: ["OBS-001 states a derived tier; an observation is always observed"],
+    });
+    const listed = extractNote(
+      "observations/OBS-001.md",
+      observation(["status: verified", 'derived_from: ["OBS-002"]']),
+    );
+    expect(messages(listed)).toEqual(["OBS-001 lists derived_from; derivation belongs in a claim"]);
+    expect(listed.edges.some((edge) => edge.kind === "derived-from")).toBe(false);
   });
 
   it("keeps confidence words as written, on the record and on its edges", () => {

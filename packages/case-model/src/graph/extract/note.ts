@@ -8,7 +8,7 @@ import {
   Tier,
   Timestamp,
 } from "../../schema/primitives";
-import { type EdgeKind, type GraphEdge, nodeId } from "../types";
+import { type EdgeKind, type GraphEdge, nodeId, ObservationStatus } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
 import { type FrontmatterField, type FrontmatterItem, parseFrontmatter, text } from "./frontmatter";
 
@@ -52,25 +52,11 @@ const EVIDENCE_STATES: Record<string, Tier> = {
   hypothesis: "hypothesis",
 };
 
-/**
- * An observation's `status` when it states neither `tier` nor `evidence_state`, as every real
- * vault does: a verified reading is observed; `derived` is derived. Any other status (`draft`)
- * leaves the tier unstated, which is reported.
- */
-const OBSERVATION_STATUSES: Record<string, Tier> = {
-  verified: "observed",
-  "cross-verified": "observed",
-  observed: "observed",
-  derived: "derived",
-};
-
-/** `tier`, else `evidence_state`, else (for an observation) its `status`. */
-function tierOf(fields: Map<string, FrontmatterField>, observation: boolean): Tier | undefined {
+/** `tier`, else `evidence_state`. */
+function tierOf(fields: Map<string, FrontmatterField>): Tier | undefined {
   const tier = Tier.safeParse(text(fields.get("tier")));
   if (tier.success) return tier.data;
-  const state = EVIDENCE_STATES[text(fields.get("evidence_state")) ?? ""];
-  if (state) return state;
-  return observation ? OBSERVATION_STATUSES[text(fields.get("status")) ?? ""] : undefined;
+  return EVIDENCE_STATES[text(fields.get("evidence_state")) ?? ""];
 }
 
 /** A number from 0 to 1 or one of the words, as stated; null when the field is absent or neither. */
@@ -97,8 +83,8 @@ type EdgeMaker = (
 /**
  * A Markdown note: the note itself; its wikilinks, in the body and in frontmatter; its claim blocks
  * with what they cite; a wallet when its frontmatter names an `address`; a record when it says
- * `type: observation` or `type: hypothesis` with an `id`, with its supports, contradicts and
- * derived-from links; and a transaction with its transfer and signers when it says
+ * `type: observation` (always observed) or `type: hypothesis` with an `id`, with its supports and
+ * contradicts links; and a transaction with its transfer and signers when it says
  * `type: transaction`. Its names and plain text go to the index, which finds mentions once every
  * name in the case is known.
  */
@@ -232,30 +218,37 @@ export function extractNote(path: string, content: string): Extraction {
     (fields.get(name)?.entries ?? []).map((entry) => ({ target: targetOf(entry.value), entry }));
 
   if (type === "observation") {
-    const tier = tierOf(fields, true);
-    if (!tier) {
-      out.problems.push({
-        source: at(path, idField.line, idField.column),
-        message: `${recordId} has no tier`,
-      });
+    // An observation is read from the chain, so it is always observed (ADR-031). One that states
+    // another tier is reasoning filed as an observation: it is reported, never read as observed.
+    const problem = (message: string) =>
+      out.problems.push({ source: at(path, idField.line, idField.column), message });
+    const stated = tierOf(fields);
+    if (stated && stated !== "observed") {
+      problem(`${recordId} states a ${stated} tier; an observation is always observed`);
       return out;
     }
+    // `status` says whether the reading was checked: verified, cross-verified, or a draft.
+    const written = text(fields.get("status"));
+    const status = ObservationStatus.safeParse(written);
+    if (written !== undefined && !status.success)
+      problem(`${recordId} has an unknown status: ${written}`);
+    if (fields.has("derived_from"))
+      problem(`${recordId} lists derived_from; derivation belongs in a claim`);
     const record = nodeId.observation(recordId);
     out.nodes.push({
       id: record,
       kind: "observation",
       label: heading ?? recordId,
-      tier,
+      tier: "observed",
+      status: status.success ? status.data : null,
       confidence,
       source: at(path, idField.line, idField.column),
     });
     edge("wikilink", note, record, idField);
     for (const { target, entry } of links("supports"))
-      edge("supports", record, nodeId.unresolved(target), entry, tier, weight);
+      edge("supports", record, nodeId.unresolved(target), entry, "observed", weight);
     for (const { target, entry } of links("contradicts"))
-      edge("contradicts", record, nodeId.unresolved(target), entry, tier, weight);
-    for (const { target, entry } of links("derived_from"))
-      edge("derived-from", record, nodeId.unresolved(target), entry, tier, weight);
+      edge("contradicts", record, nodeId.unresolved(target), entry, "observed", weight);
     return out;
   }
 
@@ -318,7 +311,7 @@ function transaction(
   });
   edge("wikilink", note, nodeId.tx("solana", signature), signatureField);
 
-  const tier = tierOf(fields, false) ?? "observed";
+  const tier = tierOf(fields) ?? "observed";
   const confidence = confidenceOf(fields.get("confidence")) ?? 1;
   const time = text(fields.get("timestamp"));
   const seen = time && Timestamp.safeParse(time).success ? time : null;

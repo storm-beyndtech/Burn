@@ -18,11 +18,10 @@ describe("extractNote", () => {
     "---",
     "type: observation",
     "id: OBS-010",
-    "tier: hypothesis",
+    "status: verified",
     "confidence: 0.32",
     'contradicts: ["OBS-009"]',
     'supports: ["HYP-001"]',
-    'derived_from: ["OBS-002", "OBS-003"]',
     "---",
     "",
     "# OBS-010: The desk is not one operator",
@@ -50,22 +49,21 @@ describe("extractNote", () => {
       edge.source.column,
     ]);
     expect(summary).toEqual([
-      ["wikilink", "note:observations/OBS-010.md", "claim:observations/OBS-010.md#^clm-010", 15, 3],
-      ["cites", "claim:observations/OBS-010.md#^clm-010", "unresolved:OBS-009", 15, 40],
-      ["cites", "claim:observations/OBS-010.md#^clm-010", "unresolved:sig-a", 15, 84],
-      ["wikilink", "note:observations/OBS-010.md", "unresolved:INT-143", 13, 3],
+      ["wikilink", "note:observations/OBS-010.md", "claim:observations/OBS-010.md#^clm-010", 14, 3],
+      ["cites", "claim:observations/OBS-010.md#^clm-010", "unresolved:OBS-009", 14, 40],
+      ["cites", "claim:observations/OBS-010.md#^clm-010", "unresolved:sig-a", 14, 84],
+      ["wikilink", "note:observations/OBS-010.md", "unresolved:INT-143", 12, 3],
       ["wikilink", "note:observations/OBS-010.md", "observation:OBS-010", 3, 5],
       ["supports", "observation:OBS-010", "unresolved:HYP-001", 7, 12],
       ["contradicts", "observation:OBS-010", "unresolved:OBS-009", 6, 15],
-      ["derived-from", "observation:OBS-010", "unresolved:OBS-002", 8, 16],
-      ["derived-from", "observation:OBS-010", "unresolved:OBS-003", 8, 27],
     ]);
     const cites = out.edges.filter((edge) => edge.kind === "cites");
     expect(cites.every((edge) => edge.tier === "hypothesis" && edge.confidence === 0.32)).toBe(
       true,
     );
+    // The claim argues a hypothesis; the observation itself is observed, and so are its links.
     expect(out.edges.find((edge) => edge.kind === "contradicts")).toMatchObject({
-      tier: "hypothesis",
+      tier: "observed",
       confidence: 0.32,
     });
     expect(new Set(out.edges.map((edge) => edge.id)).size).toBe(out.edges.length);

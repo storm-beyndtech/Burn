@@ -85,9 +85,18 @@ export const WalletNode = node("wallet", { chain: Chain, address: SolanaAddress 
 export const TokenNode = node("token", { chain: Chain, address: SolanaAddress });
 export const ProgramNode = node("program", { chain: Chain, address: SolanaAddress });
 export const TxNode = node("tx", { chain: Chain, signature: SolanaSignature });
-/** A record's confidence as the case states it, or null when it states none. */
+/** Whether an observation's reading was checked: against the chain, twice, or not yet. */
+export const ObservationStatus = z.enum(["verified", "cross-verified", "draft"]);
+export type ObservationStatus = z.infer<typeof ObservationStatus>;
+
+/**
+ * An observation is read from the chain, so its tier is always observed (ADR-031); `status` says
+ * whether that reading was checked, and null means the case doesn't say. A record's confidence is
+ * as the case states it, or null when it states none.
+ */
 export const ObservationNode = node("observation", {
-  tier: Tier,
+  tier: z.literal("observed"),
+  status: ObservationStatus.nullable(),
   confidence: StatedConfidence.nullable(),
 });
 export const HypothesisNode = node("hypothesis", {
