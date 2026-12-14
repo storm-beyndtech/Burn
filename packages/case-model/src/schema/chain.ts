@@ -2,22 +2,35 @@ import { z } from "zod";
 
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
+const DIGIT = new Int8Array(128).fill(-1);
+for (const [index, char] of [...BASE58_ALPHABET].entries()) DIGIT[char.charCodeAt(0)] = index;
+
 /**
- * The number of bytes a base58 string decodes to, or -1 when it isn't base58.
- * Leading `1`s are leading zero bytes, as in Bitcoin and Solana base58.
+ * The number of bytes a base58 string decodes to, or -1 when it isn't base58. Leading `1`s are
+ * leading zero bytes, as in Bitcoin and Solana base58. Decodes into a byte array (no BigInt), so
+ * checking tens of thousands of signatures stays fast.
  */
 export function base58ByteLength(text: string): number {
-  if (!/^[1-9A-HJ-NP-Za-km-z]+$/.test(text)) return -1;
   let zeros = 0;
-  while (text[zeros] === "1") zeros += 1;
-  let value = 0n;
-  for (const char of text.slice(zeros)) value = value * 58n + BigInt(BASE58_ALPHABET.indexOf(char));
-  let bytes = 0;
-  while (value > 0n) {
-    value >>= 8n;
-    bytes += 1;
+  while (zeros < text.length && text.charCodeAt(zeros) === 49) zeros++;
+  const bytes = new Uint8Array(text.length);
+  let length = 0;
+  for (let at = 0; at < text.length; at++) {
+    const code = text.charCodeAt(at);
+    let carry = code < 128 ? (DIGIT[code] ?? -1) : -1;
+    if (carry < 0) return -1;
+    if (at < zeros) continue;
+    for (let index = 0; index < length; index++) {
+      carry += (bytes[index] ?? 0) * 58;
+      bytes[index] = carry & 0xff;
+      carry >>= 8;
+    }
+    while (carry > 0) {
+      bytes[length++] = carry & 0xff;
+      carry >>= 8;
+    }
   }
-  return zeros + bytes;
+  return text.length === 0 ? -1 : zeros + length;
 }
 
 /**

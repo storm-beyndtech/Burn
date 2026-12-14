@@ -19,6 +19,7 @@
     "e2e": "turbo e2e",
     "workshop": "pnpm --filter @burn/workshop workshop",
     "test:stories": "turbo test:stories",
+    "test:browser": "turbo test:browser",
     "docs:links": "node tools/link-check/check.mjs",
     "fixtures:gen": "pnpm --filter @burn/fixtures generate",
     "new:component": "node tools/scaffold/new-component.mjs",

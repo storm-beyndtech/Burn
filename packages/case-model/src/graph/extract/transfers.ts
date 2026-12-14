@@ -50,7 +50,18 @@ export function isTransferTable(header: string): boolean {
  * transaction where the fee payer isn't the wallet that sent. Wallets and transactions become
  * nodes at the first row that names them. A row it can't read is a problem, not a guess.
  */
-export function extractTransfers(path: string, content: string): Extraction {
+export function extractTransfers(
+  path: string,
+  content: string,
+  options: {
+    /**
+     * The line number of the first row after the header, when `content` is a chunk of a bigger
+     * table (the header followed by some of its rows). Positions then point into the whole file.
+     */
+    firstRowLine?: number;
+  } = {},
+): Extraction {
+  const rowLine = (options.firstRowLine ?? 2) - 1;
   const out = emptyExtraction();
   const lines = content.split("\n").map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
   const names = cells(lines[0] ?? "").map((cell) => cell.value.trim());
@@ -70,6 +81,18 @@ export function extractTransfers(path: string, content: string): Extraction {
   const bad = new Set<string>();
   const transactions = new Set<string>();
   const signers = new Set<string>();
+  // Rows repeat a transaction's signature and time once per leg; check each distinct value once.
+  const checked = new Map<string, boolean>();
+  const once = (value: string, check: (value: string) => boolean) => {
+    let ok = checked.get(value);
+    if (ok === undefined) {
+      ok = check(value);
+      checked.set(value, ok);
+    }
+    return ok;
+  };
+  const isSignature = (value: string) => SolanaSignature.safeParse(value).success;
+  const isTimestamp = (value: string) => Timestamp.safeParse(value).success;
   const isAddress = (value: string) => {
     if (wallets.has(value)) return true;
     if (bad.has(value)) return false;
@@ -93,7 +116,7 @@ export function extractTransfers(path: string, content: string): Extraction {
   for (let index = 1; index < lines.length; index++) {
     const raw = lines[index] ?? "";
     if (!raw.trim()) continue;
-    const line = index + 1;
+    const line = rowLine + index;
     const row = cells(raw);
     const cell = (at_: number | undefined) => (at_ === undefined || at_ < 0 ? undefined : row[at_]);
     const signature = cell(sig);
@@ -104,7 +127,7 @@ export function extractTransfers(path: string, content: string): Extraction {
       out.problems.push({ source: at(path, line), message: "row is missing a column" });
       continue;
     }
-    if (!SolanaSignature.safeParse(signature.value).success && !transactions.has(signature.value)) {
+    if (!once(signature.value, isSignature)) {
       out.problems.push({
         source: at(path, line, signature.column),
         message: "not a Solana signature",
@@ -123,7 +146,7 @@ export function extractTransfers(path: string, content: string): Extraction {
       continue;
     }
     const seenAt = cell(time)?.value;
-    const seen = seenAt && Timestamp.safeParse(seenAt).success ? seenAt : null;
+    const seen = seenAt && once(seenAt, isTimestamp) ? seenAt : null;
     const tx = nodeId.tx("solana", signature.value);
     if (!transactions.has(signature.value)) {
       transactions.add(signature.value);

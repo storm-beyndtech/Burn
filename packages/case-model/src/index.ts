@@ -4,6 +4,8 @@
 // and dependency-cruiser's `l0-no-react` and `case-model-pure` rules fail any other import.
 
 export * from "./graph/extract";
+export * from "./graph/index";
+export { createIndexHost, type IndexReply, type IndexRequest } from "./graph/index.worker";
 export * from "./graph/types";
 export * from "./import/prepared-case-v2";
 export * from "./links/parse";
