@@ -48,6 +48,7 @@
 | [028](adr/ADR-028-second-chain-base.md) | Base is the second chain; a benchmark confirms it against stated thresholds |
 | [029](adr/ADR-029-case-format-json-schema.md) | The case-format JSON Schema is generated from zod and checked with ajv; amounts are written as decimal strings |
 | [030](adr/ADR-030-outside-code-is-studied-not-copied.md) | Outside code is studied, not copied; only Storm's own code, dependencies and unchanged licensed assets come in |
+| [031](adr/ADR-031-case-folder-conventions-and-graph-semantics.md) | Proposed: what the knowledge graph reads in a case folder, how names resolve and what edges mean |
 
 ## Questions you'll get, and short answers
 
