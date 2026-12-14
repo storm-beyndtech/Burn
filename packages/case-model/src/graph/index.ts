@@ -34,12 +34,15 @@ export interface CaseIndex {
   problems: Extraction["problems"];
 }
 
+/** The order files are read in: notes first, then everything else, each group by path. */
+export function compareFilePaths(a: string, b: string): number {
+  const noteA = /\.(md|markdown)$/i.test(a) ? 0 : 1;
+  const noteB = /\.(md|markdown)$/i.test(b) ? 0 : 1;
+  return noteA - noteB || (a < b ? -1 : a > b ? 1 : 0);
+}
+
 /** Notes first, then everything else, each group by path: notes' labels win over tables'. */
-const fileOrder = (a: CaseFile, b: CaseFile) => {
-  const noteA = /\.(md|markdown)$/i.test(a.path) ? 0 : 1;
-  const noteB = /\.(md|markdown)$/i.test(b.path) ? 0 : 1;
-  return noteA - noteB || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-};
+const fileOrder = (a: CaseFile, b: CaseFile) => compareFilePaths(a.path, b.path);
 
 /**
  * What a link name points at. Records by id first (`OBS-001`), then notes by path without the
@@ -84,21 +87,123 @@ function resolver(nodes: Map<string, IndexedNode>): (name: string) => string | u
   };
 }
 
-const UNRESOLVED = "unresolved:";
+export const UNRESOLVED = "unresolved:";
 
 /**
  * A name plain text can't use by accident: it has a digit or a space (`OBS-002`, `Farm B`, `D1`),
  * or it's a chain key. A single ordinary word (`Timeline`) is never a mention.
  */
-const mentionable = (name: string) =>
+export const mentionable = (name: string) =>
   name.length >= 2 && (/\d/.test(name) || /\s/.test(name.trim()) || name.length >= 32);
 
 /** Words as mentions compare them: letters and digits, joined by `_`, `.` or `-` inside a word. */
 const WORD = /[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?/g;
 
-interface Mentionable {
+/** The words plain text spells a name with, or nothing when it can't (`[x]`, `a/b`). */
+export function nameWords(name: string): string[] | undefined {
+  const words = name.match(WORD) ?? [];
+  if (!words[0] || words.join(" ") !== name.trim().replace(/\s+/g, " ")) return undefined;
+  return words;
+}
+
+/** The words of a text, as mentions compare them. */
+export const textWords = (text: string): string[] => text.match(WORD) ?? [];
+
+/** A name mentions look for, by its words. */
+export interface MentionCandidate {
   words: string[];
   target: string;
+}
+
+/** Names by their first word, longest first, as `findMentions` reads them. */
+export type MentionTable = Map<string, MentionCandidate[]>;
+
+/**
+ * Two names spelled with the same words (`Farm B`, `Farm  B`) name one thing or none: when they
+ * point at different things, or one of them is ambiguous, neither is matched.
+ */
+export function mentionTable(names: Map<string, string | null>): MentionTable {
+  const byWords = new Map<string, { words: string[]; target: string | null }>();
+  for (const [name, target] of names) {
+    const words = nameWords(name);
+    if (!words) continue;
+    const key = words.join(" ");
+    const known = byWords.get(key);
+    if (!known) byWords.set(key, { words, target });
+    else if (known.target !== target) known.target = null;
+  }
+  const table: MentionTable = new Map();
+  for (const { words, target } of byWords.values()) {
+    const first = words[0];
+    if (!target || !first) continue;
+    const list = table.get(first) ?? [];
+    list.push({ words, target });
+    table.set(first, list);
+  }
+  for (const list of table.values()) sortCandidates(list);
+  return table;
+}
+
+/** Longest first; two names of one length and first word differ in a later word, so never tie. */
+export const sortCandidates = (list: MentionCandidate[]) =>
+  list.sort((a, b) => b.words.length - a.words.length);
+
+/**
+ * The mentions in one note's text, as [target, line, column]: the first mention of each target
+ * only, and none of the targets in `skip` (the note itself and what it already links to).
+ */
+export function findMentions(
+  text: NonNullable<Extraction["text"]>,
+  table: MentionTable,
+  skip: Set<string>,
+): [target: string, line: number, column: number][] {
+  const found: [target: string, line: number, column: number][] = [];
+  const seen = new Set(skip);
+  for (const span of text) {
+    const words = [...span.text.matchAll(WORD)];
+    for (let index = 0; index < words.length; index++) {
+      const word = words[index];
+      const candidates = word && table.get(word[0]);
+      if (!word || !candidates) continue;
+      for (const candidate of candidates) {
+        const length = candidate.words.length;
+        let fits = index + length <= words.length;
+        for (let offset = 1; fits && offset < length; offset++) {
+          const before = words[index + offset - 1];
+          const next = words[index + offset];
+          const gap =
+            before && next
+              ? span.text.slice((before.index ?? 0) + before[0].length, next.index ?? 0)
+              : "";
+          fits = !!next && next[0] === candidate.words[offset] && /^\s+$/.test(gap);
+        }
+        if (!fits) continue;
+        if (!seen.has(candidate.target)) {
+          seen.add(candidate.target);
+          found.push([candidate.target, span.line, span.column + (word.index ?? 0)]);
+        }
+        index += length - 1;
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+/** The mention edge a note's text makes at a position. */
+export function mentionEdge(path: string, target: string, line: number, column: number): GraphEdge {
+  const note = nodeId.note(path);
+  return {
+    id: `mentions:${path}:${line}:${column}:${note}->${target}`,
+    kind: "mentions",
+    from: note,
+    to: target,
+    confidence: 1,
+    tier: "observed",
+    firstSeen: null,
+    lastSeen: null,
+    source: { file: path, line, column },
+  };
 }
 
 /**
@@ -140,52 +245,9 @@ function mentionsFinder(
     names.set(name, target === null ? null : (linked ?? target));
   }
 
-  const byFirstWord = new Map<string, Mentionable[]>();
-  for (const [name, target] of names) {
-    if (!target) continue;
-    const words = name.match(WORD) ?? [];
-    const first = words[0];
-    if (!first || words.join(" ") !== name.trim().replace(/\s+/g, " ")) continue;
-    const list = byFirstWord.get(first) ?? [];
-    list.push({ words, target });
-    byFirstWord.set(first, list);
-  }
-  for (const list of byFirstWord.values()) list.sort((a, b) => b.words.length - a.words.length);
-
-  /** The mentions in one note's text, as [target, line, column], first mention of each only. */
-  return (text: NonNullable<Extraction["text"]>, skip: Set<string>) => {
-    const found: [target: string, line: number, column: number][] = [];
-    const seen = new Set(skip);
-    for (const span of text) {
-      const words = [...span.text.matchAll(WORD)];
-      for (let index = 0; index < words.length; index++) {
-        const word = words[index];
-        const candidates = word && byFirstWord.get(word[0]);
-        if (!word || !candidates) continue;
-        for (const candidate of candidates) {
-          const length = candidate.words.length;
-          let fits = index + length <= words.length;
-          for (let offset = 1; fits && offset < length; offset++) {
-            const before = words[index + offset - 1];
-            const next = words[index + offset];
-            const gap =
-              before && next
-                ? span.text.slice((before.index ?? 0) + before[0].length, next.index ?? 0)
-                : "";
-            fits = !!next && next[0] === candidate.words[offset] && /^\s+$/.test(gap);
-          }
-          if (!fits) continue;
-          if (!seen.has(candidate.target)) {
-            seen.add(candidate.target);
-            found.push([candidate.target, span.line, span.column + (word.index ?? 0)]);
-          }
-          index += length - 1;
-          break;
-        }
-      }
-    }
-    return found;
-  };
+  const table = mentionTable(names);
+  return (text: NonNullable<Extraction["text"]>, skip: Set<string>) =>
+    findMentions(text, table, skip);
 }
 
 /** Work items between pauses while assembling. */
@@ -222,11 +284,13 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
 
   const resolve = resolver(nodes);
   const endpoint = (id: string, source: SourcePosition) => {
-    if (nodes.has(id)) return id;
-    const name = id.startsWith(UNRESOLVED) ? id.slice(UNRESOLVED.length) : id;
-    const found = id.startsWith(UNRESOLVED) ? resolve(name) : undefined;
+    const named = id.startsWith(UNRESOLVED);
+    if (!named && nodes.has(id)) return id;
+    const name = named ? id.slice(UNRESOLVED.length) : id;
+    const found = named ? resolve(name) : undefined;
     if (found) return found;
-    // A link to nothing stays visible as a placeholder (BW-04-15 resolves it when the target appears).
+    // A link to nothing stays visible as a placeholder, with every place that links to it
+    // (BW-04-15 resolves it when the target appears).
     const placeholder = nodeId.unresolved(name);
     const known = nodes.get(placeholder);
     if (known) known.sources.push(source);
@@ -287,19 +351,9 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
     skip.add(note);
     if (out.subject) skip.add(out.subject);
     for (const [target, line, column] of mentionsIn(out.text, skip)) {
-      const id = `mentions:${path}:${line}:${column}:${note}->${target}`;
-      files.get(path)?.edges.push(id);
-      resolved.push({
-        id,
-        kind: "mentions",
-        from: note,
-        to: target,
-        confidence: 1,
-        tier: "observed",
-        firstSeen: null,
-        lastSeen: null,
-        source: { file: path, line, column },
-      });
+      const edge = mentionEdge(path, target, line, column);
+      files.get(path)?.edges.push(edge.id);
+      resolved.push(edge);
     }
   }
   const nodesByKind = new Map<NodeKind, Set<string>>();
