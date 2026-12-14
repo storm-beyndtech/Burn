@@ -1,21 +1,23 @@
 {
   "notes": {
-    "files": 474,
+    "files": 486,
     "nodes": {
       "claim": 40,
-      "hypothesis": 1,
-      "note": 474,
+      "hypothesis": 3,
+      "note": 486,
       "observation": 40,
+      "tx": 12,
       "wallet": 426
     },
     "edges": {
       "cites": 193,
       "contradicts": 8,
       "derived-from": 28,
-      "supports": 13,
-      "wikilink": 955
+      "funds": 12,
+      "supports": 20,
+      "wikilink": 1051
     },
-    "problems": 2,
+    "problems": 0,
     "sampleEdges": {
       "wikilink": [
         {
@@ -46,6 +48,52 @@
             "file": "01_TIMELINE.md",
             "line": 6,
             "column": 3
+          }
+        }
+      ],
+      "funds": [
+        {
+          "id": "funds:entities/transactions/TX-001.md:11",
+          "kind": "funds",
+          "from": "unresolved:INT-306",
+          "to": "unresolved:WAL-003",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "7249n",
+            "decimals": 9
+          },
+          "tx": "4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:03:17Z",
+          "lastSeen": "2026-06-01T00:03:17Z",
+          "source": {
+            "file": "entities/transactions/TX-001.md",
+            "line": 11,
+            "column": 9
+          }
+        },
+        {
+          "id": "funds:entities/transactions/TX-002.md:11",
+          "kind": "funds",
+          "from": "unresolved:INT-183",
+          "to": "unresolved:WAL-014",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "6765856368709n",
+            "decimals": 9
+          },
+          "tx": "EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T02:44:03Z",
+          "lastSeen": "2026-06-01T02:44:03Z",
+          "source": {
+            "file": "entities/transactions/TX-002.md",
+            "line": 11,
+            "column": 9
           }
         }
       ],
@@ -115,7 +163,7 @@
       ],
       "cites": [
         {
-          "id": "cites:observations/OBS-001.md:20:80:claim:observations/OBS-001.md#^clm-001->unresolved:NC9MAw9q2b9mvAZD7ateVLaZzVReJgbgxaJKLraSwQqTgQLcKdcCLFhJACJ8rYxnZH5z3rBLjD33UsMJs6UzqaB",
+          "id": "cites:observations/OBS-001.md:29:80:claim:observations/OBS-001.md#^clm-001->unresolved:NC9MAw9q2b9mvAZD7ateVLaZzVReJgbgxaJKLraSwQqTgQLcKdcCLFhJACJ8rYxnZH5z3rBLjD33UsMJs6UzqaB",
           "kind": "cites",
           "from": "claim:observations/OBS-001.md#^clm-001",
           "to": "unresolved:NC9MAw9q2b9mvAZD7ateVLaZzVReJgbgxaJKLraSwQqTgQLcKdcCLFhJACJ8rYxnZH5z3rBLjD33UsMJs6UzqaB",
@@ -125,7 +173,7 @@
           "lastSeen": null,
           "source": {
             "file": "observations/OBS-001.md",
-            "line": 20,
+            "line": 29,
             "column": 80
           }
         },
@@ -178,16 +226,16 @@
         }
       ]
     },
-    "digest": "fa10dfea4013db8ab5e1c2dab252b703def648188c6cf18f80b5e378d5862f08"
+    "digest": "697970b23d138e38fc02d625be21e8f93004b0214e743865cb14717f496a32c6"
   },
   "transfers": {
-    "files": 1,
+    "files": 2,
     "nodes": {
-      "tx": 22000,
-      "wallet": 1826
+      "tx": 22243,
+      "wallet": 1983
     },
     "edges": {
-      "funds": 98893,
+      "funds": 99893,
       "signs-for": 17579
     },
     "problems": 0,
@@ -273,6 +321,6 @@
         }
       ]
     },
-    "digest": "9c93b1404f45810cf123bcd061ea3918b569f0ea7af6a1859f022f5526e5dc8e"
+    "digest": "19d6ac02cd694b13d49a8ccb3afd677a9319458b80861d161faeaa26f0ab678e"
   }
 }

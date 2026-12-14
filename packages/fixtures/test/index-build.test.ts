@@ -40,4 +40,28 @@ describe("the launch-desk index", () => {
     );
     expect(index.graph.inDegree("hypothesis:HYP-001")).toBeGreaterThan(5);
   }, 60_000);
+
+  it("reads the conventions real vaults use, and each transfer once (ADR-031)", () => {
+    const index = buildIndex(files);
+    expect(index.problems).toEqual([]);
+    const table = files.find((file) => file.path === "data/derived/transfers.csv");
+    const rows = (table?.content.trimEnd().split("\n").length ?? 1) - 1;
+    // Transaction notes and the hub's export repeat rows of transfers.csv; each is one edge.
+    const funds = [...(index.edgesByKind.get("funds") ?? [])].map((id) =>
+      index.graph.getEdgeAttributes(id),
+    );
+    expect(funds).toHaveLength(rows);
+    expect(
+      funds.filter((edge) => edge.source.file.startsWith("entities/transactions/")),
+    ).toHaveLength(12);
+    const observations = [...(index.nodesByKind.get("observation") ?? [])].map((id) =>
+      index.graph.getNodeAttributes(id),
+    );
+    expect(observations).toHaveLength(40);
+    const words = observations.filter(
+      (node) => node.kind === "observation" && typeof node.confidence === "string",
+    );
+    expect(words.length).toBeGreaterThan(5);
+    expect(index.edgesByKind.get("mentions")?.size).toBeGreaterThan(0);
+  }, 60_000);
 });

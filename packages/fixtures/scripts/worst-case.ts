@@ -152,10 +152,14 @@ export async function generateWorstCase(seed: number): Promise<GeneratedCase> {
   const missing = signature(random);
   add(
     "observations/OBS-001.md",
+    // Written as real vaults write observations (ADR-031): the status says the tier, confidence is
+    // a word, and the related wallets are a block list with a link and the 120-character label.
     `${frontmatter([
       ["type", "observation"],
       ["id", "OBS-001"],
-      ["tier", "observed"],
+      ["status", "cross-verified"],
+      ["confidence", "high"],
+      ["related_wallets", { block: ["[[WAL-001]]", LONG_LABEL] }],
     ])}\n# OBS-001: One loader funds the creators\n\n> [!claim observed 0.90] [[WAL-001]] funds three creators. Receipts: [[${known[0] ?? ""}]] [[${missing}]]\n> ^clm-001\n`,
   );
   add(

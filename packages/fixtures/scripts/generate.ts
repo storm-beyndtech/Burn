@@ -28,6 +28,10 @@ export const LAUNCH_DESK = {
   tokens: 120,
   transactions: 22_000,
   observations: 40,
+  /** Transaction notes, each repeating one row of transfers.csv. */
+  transactionNotes: 12,
+  /** Rows in the hub's wallet-history export, one explorer page run. */
+  exportRows: 1_000,
   agentRuns: 2_000,
   /** 2026-06-01T00:00:00Z to 2026-11-01T00:00:00Z: five months. */
   start: Date.UTC(2026, 5, 1) / 1000,
@@ -177,14 +181,40 @@ const yamlScalar = (value: string | number) =>
   (/^[A-Za-z][\w ./()-]*$/.test(value) && !/^(true|false|yes|no|on|off|null|y|n)$/i.test(value))
     ? `${value}`
     : JSON.stringify(value);
-export const frontmatter = (fields: [string, string | number | string[]][]) =>
+/**
+ * A frontmatter value: a scalar, an inline list, a block list (`key:` then `- item` lines, as real
+ * vaults write their links), or text written exactly as given (`0.918524820`, which a number would
+ * lose).
+ */
+export type FrontmatterValue = string | number | string[] | { block: string[] } | { raw: string };
+export const frontmatter = (fields: [string, FrontmatterValue][]) =>
   `---\n${fields
     .map(([key, value]) =>
       Array.isArray(value)
         ? `${key}: [${value.map((item) => JSON.stringify(item)).join(", ")}]`
-        : `${key}: ${yamlScalar(value)}`,
+        : typeof value === "object" && "block" in value
+          ? value.block.length
+            ? `${key}:\n${value.block.map((item) => `  - ${JSON.stringify(item)}`).join("\n")}`
+            : `${key}: []`
+          : typeof value === "object"
+            ? `${key}: ${value.raw}`
+            : `${key}: ${yamlScalar(value)}`,
     )
     .join("\n")}\n---\n`;
+
+/** Lamports as SOL with all nine places, as chain reads write it (`0.918524820`). */
+export const solExact = (value: bigint) => {
+  const sign = value < 0n ? "-" : "";
+  const magnitude = value < 0n ? -value : value;
+  return `${sign}${magnitude / 1_000_000_000n}.${(magnitude % 1_000_000_000n).toString().padStart(9, "0")}`;
+};
+
+/** A stated confidence as the words real vaults use (ADR-031). */
+const confidenceWord = (value: number) =>
+  value >= 0.75 ? "high" : value >= 0.5 ? "medium" : "low";
+
+/** Wrapped SOL's mint: wallet-history exports name it as a SOL row's token. */
+const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 
 export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]> {
   const random = seeded(seed);
@@ -433,6 +463,88 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
     );
   }
 
+  // ---- transaction notes, as real vaults write them (ADR-031) ----
+  // The first single-transfer transactions a desk wallet or loader sent, each a TX note that
+  // repeats a row of transfers.csv; the index reads the transfer once.
+  const noted = transactions
+    .filter((tx) => tx.legs.length === 1 && tx.legs[0]?.source.group !== "cosigned")
+    .slice(0, LAUNCH_DESK.transactionNotes);
+  const txNotes = noted.map((tx, index) => ({ id: `TX-${pad(index + 1, 3)}`, tx }));
+  const quoted = (wallet: Wallet) => linkFor(wallet);
+  for (const [index, { id, tx }] of txNotes.entries()) {
+    const leg = tx.legs[0] as Leg;
+    const signers = [...new Set([tx.feePayer, leg.source])];
+    // Every third note gives verified lamports beside a rounded display amount, as chain-read
+    // notes do; the rest give the exact SOL amount.
+    const amount: [string, FrontmatterValue][] =
+      index % 3 === 2
+        ? [
+            ["amount_observed", { raw: (Number(leg.lamports) / 1e9).toFixed(6) }],
+            ["amount_lamports_verified", { raw: String(leg.lamports) }],
+            ["amount_sol_verified", { raw: solExact(leg.lamports) }],
+          ]
+        : [["amount", { raw: solExact(leg.lamports) }]];
+    add(
+      `entities/transactions/${id}.md`,
+      `${frontmatter([
+        ["type", "transaction"],
+        ["id", id],
+        ["signature", tx.signature],
+        ["slot", slotAt(tx.time)],
+        ["timestamp", iso(tx.time)],
+        ["from_wallet", quoted(leg.source)],
+        ["to_wallet", { block: [quoted(leg.target)] }],
+        ["asset", "SOL"],
+        ...amount,
+        ["fee", { raw: "0.000005" }],
+        ["fee_payer", quoted(tx.feePayer)],
+        ["signers", { block: signers.map(quoted) }],
+        ["signer_count", signers.length],
+        ["programs", { block: ["System Program"] }],
+        ["evidence_state", "cross-verified"],
+        ["source", "synthetic chain read"],
+        ["orb_type", "transfer"],
+      ])}\n# ${id}\n\n## Transfer\n${leg.source.label} sent ${sol(leg.lamports)} SOL to ${leg.target.label}, fee paid by ${tx.feePayer.label}.\n`,
+    );
+  }
+
+  // A wallet-history export of the hub's first transfers, as explorers page them: signed SOL
+  // amounts, the running balance, and the same transfers transfers.csv holds.
+  const hubRows: string[][] = [
+    [
+      "Date/Time",
+      "Signature",
+      "Type",
+      "Token",
+      "Token Address",
+      "Amount",
+      "Post Balance",
+      "From",
+      "To",
+    ],
+  ];
+  let hubBalance = 0n;
+  for (const tx of transactions) {
+    for (const leg of tx.legs) {
+      if (leg.source !== hub && leg.target !== hub) continue;
+      if (hubRows.length > LAUNCH_DESK.exportRows) break;
+      const change = leg.source === hub ? -leg.lamports : leg.lamports;
+      hubBalance += change;
+      hubRows.push([
+        new Date(tx.time * 1000).toISOString(),
+        tx.signature,
+        "Generic",
+        "SOL",
+        WRAPPED_SOL,
+        solExact(change),
+        solExact(hubBalance),
+        leg.source.address,
+        leg.target.address,
+      ]);
+    }
+  }
+  add(`data/raw/orb/${hub.id}.csv`, csv(hubRows));
+
   // ---- observations: claims with receipts, some missing; contradicting pairs ----
   const citations = (count: number) =>
     Array.from({ length: count }, () =>
@@ -456,35 +568,61 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
         : [];
     const confidence = (intIn(random, 30, 95) / 100).toFixed(2);
     const cited = citations(intIn(random, 1, 8));
+    const drawn = pick(random, ["verified", "cross-verified", "draft"] as const);
+    // Odd observations of the observed and derived tiers are written as real vaults write them
+    // (ADR-031): no `tier`, a `status` that says it, a confidence word, an `evidence_basis`, and
+    // block lists of links beside a plain label. The rest keep Burn's own fields.
+    const real = index % 2 === 1 && tier !== "hypothesis";
+    const transaction = txNotes[index % txNotes.length]?.id ?? "TX-001";
+    const fields: [string, FrontmatterValue][] = real
+      ? [
+          ["status", tier === "derived" ? "derived" : drawn === "draft" ? "verified" : drawn],
+          ["confidence", confidenceWord(Number(confidence))],
+          ["evidence_basis", "synthetic chain read; data/derived/transfers.csv"],
+          [
+            "related_wallets",
+            {
+              block: [
+                ...subjects.map((wallet) => `[[${wallet.id}]]`),
+                subjects[0]?.label ?? "Hub H",
+              ],
+            },
+          ],
+          ["related_transactions", { block: [`[[${transaction}]]`] }],
+        ]
+      : [
+          ["status", drawn],
+          ["tier", tier],
+          ["confidence", Number(confidence)],
+          ["related_wallets", subjects.map((wallet) => wallet.id)],
+        ];
     add(
       `observations/${id}.md`,
       `${frontmatter([
         ["type", "observation"],
         ["id", id],
-        ["status", pick(random, ["verified", "cross-verified", "draft"])],
-        ["tier", tier],
-        ["confidence", Number(confidence)],
-        ["related_wallets", subjects.map((wallet) => wallet.id)],
+        ...fields,
         ...(contradicts.length ? ([["contradicts", contradicts]] as [string, string[]][]) : []),
         ...(supports.length ? ([["supports", supports]] as [string, string[]][]) : []),
         ...(derivedFrom.length ? ([["derived_from", derivedFrom]] as [string, string[]][]) : []),
-      ])}\n# ${id}: ${contradicts.length ? "The desk is not one operator" : `${subjects[0]?.label ?? "Desk"} moves with the desk`}\n\n## Observation\n${subjects.map((wallet) => `- ${linkFor(wallet)} (${wallet.role})`).join("\n")}\n\n> [!claim ${tier} ${confidence}] ${contradicts.length ? `Contrary to [[${contradicts[0]}]], these wallets` : "These wallets"} ${contradicts.length ? "show no common fee payer" : "share fee payers and funders"}. Receipts: ${cited.map((sig) => `[[${sig}]]`).join(" ")}\n> ^clm-${pad(index, 3)}\n\n## Evidence\ndata/derived/transfers.csv; data/derived/funder_map.json\n\n## What this does not establish\nCommon ownership. Shared fee payers can be a service.\n`,
+      ])}\n# ${id}: ${contradicts.length ? "The desk is not one operator" : `${subjects[0]?.label ?? "Desk"} moves with the desk`}\n\n## Observation\n${subjects.map((wallet) => `- ${linkFor(wallet)} (${wallet.role})`).join("\n")}\n\n> [!claim ${tier} ${confidence}] ${contradicts.length ? `Contrary to [[${contradicts[0]}]], these wallets` : "These wallets"} ${contradicts.length ? "show no common fee payer" : "share fee payers and funders"}. Receipts: ${cited.map((sig) => `[[${sig}]]`).join(" ")}\n> ^clm-${pad(index, 3)}\n\n## Evidence\ndata/derived/transfers.csv; data/derived/funder_map.json${real ? `; transaction \`[[${transaction}]]\`` : ""}\n\n## What this does not establish\nCommon ownership. Shared fee payers can be a service.\n`,
     );
   }
 
   // ---- hypothesis records: what each one rests on, for and against ----
+  // The replay's statuses (ADR-031): evidence weakens a hypothesis or closes it.
   const hypotheses = [
-    { id: "HYP-001", title: "Common control of the desk", status: "open", confidence: 0.45 },
+    { id: "HYP-001", title: "Common control of the desk", status: "weakened", confidence: 0.45 },
     {
       id: "HYP-002",
       title: "Service or tool infrastructure",
-      status: "rejected",
-      confidence: 0.15,
+      status: "closed",
+      confidence: "low",
     },
     {
       id: "HYP-003",
       title: "Token hand-offs to sell-only wallets",
-      status: "supported",
+      status: "open",
       confidence: 0.7,
     },
   ];
@@ -537,7 +675,7 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
   );
   add(
     "02_HYPOTHESES.md",
-    "# Hypotheses\n\n## HYP-001: Common control of the desk\n### Evidence that would increase confidence\n- Shared fee payers across creators ([[OBS-001]]).\n### Evidence that would weaken confidence\n- [[OBS-010]].\n### Current state\nOpen.\n\n## HYP-002: Service or tool infrastructure\n### Evidence that would increase confidence\n- Fee payers serving wallets outside the desk.\n### Evidence that would weaken confidence\n- Hub float loops ([[WAL-001]]).\n### The discriminating test\nA fee payer seen with an unrelated launch.\n",
+    "# Hypotheses\n\n## HYP-001: Common control of the desk\n### Evidence that would increase confidence\n- Shared fee payers across creators ([[OBS-001]]).\n### Evidence that would weaken confidence\n- [[OBS-010]].\n### Current state\nWeakened.\n\n## HYP-002: Service or tool infrastructure\n### Evidence that would increase confidence\n- Fee payers serving wallets outside the desk.\n### Evidence that would weaken confidence\n- Hub float loops ([[WAL-001]]).\n### The discriminating test\nA fee payer seen with an unrelated launch.\n",
   );
   add(
     "03_ANALYST_LOG.md",

@@ -10,7 +10,7 @@
     "edges": {
       "cites": 5,
       "contradicts": 1,
-      "wikilink": 353
+      "wikilink": 354
     },
     "problems": 0,
     "sampleEdges": {
@@ -48,7 +48,7 @@
       ],
       "cites": [
         {
-          "id": "cites:observations/OBS-001.md:9:26:claim:observations/OBS-001.md#^clm-001->unresolved:WAL-001",
+          "id": "cites:observations/OBS-001.md:13:26:claim:observations/OBS-001.md#^clm-001->unresolved:WAL-001",
           "kind": "cites",
           "from": "claim:observations/OBS-001.md#^clm-001",
           "to": "unresolved:WAL-001",
@@ -58,12 +58,12 @@
           "lastSeen": null,
           "source": {
             "file": "observations/OBS-001.md",
-            "line": 9,
+            "line": 13,
             "column": 26
           }
         },
         {
-          "id": "cites:observations/OBS-001.md:9:70:claim:observations/OBS-001.md#^clm-001->unresolved:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
+          "id": "cites:observations/OBS-001.md:13:70:claim:observations/OBS-001.md#^clm-001->unresolved:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
           "kind": "cites",
           "from": "claim:observations/OBS-001.md#^clm-001",
           "to": "unresolved:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
@@ -73,7 +73,7 @@
           "lastSeen": null,
           "source": {
             "file": "observations/OBS-001.md",
-            "line": 9,
+            "line": 13,
             "column": 70
           }
         }
@@ -96,7 +96,7 @@
         }
       ]
     },
-    "digest": "f785ab62c207923f116518c9065c31d107c24c6efe79655703136c9d2efe3204"
+    "digest": "d5955e54393a3536712753a3fae24679b3c9692292a351e8cf095de0dfef4629"
   },
   "transfers": {
     "files": 1,

@@ -127,20 +127,18 @@ describe("extractors on the launch-desk fixture", () => {
       "supports",
       "wikilink",
     ]);
-    // The generator still writes ADR-021's hypothesis statuses; BW-04-20 moves it to the replay's.
-    expect(
-      all.flatMap((extraction) => extraction.problems).map((problem) => problem.message),
-    ).toEqual([
-      "HYP-002 has an unknown status: rejected",
-      "HYP-003 has an unknown status: supported",
-    ]);
+    expect(all.flatMap((extraction) => extraction.problems)).toEqual([]);
   }, 60_000);
 
   it("keep a funds edge per transfer row and the fixture's exact lamports", () => {
     const transfers = desk.files.find((file) => file.path === "data/derived/transfers.csv");
     const rows = (transfers?.content.trimEnd().split("\n").length ?? 1) - 1;
     const edges = desk.byExtractor.get("transfers")?.extraction.edges ?? [];
-    expect(edges.filter((edge) => edge.kind === "funds")).toHaveLength(rows);
+    expect(
+      edges.filter(
+        (edge) => edge.kind === "funds" && edge.source.file === "data/derived/transfers.csv",
+      ),
+    ).toHaveLength(rows);
   });
 });
 

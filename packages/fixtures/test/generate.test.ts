@@ -133,9 +133,36 @@ describe("shape (08-guardrails)", () => {
     for (const line of lines) expect(AgentRun.safeParse(JSON.parse(line)).success, line).toBe(true);
   });
 
-  it("pins every derived file in the manifest", async () => {
+  it("writes the conventions real vaults use beside Burn's own (ADR-031)", () => {
+    const notes = files.filter((item) => item.path.startsWith("entities/transactions/"));
+    expect(notes).toHaveLength(12);
+    for (const note of notes) {
+      expect(note.content).toMatch(/^type: transaction$/m);
+      expect(note.content).toMatch(/^to_wallet:\n {2}- "/m);
+      expect(note.content).toMatch(/^(amount|amount_lamports_verified): \d/m);
+      expect(note.content).toMatch(/^evidence_state: cross-verified$/m);
+    }
+    const observations = files.filter((item) => item.path.startsWith("observations/"));
+    const real = observations.filter((item) => !/^tier:/m.test(item.content));
+    expect(real.length).toBeGreaterThan(5);
+    for (const note of real) {
+      expect(note.content).toMatch(/^status: (verified|cross-verified|derived)$/m);
+      expect(note.content).toMatch(/^confidence: (high|medium|low)$/m);
+      expect(note.content).toMatch(/^related_wallets:\n {2}- "\[\[/m);
+    }
+    expect(observations.length - real.length).toBeGreaterThan(5);
+    for (const id of ["HYP-001", "HYP-002", "HYP-003"])
+      expect(file(`hypotheses/${id}.md`)).toMatch(/^status: (open|weakened|closed)$/m);
+    expect(file("data/raw/orb/WAL-001.csv").split("\n")[0]).toBe(
+      "Date/Time,Signature,Type,Token,Token Address,Amount,Post Balance,From,To",
+    );
+  });
+
+  it("pins every data file in the manifest", async () => {
     const manifest = file("data/raw/MANIFEST.sha256").trimEnd().split("\n");
-    const derived = files.filter((item) => item.path.startsWith("data/derived/"));
+    const derived = files.filter(
+      (item) => item.path.startsWith("data/") && item.path !== "data/raw/MANIFEST.sha256",
+    );
     expect(manifest).toHaveLength(derived.length);
     for (const item of derived) {
       expect(manifest).toContain(`${await sha256Hex(encode(item.content))}  ${item.path}`);
