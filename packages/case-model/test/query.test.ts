@@ -152,6 +152,26 @@ describe("neighbours", () => {
     ).toHaveLength(2);
   });
 
+  it("compares times below the millisecond", () => {
+    const precise = createQueryApi(
+      buildIndex([
+        {
+          path: "data/derived/precise.csv",
+          content: [
+            "signature,block_time,from_address,to_address,lamports",
+            `${s1},2026-06-01T00:00:00.000900Z,${A},${B},5`,
+          ].join("\n"),
+        },
+      ]),
+    );
+    const before = precise.neighbours(a, { timeWindow: { to: "2026-06-01T00:00:00.000100Z" } });
+    expect(before.edges).toEqual([]);
+    const after = precise.neighbours(a, { timeWindow: { to: "2026-06-01T00:00:00.0009Z" } });
+    expect(after.edges).toHaveLength(1);
+    const from = precise.neighbours(a, { timeWindow: { from: "2026-06-01T00:00:00.000901Z" } });
+    expect(from.edges).toEqual([]);
+  });
+
   it("is empty for a node that isn't there", () => {
     expect(api.neighbours("wallet:solana:nowhere")).toEqual({
       nodes: [],
@@ -211,6 +231,26 @@ describe("a capped neighbourhood", () => {
       );
   });
 
+  it("keeps written order across a whole ring, not node by node", () => {
+    const notes = createQueryApi(
+      buildIndex([
+        { path: "Root.md", content: "[[A]] [[B]]\n" },
+        { path: "A.md", content: "" },
+        { path: "B.md", content: "" },
+        { path: "C.md", content: "[[B]]\n" },
+        { path: "Z.md", content: "[[A]]\n" },
+      ]),
+    );
+    const three = notes.neighbours("note:Root.md", { depth: 2, limit: 3 });
+    expect(three.truncated).toBe(true);
+    expect(three.nodes.map((node) => node.id)).toEqual([
+      "note:Root.md",
+      "note:A.md",
+      "note:B.md",
+      "note:C.md",
+    ]);
+  });
+
   it("finds the edge between two hubs on the last ring", () => {
     const near = capped.neighbours(w1);
     expect(near.nodes.map((node) => node.id).sort()).toEqual([h, w1, x].sort());
@@ -220,19 +260,39 @@ describe("a capped neighbourhood", () => {
 
 describe("path", () => {
   it("finds the fewest-edge path, following direction when asked", () => {
-    expect(api.path(a, d, { kinds: ["funds"] })?.nodes).toEqual([a, b, c, d]);
-    expect(api.path(d, a, { kinds: ["funds"], directed: true })).toBeNull();
-    expect(api.path(d, a, { kinds: ["funds"] })?.nodes).toEqual([d, c, b, a]);
-    expect(api.path(obsNote, d)?.nodes).toEqual([obsNote, walletNote, a, c, d]);
-    expect(api.path(a, a)).toEqual({ nodes: [a], edges: [] });
+    expect(api.path(a, d, { kinds: ["funds"] }).path?.nodes).toEqual([a, b, c, d]);
+    expect(api.path(d, a, { kinds: ["funds"], directed: true }).path).toBeNull();
+    expect(api.path(d, a, { kinds: ["funds"] }).path?.nodes).toEqual([d, c, b, a]);
+    expect(api.path(obsNote, d).path?.nodes).toEqual([obsNote, walletNote, a, c, d]);
+    expect(api.path(a, a)).toEqual({
+      path: { nodes: [a], edges: [] },
+      hidden: { confidence: 0, undated: 0 },
+    });
   });
 
   it("applies the same filters, and is null when they cut the way", () => {
-    expect(
-      api.path(a, d, { kinds: ["funds"], timeWindow: { from: "2026-06-01T00:00:00Z" } }),
-    ).toBeNull();
-    expect(api.path(obs1, obs2, { tiers: ["observed"] })).toBeNull();
-    expect(api.path(obs1, obs2)?.nodes).toEqual([obs1, hyp, obs2]);
+    const windowed = api.path(a, d, {
+      kinds: ["funds"],
+      timeWindow: { from: "2026-06-01T00:00:00Z" },
+    });
+    expect(windowed.path).toBeNull();
+    // The way runs through the undated transfer: a null path says so.
+    expect(windowed.hidden.undated).toBe(1);
+    expect(api.path(obs1, obs2, { tiers: ["observed"] }).path).toBeNull();
+    expect(api.path(obs1, obs2).path?.nodes).toEqual([obs1, hyp, obs2]);
+  });
+
+  it("counts the edges it couldn't judge, so no path isn't mistaken for no link", () => {
+    const pair = createQueryApi(
+      buildIndex([
+        { path: "Root.md", content: "[[A]]\n" },
+        { path: "A.md", content: "" },
+      ]),
+    );
+    expect(pair.path("note:Root.md", "note:A.md", { minConfidence: "high" })).toEqual({
+      path: null,
+      hidden: { confidence: 1, undated: 0 },
+    });
   });
 });
 
@@ -245,18 +305,35 @@ describe("byKind, search and backlinks", () => {
 
   it("finds nodes by label, id and key: exact first, then prefix, then anywhere", () => {
     // The record and its note are both called OBS-001: equal matches, in id order.
-    expect(api.search("OBS-001").map((hit) => hit.id)).toEqual([obsNote, obs1]);
-    expect(api.search("wal-001").map((hit) => hit.id)).toEqual([walletNote, a]);
-    expect(api.search(A.slice(0, 6))[0]?.id).toBe(a);
-    expect(api.search(A.slice(10, 20)).map((hit) => hit.id)).toContain(a);
-    expect(api.search("obs-00").map((hit) => hit.label)).toEqual([
+    expect(api.search("OBS-001").hits.map((hit) => hit.id)).toEqual([obsNote, obs1]);
+    expect(api.search("wal-001").hits.map((hit) => hit.id)).toEqual([walletNote, a]);
+    expect(api.search(A.slice(0, 6)).hits[0]?.id).toBe(a);
+    expect(api.search(A.slice(10, 20)).hits.map((hit) => hit.id)).toContain(a);
+    expect(api.search("obs-00").hits.map((hit) => hit.label)).toEqual([
       "OBS-001",
       "OBS-001",
       "OBS-002",
       "OBS-002",
     ]);
-    expect(api.search("obs", { limit: 1 })).toHaveLength(1);
-    expect(api.search("  ")).toEqual([]);
+    expect(api.search("  ")).toEqual({ hits: [], truncated: false });
+  });
+
+  it("finds a node by its whole id", () => {
+    expect(api.search(obs1).hits[0]?.id).toBe(obs1);
+    expect(api.search(walletNote).hits[0]?.id).toBe(walletNote);
+    expect(api.search(a).hits.map((hit) => hit.id)).toEqual([a]);
+  });
+
+  it("says when more nodes match than it returns", () => {
+    expect(api.search("obs", { limit: 1 })).toMatchObject({ truncated: true });
+    expect(api.search("obs", { limit: 1 }).hits).toHaveLength(1);
+    expect(api.search("obs-00", { limit: 4 }).truncated).toBe(false);
+    const many = createQueryApi(
+      buildIndex(Array.from({ length: 51 }, (_, n) => ({ path: `Lead${n}.md`, content: "" }))),
+    );
+    expect(many.search("Lead").hits).toHaveLength(50);
+    expect(many.search("Lead").truncated).toBe(true);
+    expect(many.search("Lead", { limit: 51 }).truncated).toBe(false);
   });
 
   it("lists the edges that end at a node", () => {
@@ -336,17 +413,39 @@ describe("subscribe", () => {
     expect(labels[1]).toContain("WAL-007");
   });
 
+  it("fires when an edge it left out or cut off goes, since the gap it reported closes", () => {
+    const start = [
+      { path: "Root.md", content: "" },
+      { path: "A.md", content: "[[Root]]\n" },
+      { path: "B.md", content: "[[Root]]\n" },
+    ];
+    for (const options of [{ limit: 1 }, { minConfidence: "high" as const }]) {
+      const incremental = createIncrementalIndex(start);
+      const queries = createQueryApi(incremental.index);
+      const seen: { truncated: boolean; hidden: number }[] = [];
+      queries.subscribe({ type: "neighbours", id: "note:Root.md", ...options }, (result) =>
+        seen.push({ truncated: result.truncated, hidden: result.hidden.confidence }),
+      );
+      queries.changed(incremental.apply([{ type: "removed", path: "B.md" }]));
+      expect(seen).toHaveLength(2);
+      expect(seen[1]).toEqual({
+        truncated: false,
+        hidden: "limit" in options ? 0 : 1,
+      });
+    }
+  });
+
   it("keeps a path, a kind list and a search current, and stops when asked", () => {
     const { queries, apply } = live();
     const paths: (string[] | undefined)[] = [];
     const wallets: number[] = [];
     const hits: number[] = [];
     queries.subscribe({ type: "path", from: a, to: d, kinds: ["funds"] }, (result) =>
-      paths.push(result?.nodes),
+      paths.push(result.path?.nodes),
     );
     queries.subscribe({ type: "byKind", kind: "wallet" }, (result) => wallets.push(result.length));
     const stop = queries.subscribe({ type: "search", text: "OBS" }, (result) =>
-      hits.push(result.length),
+      hits.push(result.hits.length),
     );
     apply([
       {

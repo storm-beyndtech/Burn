@@ -64,10 +64,23 @@ export interface GraphPath {
   edges: string[];
 }
 
+export interface PathResult {
+  /** The path, or `null` when none passes the filter. */
+  path: GraphPath | null;
+  /** Edges the search met and couldn't judge: a `null` path may run through them. */
+  hidden: Hidden;
+}
+
 export interface SearchHit {
   id: string;
   kind: NodeKind;
   label: string;
+}
+
+export interface SearchResults {
+  hits: SearchHit[];
+  /** More nodes match than `limit`: the hits are the best ranked of them. */
+  truncated: boolean;
 }
 
 export type Query =
@@ -80,11 +93,11 @@ export type Query =
 export type QueryResult<Q extends Query> = Q extends { type: "neighbours" }
   ? Neighbourhood
   : Q extends { type: "path" }
-    ? GraphPath | null
+    ? PathResult
     : Q extends { type: "byKind" }
       ? string[]
       : Q extends { type: "search" }
-        ? SearchHit[]
+        ? SearchResults
         : string[];
 
 const WORDS: Record<ConfidenceWord, number> = { low: 0, medium: 1, high: 2 };
@@ -106,6 +119,14 @@ const byPlace = (a: Step, b: Step) =>
   a.source.column - b.source.column ||
   byText(a.edge, b.edge);
 
+/** Compares two ISO times to the nanosecond: `Date.parse` keeps milliseconds only. */
+function compareTimes(a: string, b: string): number {
+  const ms = Date.parse(a) - Date.parse(b);
+  if (ms !== 0) return ms;
+  const below = (time: string) => (/\.(\d+)/.exec(time)?.[1] ?? "").slice(3, 12).padEnd(9, "0");
+  return byText(below(a), below(b));
+}
+
 function judge(edge: GraphEdge, filter: EdgeFilter): Verdict {
   if (filter.kinds && !filter.kinds.includes(edge.kind)) return "fail";
   if (filter.tiers && !filter.tiers.includes(edge.tier)) return "fail";
@@ -123,8 +144,8 @@ function judge(edge: GraphEdge, filter: EdgeFilter): Verdict {
     const first = edge.firstSeen ?? edge.lastSeen;
     const last = edge.lastSeen ?? edge.firstSeen;
     if (first === null || last === null) return "undated";
-    if (window.to !== undefined && Date.parse(first) > Date.parse(window.to)) return "fail";
-    if (window.from !== undefined && Date.parse(last) < Date.parse(window.from)) return "fail";
+    if (window.to !== undefined && compareTimes(first, window.to) > 0) return "fail";
+    if (window.from !== undefined && compareTimes(last, window.from) < 0) return "fail";
   }
   return "pass";
 }
@@ -132,11 +153,11 @@ function judge(edge: GraphEdge, filter: EdgeFilter): Verdict {
 export interface QueryApi {
   neighbours(id: string, options?: Reach & EdgeFilter): Neighbourhood;
   /** The shortest path by edge count; `directed` follows edges from `from` to `to` only. */
-  path(from: string, to: string, options?: { directed?: boolean } & EdgeFilter): GraphPath | null;
+  path(from: string, to: string, options?: { directed?: boolean } & EdgeFilter): PathResult;
   /** Node or edge ids of one kind. */
   byKind(kind: NodeKind | EdgeKind): string[];
-  /** Nodes whose label, id or key holds the text: exact, then prefix, then anywhere. */
-  search(text: string, options?: { limit?: number }): SearchHit[];
+  /** Nodes whose label, id or key holds the text: exact, then prefix, then anywhere; 50 at most by default. */
+  search(text: string, options?: { limit?: number }): SearchResults;
   /** Edges that end at a node, by id. */
   backlinks(id: string): string[];
   run<Q extends Query>(query: Q): QueryResult<Q>;
@@ -162,9 +183,9 @@ const NODE_KINDS = new Set<string>([
   "unresolved",
 ]);
 
-/** What a node can be found by: its label, its id after the kind, and its key or path. */
+/** What a node can be found by: its label, its id with and without the kind, and its key or path. */
 function searchable(node: IndexedNode): string[] {
-  const keys = [node.label, node.id.slice(node.kind.length + 1)];
+  const keys = [node.label, node.id, node.id.slice(node.kind.length + 1)];
   if (node.kind === "wallet" || node.kind === "token" || node.kind === "program")
     keys.push(node.address);
   else if (node.kind === "tx") keys.push(node.signature);
@@ -176,7 +197,10 @@ interface Subscription {
   query: Query;
   listener: (result: never) => void;
   last: unknown;
-  /** Node and edge ids the last result covers, to tell which changes touch it. */
+  /**
+   * Node and edge ids the last result covers, to tell which changes touch it: for a
+   * neighbourhood, every edge it judged too, so losing a hidden or cut-off edge counts.
+   */
   covers: Set<string>;
 }
 
@@ -202,55 +226,161 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     return list;
   }
 
-  function neighbours(id: string, options: Reach & EdgeFilter = {}): Neighbourhood {
+  /** A small node's edges in written order, sorted on the spot. */
+  function placeOrder(node: string): Step[] {
+    if (graph.degree(node) > 32) return inPlaceOrder(node);
+    return graph
+      .mapEdges(node, (edge, attributes, source, target) => ({
+        edge,
+        other: source === node ? target : source,
+        source: attributes.source,
+      }))
+      .sort(byPlace);
+  }
+
+  /**
+   * Walks several nodes' edges as one list in written order: a heap holds each node's next edge.
+   * `visit` returns false to stop.
+   */
+  function inWrittenOrder(lists: Step[][], visit: (step: Step) => boolean) {
+    const heap: { list: Step[]; at: number }[] = [];
+    const less = (i: number, j: number) => {
+      const a = heap[i] as { list: Step[]; at: number };
+      const b = heap[j] as { list: Step[]; at: number };
+      return byPlace(a.list[a.at] as Step, b.list[b.at] as Step) < 0;
+    };
+    const swap = (i: number, j: number) => {
+      const t = heap[i] as { list: Step[]; at: number };
+      heap[i] = heap[j] as { list: Step[]; at: number };
+      heap[j] = t;
+    };
+    const down = (from: number) => {
+      for (let i = from; ; ) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < heap.length && less(l, m)) m = l;
+        if (r < heap.length && less(r, m)) m = r;
+        if (m === i) return;
+        swap(i, m);
+        i = m;
+      }
+    };
+    for (const list of lists) if (list.length) heap.push({ list, at: 0 });
+    for (let i = (heap.length >> 1) - 1; i >= 0; i--) down(i);
+    while (heap.length) {
+      const top = heap[0] as { list: Step[]; at: number };
+      if (!visit(top.list[top.at] as Step)) return;
+      top.at++;
+      if (top.at === top.list.length) {
+        const last = heap.pop() as { list: Step[]; at: number };
+        if (!heap.length) return;
+        heap[0] = last;
+      }
+      down(0);
+    }
+  }
+
+  function walk(id: string, options: Reach & EdgeFilter) {
     const hidden: Hidden = { confidence: 0, undated: 0 };
-    if (!graph.hasNode(id)) return { nodes: [], edges: [], hidden, truncated: false };
+    const judged = new Set<string>();
+    if (!graph.hasNode(id))
+      return { answer: { nodes: [], edges: [], hidden, truncated: false }, judged };
     const depth = options.depth ?? 1;
     const limit = options.limit ?? Number.POSITIVE_INFINITY;
     const seen = new Map<string, number>([[id, 0]]);
     const edges = new Set<string>();
-    const judged = new Set<string>();
     let truncated = false;
 
-    /** Adds a node's edges that pass, all of them or, past the limit, the lowest ids. */
-    const take = (node: string, level: number, inside: boolean) => {
+    /**
+     * Adds one ring's edges that pass: all of them or, past the limit, the first in written order
+     * across the whole ring. `inside` is the last ring, which only adds edges between nodes the
+     * answer already holds.
+     */
+    const ring = (nodes: string[], level: number, inside: boolean) => {
       const room = limit - edges.size;
       const steps: Step[] = [];
+      /** The edges this ring judged, while it may still undo them. */
+      let trail: string[] | null = null;
       const look = (edge: string, attributes: GraphEdge, other: string) => {
         if (judged.has(edge)) return;
-        // The last ring only adds the edges between nodes already in the answer.
         if (inside && !seen.has(other)) return;
         judged.add(edge);
+        trail?.push(edge);
         const verdict = judge(attributes, options);
         if (verdict === "pass") steps.push({ edge, other, source: attributes.source });
         else if (verdict !== "fail") hidden[verdict]++;
       };
-      const degree = graph.degree(node);
-      if (inside && degree > seen.size * 4) {
-        // A hub on the last ring: ask for its edges to the answer's nodes, not walk all of them.
-        for (const other of seen.keys()) {
-          for (const edge of graph.edges(node, other))
-            look(edge, graph.getEdgeAttributes(edge), other);
-          if (other !== node)
-            for (const edge of graph.edges(other, node))
-              look(edge, graph.getEdgeAttributes(edge), other);
-        }
-        if (steps.length > room) {
-          steps.sort(byPlace);
-          steps.length = room;
-          truncated = true;
-        }
-      } else if (degree <= room) {
+      const everyEdge = (node: string) =>
         graph.forEachEdge(node, (edge, attributes, source, target) =>
           look(edge, attributes, source === node ? target : source),
         );
-      } else {
-        // More edges than room: walk them in written order and stop one past the room, which
-        // says whether anything was left out.
-        for (const step of inPlaceOrder(node)) {
-          look(step.edge, graph.getEdgeAttributes(step.edge), step.other);
-          if (steps.length > room) break;
+      let degrees = 0;
+      for (const node of nodes) degrees += graph.degree(node);
+      if (inside) {
+        // The last ring keeps only edges between nodes already in the answer. Most often they fit:
+        // walk them all, keeping the first in written order as it goes. Once they plainly don't,
+        // undo and walk the ring in written order instead, which can stop when the room is full.
+        const before = { ...hidden };
+        const marked: string[] = [];
+        trail = marked;
+        let over = false;
+        const keep = () => {
+          steps.sort(byPlace);
+          if (steps.length > room) {
+            steps.length = room;
+            over = true;
+          }
+        };
+        const hubEdges = (node: string) => {
+          const own: Step[] = [];
+          const add = (edge: string, other: string) =>
+            own.push({ edge, other, source: graph.getEdgeAttribute(edge, "source") });
+          for (const other of seen.keys()) {
+            for (const edge of graph.edges(node, other)) add(edge, other);
+            if (other !== node) for (const edge of graph.edges(other, node)) add(edge, other);
+          }
+          return own;
+        };
+        const isHub = (node: string) => graph.degree(node) > seen.size * 4;
+        let crowded = false;
+        for (const node of nodes) {
+          if (isHub(node))
+            for (const step of hubEdges(node))
+              look(step.edge, graph.getEdgeAttributes(step.edge), step.other);
+          else everyEdge(node);
+          if (steps.length > 2 * room + 64) {
+            if (over || steps.length > 4 * room + 64) {
+              crowded = true;
+              break;
+            }
+            keep();
+          }
         }
+        trail = null;
+        if (crowded) {
+          for (const edge of marked) judged.delete(edge);
+          Object.assign(hidden, before);
+          steps.length = 0;
+          inWrittenOrder(
+            nodes.map((node) => (isHub(node) ? hubEdges(node).sort(byPlace) : placeOrder(node))),
+            (step) => {
+              look(step.edge, graph.getEdgeAttributes(step.edge), step.other);
+              return steps.length <= room;
+            },
+          );
+          over = steps.length > room;
+          steps.length = Math.min(steps.length, room);
+        } else keep();
+        if (over) truncated = true;
+      } else if (degrees <= room) for (const node of nodes) everyEdge(node);
+      else {
+        // More edges than room: walk the whole ring's edges in written order and stop one past
+        // the room, which says whether anything was left out.
+        inWrittenOrder(nodes.map(placeOrder), (step) => {
+          look(step.edge, graph.getEdgeAttributes(step.edge), step.other);
+          return steps.length <= room;
+        });
         if (steps.length > room) {
           steps.length = room;
           truncated = true;
@@ -268,34 +398,28 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     };
 
     let frontier = [id];
-    for (let level = 1; level <= depth && frontier.length && !truncated; level++) {
-      const next: string[] = [];
-      for (const node of frontier.sort(byText)) {
-        next.push(...take(node, level, false));
-        if (truncated) break;
-      }
-      frontier = next;
-    }
+    for (let level = 1; level <= depth && frontier.length && !truncated; level++)
+      frontier = ring(frontier, level, false);
     // Edges between nodes of the last ring were never walked from both ends; they belong too.
-    if (!truncated) {
-      for (const node of frontier.sort(byText)) {
-        take(node, depth, true);
-        if (truncated) break;
-      }
-    }
+    if (!truncated && frontier.length) ring(frontier, depth, true);
     const nodes = [...seen]
       .map(([node, level]) => ({ id: node, depth: level }))
       .sort((a, b) => a.depth - b.depth || byText(a.id, b.id));
-    return { nodes, edges: [...edges].sort(byText), hidden, truncated };
+    return { answer: { nodes, edges: [...edges].sort(byText), hidden, truncated }, judged };
+  }
+
+  function neighbours(id: string, options: Reach & EdgeFilter = {}): Neighbourhood {
+    return walk(id, options).answer;
   }
 
   function path(
     from: string,
     to: string,
     options: { directed?: boolean } & EdgeFilter = {},
-  ): GraphPath | null {
-    if (!graph.hasNode(from) || !graph.hasNode(to)) return null;
-    if (from === to) return { nodes: [from], edges: [] };
+  ): PathResult {
+    const hidden: Hidden = { confidence: 0, undated: 0 };
+    if (!graph.hasNode(from) || !graph.hasNode(to)) return { path: null, hidden };
+    if (from === to) return { path: { nodes: [from], edges: [] }, hidden };
     // Breadth first, each node's edges in id order, so a tie always picks the same path.
     const came = new Map<string, { node: string; edge: string } | null>([[from, null]]);
     let frontier = [from];
@@ -304,8 +428,9 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       for (const node of frontier) {
         const steps: [edge: string, other: string][] = [];
         const take = (edge: string, attributes: GraphEdge, source: string, target: string) => {
-          if (judge(attributes, options) !== "pass") return;
-          steps.push([edge, source === node ? target : source]);
+          const verdict = judge(attributes, options);
+          if (verdict === "pass") steps.push([edge, source === node ? target : source]);
+          else if (verdict !== "fail") hidden[verdict]++;
         };
         if (options.directed) graph.forEachOutEdge(node, take);
         else graph.forEachEdge(node, take);
@@ -318,14 +443,14 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       }
       frontier = next.sort(byText);
     }
-    if (!came.has(to)) return null;
+    if (!came.has(to)) return { path: null, hidden };
     const nodes = [to];
     const edges: string[] = [];
     for (let step = came.get(to); step; step = came.get(step.node)) {
       nodes.push(step.node);
       edges.push(step.edge);
     }
-    return { nodes: nodes.reverse(), edges: edges.reverse() };
+    return { path: { nodes: nodes.reverse(), edges: edges.reverse() }, hidden };
   }
 
   function byKind(kind: NodeKind | EdgeKind): string[] {
@@ -335,9 +460,9 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     return [...(ids ?? [])].sort(byText);
   }
 
-  function search(text: string, options: { limit?: number } = {}): SearchHit[] {
+  function search(text: string, options: { limit?: number } = {}): SearchResults {
     const needle = text.trim().toLowerCase();
-    if (!needle) return [];
+    if (!needle) return { hits: [], truncated: false };
     const ranked: [rank: number, hit: SearchHit][] = [];
     graph.forEachNode((id, node) => {
       let rank = 3;
@@ -353,11 +478,24 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     ranked.sort(
       (a, b) => a[0] - b[0] || byText(a[1].label, b[1].label) || byText(a[1].id, b[1].id),
     );
-    return ranked.slice(0, options.limit ?? 50).map(([, hit]) => hit);
+    const limit = options.limit ?? 50;
+    return {
+      hits: ranked.slice(0, limit).map(([, hit]) => hit),
+      truncated: ranked.length > limit,
+    };
   }
 
   function backlinks(id: string): string[] {
     return graph.hasNode(id) ? graph.inEdges(id).sort(byText) : [];
+  }
+
+  /** Runs a query; for a neighbourhood, also the edges it judged. */
+  function answer(q: Query): { result: unknown; judged?: Set<string> } {
+    if (q.type === "neighbours") {
+      const { answer: result, judged } = walk(q.id, q);
+      return { result, judged };
+    }
+    return { result: run(q) };
   }
 
   function run<Q extends Query>(query: Q): QueryResult<Q> {
@@ -371,19 +509,23 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     return result as QueryResult<Q>;
   }
 
-  /** Every node and edge id a result names, plus the ids it was asked about. */
-  function covers(query: Query, result: unknown): Set<string> {
-    const ids = new Set<string>();
+  /** Every node and edge id a result names or judged, plus the ids it was asked about. */
+  function covers(query: Query, result: unknown, judged?: Set<string>): Set<string> {
+    const ids = new Set<string>(judged);
     if (query.type === "neighbours" || query.type === "backlinks") ids.add(query.id);
     if (query.type === "path") {
       ids.add(query.from);
       ids.add(query.to);
     }
-    if (Array.isArray(result))
-      for (const item of result) ids.add(typeof item === "string" ? item : (item as SearchHit).id);
-    else if (result && typeof result === "object") {
-      const shape = result as { nodes: (string | { id: string })[]; edges: string[] };
-      for (const node of shape.nodes) ids.add(typeof node === "string" ? node : node.id);
+    if (Array.isArray(result)) for (const item of result as string[]) ids.add(item);
+    else if (query.type === "search")
+      for (const hit of (result as SearchResults).hits) ids.add(hit.id);
+    else if (query.type === "path") {
+      const found = (result as PathResult).path;
+      for (const id of [...(found?.nodes ?? []), ...(found?.edges ?? [])]) ids.add(id);
+    } else if (query.type === "neighbours") {
+      const shape = result as Neighbourhood;
+      for (const node of shape.nodes) ids.add(node.id);
       for (const edge of shape.edges) ids.add(edge);
     }
     return ids;
@@ -415,7 +557,9 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       const ids = NODE_KINDS.has(query.kind) ? change.nodes : change.edges;
       return ids.added.length + ids.removed.length > 0;
     }
-    return change.nodes.added.length + change.nodes.changed.length > 0;
+    return (
+      change.nodes.added.length + change.nodes.changed.length + change.nodes.removed.length > 0
+    );
   }
 
   const subscriptions = new Set<Subscription>();
@@ -428,15 +572,15 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     backlinks,
     run,
     subscribe(query, listener) {
-      const last = run(query);
+      const { result: last, judged } = answer(query);
       const subscription: Subscription = {
         query,
         listener: listener as (result: never) => void,
         last,
-        covers: covers(query, last),
+        covers: covers(query, last, judged),
       };
       subscriptions.add(subscription);
-      listener(last);
+      listener(last as QueryResult<typeof query>);
       return () => subscriptions.delete(subscription);
     },
     changed(change) {
@@ -445,8 +589,8 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       for (const subscription of [...subscriptions]) {
         if (!subscriptions.has(subscription) || !touches(subscription, change)) continue;
         const before = subscription.covers;
-        const result = run(subscription.query);
-        const after = covers(subscription.query, result);
+        const { result, judged } = answer(subscription.query);
+        const after = covers(subscription.query, result, judged);
         const same =
           JSON.stringify(result) === JSON.stringify(subscription.last) &&
           ![...change.nodes.changed, ...change.edges.changed].some((id) => after.has(id)) &&
