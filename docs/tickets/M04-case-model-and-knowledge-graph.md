@@ -130,7 +130,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-04-14 · Query API
 
 - **Goal:** `neighbours(id, {depth, kinds, tiers, minConfidence, timeWindow})`, `path(a, b)`, `byKind`, `search(text)`, `backlinks(id)`, `subscribe(query, cb)` for live results.
-- **Files touched:** `packages/case-model/src/graph/query.ts`
+- **Files touched:** `packages/case-model/src/graph/query.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/query.test.ts`, `packages/fixtures/test/query.test.ts`
 - **Depends on:** BW-04-12
 - **Acceptance:** Depth-2 neighbourhood within budget; `subscribe` fires once per relevant change, not per file; tests for every filter. Plus the Definition of Done.
 - **Out of scope:** A query language (M11 adds saved JSON queries on top)
