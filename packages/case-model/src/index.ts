@@ -7,6 +7,7 @@ export * from "./graph/extract";
 export * from "./graph/incremental";
 export * from "./graph/index";
 export { createIndexHost, type IndexReply, type IndexRequest } from "./graph/index.worker";
+export * from "./graph/query";
 export * from "./graph/types";
 export * from "./import/prepared-case-v2";
 export * from "./links/parse";

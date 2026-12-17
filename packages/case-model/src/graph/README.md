@@ -53,3 +53,16 @@ ADR-031 is the contract: which files and fields the graph reads, how names resol
 `createIncrementalIndex(files)` builds the same index and keeps it live: `apply(changes)` re-extracts only the changed files and patches the graph in place, and `followSource(incremental, source)` applies each `watch()` batch as it comes. Each batch returns what it changed (`IndexChange`: files, and nodes and edges added, changed or removed), which live queries re-check. An edit reaches further than its own file when it changes a name, a wallet note's address, or which file a shared transfer is read from; the indexer keeps the reverse lookups for each of those, so it touches only what can change. A full rebuild and any sequence of edits give the same graph (the property test in `test/incremental.test.ts`). On the launch desk an edited note updates in about a millisecond; the first build takes about 15% longer than `buildIndex` and holds about 200MB.
 
 `pnpm conformance <folder>` (tools/conformance) shows how a real case folder reads, in counts only.
+
+## Asking it
+
+`createQueryApi(index)` answers what views, workflows and the agent harness ask, always as sorted ids into the index:
+
+- `neighbours(id, { depth, limit, kinds, tiers, minConfidence, timeWindow })`: the nodes within `depth` rings, both directions, and the edges between them that pass the filters.
+- `path(a, b, { directed })`: the fewest-edge path, with the same filters, or `null`.
+- `byKind(kind)`, `search(text)` (label, id, address, signature or path: exact, then prefix, then anywhere) and `backlinks(id)`.
+- `run(query)` takes the same questions written as data, and `subscribe(query, listener)` answers now and again once per index change that touches the answer (pass each `IncrementalIndex.apply` result to `changed`).
+
+Filters never drop anything quietly. A confidence word compares only with words (low < medium < high) and a number only with numbers, since ADR-031 never turns one into the other; an edge stated the other way is left out and counted in `hidden.confidence`. A time window applies to transfers, the edges that happen at a time; an undated transfer is left out and counted in `hidden.undated`, never placed by guess.
+
+A hub can make depth 2 the whole case: on the launch desk the desk wallet pays every other wallet, so depth 2 from any wallet is some 117,000 edges. `limit` caps the answer at what a view can draw, keeping nearer rings first and then edges in the order they are written, and `truncated` says the rest exists. Capped at 2,000 edges with filters, depth 2 answers within the 20ms budget; a node with more edges than the cap has room for keeps its edges in written order until the next change.
