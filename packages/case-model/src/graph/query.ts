@@ -1,7 +1,7 @@
 import type { ConfidenceWord, StatedConfidence, Tier } from "../schema/primitives";
 import type { IndexChange } from "./incremental";
 import type { CaseIndex, IndexedNode } from "./index";
-import type { EdgeKind, GraphEdge, NodeKind } from "./types";
+import { CHAIN_EDGE_KINDS, type EdgeKind, type GraphEdge, type NodeKind } from "./types";
 
 /**
  * The query API (BW-04-14, 02-architecture): what views, workflows and the agent harness ask the
@@ -22,8 +22,8 @@ export interface EdgeFilter {
    */
   minConfidence?: StatedConfidence;
   /**
-   * Transfers (funds, signs-for) seen inside this window, ISO times, either end open. Other edges
-   * aren't events in time and pass.
+   * Edges read from transactions (funds and the payer, signer and cosigner roles) seen inside this
+   * window, ISO times, either end open. Other edges aren't events in time and pass.
    */
   timeWindow?: { from?: string; to?: string };
 }
@@ -32,7 +32,7 @@ export interface EdgeFilter {
 export interface Hidden {
   /** Confidence stated in the other form (a word against a number, or a number against a word). */
   confidence: number;
-  /** Transfers with no time, against a time window. */
+  /** Edges read from transactions with no time, against a time window. */
   undated: number;
 }
 
@@ -88,7 +88,8 @@ export type Query =
   | ({ type: "path"; from: string; to: string; directed?: boolean } & EdgeFilter)
   | { type: "byKind"; kind: NodeKind | EdgeKind }
   | { type: "search"; text: string; limit?: number }
-  | { type: "backlinks"; id: string };
+  | { type: "backlinks"; id: string }
+  | { type: "inTransaction"; signature: string };
 
 export type QueryResult<Q extends Query> = Q extends { type: "neighbours" }
   ? Neighbourhood
@@ -101,7 +102,7 @@ export type QueryResult<Q extends Query> = Q extends { type: "neighbours" }
         : string[];
 
 const WORDS: Record<ConfidenceWord, number> = { low: 0, medium: 1, high: 2 };
-const TIMED = new Set<EdgeKind>(["funds", "signs-for"]);
+const TIMED = new Set<EdgeKind>(CHAIN_EDGE_KINDS);
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 type Verdict = "pass" | "fail" | keyof Hidden;
@@ -109,15 +110,20 @@ type Verdict = "pass" | "fail" | keyof Hidden;
 interface Step {
   edge: string;
   other: string;
-  source: GraphEdge["source"];
+  attributes: GraphEdge;
 }
 
 /** Where an edge is written: file, line, column, then id. Numbers compare fast on a hub. */
-const byPlace = (a: Step, b: Step) =>
-  (a.source.file === b.source.file ? 0 : byText(a.source.file, b.source.file)) ||
-  a.source.line - b.source.line ||
-  a.source.column - b.source.column ||
-  byText(a.edge, b.edge);
+const byPlace = (a: Step, b: Step) => {
+  const p = a.attributes.source;
+  const q = b.attributes.source;
+  return (
+    (p.file === q.file ? 0 : byText(p.file, q.file)) ||
+    p.line - q.line ||
+    p.column - q.column ||
+    byText(a.edge, b.edge)
+  );
+};
 
 /** Compares two ISO times to the nanosecond: `Date.parse` keeps milliseconds only. */
 function compareTimes(a: string, b: string): number {
@@ -160,6 +166,11 @@ export interface QueryApi {
   search(text: string, options?: { limit?: number }): SearchResults;
   /** Edges that end at a node, by id. */
   backlinks(id: string): string[];
+  /**
+   * The edges read from one transaction, by id: what moved in it and the roles wallets played. A
+   * role runs from a wallet to the transaction; this is the way on to what the transaction did.
+   */
+  inTransaction(signature: string): string[];
   run<Q extends Query>(query: Q): QueryResult<Q>;
   /**
    * Calls `listener` with the query's result now, then once per index change that touches it
@@ -218,7 +229,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       list = graph.mapEdges(node, (edge, attributes, source, target) => ({
         edge,
         other: source === node ? target : source,
-        source: attributes.source,
+        attributes,
       }));
       list.sort(byPlace);
       ordered.set(node, list);
@@ -233,7 +244,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       .mapEdges(node, (edge, attributes, source, target) => ({
         edge,
         other: source === node ? target : source,
-        source: attributes.source,
+        attributes,
       }))
       .sort(byPlace);
   }
@@ -308,7 +319,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
         judged.add(edge);
         trail?.push(edge);
         const verdict = judge(attributes, options);
-        if (verdict === "pass") steps.push({ edge, other, source: attributes.source });
+        if (verdict === "pass") steps.push({ edge, other, attributes });
         else if (verdict !== "fail") hidden[verdict]++;
       };
       const everyEdge = (node: string) =>
@@ -319,26 +330,25 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       for (const node of nodes) degrees += graph.degree(node);
       if (inside) {
         // The last ring keeps only edges between nodes already in the answer. Most often they fit:
-        // walk them all, keeping the first in written order as it goes. Once they plainly don't,
-        // undo and walk the ring in written order instead, which can stop when the room is full.
+        // walk them in any order. Once more pass than there is room for, the answer will be cut
+        // off: undo, and walk the ring in written order instead, stopping when the room is full.
         const before = { ...hidden };
         const marked: string[] = [];
         trail = marked;
-        let over = false;
-        const keep = () => {
-          steps.sort(byPlace);
-          if (steps.length > room) {
-            steps.length = room;
-            over = true;
-          }
-        };
+        const hubs = new Map<string, Step[]>();
+        /** A hub's edges to the answer's nodes, asked for one by one rather than walking them all. */
         const hubEdges = (node: string) => {
-          const own: Step[] = [];
-          const add = (edge: string, other: string) =>
-            own.push({ edge, other, source: graph.getEdgeAttribute(edge, "source") });
-          for (const other of seen.keys()) {
-            for (const edge of graph.edges(node, other)) add(edge, other);
-            if (other !== node) for (const edge of graph.edges(other, node)) add(edge, other);
+          let own = hubs.get(node);
+          if (!own) {
+            const list: Step[] = [];
+            for (const other of seen.keys()) {
+              const add = (edge: string, attributes: GraphEdge) =>
+                list.push({ edge, other, attributes });
+              graph.forEachEdge(node, other, add);
+              if (other !== node) graph.forEachEdge(other, node, add);
+            }
+            own = list;
+            hubs.set(node, own);
           }
           return own;
         };
@@ -346,15 +356,11 @@ export function createQueryApi(index: CaseIndex): QueryApi {
         let crowded = false;
         for (const node of nodes) {
           if (isHub(node))
-            for (const step of hubEdges(node))
-              look(step.edge, graph.getEdgeAttributes(step.edge), step.other);
+            for (const step of hubEdges(node)) look(step.edge, step.attributes, step.other);
           else everyEdge(node);
-          if (steps.length > 2 * room + 64) {
-            if (over || steps.length > 4 * room + 64) {
-              crowded = true;
-              break;
-            }
-            keep();
+          if (steps.length > room) {
+            crowded = true;
+            break;
           }
         }
         trail = null;
@@ -365,20 +371,21 @@ export function createQueryApi(index: CaseIndex): QueryApi {
           inWrittenOrder(
             nodes.map((node) => (isHub(node) ? hubEdges(node).sort(byPlace) : placeOrder(node))),
             (step) => {
-              look(step.edge, graph.getEdgeAttributes(step.edge), step.other);
+              look(step.edge, step.attributes, step.other);
               return steps.length <= room;
             },
           );
-          over = steps.length > room;
-          steps.length = Math.min(steps.length, room);
-        } else keep();
-        if (over) truncated = true;
+          if (steps.length > room) {
+            steps.length = room;
+            truncated = true;
+          }
+        }
       } else if (degrees <= room) for (const node of nodes) everyEdge(node);
       else {
         // More edges than room: walk the whole ring's edges in written order and stop one past
         // the room, which says whether anything was left out.
         inWrittenOrder(nodes.map(placeOrder), (step) => {
-          look(step.edge, graph.getEdgeAttributes(step.edge), step.other);
+          look(step.edge, step.attributes, step.other);
           return steps.length <= room;
         });
         if (steps.length > room) {
@@ -489,6 +496,25 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     return graph.hasNode(id) ? graph.inEdges(id).sort(byText) : [];
   }
 
+  /** Edges by the transaction they were read from, built on first use until the next change. */
+  let byTx: Map<string, string[]> | null = null;
+  function inTransaction(signature: string): string[] {
+    if (!byTx) {
+      const built = new Map<string, string[]>();
+      for (const kind of CHAIN_EDGE_KINDS)
+        for (const id of index.edgesByKind.get(kind) ?? []) {
+          if (!graph.hasEdge(id)) continue;
+          const tx = (graph.getEdgeAttributes(id) as { tx: string | null }).tx;
+          if (tx === null) continue;
+          const list = built.get(tx);
+          if (list) list.push(id);
+          else built.set(tx, [id]);
+        }
+      byTx = built;
+    }
+    return [...(byTx.get(signature) ?? [])].sort(byText);
+  }
+
   /** Runs a query; for a neighbourhood, also the edges it judged. */
   function answer(q: Query): { result: unknown; judged?: Set<string> } {
     if (q.type === "neighbours") {
@@ -505,6 +531,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     else if (q.type === "path") result = path(q.from, q.to, q);
     else if (q.type === "byKind") result = byKind(q.kind);
     else if (q.type === "search") result = search(q.text, q);
+    else if (q.type === "inTransaction") result = inTransaction(q.signature);
     else result = backlinks(q.id);
     return result as QueryResult<Q>;
   }
@@ -552,7 +579,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
         return known.has(graph.source(edge)) || known.has(graph.target(edge));
       });
     }
-    if (query.type === "path") return edgesMoved;
+    if (query.type === "path" || query.type === "inTransaction") return edgesMoved;
     if (query.type === "byKind") {
       const ids = NODE_KINDS.has(query.kind) ? change.nodes : change.edges;
       return ids.added.length + ids.removed.length > 0;
@@ -570,6 +597,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     byKind,
     search,
     backlinks,
+    inTransaction,
     run,
     subscribe(query, listener) {
       const { result: last, judged } = answer(query);
@@ -584,8 +612,10 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       return () => subscriptions.delete(subscription);
     },
     changed(change) {
-      if (change.edges.added.length + change.edges.changed.length + change.edges.removed.length)
+      if (change.edges.added.length + change.edges.changed.length + change.edges.removed.length) {
         ordered.clear();
+        byTx = null;
+      }
       for (const subscription of [...subscriptions]) {
         if (!subscriptions.has(subscription) || !touches(subscription, change)) continue;
         const before = subscription.covers;

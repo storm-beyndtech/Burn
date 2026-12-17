@@ -122,7 +122,8 @@ describe("extractors on the launch-desk fixture", () => {
       "cites",
       "contradicts",
       "funds",
-      "signs-for",
+      "pays-fee-for",
+      "signs",
       "supports",
       "wikilink",
     ]);

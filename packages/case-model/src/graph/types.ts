@@ -33,7 +33,9 @@ export type NodeKind = z.infer<typeof NodeKind>;
 export const EdgeKind = z.enum([
   "wikilink",
   "funds",
-  "signs-for",
+  "pays-fee-for",
+  "signs",
+  "cosigns",
   "cites",
   "supports",
   "contradicts",
@@ -159,8 +161,18 @@ export const FundsEdge = edge("funds", {
   amount: Amount.extend({ decimals: z.number().int().min(0).max(30) }),
   tx: SolanaSignature.nullable(),
 });
-/** A key signs or pays fees for another wallet's transactions. */
-export const SignsForEdge = edge("signs-for", { tx: SolanaSignature.nullable() });
+/**
+ * A wallet paid a transaction's fee: from the wallet to the transaction (ADR-031). Paying for a
+ * wallet's transactions isn't owning or funding that wallet, so this never runs between wallets.
+ */
+export const PaysFeeForEdge = edge("pays-fee-for", { tx: SolanaSignature });
+/** A wallet signed a transaction: from the wallet to the transaction. */
+export const SignsEdge = edge("signs", { tx: SolanaSignature });
+/**
+ * A table's `cosign` row as it states it: its sender co-signed with its receiver, in the
+ * transaction when the row names one. It moves nothing.
+ */
+export const CosignsEdge = edge("cosigns", { tx: SolanaSignature.nullable() });
 export const CitesEdge = edge("cites", {});
 export const SupportsEdge = edge("supports", {});
 export const ContradictsEdge = edge("contradicts", {});
@@ -175,7 +187,9 @@ export const MentionsEdge = edge("mentions", {});
 export const GraphEdge = z.discriminatedUnion("kind", [
   WikilinkEdge,
   FundsEdge,
-  SignsForEdge,
+  PaysFeeForEdge,
+  SignsEdge,
+  CosignsEdge,
   CitesEdge,
   SupportsEdge,
   ContradictsEdge,
@@ -185,3 +199,13 @@ export const GraphEdge = z.discriminatedUnion("kind", [
 export type GraphEdge = z.infer<typeof GraphEdge>;
 export type GraphEdgeOf<K extends EdgeKind> = Extract<GraphEdge, { kind: K }>;
 export type GraphNodeOf<K extends NodeKind> = Extract<GraphNode, { kind: K }>;
+
+/**
+ * Edges read from transactions: value moved, and the roles wallets played in them. The graph keeps
+ * each once however many files record it, and a link to a wallet note stands for its wallet.
+ */
+export const CHAIN_EDGE_KINDS = ["funds", "pays-fee-for", "signs", "cosigns"] as const;
+export type ChainEdgeKind = (typeof CHAIN_EDGE_KINDS)[number];
+export type ChainEdge = GraphEdgeOf<ChainEdgeKind>;
+const chainKinds = new Set<EdgeKind>(CHAIN_EDGE_KINDS);
+export const isChainEdge = (edge: GraphEdge): edge is ChainEdge => chainKinds.has(edge.kind);

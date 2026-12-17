@@ -96,9 +96,9 @@ function writer(next: () => number) {
     if (path.endsWith(".csv")) {
       const rows = some([0], 4).map(() => {
         const from = pick(addresses);
-        return `${pick(signatures)},2026-06-01T00:03:17Z,${from},${pick(addresses)},${pick(["5", "7", "918524820"])},${next() < 0.5 ? from : pick(addresses)}`;
+        return `${pick(signatures)},2026-06-01T00:03:17Z,${from},${pick(addresses)},${pick(["5", "7", "918524820"])},${next() < 0.5 ? from : pick(addresses)},${next() < 0.2 ? "cosign" : "transfer"}`;
       });
-      return ["signature,block_time,from_address,to_address,lamports,fee_payer", ...rows].join(
+      return ["signature,block_time,from_address,to_address,lamports,fee_payer,kind", ...rows].join(
         "\n",
       );
     }
@@ -112,6 +112,7 @@ function writer(next: () => number) {
         `to_wallet: ${wallet()}`,
         `amount_lamports: ${pick(["5", "7", "918524820"])}`,
         ...(next() < 0.5 ? [`fee_payer: ${wallet()}`] : []),
+        ...(next() < 0.4 ? ["signers:", `  - ${wallet()}`, `  - ${wallet()}`] : []),
         "---",
         body(),
       ].join("\n");

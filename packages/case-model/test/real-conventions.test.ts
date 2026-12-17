@@ -221,7 +221,7 @@ describe("transaction notes", () => {
       "# TX-001",
     ].join("\n");
 
-  it("are a tx with its transfer in exact lamports, and a signs-for from each other signer", () => {
+  it("are a tx with its transfer in exact lamports, its fee payer and each signer", () => {
     const out = extractNote(
       "entities/transactions/TX-001.md",
       transaction([
@@ -252,8 +252,14 @@ describe("transaction notes", () => {
         firstSeen: "2026-08-24T21:36:46Z",
       }),
     ]);
-    expect(ofKind(out.edges, "signs-for").map((edge) => [edge.from, edge.to])).toEqual([
-      [nodeId.wallet("solana", payer), "unresolved:WAL-010"],
+    const tx = nodeId.tx("solana", sigA);
+    // Roles run from the wallet to the transaction, the sender's included.
+    expect(ofKind(out.edges, "pays-fee-for").map((edge) => [edge.from, edge.to])).toEqual([
+      ["unresolved:WAL-010", tx],
+    ]);
+    expect(ofKind(out.edges, "signs").map((edge) => [edge.from, edge.to])).toEqual([
+      ["unresolved:WAL-010", tx],
+      [nodeId.wallet("solana", payer), tx],
     ]);
   });
 
@@ -306,8 +312,8 @@ describe("real transfer tables", () => {
         firstSeen: new Date(1_787_607_406_000).toISOString(),
       }),
     ]);
-    expect(ofKind(out.edges, "signs-for").map((edge) => [edge.from, edge.to])).toEqual([
-      [nodeId.wallet("solana", payer), nodeId.wallet("solana", hub)],
+    expect(ofKind(out.edges, "pays-fee-for").map((edge) => [edge.from, edge.to])).toEqual([
+      [nodeId.wallet("solana", payer), nodeId.tx("solana", sigA)],
     ]);
     expect(out.problems).toEqual([
       {
@@ -334,7 +340,7 @@ describe("real transfer tables", () => {
       [20_000_000_000n, null, null],
       [2_202_000_000n, null, null],
     ]);
-    expect(ofKind(out.edges, "signs-for").map((edge) => [edge.from, edge.to, edge.tx])).toEqual([
+    expect(ofKind(out.edges, "cosigns").map((edge) => [edge.from, edge.to, edge.tx])).toEqual([
       [nodeId.wallet("solana", payer), nodeId.wallet("solana", hub), null],
     ]);
     expect(out.problems.map((problem) => [problem.source.line, problem.message])).toEqual([

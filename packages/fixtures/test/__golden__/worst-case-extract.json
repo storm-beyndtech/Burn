@@ -106,7 +106,7 @@
     },
     "edges": {
       "funds": 10000,
-      "signs-for": 9757
+      "pays-fee-for": 10000
     },
     "problems": 0,
     "sampleEdges": {
@@ -156,12 +156,12 @@
           }
         }
       ],
-      "signs-for": [
+      "pays-fee-for": [
         {
-          "id": "signs-for:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ:CipfbpvzVMHm5cWUmoScRhRR7UH4WXpVvY36Rwi45VyU:DBttRzBWMAxm8nuY2vDQQakuovAkybbRj77coanJ69zx",
-          "kind": "signs-for",
+          "id": "pays-fee-for:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ:CipfbpvzVMHm5cWUmoScRhRR7UH4WXpVvY36Rwi45VyU",
+          "kind": "pays-fee-for",
           "from": "wallet:solana:CipfbpvzVMHm5cWUmoScRhRR7UH4WXpVvY36Rwi45VyU",
-          "to": "wallet:solana:DBttRzBWMAxm8nuY2vDQQakuovAkybbRj77coanJ69zx",
+          "to": "tx:solana:2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
           "tx": "2SJT5cWTiftcBphxUeuCmVgg1hzfeH9wSfCLePPTexc6QfLraqMTFt2cLpgmYLyqD6apc9rc4d5hcSF4KCRtvcxZ",
           "confidence": 1,
           "tier": "observed",
@@ -174,10 +174,10 @@
           }
         },
         {
-          "id": "signs-for:4hgFEmBqWMXpSUyp5ECFTM6AUGu7vVpHDtvQoiudggc7cSqwRze9BDK1o3eAYpvokbj5jbM8X26jrneHTfjznwpM:23GMfkRzDRiyNvDr2EPJo7eAkPAVSmmeche1avZ2vwSS:EtXXkJEjHe26ioEeBPNXVz1kYwpuHUWRGbSxjpBDXTpD",
-          "kind": "signs-for",
+          "id": "pays-fee-for:4hgFEmBqWMXpSUyp5ECFTM6AUGu7vVpHDtvQoiudggc7cSqwRze9BDK1o3eAYpvokbj5jbM8X26jrneHTfjznwpM:23GMfkRzDRiyNvDr2EPJo7eAkPAVSmmeche1avZ2vwSS",
+          "kind": "pays-fee-for",
           "from": "wallet:solana:23GMfkRzDRiyNvDr2EPJo7eAkPAVSmmeche1avZ2vwSS",
-          "to": "wallet:solana:EtXXkJEjHe26ioEeBPNXVz1kYwpuHUWRGbSxjpBDXTpD",
+          "to": "tx:solana:4hgFEmBqWMXpSUyp5ECFTM6AUGu7vVpHDtvQoiudggc7cSqwRze9BDK1o3eAYpvokbj5jbM8X26jrneHTfjznwpM",
           "tx": "4hgFEmBqWMXpSUyp5ECFTM6AUGu7vVpHDtvQoiudggc7cSqwRze9BDK1o3eAYpvokbj5jbM8X26jrneHTfjznwpM",
           "confidence": 1,
           "tier": "observed",
@@ -191,6 +191,6 @@
         }
       ]
     },
-    "digest": "5a3508c5b0263c1f6ba1c0d6b20425aae062a0e41b7ce164b4531e4badcb0600"
+    "digest": "982d143dbc7f60271ee102c7f11f993fc3f562e5509b0843385075389eec2a82"
   }
 }

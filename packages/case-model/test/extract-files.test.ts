@@ -132,7 +132,7 @@ describe("extractTransfers", () => {
     `${tx},1,2026-06-01T00:03:17Z,${loader},${desk},transfer,1.5,${loader}`,
   ];
 
-  it("makes one funds edge per row in exact lamports, and one signs-for per transaction and payer", () => {
+  it("makes one funds edge per row in exact lamports, and one pays-fee-for per transaction", () => {
     const out = extractTransfers("data/derived/transfers.csv", [header, ...rows].join("\n"));
     valid(out);
     const funds = out.edges.filter((edge) => edge.kind === "funds");
@@ -149,17 +149,17 @@ describe("extractTransfers", () => {
       confidence: 1,
       firstSeen: "2026-06-01T00:03:17Z",
     });
-    const signs = out.edges.filter((edge) => edge.kind === "signs-for");
-    expect(signs.map((edge) => [edge.from, edge.to, edge.source.line, edge.source.column])).toEqual(
+    // The payer pays for the transaction, not for the wallets that send in it: no edge between
+    // wallets, and the row that names a second payer for the same transaction is reported.
+    const paid = out.edges.filter((edge) => edge.kind === "pays-fee-for");
+    expect(paid.map((edge) => [edge.from, edge.to, edge.source.line, edge.source.column])).toEqual([
       [
-        [
-          nodeId.wallet("solana", payer),
-          nodeId.wallet("solana", loader),
-          2,
-          (rows[0] ?? "").lastIndexOf(payer) + 1,
-        ],
+        nodeId.wallet("solana", payer),
+        nodeId.tx("solana", tx),
+        2,
+        (rows[0] ?? "").lastIndexOf(payer) + 1,
       ],
-    );
+    ]);
     expect(out.nodes.filter((node) => node.kind === "tx")).toHaveLength(1);
     expect(out.nodes.filter((node) => node.kind === "wallet")).toHaveLength(3);
   });
@@ -167,8 +167,20 @@ describe("extractTransfers", () => {
   it("reports rows it can't read instead of guessing", () => {
     const out = extractTransfers("t.csv", [header, ...rows].join("\n"));
     expect(out.problems.map((problem) => [problem.source.line, problem.message])).toEqual([
+      [4, "transaction already has another fee payer"],
       [5, "not a Solana signature"],
       [6, "lamports must be a whole number"],
+    ]);
+  });
+
+  it("reports a fee payer with no transaction to pay for", () => {
+    const out = extractTransfers(
+      "w.csv",
+      `source,target,lamports,fee_payer\n${loader},${desk},5,${payer}\n`,
+    );
+    expect(out.edges.map((edge) => edge.kind)).toEqual(["funds"]);
+    expect(out.problems.map((problem) => problem.message)).toEqual([
+      "fee payer with no transaction to pay for",
     ]);
   });
 

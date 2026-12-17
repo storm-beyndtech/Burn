@@ -251,7 +251,8 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
   const sinks = desk.filter((wallet) => wallet.role === "sink");
 
   // Transactions: time-ordered, one to twelve legs each. A co-signed wallet's own moves are
-  // mostly paid for by a desk wallet, which is what the `signs-for` edge reads.
+  // mostly paid for by a desk wallet: the graph reads that as a `pays-fee-for` edge from the desk
+  // wallet to the transaction, never as a link between the two wallets.
   const times = Array.from({ length: LAUNCH_DESK.transactions }, () =>
     intIn(random, LAUNCH_DESK.start, LAUNCH_DESK.end - 1),
   ).sort((a, b) => a - b);

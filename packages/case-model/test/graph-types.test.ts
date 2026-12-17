@@ -80,7 +80,9 @@ describe("graph edge types", () => {
     expect(EdgeKind.options).toEqual([
       "wikilink",
       "funds",
-      "signs-for",
+      "pays-fee-for",
+      "signs",
+      "cosigns",
       "cites",
       "supports",
       "contradicts",

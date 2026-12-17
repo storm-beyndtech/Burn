@@ -280,9 +280,9 @@ export function extractNote(path: string, content: string): Extraction {
 
 /**
  * A transaction note (`type: transaction`, ADR-031): its `tx` node; a `funds` edge from
- * `from_wallet` to `to_wallet` in exact lamports; and a
- * `signs-for` edge from each fee payer and signer that isn't the sender. A wallet is a link to its
- * wallet note or an address; the index turns a wallet note into its wallet.
+ * `from_wallet` to `to_wallet` in exact lamports; a `pays-fee-for` edge from its fee payer and a
+ * `signs` edge from each signer, wallet to transaction, the sender included. A wallet is a link to
+ * its wallet note or an address; the index turns a wallet note into its wallet.
  */
 function transaction(
   path: string,
@@ -396,26 +396,28 @@ function transaction(
     }
   }
 
-  if (!from) return;
-  const signers = new Set<string>();
-  for (const entry of [
-    ...(fields.get("fee_payer")?.entries ?? []),
-    ...(fields.get("signers")?.entries ?? []),
-  ]) {
-    const signer = wallet(entry);
-    if (!signer || signer === from || signers.has(signer)) continue;
-    signers.add(signer);
-    out.edges.push({
-      id: `signs-for:${signature}:${signer}:${from}`,
-      kind: "signs-for",
-      from: signer,
-      to: from,
-      tx: signature,
-      confidence,
-      tier,
-      firstSeen: seen,
-      lastSeen: seen,
-      source: at(path, entry.line, entry.column),
-    });
+  const roles = new Set<string>();
+  for (const [field, kind] of [
+    ["fee_payer", "pays-fee-for"],
+    ["signers", "signs"],
+  ] as const) {
+    for (const entry of fields.get(field)?.entries ?? []) {
+      const actor = wallet(entry);
+      const id = `${kind}:${signature}:${actor}`;
+      if (!actor || roles.has(id)) continue;
+      roles.add(id);
+      out.edges.push({
+        id,
+        kind,
+        from: actor,
+        to: nodeId.tx("solana", signature),
+        tx: signature,
+        confidence,
+        tier,
+        firstSeen: seen,
+        lastSeen: seen,
+        source: at(path, entry.line, entry.column),
+      });
+    }
   }
 }

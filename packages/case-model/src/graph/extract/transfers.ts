@@ -107,10 +107,11 @@ function timeOf(value: string | undefined): string | null {
 }
 
 /**
- * A table of transfer legs: one `funds` edge per row, in exact lamports, and one `signs-for` edge
- * per transaction where the fee payer isn't the wallet that sent (or per `cosign` row). Wallets
- * and transactions become nodes at the first row that names them. A row it can't read, a failed
- * transaction (`err`) and a token amount without its decimals are problems, never guesses.
+ * A table of transfer legs: one `funds` edge per row, in exact lamports; one `pays-fee-for` edge
+ * from each transaction's fee payer to the transaction, even when the payer sent; and one
+ * `cosigns` edge per `cosign` row. Wallets and transactions become nodes at the first row that
+ * names them. A row it can't read, a failed transaction (`err`), a token amount without its
+ * decimals and a fee payer with no transaction are problems, never guesses.
  */
 export function extractTransfers(
   path: string,
@@ -139,7 +140,9 @@ export function extractTransfers(
   const wallets = new Set<string>();
   const bad = new Set<string>();
   const transactions = new Set<string>();
-  const signers = new Set<string>();
+  const played = new Set<string>();
+  /** Each transaction's fee payer: a transaction has one. */
+  const payers = new Map<string, string>();
   // Rows repeat a transaction's signature and time once per leg; check each distinct value once.
   const checked = new Map<string, boolean>();
   const once = (value: string, check: (value: string) => boolean) => {
@@ -170,28 +173,10 @@ export function extractTransfers(
       source: at(path, line, columnNumber),
     });
   };
-  const signsFor = (
-    signer: string,
-    sender: string,
-    tx: string | null,
-    seen: string | null,
-    key: string,
-    position: { line: number; column: number },
-  ) => {
-    if (signers.has(key)) return;
-    signers.add(key);
-    out.edges.push({
-      id: `signs-for:${key}`,
-      kind: "signs-for",
-      from: nodeId.wallet("solana", signer),
-      to: nodeId.wallet("solana", sender),
-      tx,
-      confidence: 1,
-      tier: "observed",
-      firstSeen: seen,
-      lastSeen: seen,
-      source: at(path, position.line, position.column),
-    });
+  const firstTime = (key: string) => {
+    if (played.has(key)) return false;
+    played.add(key);
+    return true;
   };
 
   for (let index = 1; index < lines.length; index++) {
@@ -294,14 +279,20 @@ export function extractTransfers(
     wallet(target.value, line, target.column);
 
     if (kind === COSIGN) {
-      signsFor(
-        source.value,
-        target.value,
-        tx,
-        seen,
-        `${tx ?? `${path}:${line}`}:${source.value}:${target.value}`,
-        { line, column: source.column },
-      );
+      const key = `cosigns:${tx ?? `${path}:${line}`}:${source.value}:${target.value}`;
+      if (firstTime(key))
+        out.edges.push({
+          id: key,
+          kind: "cosigns",
+          from: nodeId.wallet("solana", source.value),
+          to: nodeId.wallet("solana", target.value),
+          tx,
+          confidence: 1,
+          tier: "observed",
+          firstSeen: seen,
+          lastSeen: seen,
+          source: at(path, line, source.column),
+        });
       continue;
     }
     if (units === undefined) continue;
@@ -320,7 +311,14 @@ export function extractTransfers(
     } satisfies GraphEdge);
 
     const fee = cell("feePayer");
-    if (!fee?.value || fee.value === source.value || !tx) continue;
+    if (!fee?.value) continue;
+    if (!tx) {
+      out.problems.push({
+        source: at(path, line, fee.column),
+        message: "fee payer with no transaction to pay for",
+      });
+      continue;
+    }
     if (!isAddress(fee.value)) {
       out.problems.push({
         source: at(path, line, fee.column),
@@ -328,11 +326,30 @@ export function extractTransfers(
       });
       continue;
     }
+    const payer = payers.get(tx);
+    if (payer !== undefined && payer !== fee.value) {
+      out.problems.push({
+        source: at(path, line, fee.column),
+        message: "transaction already has another fee payer",
+      });
+      continue;
+    }
+    payers.set(tx, fee.value);
     wallet(fee.value, line, fee.column);
-    signsFor(fee.value, source.value, tx, seen, `${tx}:${fee.value}:${source.value}`, {
-      line,
-      column: fee.column,
-    });
+    const key = `pays-fee-for:${tx}:${fee.value}`;
+    if (firstTime(key))
+      out.edges.push({
+        id: key,
+        kind: "pays-fee-for",
+        from: nodeId.wallet("solana", fee.value),
+        to: nodeId.tx("solana", tx),
+        tx,
+        confidence: 1,
+        tier: "observed",
+        firstSeen: seen,
+        lastSeen: seen,
+        source: at(path, line, fee.column),
+      });
   }
   return out;
 }

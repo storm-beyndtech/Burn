@@ -41,6 +41,11 @@ const [a, b, c, d] = [A, B, C, D].map((key) => nodeId.wallet("solana", key)) as 
   string,
   string,
 ];
+const [tx1, tx2, tx3] = [s1, s2, s3].map((signature) => nodeId.tx("solana", signature)) as [
+  string,
+  string,
+  string,
+];
 const obs1 = nodeId.observation("OBS-001");
 const obs2 = nodeId.observation("OBS-002");
 const hyp = nodeId.hypothesis("HYP-001");
@@ -83,22 +88,17 @@ const ids = (result: { nodes: { id: string }[] }) => result.nodes.map((node) => 
 describe("neighbours", () => {
   it("walks both directions to the depth asked, start first, then by depth and id", () => {
     const one = api.neighbours(b);
+    // B paid the fee for its own day-two transaction: the role runs to the transaction.
     expect(one.nodes).toEqual([
       { id: b, depth: 0 },
-      ...[a, c].sort().map((id) => ({ id, depth: 1 })),
+      ...[a, c, tx2].sort().map((id) => ({ id, depth: 1 })),
     ]);
-    // The signs-for edge runs between two nodes of the first ring (C paid for A's transfer): an
-    // edge between nodes the answer holds belongs to it.
-    expect(kinds(one.edges).sort()).toEqual(["funds", "funds", "signs-for"]);
+    expect(kinds(one.edges).sort()).toEqual(["funds", "funds", "pays-fee-for"]);
     const two = api.neighbours(b, { depth: 2 });
-    expect(ids(two)).toEqual([b, ...[a, c].sort(), ...[walletNote, d].sort()]);
+    expect(ids(two)).toEqual([b, ...[a, c, tx2].sort(), ...[walletNote, d, tx1, tx3].sort()]);
     expect(two.nodes.at(-1)?.depth).toBe(2);
-    expect(kinds(api.neighbours(a, { depth: 1 }).edges).sort()).toEqual([
-      "funds",
-      "funds",
-      "signs-for",
-      "wikilink",
-    ]);
+    // C paid for A's transfer, which links C to that transaction, never to A.
+    expect(kinds(api.neighbours(a, { depth: 1 }).edges).sort()).toEqual(["funds", "wikilink"]);
     expect(kinds(api.neighbours(a, { depth: 2 }).edges)).toContain("funds");
   });
 
@@ -134,19 +134,16 @@ describe("neighbours", () => {
       depth: 3,
       timeWindow: { from: "2026-06-01T00:00:00Z", to: "2026-06-01T23:59:59Z" },
     });
-    // From C: A through the day-one signs-for, then B and A's note, then the note linking to it.
-    // The day-two transfer is outside the window; the undated one can't be placed and is counted.
+    // From C: the day-one transaction it paid for. The day-two transfer is outside the window;
+    // the undated transfer and the fee C paid for it can't be placed and are counted.
     expect(day1.nodes).toEqual([
       { id: c, depth: 0 },
-      { id: a, depth: 1 },
-      { id: walletNote, depth: 2 },
-      { id: b, depth: 2 },
-      { id: obsNote, depth: 3 },
+      { id: tx1, depth: 1 },
     ]);
-    expect(kinds(day1.edges).sort()).toEqual(["funds", "signs-for", "wikilink", "wikilink"]);
-    expect(day1.hidden).toEqual({ confidence: 0, undated: 1 });
+    expect(kinds(day1.edges)).toEqual(["pays-fee-for"]);
+    expect(day1.hidden).toEqual({ confidence: 0, undated: 2 });
     const open = api.neighbours(b, { timeWindow: { from: "2026-06-02T00:00:00Z" } });
-    expect(ids(open)).toEqual([b, c]);
+    expect(ids(open)).toEqual([b, ...[c, tx2].sort()]);
     expect(
       api.neighbours(walletNote, { timeWindow: { to: "2000-01-01T00:00:00Z" } }).edges,
     ).toHaveLength(2);
@@ -263,7 +260,8 @@ describe("path", () => {
     expect(api.path(a, d, { kinds: ["funds"] }).path?.nodes).toEqual([a, b, c, d]);
     expect(api.path(d, a, { kinds: ["funds"], directed: true }).path).toBeNull();
     expect(api.path(d, a, { kinds: ["funds"] }).path?.nodes).toEqual([d, c, b, a]);
-    expect(api.path(obsNote, d).path?.nodes).toEqual([obsNote, walletNote, a, c, d]);
+    // Through the transfers: a fee C paid for A is no shortcut from A to C.
+    expect(api.path(obsNote, d).path?.nodes).toEqual([obsNote, walletNote, a, b, c, d]);
     expect(api.path(a, a)).toEqual({
       path: { nodes: [a], edges: [] },
       hidden: { confidence: 0, undated: 0 },
@@ -334,6 +332,14 @@ describe("byKind, search and backlinks", () => {
     expect(many.search("Lead").hits).toHaveLength(50);
     expect(many.search("Lead").truncated).toBe(true);
     expect(many.search("Lead", { limit: 51 }).truncated).toBe(false);
+  });
+
+  it("lists what one transaction did: its transfer and who paid its fee", () => {
+    expect(kinds(api.inTransaction(s1)).sort()).toEqual(["funds", "pays-fee-for"]);
+    const [moved] = api.inTransaction(s1).filter((edge) => kinds([edge])[0] === "funds");
+    expect(index.graph.extremities(moved as string)).toEqual([a, b]);
+    expect(api.inTransaction("nothing")).toEqual([]);
+    expect(api.run({ type: "inTransaction", signature: s3 })).toEqual(api.inTransaction(s3));
   });
 
   it("lists the edges that end at a node", () => {

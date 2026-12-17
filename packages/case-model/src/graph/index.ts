@@ -5,6 +5,7 @@ import {
   type EdgeKind,
   type GraphEdge,
   type GraphNode,
+  isChainEdge,
   type NodeKind,
   nodeId,
   type SourcePosition,
@@ -317,8 +318,8 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
     if (++work % STEP === 0) yield;
     let from = endpoint(edge.from, edge.source);
     let to = endpoint(edge.to, edge.source);
-    if (edge.kind === "funds" || edge.kind === "signs-for") {
-      // Value moves between wallets: a link to a wallet note stands for its wallet.
+    if (isChainEdge(edge)) {
+      // Read from a transaction: a link to a wallet note stands for its wallet.
       from = subjects.get(from) ?? from;
       to = subjects.get(to) ?? to;
       let key = `${edge.kind}|${edge.tx}|${from}|${to}`;

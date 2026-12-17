@@ -16,7 +16,16 @@ import {
   textWords,
   UNRESOLVED,
 } from "./index";
-import { type EdgeKind, type GraphEdge, type GraphNode, type NodeKind, nodeId } from "./types";
+import {
+  CHAIN_EDGE_KINDS,
+  type ChainEdgeKind,
+  type EdgeKind,
+  type GraphEdge,
+  type GraphNode,
+  isChainEdge,
+  type NodeKind,
+  nodeId,
+} from "./types";
 
 /**
  * The incremental indexer (BW-04-13, 02-architecture): it keeps a case's index in step with
@@ -96,10 +105,6 @@ const removeMember = (map: Map<string, Members>, key: string, id: string) => {
 const membersOf = (known: Members | undefined): string[] =>
   known === undefined ? [] : typeof known === "string" ? [known] : known;
 
-/** Value edges the graph keeps once across files. */
-const isTransfer = (edge: GraphEdge): edge is Extract<GraphEdge, { kind: "funds" | "signs-for" }> =>
-  edge.kind === "funds" || edge.kind === "signs-for";
-
 const addTo = <K, V>(map: Map<K, Set<V>>, key: K, value: V) => {
   const set = map.get(key);
   if (set) set.add(value);
@@ -171,16 +176,18 @@ class Engine {
   private readonly refs = new Map<string, Set<string>>();
   /** Placeholders by the edges that end at them: 1 from, 2 to, 3 both. */
   private readonly placeholders = new Map<string, Map<string, number>>();
-  /** Funds and signs-for edges that end at a note, which a wallet note's subject can redirect. */
+  /** Edges read from transactions that end at a note, which a wallet note's subject can redirect. */
   private readonly noteEnds = new Map<string, Set<string>>();
   /**
-   * Funds and signs-for edges by their transaction, the part of the transfer key that names never
-   * change: a copy of a transfer always shares it. Its signature string is the edge's own.
+   * Edges read from transactions, by kind and transaction: the part of the key that names never
+   * change, so a copy always shares it. Its signature string is the edge's own.
    */
-  private readonly groups = {
-    funds: new Map<string, Members>(),
-    "signs-for": new Map<string, Members>(),
-  };
+  private readonly groups = new Map<ChainEdgeKind, Map<string, Members>>(
+    CHAIN_EDGE_KINDS.map((kind) => [kind, new Map<string, Members>()]),
+  );
+  private groupOf(kind: ChainEdgeKind) {
+    return this.groups.get(kind) as Map<string, Members>;
+  }
   private readonly subjects = new Map<string, string>();
   private readonly linked = new Map<string, Map<string, number>>();
 
@@ -486,10 +493,10 @@ class Engine {
     this.mark(state.from, id, 1, dirty);
     this.mark(state.to, id, 2, dirty);
     const edge = state.raw;
-    if (isTransfer(edge)) {
+    if (isChainEdge(edge)) {
       if (state.from.startsWith(NOTE_PREFIX)) addTo(this.noteEnds, state.from, id);
       if (state.to.startsWith(NOTE_PREFIX)) addTo(this.noteEnds, state.to, id);
-      addMember(this.groups[edge.kind], edge.tx ?? "", id);
+      addMember(this.groupOf(edge.kind), edge.tx ?? "", id);
       dirty.group(edge.kind, edge.tx ?? "");
     }
   }
@@ -525,10 +532,10 @@ class Engine {
     this.unmark(state.from, id, dirty);
     this.unmark(state.to, id, dirty);
     const edge = state.raw;
-    if (isTransfer(edge)) {
+    if (isChainEdge(edge)) {
       if (state.from.startsWith(NOTE_PREFIX)) removeFrom(this.noteEnds, state.from, id);
       if (state.to.startsWith(NOTE_PREFIX)) removeFrom(this.noteEnds, state.to, id);
-      removeMember(this.groups[edge.kind], edge.tx ?? "", id);
+      removeMember(this.groupOf(edge.kind), edge.tx ?? "", id);
       dirty.group(edge.kind, edge.tx ?? "");
     }
   }
@@ -542,8 +549,7 @@ class Engine {
   }
 
   private ends(state: EdgeState) {
-    if (state.raw.kind !== "funds" && state.raw.kind !== "signs-for")
-      return { from: state.from, to: state.to };
+    if (!isChainEdge(state.raw)) return { from: state.from, to: state.to };
     return {
       from: this.subjects.get(state.from) ?? state.from,
       to: this.subjects.get(state.to) ?? state.to,
@@ -566,7 +572,7 @@ class Engine {
   private updateGroups(dirty: Dirty) {
     for (const [kind, txs] of dirty.groups) {
       for (const tx of txs) {
-        const members = membersOf(this.groups[kind].get(tx));
+        const members = membersOf(this.groupOf(kind).get(tx));
         const only = members.length === 1 ? this.edges.get(members[0] as string) : undefined;
         if (only) {
           if (!only.kept) dirty.final.add(members[0] as string);
@@ -835,8 +841,8 @@ class Dirty {
   readonly edges = new Set<string>();
   readonly placeholders = new Set<string>();
   /** Transactions whose transfers re-pick which copy the graph keeps, by edge kind. */
-  readonly groups = new Map<"funds" | "signs-for", Set<string>>();
-  group(kind: "funds" | "signs-for", tx: string) {
+  readonly groups = new Map<ChainEdgeKind, Set<string>>();
+  group(kind: ChainEdgeKind, tx: string) {
     const set = this.groups.get(kind) ?? new Set<string>();
     set.add(tx);
     this.groups.set(kind, set);

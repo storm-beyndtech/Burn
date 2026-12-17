@@ -81,9 +81,50 @@ describe("buildIndex", () => {
   it("groups nodes and edges by kind, and remembers what each file added", () => {
     expect(index.nodesByKind.get("tx")?.size).toBe(1);
     expect(index.edgesByKind.get("funds")?.size).toBe(1);
+    // The loader paid its own transaction's fee: that is recorded too, wallet to transaction.
     expect(index.files.get("data/derived/transfers.csv")?.edges).toEqual([
       `funds:data/derived/transfers.csv:2`,
+      `pays-fee-for:${tx}:${loader}`,
     ]);
+  });
+
+  it("keeps one role per transaction, role and wallet, from the note before the table", () => {
+    const roles = buildIndex([
+      ...files,
+      {
+        path: "entities/transactions/TX-009.md",
+        content: `---\ntype: transaction\nsignature: ${tx}\nfee_payer: "[[WAL-001]]"\nsigners:\n  - "[[WAL-001]]"\n  - ${loader}\n---\n# TX-009\n`,
+      },
+      {
+        path: "data/derived/more.csv",
+        content: `signature,block_time,source,target,lamports,fee_payer\n${tx},2026-06-01T00:03:17Z,${loader},${desk},1,${desk}\n${tx},2026-06-01T00:03:17Z,${desk},${loader},2,${desk}\n`,
+      },
+    ]);
+    const role = (kind: "pays-fee-for" | "signs") =>
+      [...(roles.edgesByKind.get(kind) ?? [])].map((id) => {
+        const edge = roles.graph.getEdgeAttributes(id);
+        return [edge.from, edge.to, edge.source.file];
+      });
+    const wallet = (key: string) => nodeId.wallet("solana", key);
+    const txNode = nodeId.tx("solana", tx);
+    // The note names the desk (WAL-001) as payer, as more.csv does: one edge, from the note. The
+    // first table names the loader: a different wallet, so its own edge.
+    expect(role("pays-fee-for").sort()).toEqual(
+      [
+        [wallet(desk), txNode, "entities/transactions/TX-009.md"],
+        [wallet(loader), txNode, "data/derived/transfers.csv"],
+      ].sort(),
+    );
+    expect(role("signs").sort()).toEqual(
+      [
+        [wallet(desk), txNode, "entities/transactions/TX-009.md"],
+        [wallet(loader), txNode, "entities/transactions/TX-009.md"],
+      ].sort(),
+    );
+    // No role runs between wallets.
+    for (const kind of ["pays-fee-for", "signs"] as const)
+      for (const id of roles.edgesByKind.get(kind) ?? [])
+        expect(roles.graph.target(id)).toBe(txNode);
   });
 
   it("gives the same graph whatever order the files come in", async () => {
