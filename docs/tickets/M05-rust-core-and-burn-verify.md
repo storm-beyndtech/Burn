@@ -90,3 +90,50 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Acceptance:** Storm's approval of the exact bundle (its hash) is recorded in the PR; the verify report is committed beside the case; E-5 and E-6 report as cited off-chain; bystander addresses follow the publication rules. Plus the Definition of Done.
 - **Out of scope:** Any case data Storm hasn't approved
 - **Estimate:** M
+
+BW-05-10 to BW-05-14 come from the review of M4 on 2026-12-17 (Storm): identity, coverage and the shared adversarial case are settled alongside the Rust core and the decoded transactions they depend on, not before them. BW-05-11 to BW-05-14 need the record and event identity rules accepted as an ADR first (drafted in that review).
+
+### BW-05-10 · One adversarial case for every layer
+
+- **Goal:** A seeded synthetic case holding the traps an investigation can fall into: a fee payer who sponsors wallets without funding them, a genuine transfer, two identical legs in one transaction, a missing interval, a contradicting explanation and a later matching transfer. The graph, the Rust core and the M6 views test against the same expected ids, roles, exclusions and totals.
+- **Files touched:** `packages/fixtures/scripts/*.ts`, `packages/fixtures/README.md`, `packages/fixtures/test/**`
+- **Depends on:** BW-04-22
+- **Acceptance:** The same seed gives the same bytes; the expected ids, roles, exclusions and totals are a golden file; the launch-desk and worst-case seeds are unchanged. Plus the Definition of Done.
+- **Out of scope:** Real case data
+- **Estimate:** M
+
+### BW-05-11 · Durable record references
+
+- **Goal:** A reference to a case record that survives its file moving: case namespace and record id, optionally pinned to a content digest. Resolving gives the record, says it is missing, or reports a collision; it never quietly picks one. ADR-031's path-based graph ids stay as local handles.
+- **Files touched:** `packages/case-model/src/schema/reference.ts`, `packages/case-model/src/model/references.ts`, `packages/case-model/src/index.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/references.test.ts`, `packages/case-model/test/schema-conformance.test.ts`
+- **Depends on:** BW-04-21, BW-04-17
+- **Acceptance:** Tests cover a moved file, a duplicate id, a path recreated with different bytes and a note with no id referenced by block; a read-only source is never written. Plus the Definition of Done.
+- **Out of scope:** Assigning ids when a folder opens; replacing graph ids
+- **Estimate:** M
+
+### BW-05-12 · Sealed input manifest
+
+- **Goal:** A versioned list of the files a result was computed from: case namespace, relative path, byte length and SHA-256 of each allowed file, and the declared network. It leaves out itself, caches, UI state and secrets. `burn verify` and findings pin it.
+- **Files touched:** `packages/case-model/src/schema/manifest.ts`, `packages/case-model/src/model/manifest.ts`, `packages/case-model/src/index.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/manifest.test.ts`, `packages/case-model/test/schema-conformance.test.ts`
+- **Depends on:** BW-05-11, BW-04-04
+- **Acceptance:** File order doesn't change the digest; a one-byte change to evidence does, and UI state doesn't; path traversal and collisions are rejected; a source that can't read a consistent set says so. Plus the Definition of Done.
+- **Out of scope:** Git, writing to disk, remote storage
+- **Estimate:** M
+
+### BW-05-13 · Exact transfer identity and every sighting
+
+- **Goal:** A decoded transfer is identified by its transaction, instruction (outer and inner) and leg, so two identical legs stay two transfers. Every file that records a transfer stays attached to it. ADR-031's matching of identical rows becomes the fallback for files with no instruction position, and says when it can't tell how many transfers there were; the same position with different values is a conflict, never "first file wins".
+- **Files touched:** `packages/case-model/src/graph/*.ts`, `packages/case-model/src/graph/extract/*.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/*.test.ts`, `packages/fixtures/test/**`
+- **Depends on:** BW-05-05, BW-05-10, BW-05-11
+- **Acceptance:** Tests cover two identical legs, partial exports in different orders, a conflicting position, deleting the file a transfer was first read from, and the same signature on two networks; the incremental index still equals a rebuild. Plus the Definition of Done.
+- **Out of scope:** Guessing which old export row is which transfer
+- **Estimate:** L
+
+### BW-05-14 · Coverage on evidence answers
+
+- **Goal:** An evidence query (for workflows, `burn verify` and agents, not for drawing) says what it covered: network, time range, provider and whether its pages were complete, rows skipped, edges filtered out, and whether it stopped at a budget. A case that doesn't say defaults to unknown. A display cap never changes an analytical answer.
+- **Files touched:** `packages/case-model/src/schema/coverage.ts`, `packages/case-model/src/graph/evidence-query.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/evidence-query.test.ts`, `packages/case-model/test/schema-conformance.test.ts`, `packages/fixtures/test/**`
+- **Depends on:** BW-05-05, BW-05-12, BW-05-13
+- **Acceptance:** Missing history, skipped rows, a confidence it couldn't judge, undated transfers and a stopped run are each told apart; "no path" says within what; changing a display limit leaves the analytical result's digest unchanged. Plus the Definition of Done.
+- **Out of scope:** Fetching more pages; billing; controls in views
+- **Estimate:** L

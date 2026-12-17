@@ -7,7 +7,7 @@ Every chart reads a **projection** of the knowledge-graph index (02-architecture
 | Projection or store | Built from | Holds | Used by |
 |---|---|---|---|
 | `projections/graph.ts` | the whole index | All node and edge kinds, filtered by kind, tier, confidence and time | GraphView |
-| `projections/operation.ts` | wallet, token, tx and program nodes, plus funds and signs-for edges | Entities and flows with amounts (integer base units: lamports or wei, with chain and asset) and time | OperationMap, SankeyView, HeatmapView |
+| `projections/operation.ts` | wallet, token, tx and program nodes, plus funds, pays-fee-for, signs and cosigns edges (a role drawn between wallets keeps its transactions; only funds move value) | Entities and flows with amounts (integer base units: lamports or wei, with chain and asset) and time | OperationMap, SankeyView, HeatmapView |
 | `projections/timeline.ts` | transfers, observations, agent runs | Time-sorted events with node ids | TimelineView, WaterfallView, replay |
 | `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow` | everything, including popouts |
 

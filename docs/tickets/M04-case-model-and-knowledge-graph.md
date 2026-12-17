@@ -138,18 +138,18 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-04-15 · Unresolved links
 
-- **Goal:** Wikilinks and receipts that point at nothing become `unresolved` placeholder nodes with their sources, and resolve automatically when the target appears.
-- **Files touched:** `packages/case-model/src/graph/unresolved.ts`
-- **Depends on:** BW-04-13
-- **Acceptance:** Creating the target file turns the placeholder into the real node and keeps all edges; `unresolved()` lists them with source positions. Plus the Definition of Done.
+- **Goal:** Wikilinks that point at nothing become `unresolved` placeholder nodes with their sources, and resolve automatically when the target appears. A citation to an observation the case doesn't hold is a `missing` citation (BW-04-21), and a chain read that fails belongs to `burn verify` (M5): three different gaps, never merged into one.
+- **Files touched:** `packages/case-model/src/graph/unresolved.ts`, `packages/case-model/src/graph/query.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/unresolved.test.ts`, `packages/case-model/test/query.test.ts`
+- **Depends on:** BW-04-13, BW-04-14
+- **Acceptance:** Creating the target file turns the placeholder into the real node and keeps all edges; `unresolved()` lists them with source positions; tests cover a target appearing, going and coming back, and a name two things share. Plus the Definition of Done.
 - **Out of scope:** UI for them (Unresolved view, M9)
 - **Estimate:** S
 
 ### BW-04-16 · Index benchmarks
 
-- **Goal:** Benchmarks for full build, incremental update and queries on the launch-desk and a synthetic 50k-node case, run in CI.
-- **Files touched:** `packages/case-model/bench/*.bench.ts`, `.github/workflows/perf.yml`
-- **Depends on:** BW-04-14
+- **Goal:** Benchmarks for full build, incremental update and queries on the launch-desk and a synthetic 50k-node case, run in CI. The query runs include a hub, an ordinary node, removing a source file, and an uncapped depth-2 neighbourhood from the desk wallet, so a display cap can't hide slow analysis.
+- **Files touched:** `packages/case-model/bench/*.bench.ts`, `packages/case-model/bench/README.md`, `packages/case-model/package.json`, `.github/workflows/perf.yml`
+- **Depends on:** BW-04-14, BW-04-22
 - **Acceptance:** Numbers posted as an artifact; > 10% regression fails. Plus the Definition of Done.
 - **Out of scope:** UI perf (M6, M6)
 - **Estimate:** S
@@ -189,3 +189,21 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Acceptance:** The conformance report on the launch-desk fixture reads the same kinds of things as on the real cases; golden files updated in the same commit. Plus the Definition of Done.
 - **Out of scope:** Real case data
 - **Estimate:** S
+
+### BW-04-21 · Citations, not receipts
+
+- **Goal:** Name ADR-021's claim-to-observation link a `Citation`, as ADR-031 decided, so "receipt" means only ADR-025's chain read before M5 builds one. The import result's `receipts` become `citations`, keeping their order, repeats and `missing` status.
+- **Files touched:** `packages/case-model/src/schema/case.ts`, `packages/case-model/src/import/prepared-case-v2.ts`, `packages/case-model/src/index.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/prepared-case-v2.test.ts`, `packages/case-model/test/case-draft-machine.test.ts`, `packages/case-model/test/schema-conformance.test.ts`
+- **Depends on:** BW-04-02, BW-04-17
+- **Acceptance:** No `Receipt` type or `receipts` field is left for the claim link in `packages/case-model/src`; repeated and missing citations survive the import in order; a v2 case still exports byte for byte; the JSON Schema and zod still agree. Nothing outside case-model reads the old names yet, so no alias is kept. Plus the Definition of Done.
+- **Out of scope:** Chain receipts (M5); the graph's `receipt` node, which is already a chain read
+- **Estimate:** S
+
+### BW-04-22 · Payer, signer and cosigner roles
+
+- **Goal:** Replace `signs-for` with what the source says (ADR-031, amended 2026-12-17): `pays-fee-for` from a fee payer to its transaction, `signs` from each listed signer to its transaction, and `cosigns` from a table's `cosign` row, wallet to wallet as the row states it. A fee payer who pays for several wallets' transactions no longer reads as linked to those wallets, and funds totals and funds-only paths count `funds` edges only.
+- **Files touched:** `packages/case-model/src/graph/*.ts`, `packages/case-model/src/graph/extract/*.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/*.test.ts`, `packages/fixtures/README.md`, `packages/fixtures/scripts/*.ts`, `packages/fixtures/test/**`
+- **Depends on:** BW-04-14, BW-04-20
+- **Acceptance:** A transaction note and a table give the same roles for the same transaction, one edge per transaction, role and wallet; one payer for several senders gives one `pays-fee-for` edge per transaction and no edge between wallets; a payer who is also the sender keeps the role; a fee payer with no transaction is reported; the incremental index still equals a rebuild; time windows apply to the new kinds; golden files regenerated in the same commit; the build, update, query and memory budgets still hold. Plus the Definition of Done.
+- **Out of scope:** Decoding transactions from RPC (M5); drawing the roles (M6)
+- **Estimate:** L

@@ -120,7 +120,9 @@ The index lives in `packages/case-model/src/graph` and is the brain of the app. 
 |---|---|
 | `wikilink` | A note links to anything with `[[ID]]` |
 | `funds` | Value moved from one wallet to another (amount as an integer in the chain's base unit, lamports on Solana and wei on EVM chains, with the chain, the asset and its decimals; tx ref) |
-| `signs-for` | A key signs or pays fees for another wallet's transactions |
+| `pays-fee-for` | A wallet paid a transaction's fee (wallet to transaction; not a transfer, not a link between wallets) |
+| `signs` | A wallet signed a transaction (wallet to transaction) |
+| `cosigns` | A table's `cosign` row: one wallet co-signed with another, as the row states it |
 | `cites` | A claim or note cites a receipt |
 | `supports` / `contradicts` | Evidence for or against a claim or hypothesis |
 | `derived-from` | A derived observation and the observations it came from |
