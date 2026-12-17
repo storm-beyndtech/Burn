@@ -81,13 +81,13 @@ describe("importPreparedCaseV2", () => {
     ]);
   });
 
-  it("makes one receipt per citation and keeps missing ones visible", async () => {
-    const { receipts } = await importPreparedCaseV2(launch);
+  it("makes one citation per citation of a claim and keeps missing ones visible", async () => {
+    const { citations } = await importPreparedCaseV2(launch);
     const cited = launchEvidence.claims.flatMap(
       (claim: { citations: string[] }) => claim.citations,
     );
-    expect(receipts.map((receipt) => receipt.observation)).toEqual(cited);
-    expect(receipts.filter((receipt) => receipt.status === "missing")).toEqual([
+    expect(citations.map((citation) => citation.observation)).toEqual(cited);
+    expect(citations.filter((citation) => citation.status === "missing")).toEqual([
       {
         id: "finding-2#1",
         claim: "finding-2",
@@ -98,10 +98,10 @@ describe("importPreparedCaseV2", () => {
     ]);
     // A record cited twice keeps both citations.
     expect(
-      receipts.filter((receipt) => receipt.claim === "finding-2").map((r) => r.position),
+      citations.filter((citation) => citation.claim === "finding-2").map((c) => c.position),
     ).toEqual([0, 1, 2]);
-    // A claim with no citations has no receipts: its gap is the empty list itself.
-    expect(receipts.some((receipt) => receipt.claim === "finding-3")).toBe(false);
+    // A claim with no citations has none here: its gap is the empty list itself.
+    expect(citations.some((citation) => citation.claim === "finding-3")).toBe(false);
   });
 
   it("round-trips the fixture byte for byte", async () => {
@@ -154,7 +154,7 @@ describe("importPreparedCaseV2", () => {
     const imported = await importPreparedCaseV2(
       await caseWith({ records: [record], claims: [claim] }),
     );
-    expect(imported.receipts).toEqual([
+    expect(imported.citations).toEqual([
       { id: "c-1#0", claim: "c-1", observation: "SRC-1", position: 0, status: "present" },
     ]);
   });

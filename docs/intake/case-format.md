@@ -53,21 +53,21 @@
 
 At least one claim is required (V).
 
-### Citations → `Receipt`
+### Citations → `Citation`
 
-ADR-021 says "v2 records become Observation, each with one Receipt per citation". In v2 the citations live on claims, not on records, so the import reads it as: **each citation of each claim becomes one Receipt**, linking that claim to the cited observation.
+ADR-021 says "v2 records become Observation, each with one Receipt per citation". In v2 the citations live on claims, not on records, so the import reads it as: **each citation of each claim becomes one Citation**, linking that claim to the cited observation. (Named `Receipt` until BW-04-21; ADR-031 keeps "receipt" for ADR-025's chain read.)
 
-| `Receipt` field | Value |
+| `Citation` field | Value |
 |---|---|
 | `id` | `<claim id>#<position>` |
 | `claim` | the claim's `id` |
 | `observation` | the cited record id, as written |
-| `position` | the citation's index in `citations` (0-based), so a repeated citation keeps both receipts |
+| `position` | the citation's index in `citations` (0-based), so a repeated citation keeps both |
 | `status` | `present` if a record with that id is in the case, else `missing` |
 
-"Missing citations stay visible as missing coverage" (F): a citation to an absent record is a `missing` receipt, never dropped. A claim with no citations has no receipts, and the empty `citations` list is its visible gap.
+"Missing citations stay visible as missing coverage" (F): a citation to an absent record is a `missing` citation, never dropped. A claim with no citations has none, and the empty `citations` list is its visible gap.
 
-These are citation receipts. They aren't the chain receipts of ADR-025, which record an RPC read that `burn verify` re-fetches.
+These are citations, not the receipts of ADR-025, which record an RPC read that `burn verify` re-fetches.
 
 ## Not imported
 
@@ -87,7 +87,7 @@ Everything else matches V: same required fields, same blank-text rule (whitespac
 
 ## Export
 
-`exportPreparedCaseV2` writes the two files back in X's layout, so a case the fork exported round-trips byte for byte, and its SHA-256 with it (tested on the fixture). Receipts aren't written; they come from `citations`. A case whose `title` differs from its `id`, or that has source folders, is refused (`unrepresentable`), because v2 has nowhere to keep them.
+`exportPreparedCaseV2` writes the two files back in X's layout, so a case the fork exported round-trips byte for byte, and its SHA-256 with it (tested on the fixture). Citations aren't written on their own; they come from each claim's `citations` list. A case whose `title` differs from its `id`, or that has source folders, is refused (`unrepresentable`), because v2 has nowhere to keep them.
 
 ## New types (not in v2)
 

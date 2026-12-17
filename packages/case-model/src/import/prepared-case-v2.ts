@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Case, Claim, Observation, Receipt } from "../schema/case";
+import type { Case, Citation, Claim, Observation } from "../schema/case";
 import {
   PreparedCaseV2Evidence,
   PreparedCaseV2Manifest,
@@ -19,7 +19,7 @@ export interface ImportedCase {
   case: Case;
   observations: Observation[];
   claims: Claim[];
-  receipts: Receipt[];
+  citations: Citation[];
 }
 
 export type PreparedCaseErrorCode = "invalid" | "changed" | "unrepresentable";
@@ -85,10 +85,10 @@ function parse<T>(schema: z.ZodType<T>, value: unknown, file: string): T {
 }
 
 /**
- * Converts a prepared-case v2 case into Case, Observation, Claim and Receipt.
+ * Converts a prepared-case v2 case into Case, Observation, Claim and Citation.
  * The manifest is checked first, then the SHA-256 of the exact evidence bytes,
- * then the evidence itself. Every citation becomes a receipt, in order;
- * citations to records the case doesn't hold become `missing` receipts.
+ * then the evidence itself. Every citation of every claim becomes a Citation,
+ * in order; citations to records the case doesn't hold are `missing`.
  */
 export async function importPreparedCaseV2(files: PreparedCaseV2Files): Promise<ImportedCase> {
   const manifest = parse(
@@ -120,9 +120,9 @@ export async function importPreparedCaseV2(files: PreparedCaseV2Files): Promise<
       ...(claim.correction === undefined ? {} : { correction: claim.correction }),
     }),
   );
-  const receipts = claims.flatMap((claim) =>
+  const citations = claims.flatMap((claim) =>
     claim.citations.map(
-      (observation, position): Receipt => ({
+      (observation, position): Citation => ({
         id: `${claim.id}#${position}`,
         claim: claim.id,
         observation,
@@ -142,7 +142,7 @@ export async function importPreparedCaseV2(files: PreparedCaseV2Files): Promise<
     },
     observations,
     claims,
-    receipts,
+    citations,
   };
 }
 
@@ -158,8 +158,8 @@ function toObservation(record: PreparedCaseV2Record): Observation {
 /**
  * Writes an imported case back as prepared-case v2 files, in the fork's own
  * layout (two-space JSON, trailing newline, its key order), so a case the fork
- * exported comes back byte for byte. Receipts aren't written: they are derived
- * from the claims' citations. Refuses a case whose title or source folders v2
+ * exported comes back byte for byte. Citations aren't written on their own:
+ * they are derived from the claims' `citations` lists. Refuses a case whose title or source folders v2
  * can't hold.
  */
 export async function exportPreparedCaseV2(imported: ImportedCase): Promise<PreparedCaseV2Files> {

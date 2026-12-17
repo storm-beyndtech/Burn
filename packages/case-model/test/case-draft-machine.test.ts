@@ -62,5 +62,5 @@ test("a prepared draft imports as a prepared case v2", async () => {
       citations: [imported.observations[0]?.id],
     },
   ]);
-  expect(imported.receipts.map((receipt) => receipt.status)).toEqual(["present"]);
+  expect(imported.citations.map((citation) => citation.status)).toEqual(["present"]);
 });
