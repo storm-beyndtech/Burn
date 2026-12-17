@@ -357,6 +357,7 @@ describe("byKind, search and backlinks", () => {
     expect(api.run({ type: "byKind", kind: "tx" })).toEqual(api.byKind("tx"));
     expect(api.run({ type: "search", text: "OBS" })).toEqual(api.search("OBS"));
     expect(api.run({ type: "backlinks", id: hyp })).toEqual(api.backlinks(hyp));
+    expect(api.run({ type: "unresolved" })).toEqual(api.unresolved());
   });
 });
 

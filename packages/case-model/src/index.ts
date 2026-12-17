@@ -9,6 +9,7 @@ export * from "./graph/index";
 export { createIndexHost, type IndexReply, type IndexRequest } from "./graph/index.worker";
 export * from "./graph/query";
 export * from "./graph/types";
+export * from "./graph/unresolved";
 export * from "./import/prepared-case-v2";
 export * from "./links/parse";
 export * as caseDraftMachine from "./machines/case-draft-machine";

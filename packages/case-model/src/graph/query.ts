@@ -2,6 +2,7 @@ import type { ConfidenceWord, StatedConfidence, Tier } from "../schema/primitive
 import type { IndexChange } from "./incremental";
 import type { CaseIndex, IndexedNode } from "./index";
 import { CHAIN_EDGE_KINDS, type EdgeKind, type GraphEdge, type NodeKind } from "./types";
+import { type UnresolvedLink, unresolvedLinks } from "./unresolved";
 
 /**
  * The query API (BW-04-14, 02-architecture): what views, workflows and the agent harness ask the
@@ -89,7 +90,8 @@ export type Query =
   | { type: "byKind"; kind: NodeKind | EdgeKind }
   | { type: "search"; text: string; limit?: number }
   | { type: "backlinks"; id: string }
-  | { type: "inTransaction"; signature: string };
+  | { type: "inTransaction"; signature: string }
+  | { type: "unresolved" };
 
 export type QueryResult<Q extends Query> = Q extends { type: "neighbours" }
   ? Neighbourhood
@@ -99,7 +101,9 @@ export type QueryResult<Q extends Query> = Q extends { type: "neighbours" }
       ? string[]
       : Q extends { type: "search" }
         ? SearchResults
-        : string[];
+        : Q extends { type: "unresolved" }
+          ? UnresolvedLink[]
+          : string[];
 
 const WORDS: Record<ConfidenceWord, number> = { low: 0, medium: 1, high: 2 };
 const TIMED = new Set<EdgeKind>(CHAIN_EDGE_KINDS);
@@ -171,6 +175,8 @@ export interface QueryApi {
    * role runs from a wallet to the transaction; this is the way on to what the transaction did.
    */
   inTransaction(signature: string): string[];
+  /** Links to nothing: each placeholder with every place that links to it (./unresolved.ts). */
+  unresolved(): UnresolvedLink[];
   run<Q extends Query>(query: Q): QueryResult<Q>;
   /**
    * Calls `listener` with the query's result now, then once per index change that touches it
@@ -532,6 +538,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     else if (q.type === "byKind") result = byKind(q.kind);
     else if (q.type === "search") result = search(q.text, q);
     else if (q.type === "inTransaction") result = inTransaction(q.signature);
+    else if (q.type === "unresolved") result = unresolvedLinks(index);
     else result = backlinks(q.id);
     return result as QueryResult<Q>;
   }
@@ -544,7 +551,12 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       ids.add(query.from);
       ids.add(query.to);
     }
-    if (Array.isArray(result)) for (const item of result as string[]) ids.add(item);
+    if (query.type === "unresolved")
+      for (const link of result as UnresolvedLink[]) {
+        ids.add(link.id);
+        for (const edge of link.edges) ids.add(edge);
+      }
+    else if (Array.isArray(result)) for (const item of result as string[]) ids.add(item);
     else if (query.type === "search")
       for (const hit of (result as SearchResults).hits) ids.add(hit.id);
     else if (query.type === "path") {
@@ -580,6 +592,10 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       });
     }
     if (query.type === "path" || query.type === "inTransaction") return edgesMoved;
+    if (query.type === "unresolved")
+      return [...change.nodes.added, ...change.nodes.changed, ...change.nodes.removed].some((id) =>
+        id.startsWith("unresolved:"),
+      );
     if (query.type === "byKind") {
       const ids = NODE_KINDS.has(query.kind) ? change.nodes : change.edges;
       return ids.added.length + ids.removed.length > 0;
@@ -598,6 +614,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     search,
     backlinks,
     inTransaction,
+    unresolved: () => unresolvedLinks(index),
     run,
     subscribe(query, listener) {
       const { result: last, judged } = answer(query);
