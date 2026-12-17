@@ -8,7 +8,19 @@ import { generateLaunchDesk } from "../scripts/generate";
 // some 117,000 edges, and no query returns it in 20ms. The cap keeps the nearest edges and says
 // when it stopped.
 
-const clock = (globalThis as unknown as { performance: { now(): number } }).performance;
+/**
+ * The test process's CPU time in milliseconds. `pnpm check` runs every package's tests at once, so
+ * wall time here would measure the machine's load; CPU time is the query's own work. BW-04-16's
+ * benchmark measures wall time on CI, where nothing else runs.
+ */
+const cpu = (globalThis as unknown as { process: { cpuUsage(): { user: number; system: number } } })
+  .process;
+const clock = {
+  now() {
+    const used = cpu.cpuUsage();
+    return (used.user + used.system) / 1000;
+  },
+};
 const LIMIT = 2_000;
 const filters: Reach & EdgeFilter = {
   depth: 2,
@@ -34,7 +46,7 @@ describe("the launch-desk queries", () => {
     const sample = [hub, ...linked.filter((_, position) => position % step === 0)];
     // The first pass warms the engine and orders the hub's edges once, as an open case would.
     for (const id of sample) api.neighbours(id, filters);
-    // Each node's best of three, so the time is the query's, not other work sharing the machine.
+    // Each node's best of three.
     const times = sample.map((id) => {
       let best = Number.POSITIVE_INFINITY;
       for (let run = 0; run < 3; run++) {
