@@ -2,13 +2,13 @@
 
 Burn's Solana adapter (ADR-025). It implements `burn_core::chain::ChainAdapter` over JSON-RPC, and every read comes back with its receipts.
 
-| Read | Method | Receipt anchor |
-|---|---|---|
-| `transaction` | `getTransaction`, `jsonParsed`, versions up to 1 | the transaction's slot |
-| `transactions_for` | `getSignaturesForAddress`, newest first, paged with `before` | none |
-| `account` | `getAccountInfo` with a zero-length data slice | the context slot |
-| `block` | `getBlock` without transactions or rewards | the slot and its block hash |
-| `anchor` | `getSlot`, then `getBlock` for that slot | both |
+| Read               | Method                                                       | Receipt anchor              |
+| ------------------ | ------------------------------------------------------------ | --------------------------- |
+| `transaction`      | `getTransaction`, `jsonParsed`, versions up to 1             | the transaction's slot      |
+| `transactions_for` | `getSignaturesForAddress`, newest first, paged with `before` | none                        |
+| `account`          | `getAccountInfo` with a zero-length data slice               | the context slot            |
+| `block`            | `getBlock` without transactions or rewards                   | the slot and its block hash |
+| `anchor`           | `getSlot`, then `getBlock` for that slot                     | both                        |
 
 ## Transport
 
