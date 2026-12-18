@@ -53,7 +53,7 @@ The folder's files are set by ADR-020, and their types by ADR-021. Neither names
   - whether the knowledge graph indexes receipts;
   - receipts for off-chain sources.
 
-  Each comes with the ticket that needs it (BW-05-11 to BW-05-14, after ADR-032).
+  Each comes with the ticket that needs it (BW-05-11 to BW-05-14, under ADR-032).
 
 ## Alternatives considered
 - **The raw bytes inside the receipt file, as base64 or a JSON string:** base64 is exact but unreadable in a diff. A string re-encodes the bytes, and a response that isn't valid UTF-8 can't be held at all.

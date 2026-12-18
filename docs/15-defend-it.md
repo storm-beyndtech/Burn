@@ -49,7 +49,7 @@
 | [029](adr/ADR-029-case-format-json-schema.md) | The case-format JSON Schema is generated from zod and checked with ajv; amounts are written as decimal strings |
 | [030](adr/ADR-030-outside-code-is-studied-not-copied.md) | Outside code is studied, not copied; only Storm's own code, dependencies and unchanged licensed assets come in |
 | [031](adr/ADR-031-case-folder-conventions-and-graph-semantics.md) | What the knowledge graph reads in a case folder (Burn's and real vaults' conventions), how names resolve and what edges mean |
-| [032](adr/ADR-032-identity-and-coverage.md) | Proposed: records, transactions and transfers have durable keys, repeated transfers stay distinct or are flagged, and evidence answers state their coverage |
+| [032](adr/ADR-032-identity-and-coverage.md) | Records, transactions and transfers have durable keys, repeated transfers stay distinct or are flagged, and evidence answers state their coverage |
 | [040](adr/ADR-040-the-path-to-m10.md) | M5, M6 and M10 in full; M7, M8 and M9 ship in two parts, with the parts M10 needs before it and the rest after |
 | [041](adr/ADR-041-unicode-licence-allowed.md) | Unicode-3.0 joins MIT, ISC, Apache-2.0 and BSD as an allowed licence (ICU and `unicode-ident` need it) |
 | [042](adr/ADR-042-receipts-in-the-case-folder.md) | Receipts live in `receipts/` as a `Receipt` file and the response bytes, named by canonical digest; fetched transfers become transfer tables |

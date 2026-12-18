@@ -91,7 +91,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** Any case data Storm hasn't approved
 - **Estimate:** M
 
-BW-05-10 to BW-05-14 come from the review of M4 on 2026-12-17 (Storm): identity, coverage and the shared adversarial case are settled alongside the Rust core and the decoded transactions they depend on, not before them. BW-05-11 to BW-05-14 need the record and event identity rules accepted as an ADR first (drafted in that review).
+BW-05-10 to BW-05-14 come from the review of M4 on 2026-12-17 (Storm): identity, coverage and the shared adversarial case are settled alongside the Rust core and the decoded transactions they depend on, not before them. BW-05-11 to BW-05-14 follow the record and event identity rules in ADR-032 (drafted in that review, accepted 2026-12-18).
 
 ### BW-05-10 · One adversarial case for every layer
 
