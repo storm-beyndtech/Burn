@@ -20,7 +20,7 @@ use crate::receipt::{
 pub const RECEIPT_VERSION: u64 = 1;
 
 /// The transfer table's columns, in order. Every table has all of them (ADR-042).
-pub const TRANSFER_COLUMNS: [&str; 10] = [
+pub const TRANSFER_COLUMNS: [&str; 12] = [
     "signature",
     "block_time",
     "from_address",
@@ -31,6 +31,8 @@ pub const TRANSFER_COLUMNS: [&str; 10] = [
     "kind",
     "fee_payer",
     "receipt",
+    "instruction",
+    "network",
 ];
 
 /// What a write did.
@@ -149,6 +151,14 @@ impl CaseFolder {
         let mut table = TRANSFER_COLUMNS.join(",");
         table.push('\n');
         for t in &tx.transfers {
+            // `<outer>` or `<outer>.<inner>` (ADR-032): two identical legs stay two transfers.
+            let instruction = t
+                .position
+                .0
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(".");
             let (lamports, token, units) = match &t.asset {
                 Asset::Native => (t.amount.base_units(), "", ""),
                 Asset::Token(mint) => ("", mint.0.as_str(), t.amount.base_units()),
@@ -164,6 +174,8 @@ impl CaseFolder {
                 "transfer",
                 fee_payer,
                 &digest,
+                &instruction,
+                &receipt.network,
             ];
             table.push_str(&row.map(csv_field).join(","));
             table.push('\n');

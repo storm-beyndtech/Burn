@@ -71,6 +71,13 @@ describe("a case folder the Rust writer produced", () => {
     const funds = [...(index.edgesByKind.get("funds") ?? [])];
     expect(funds.length).toBe(4);
     expect(funds.every((id) => id.startsWith("funds:transfers/"))).toBe(true);
+    // The writer states each transfer's instruction and network, so each is exact (ADR-032).
+    for (const id of funds) {
+      const edge = index.graph.getEdgeAttributes(id);
+      if (edge.kind !== "funds") throw new Error(id);
+      expect([edge.identity, edge.network], id).toEqual(["exact", "mainnet-beta"]);
+      expect(edge.transfer, id).toMatch(/^solana:mainnet-beta:\w+:\d+(\.\d+)?$/);
+    }
     // Token rows carry base units, which ADR-031 doesn't read yet: reported, never guessed.
     const tokenProblems = index.problems.filter((p) => p.source.file.startsWith("transfers/"));
     expect(tokenProblems.map((p) => [p.source.file, p.source.line, p.message])).toEqual(

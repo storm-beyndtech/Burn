@@ -66,6 +66,20 @@ describe("the adversarial case", () => {
     expect(sorted(funds)).toEqual(sorted(expected.funds));
   });
 
+  it("keeps the two identical legs two transfers, each with its own identity", () => {
+    const legs = edges(["funds"]).filter(
+      (edge) => edge.kind === "funds" && edge.tx === expected.transactions["T5-identical-legs"],
+    );
+    expect(legs).toHaveLength(2);
+    const identities = legs.map((edge) => (edge.kind === "funds" ? edge.transfer : undefined));
+    expect(new Set(identities).size).toBe(2);
+    // One file, no instruction positions: matched by value and occurrence (ADR-031's fallback).
+    expect(legs.map((edge) => (edge.kind === "funds" ? edge.identity : undefined))).toEqual([
+      "matched",
+      "matched",
+    ]);
+  });
+
   it("reads each role as a role, from the wallet to its transaction", () => {
     const roles = edges(["pays-fee-for", "signs", "cosigns"])
       .map((edge) => ({
