@@ -39,10 +39,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-05-04 · Receipt cache
 
-- **Goal:** A local content-addressed cache keyed by receipt, so re-runs and verification don't pay for the same call twice.
+- **Goal:** A local content-addressed cache keyed by receipt, so re-runs don't pay for the same call twice. Verification never answers from it (ADR-025, amended).
 - **Files touched:** `crates/burn-core/src/cache/**`, `crates/burn-core/tests/cache.rs`
 - **Depends on:** BW-05-02
-- **Acceptance:** A second identical fetch makes no network call (mock transport); a corrupted entry is detected by its hash and re-fetched. Plus the Definition of Done.
+- **Acceptance:** A second identical fetch makes no network call (mock transport); a corrupted entry is detected by its hash and re-fetched; a caller can bypass the cache for a request. Plus the Definition of Done.
 - **Out of scope:** Remote caches
 - **Estimate:** S
 
@@ -78,7 +78,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Goal:** Re-fetch every receipt in a case and report `match`, `mismatch` (with a diff) or `unavailable`. Off-chain sources are reported as cited, not chain-verifiable.
 - **Files touched:** `crates/burn-core/src/verify/**`, `crates/burn-cli/src/verify.rs`, `crates/burn-core/tests/verify.rs`
 - **Depends on:** BW-05-07
-- **Acceptance:** `unavailable` never counts as a pass; any mismatch exits non-zero; output is human-readable by default and JSON with `--json`; tests cover match, mismatch, pruned history and an off-chain source. Plus the Definition of Done.
+- **Acceptance:** Every receipt is read again, never from the cache; `unavailable` never counts as a pass; exit codes and `--offline` follow ADR-025 (amended); output is human-readable by default and lists every outcome with `--json`; tests cover match, mismatch, pruned history, an off-chain source, a warm cache with a changed remote response (`mismatch`), a warm cache with a timeout (`unavailable`), the same response with a different request id (`match`), a changed inner instruction (`mismatch`) and `--offline` with no network. Plus the Definition of Done.
 - **Out of scope:** Fixing mismatches
 - **Estimate:** M
 
