@@ -5,6 +5,7 @@ import {
   AmountRecord,
   Entity,
   Hypothesis,
+  InputManifest,
   PreparedCaseV2Evidence,
   PreparedCaseV2Manifest,
   Receipt,
@@ -22,6 +23,7 @@ const formats = {
   amount: AmountRecord,
   receipt: Receipt,
   "record reference": RecordReference,
+  "input manifest": InputManifest,
 } as const;
 type Format = keyof typeof formats;
 
@@ -30,6 +32,7 @@ const ZOD_ONLY = [
   "a base58 key or signature decodes to exactly 32 or 64 bytes",
   "record ids and claim ids are unique within evidence.json",
   "lastSeen is not before firstSeen, and endedAt is not before startedAt",
+  "an input manifest's paths don't collide, even differing only in case",
 ];
 
 /**
@@ -154,6 +157,17 @@ const samples: Record<Format, unknown[]> = {
       digest: `sha256:${"ab".repeat(32)}`,
     },
   ],
+  "input manifest": [
+    {
+      version: 1,
+      namespace: "SYN-LAUNCH-001",
+      network: "mainnet-beta",
+      files: [
+        { path: "00_CASE.md", bytes: 412, sha256: `sha256:${"0f".repeat(32)}` },
+        { path: "receipts/a.response.json", bytes: 0, sha256: `sha256:${"e3".repeat(32)}` },
+      ],
+    },
+  ],
 };
 
 /** Breaks a document one field at a time: every break should be refused by both sides. */
@@ -235,6 +249,16 @@ describe("the case-format JSON Schema", () => {
       [
         "agent-runs.jsonl line",
         { ...(samples["agent-runs.jsonl line"][0] as object), endedAt: "2026-10-31T00:00:00Z" },
+      ],
+      [
+        "input manifest",
+        {
+          ...(samples["input manifest"][0] as object),
+          files: [
+            { path: "notes/Lead.md", bytes: 1, sha256: `sha256:${"0f".repeat(32)}` },
+            { path: "notes/lead.md", bytes: 1, sha256: `sha256:${"0f".repeat(32)}` },
+          ],
+        },
       ],
     ];
     for (const [format, value] of cases)
