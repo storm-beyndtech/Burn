@@ -1,0 +1,23 @@
+# cargo-deny: licences, bans, sources and advisories for the Rust workspace.
+# Dependencies must be MIT, ISC, Apache-2.0 or BSD (12-agent-rules); anything else fails.
+
+[graph]
+all-features = true
+
+[licenses]
+allow = ["MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause"]
+confidence-threshold = 0.9
+# The allow list is the policy, not the current set, so allowances nothing uses yet are fine.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+[advisories]
+yanked = "deny"
