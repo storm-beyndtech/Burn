@@ -1,6 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { VisuallyHidden } from "./VisuallyHidden";
 
+// A stand-in icon button until IconButton lands (BW-06-C02), in theme colours rather than the
+// browser's (theme coverage, BW-03-06).
+const button = {
+  padding: "var(--space-1) var(--space-2)",
+  border: "var(--border-width) solid var(--border)",
+  borderRadius: "var(--radius-control)",
+  background: "var(--surface-1)",
+  color: "var(--text)",
+  font: "inherit",
+  outlineColor: "var(--focus-ring)",
+  outlineOffset: "var(--focus-offset)",
+} as const;
+
 const meta = {
   title: "Atoms/VisuallyHidden",
   component: VisuallyHidden,
@@ -36,7 +49,7 @@ export const AllStates: Story = {
         Claim supported
         <VisuallyHidden>, 3 of 4 receipts verified</VisuallyHidden>
       </p>
-      <button type="button">
+      <button type="button" style={button}>
         ×<VisuallyHidden>Close receipt</VisuallyHidden>
       </button>
     </div>

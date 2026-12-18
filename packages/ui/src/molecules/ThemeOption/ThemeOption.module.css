@@ -1,0 +1,44 @@
+/* A picker row: the strip shows the theme's own colours (its scope), the words stay in the
+   theme in use. Hover, focus and press follow StatusBarItem; the theme in use is the selection. */
+.root {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.root:hover {
+  background: var(--hover-bg);
+}
+
+.root:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.root[aria-selected="true"] {
+  background: var(--selection-bg);
+}
+
+.root:active {
+  background: var(--active-bg);
+}
+
+/* The theme's ground under its samples, so a light theme reads as light inside a dark picker. */
+.strip {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-half);
+  padding: var(--space-half);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-0);
+}
+
+.name {
+  flex: 1;
+}
