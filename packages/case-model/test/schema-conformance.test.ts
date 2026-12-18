@@ -8,6 +8,7 @@ import {
   PreparedCaseV2Evidence,
   PreparedCaseV2Manifest,
   Receipt,
+  RecordReference,
 } from "../src";
 
 // The case folder's JSON file formats (ADR-020, ADR-021), one `$defs` entry each. Notes are
@@ -20,6 +21,7 @@ const formats = {
   hypothesis: Hypothesis,
   amount: AmountRecord,
   receipt: Receipt,
+  "record reference": RecordReference,
 } as const;
 type Format = keyof typeof formats;
 
@@ -143,6 +145,15 @@ const samples: Record<Format, unknown[]> = {
     { chain: "solana", asset: mint, units: "0" },
   ],
   receipt: receiptSamples,
+  "record reference": [
+    { namespace: "SYN-LAUNCH-001", kind: "record", id: "OBS-001" },
+    {
+      namespace: "SYN-LAUNCH-001",
+      kind: "block",
+      id: "clm-003",
+      digest: `sha256:${"ab".repeat(32)}`,
+    },
+  ],
 };
 
 /** Breaks a document one field at a time: every break should be refused by both sides. */

@@ -539,6 +539,36 @@
         "rawDigest"
       ],
       "additionalProperties": false
+    },
+    "record reference": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "record",
+            "block"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "namespace",
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
     }
   }
 }
