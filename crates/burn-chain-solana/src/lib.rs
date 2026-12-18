@@ -322,8 +322,9 @@ fn rpc_error(error: &Json) -> AdapterError {
     match code.as_str() {
         // Block not available, node unhealthy, slot skipped, missing from long-term storage,
         // transaction history not available, block status not yet available, minimum context
-        // slot not reached.
-        "-32004" | "-32005" | "-32007" | "-32009" | "-32011" | "-32014" | "-32016" => {
+        // slot not reached, and (Agave 4.0) a `before` or `until` signature the node can't find,
+        // which is history it can't page through.
+        "-32004" | "-32005" | "-32007" | "-32009" | "-32011" | "-32014" | "-32016" | "-32020" => {
             AdapterError::Unavailable(described)
         }
         "-32015" => AdapterError::Unsupported("a transaction version newer than 1"),

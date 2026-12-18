@@ -362,3 +362,24 @@ fn recordings_hold_no_provider_key() {
         }
     }
 }
+
+#[test]
+fn a_page_cursor_the_node_cannot_find_is_unavailable() {
+    let request = br#"{"jsonrpc":"2.0","id":1,"method":"getSignaturesForAddress","params":["ping6gwBZx1ccMMFyLgkVSupUmujYrFidEXuNRPq989",{"before":"sig","commitment":"finalized","limit":3}]}"#;
+    // Agave 4.0 answers -32020 when a `before` or `until` signature can't be found. Only the
+    // code is from its changelog; the message here is a placeholder, and the adapter reads the code.
+    let response = br#"{"jsonrpc":"2.0","error":{"code":-32020,"message":"before signature not found"},"id":1}"#;
+    let adapter = SolanaAdapter::new(
+        Recorded::default().with(request, response).unwrap(),
+        "mainnet-beta",
+    );
+    let page = Page {
+        limit: 3,
+        before: Some(TxId("sig".into())),
+    };
+    let result = now(adapter.transactions_for(&addr(PING), &page, F));
+    assert!(
+        matches!(result, Err(AdapterError::Unavailable(_))),
+        "{result:?}"
+    );
+}

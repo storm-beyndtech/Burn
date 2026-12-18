@@ -34,7 +34,8 @@ The adapter builds requests and reads responses. A `Transport` carries the bytes
   - a skipped slot;
   - pruned or missing history;
   - an unhealthy node;
-  - a minimum context slot not reached.
+  - a minimum context slot not reached;
+  - a paging signature the node can't find (Agave 4.0, -32020).
 - A transaction version newer than 1 is `Unsupported`, never read in part.
 - Only `finalized` and `confirmed` are read. `processed` can still be rolled back.
 
