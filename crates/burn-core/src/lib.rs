@@ -2,5 +2,6 @@
 //! the receipt cache, the case-folder writer and `burn verify`.
 
 pub mod cache;
+pub mod case;
 pub mod chain;
 pub mod receipt;

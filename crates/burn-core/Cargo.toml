@@ -12,3 +12,7 @@ workspace = true
 
 [dependencies]
 sha2 = "=0.11.3"
+
+[dev-dependencies]
+# The writer's tests read real recorded responses through the Solana adapter.
+burn-chain-solana = { path = "../burn-chain-solana", version = "=0.0.0" }

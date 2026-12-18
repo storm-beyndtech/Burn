@@ -22,6 +22,7 @@ dependencies = [
 name = "burn-core"
 version = "0.0.0"
 dependencies = [
+ "burn-chain-solana",
  "sha2",
 ]
 

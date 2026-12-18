@@ -7,6 +7,7 @@ import {
   Hypothesis,
   PreparedCaseV2Evidence,
   PreparedCaseV2Manifest,
+  Receipt,
 } from "../src";
 
 // The case folder's JSON file formats (ADR-020, ADR-021), one `$defs` entry each. Notes are
@@ -18,6 +19,7 @@ const formats = {
   entity: Entity,
   hypothesis: Hypothesis,
   amount: AmountRecord,
+  receipt: Receipt,
 } as const;
 type Format = keyof typeof formats;
 
@@ -26,6 +28,15 @@ const ZOD_ONLY = [
   "a base58 key or signature decodes to exactly 32 or 64 bytes",
   "record ids and claim ids are unique within evidence.json",
   "lastSeen is not before firstSeen, and endedAt is not before startedAt",
+];
+
+/**
+ * Rules about files, which neither zod nor JSON Schema can see (ADR-042). The Rust core checks
+ * them when it reads a receipt back, and rust-case-folder.test.ts checks the writer's folder.
+ */
+const FILE_RULES = [
+  "a receipt's digest, requestKey and rawDigest match its files",
+  "a receipt file is named by its digest",
 ];
 
 function caseFormatSchema() {
@@ -42,7 +53,7 @@ function caseFormatSchema() {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: "urn:burn:case-format",
     title: "Burn case folder: JSON file formats",
-    description: `Generated from the zod schemas in @burn/case-model (ADR-029). Amounts are decimal strings of base units. Rules only zod enforces: ${ZOD_ONLY.join("; ")}.`,
+    description: `Generated from the zod schemas in @burn/case-model (ADR-029). Amounts are decimal strings of base units. Rules only zod enforces: ${ZOD_ONLY.join("; ")}. Rules about files: ${FILE_RULES.join("; ")}.`,
     $defs: defs,
   };
 }
@@ -66,7 +77,10 @@ const agree = (format: Format, value: unknown) => ({
 const fs = (
   globalThis as unknown as {
     process: {
-      getBuiltinModule(id: "node:fs"): { readFileSync(path: object, encoding: "utf8"): string };
+      getBuiltinModule(id: "node:fs"): {
+        readFileSync(path: object, encoding: "utf8"): string;
+        readdirSync(path: object): string[];
+      };
     };
   }
 ).process.getBuiltinModule("node:fs");
@@ -74,6 +88,14 @@ const here = (import.meta as unknown as { url: string }).url;
 const URLCtor = (globalThis as unknown as { URL: new (path: string, base: string) => object }).URL;
 const fixtureJson = (path: string) =>
   JSON.parse(fs.readFileSync(new URLCtor(`./fixtures/prepared-case-v2/${path}`, here), "utf8"));
+
+// The receipts the Rust writer produced from recorded mainnet reads (BW-05-06).
+const writerReceipts = new URLCtor("../../../crates/burn-core/tests/case-folder/receipts/", here);
+const receiptSamples = fs
+  .readdirSync(writerReceipts)
+  .filter((name) => /^[0-9a-f]{64}\.json$/.test(name))
+  .sort()
+  .map((name) => JSON.parse(fs.readFileSync(new URLCtor(name, `${writerReceipts}`), "utf8")));
 
 const wallet = "EiSzonxXNpK622F4pKiWUjuUk3upJ8LsFYyydUqA5VQJ";
 const mint = "61A7i2ckXBphMFoadE6AsdkTP4WaZEtotnjsUgSBY3An";
@@ -120,6 +142,7 @@ const samples: Record<Format, unknown[]> = {
     { chain: "solana", asset: "SOL", units: "18446744073709551615" },
     { chain: "solana", asset: mint, units: "0" },
   ],
+  receipt: receiptSamples,
 };
 
 /** Breaks a document one field at a time: every break should be refused by both sides. */

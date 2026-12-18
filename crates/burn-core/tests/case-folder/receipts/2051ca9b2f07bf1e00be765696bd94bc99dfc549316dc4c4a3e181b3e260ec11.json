@@ -1,0 +1,24 @@
+{
+  "anchor": {
+    "hash": null,
+    "number": "483134776"
+  },
+  "chain": "solana",
+  "digest": "sha256:2051ca9b2f07bf1e00be765696bd94bc99dfc549316dc4c4a3e181b3e260ec11",
+  "fetchedAt": "2026-12-18T21:30:00Z",
+  "finality": "finalized",
+  "method": "getTransaction",
+  "network": "mainnet-beta",
+  "params": [
+    "5Hfwije2fm1TtUPM3YJ2nokwYEXJFeSz1AjNAB2QSsxt9McjpcAUuCNQ8fPbGJHjxWiDnh7Kn6H3GUjsa9rbH9cv",
+    {
+      "commitment": "finalized",
+      "encoding": "jsonParsed",
+      "maxSupportedTransactionVersion": 1
+    }
+  ],
+  "rawDigest": "sha256:47354103e574cee61558569489d285cadc8e7bb9381760326852b5c879a08dd0",
+  "requestKey": "sha256:dfc1f0848c1a4e09fe4fd123ddecd70940673f063c317fae4aaf4f0c143baefe",
+  "rules": "burn-canonical/1",
+  "version": 1
+}
