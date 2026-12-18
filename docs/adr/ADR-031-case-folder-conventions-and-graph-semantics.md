@@ -72,3 +72,6 @@ Leaving these rules in code comments and READMEs. Then the Rust core and the age
 
 ## Consequences
 Once accepted, changing any rule above means amending this ADR and updating the golden files in `packages/fixtures/test/__golden__/` in the same commit. The golden files then show exactly what the change does to a real-shape case.
+
+## Amended by ADR-042 (2026-12-18)
+Transfer tables that `burn fetch` writes (`transfers/<signature>.csv`) add two columns this ADR doesn't read yet: `receipt`, the digest of the receipt a row came from, and `units`, a token amount in base units. Every table has all the columns, so a token row leaves `lamports` empty; until a ticket reads `units` with the mint's decimals, such a row is reported, not read.
