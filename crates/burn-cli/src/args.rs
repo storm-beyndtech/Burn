@@ -1,0 +1,191 @@
+//! Command-line arguments, parsed by hand: the commands are few, and a parser crate would be a
+//! dependency to approve for very little.
+
+use std::path::PathBuf;
+
+/// What the user asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    Help(Topic),
+    Version,
+    Fetch(FetchArgs),
+    CaseInit { dir: PathBuf },
+    CaseShow { dir: PathBuf },
+}
+
+/// Which help text to print.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Topic {
+    Burn,
+    Fetch,
+    Case,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FetchArgs {
+    pub chain: String,
+    /// The endpoint. Never printed or written anywhere: it may carry a key.
+    pub rpc: String,
+    pub case: PathBuf,
+    /// The cluster to label receipts with; checked against the endpoint's genesis hash.
+    pub network: Option<String>,
+    pub finality: String,
+    pub limit: u32,
+    pub before: Option<String>,
+    pub no_cache: bool,
+    pub target: String,
+}
+
+pub const DEFAULT_LIMIT: u32 = 20;
+
+/// Parses everything after the program name.
+pub fn parse(args: &[String]) -> Result<Command, String> {
+    let wants_help = args.iter().any(|a| a == "--help" || a == "-h");
+    match args.first().map(String::as_str) {
+        None | Some("help") => Ok(Command::Help(Topic::Burn)),
+        Some("--help" | "-h") => Ok(Command::Help(Topic::Burn)),
+        Some("--version" | "-V") => Ok(Command::Version),
+        Some("fetch") if wants_help => Ok(Command::Help(Topic::Fetch)),
+        Some("case") if wants_help => Ok(Command::Help(Topic::Case)),
+        Some("fetch") => fetch(&args[1..]).map(Command::Fetch),
+        Some("case") => case(&args[1..]),
+        Some(other) => Err(format!("unknown command `{other}`; see `burn --help`")),
+    }
+}
+
+fn fetch(args: &[String]) -> Result<FetchArgs, String> {
+    let mut chain = None;
+    let mut rpc = None;
+    let mut case = PathBuf::from(".");
+    let mut network = None;
+    let mut finality = "finalized".to_string();
+    let mut limit = DEFAULT_LIMIT;
+    let mut before = None;
+    let mut no_cache = false;
+    let mut target = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        let mut value = |name: &str| {
+            rest.next()
+                .cloned()
+                .ok_or_else(|| format!("`{name}` needs a value"))
+        };
+        match arg.as_str() {
+            "--chain" => chain = Some(value("--chain")?),
+            "--rpc" => rpc = Some(value("--rpc")?),
+            "--case" => case = PathBuf::from(value("--case")?),
+            "--network" => network = Some(value("--network")?),
+            "--finality" => finality = value("--finality")?,
+            "--limit" => {
+                let text = value("--limit")?;
+                limit = text
+                    .parse()
+                    .ok()
+                    .filter(|n| (1..=1000).contains(n))
+                    .ok_or_else(|| format!("`--limit` takes 1 to 1000, not `{text}`"))?;
+            }
+            "--before" => before = Some(value("--before")?),
+            "--no-cache" => no_cache = true,
+            flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`")),
+            positional => {
+                if target.replace(positional.to_string()).is_some() {
+                    return Err("give one signature or address".into());
+                }
+            }
+        }
+    }
+    let chain = chain.ok_or("`--chain` is required (solana)")?;
+    if chain != "solana" {
+        return Err(format!("`--chain {chain}` isn't supported yet; use solana"));
+    }
+    if finality != "finalized" && finality != "confirmed" {
+        return Err(format!(
+            "`--finality` is finalized or confirmed, not `{finality}`"
+        ));
+    }
+    Ok(FetchArgs {
+        chain,
+        rpc: rpc.ok_or("`--rpc <url>` is required: your Solana JSON-RPC endpoint")?,
+        case,
+        network,
+        finality,
+        limit,
+        before,
+        no_cache,
+        target: target.ok_or("give a signature or an address to fetch")?,
+    })
+}
+
+fn case(args: &[String]) -> Result<Command, String> {
+    match (args.first().map(String::as_str), args.get(1), args.len()) {
+        (Some("init"), Some(dir), 2) => Ok(Command::CaseInit {
+            dir: PathBuf::from(dir),
+        }),
+        (Some("show"), Some(dir), 2) => Ok(Command::CaseShow {
+            dir: PathBuf::from(dir),
+        }),
+        (None, _, _) => Ok(Command::Help(Topic::Case)),
+        _ => Err("use `burn case init <dir>` or `burn case show <dir>`".into()),
+    }
+}
+
+pub const HELP: &str = "\
+burn: chain reads you can verify, written into a case folder.
+
+Usage:
+  burn fetch --chain solana --rpc <url> <signature|address> [options]
+  burn case init <dir>
+  burn case show <dir>
+  burn --help | --version
+
+Commands:
+  fetch   Read a transaction, or an address's recent history, and write the
+          receipts and transfer tables into a case folder.
+  case    Create a case folder, or show what one holds and check its receipts.
+
+Run `burn <command> --help` for a command's options.
+
+Exit codes:
+  0  everything requested was done
+  1  the run failed: bad arguments, an unwritable folder, an invalid response
+  2  a stored receipt doesn't match its files (burn case show)
+  3  a requested read couldn't complete (unavailable, timed out); the rest
+     was still written
+";
+
+pub const FETCH_HELP: &str = "\
+burn fetch: read the chain into a case folder.
+
+Usage:
+  burn fetch --chain solana --rpc <url> <signature|address> [options]
+
+A signature fetches that transaction. An address fetches its account and its
+most recent transactions, newest first. Each read is written as a receipt in
+<case>/receipts/, and each transaction's transfers as <case>/transfers/<signature>.csv.
+
+Options:
+  --chain solana       The chain. Solana is the only one so far.
+  --rpc <url>          Your JSON-RPC endpoint. Burn never prints or stores it.
+  --case <dir>         The case folder. Default: the current folder.
+  --network <name>     mainnet-beta, devnet or testnet. Default: read from the
+                       endpoint's genesis hash. Required for any other cluster.
+  --finality <level>   finalized (default) or confirmed.
+  --limit <n>          For an address: how many transactions, 1 to 1000. Default: 20.
+  --before <signature> For an address: start after this transaction.
+  --no-cache           Read everything from the endpoint, not the local cache.
+
+The local cache is in BURN_CACHE, or the platform's cache folder under burn/.
+
+Exit codes: 0 done, 1 the run failed, 3 a read couldn't complete.
+";
+
+pub const CASE_HELP: &str = "\
+burn case: create or inspect a case folder.
+
+Usage:
+  burn case init <dir>   Create a case folder with receipts/ and transfers/.
+  burn case show <dir>   Count what the folder holds, and check every receipt:
+                         its file name, digests and response bytes.
+
+Exit codes: 0 done, 1 the run failed, 2 a receipt doesn't match its files.
+";

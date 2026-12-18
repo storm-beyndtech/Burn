@@ -10,6 +10,7 @@ pub mod transport;
 
 use std::collections::BTreeMap;
 
+use burn_core::cache::{CacheError, CachePolicy, ReceiptCache, Request};
 use burn_core::chain::{
     Account, AdapterError, Address, ChainAdapter, Page, Read, TransactionOf, TxId,
 };
@@ -42,6 +43,7 @@ pub struct SolanaAdapter<T> {
     transport: T,
     network: String,
     clock: fn() -> String,
+    cache: Option<(ReceiptCache, CachePolicy)>,
 }
 
 impl<T: Transport> SolanaAdapter<T> {
@@ -51,12 +53,26 @@ impl<T: Transport> SolanaAdapter<T> {
             transport,
             network: network.into(),
             clock: time::now_utc,
+            cache: None,
         }
     }
 
     /// Sets what stamps each receipt's `fetched_at` (RFC 3339, UTC).
     pub fn with_clock(mut self, clock: fn() -> String) -> Self {
         self.clock = clock;
+        self
+    }
+
+    /// The transport the adapter reads through.
+    pub fn transport(&self) -> &T {
+        &self.transport
+    }
+
+    /// Reads through a receipt cache (ADR-025). A cached answer comes back as the receipt first
+    /// read, with its own `fetched_at`; only answers with a `result` are cached, never an error.
+    /// `burn verify` uses [`CachePolicy::Bypass`], so it always reads the chain again.
+    pub fn with_cache(mut self, cache: ReceiptCache, policy: CachePolicy) -> Self {
+        self.cache = Some((cache, policy));
         self
     }
 
@@ -98,7 +114,8 @@ impl<T: Transport> SolanaAdapter<T> {
         Read::new(self, block, vec![receipt])
     }
 
-    /// Sends one request and returns its receipt and the response's `result`.
+    /// Sends one request, or answers it from the cache, and returns its receipt and the
+    /// response's `result`.
     async fn call(
         &self,
         method: &str,
@@ -106,10 +123,40 @@ impl<T: Transport> SolanaAdapter<T> {
         finality: &str,
     ) -> Result<(Receipt, Json), AdapterError> {
         let params = Json::Array(params);
+        let request = Request {
+            chain: ChainKind::Solana,
+            network: self.network.clone(),
+            method: method.into(),
+            params: params.to_canonical(),
+            finality: finality.into(),
+        };
+        let receipt = match &self.cache {
+            None => self.read(&request, &params).await?,
+            Some((cache, policy)) => {
+                cache
+                    .fetch(&request, *policy, || self.read(&request, &params))
+                    .await
+                    .map_err(|e| match e {
+                        CacheError::Fetch(e) => e,
+                        CacheError::Request(e) => AdapterError::Canonical(e),
+                        CacheError::WrongReceipt => {
+                            bad("the cache returned another request's receipt")
+                        }
+                        CacheError::Io(e) => AdapterError::Transport(format!("receipt cache: {e}")),
+                    })?
+                    .receipt
+            }
+        };
+        let result = result_of(&receipt.raw)?;
+        Ok((receipt, result))
+    }
+
+    /// Reads the chain: one request through the transport, checked before it becomes a receipt.
+    async fn read(&self, request: &Request, params: &Json) -> Result<Receipt, AdapterError> {
         let body = Json::Object(BTreeMap::from([
             ("id".into(), Json::Number("1".into())),
             ("jsonrpc".into(), Json::String("2.0".into())),
-            ("method".into(), Json::String(method.into())),
+            ("method".into(), Json::String(request.method.clone())),
             ("params".into(), params.clone()),
         ]))
         .to_canonical();
@@ -118,26 +165,17 @@ impl<T: Transport> SolanaAdapter<T> {
             .post(body.as_bytes())
             .await
             .map_err(AdapterError::Transport)?;
-        let Json::Object(mut response) = parse(&raw)? else {
-            return Err(bad("the response isn't a JSON-RPC object"));
-        };
-        if let Some(error) = response.get("error") {
-            return Err(rpc_error(error));
-        }
-        let result = response
-            .remove("result")
-            .ok_or_else(|| bad("the response has neither `result` nor `error`"))?;
-        let receipt = Receipt {
-            chain: ChainKind::Solana,
-            network: self.network.clone(),
-            method: method.into(),
-            params: params.to_canonical(),
-            finality: finality.into(),
+        result_of(&raw)?;
+        Ok(Receipt {
+            chain: request.chain,
+            network: request.network.clone(),
+            method: request.method.clone(),
+            params: request.params.clone(),
+            finality: request.finality.clone(),
             anchor: None,
             fetched_at: (self.clock)(),
             raw,
-        };
-        Ok((receipt, result))
+        })
     }
 }
 
@@ -274,6 +312,19 @@ impl<T: Transport> ChainAdapter for SolanaAdapter<T> {
         };
         Read::new(self, anchor, receipts)
     }
+}
+
+/// The `result` of a JSON-RPC response, or its error.
+fn result_of(raw: &[u8]) -> Result<Json, AdapterError> {
+    let Json::Object(mut response) = parse(raw)? else {
+        return Err(bad("the response isn't a JSON-RPC object"));
+    };
+    if let Some(error) = response.get("error") {
+        return Err(rpc_error(error));
+    }
+    response
+        .remove("result")
+        .ok_or_else(|| bad("the response has neither `result` nor `error`"))
 }
 
 fn bad(what: impl Into<String>) -> AdapterError {

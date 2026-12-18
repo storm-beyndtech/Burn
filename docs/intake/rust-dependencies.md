@@ -14,3 +14,5 @@ One note for the crates the Rust workspace depends on (ADR-025). Each row is add
 | Crate | Version | Licence | Used by | Added in | Why |
 |---|---|---|---|---|---|
 | `sha2` | 0.11.3 | MIT OR Apache-2.0 | `burn-core` | BW-05-02 | SHA-256 of a receipt's canonical form, its request and its raw bytes |
+| `reqwest` | 0.13.5 | MIT OR Apache-2.0 | `burn-cli` | BW-05-07 | HTTPS to the user's JSON-RPC endpoint. Its `rustls` feature brings rustls on `aws-lc-rs` (licences ISC, Apache-2.0, MIT and BSD-3-Clause, checked by `cargo deny`), with post-quantum key exchange and certificates from the operating system |
+| `tokio` | 1.54.2 | MIT | `burn-cli` | BW-05-07 | The single-threaded runtime the HTTP transport runs on (`rt`, `time`) |
