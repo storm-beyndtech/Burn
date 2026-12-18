@@ -1,0 +1,16 @@
+# Intake: Rust dependencies
+
+One note for the crates the Rust workspace depends on (ADR-025). Each row is added by the ticket that brings the crate in. Every crate is pinned exactly in its `Cargo.toml`, and `cargo deny` (deny.toml) fails any licence outside MIT, ISC, Apache-2.0 or BSD.
+
+- **Ticket:** BW-05-02, then each later M5 ticket that adds a crate
+- **Sources:** crates.io, at the versions below
+- **Purpose:** what ADR-025 names: hashing now, then serde, tokio and reqwest, and the chain clients, as tickets need them
+- **Provenance and licence:** dependencies, not copied code (ADR-030). The licence comes from each crate's manifest and is checked by `cargo deny`.
+- **Destination:** `[dependencies]` of the crate that uses it; `Cargo.lock`
+- **Permitted changes:** none. Crates are used as published.
+- **Changes made:** none
+- **Not brought in:** `serde`/`serde_json` for receipts. The canonical form needs exact numbers, duplicate-key rejection and code-point key order, so `burn-core` parses JSON with its own strict reader (`src/receipt/canonical.rs`).
+
+| Crate | Version | Licence | Used by | Added in | Why |
+|---|---|---|---|---|---|
+| `sha2` | 0.11.3 | MIT OR Apache-2.0 | `burn-core` | BW-05-02 | SHA-256 of a receipt's canonical form, its request and its raw bytes |
