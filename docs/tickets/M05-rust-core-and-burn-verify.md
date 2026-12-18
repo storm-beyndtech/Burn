@@ -76,7 +76,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-08 · burn verify
 
 - **Goal:** Re-fetch every receipt in a case and report `match`, `mismatch` (with a diff) or `unavailable`. Off-chain sources are reported as cited, not chain-verifiable.
-- **Files touched:** `crates/burn-core/src/verify/**`, `crates/burn-cli/src/verify.rs`, `crates/burn-core/tests/verify.rs`, `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency)
+- **Files touched:** `crates/burn-core/src/verify/**`, `crates/burn-cli/src/verify.rs`, `crates/burn-cli/src/{args.rs,lib.rs,main.rs}` and `crates/burn-cli/README.md` (the command's wiring, help and exit codes), `crates/burn-cli/tests/verify.rs`, `crates/burn-core/tests/verify.rs`, `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency)
 - **Depends on:** BW-05-07
 - **Acceptance:** Every receipt is read again, never from the cache; `unavailable` never counts as a pass; exit codes and `--offline` follow ADR-025 (amended); output is human-readable by default and lists every outcome with `--json`; tests cover match, mismatch, pruned history, an off-chain source, a warm cache with a changed remote response (`mismatch`), a warm cache with a timeout (`unavailable`), the same response with a different request id (`match`), a changed inner instruction (`mismatch`) and `--offline` with no network. Plus the Definition of Done.
 - **Out of scope:** Fixing mismatches
