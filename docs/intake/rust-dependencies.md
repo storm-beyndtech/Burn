@@ -9,7 +9,7 @@ One note for the crates the Rust workspace depends on (ADR-025). Each row is add
 - **Destination:** `[dependencies]` of the crate that uses it; `Cargo.lock`
 - **Permitted changes:** none. Crates are used as published.
 - **Changes made:** none
-- **Not brought in:** `serde`/`serde_json` for receipts. The canonical form needs exact numbers, duplicate-key rejection and code-point key order, so `burn-core` parses JSON with its own strict reader (`src/receipt/canonical.rs`).
+- **Not brought in:** `serde`/`serde_json` for receipts. The canonical form needs exact numbers, duplicate-key rejection and code-point key order, so `burn-core` parses JSON with its own strict reader (`src/receipt/canonical.rs`). The official Solana RPC client crates, which ADR-025 lists (BW-05-05): they decode a response into types and drop the bytes, and a receipt keeps the response exactly as it arrived. `burn-chain-solana` builds its JSON-RPC requests itself and depends only on `burn-core`.
 
 | Crate | Version | Licence | Used by | Added in | Why |
 |---|---|---|---|---|---|

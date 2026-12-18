@@ -12,6 +12,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "burn-chain-solana"
+version = "0.0.0"
+dependencies = [
+ "burn-core",
+]
+
+[[package]]
 name = "burn-core"
 version = "0.0.0"
 dependencies = [

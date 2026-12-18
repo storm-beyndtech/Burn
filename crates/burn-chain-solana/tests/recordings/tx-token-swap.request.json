@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"method":"getTransaction","params":["3fHMH7DkvQoZA5FVgYy6rW78keehwcZmna8N4D9MrE37xRspL83CFXnb8oBik9Gh2xkK8jYSDEcYNWzSTFVawbHW",{"commitment":"finalized","encoding":"jsonParsed","maxSupportedTransactionVersion":1}]}
