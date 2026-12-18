@@ -1,0 +1,193 @@
+{
+  "seed": 1,
+  "wallets": {
+    "FUNDER": "8XR2M7j4HMa46JcPHVy7VnPKwLb5gcvkKAfpNXJTAsqg",
+    "SPONSOR": "BCAfx9i4eJw3RBdgw9SzTYAgxzDMLpor4tS3jD88dUFc",
+    "ALICE": "82188KTS3eu4fcNwa2uqcyiNim9MDchAQaVmpspHjnQb",
+    "BOB": "CtJiBBCpzskydr9k1oPtRUCyScjJMhhCmZm6sVKviEWY",
+    "CAROL": "B25QK75EFuMv557WSgQmtajgi9YYdS3A6cWhdh9nwWcS",
+    "SINK": "DsuygZvXdXfjFBfmYCUNRBxvQWqdwcNh3mRC1YnVQYhA",
+    "DAVE": "4dz9Qdnco1qhcTfE1Ct4y31qwkNAdvpmzHdY3HXhCmk8"
+  },
+  "transactions": {
+    "T1-genuine": "43TdNuYsyMfn8N59fVPcJM5FgwvPb56UDbfV5FuR2WwdKGpzNxD2XeiHgPHBMvtyQwiFuEWvHQw7k9XM5zAcaGYh",
+    "T2-sponsored": "4QsUtLRqxRkHfYa1pp2JR7NggicKm86mqtPpKtBbjHwGCNoVVdxbQuRCA7MhP4ZpBz2XufdxxFSPcLdZ7Fy15fHT",
+    "T3-sponsored-cosigned": "67Cb9qFp6vUJbqV5wdA4og81yMnvVpfVxyBmxWLHeKetNRjR8cV47e1cnYeAyfQDuWY116hymQMDC2KabP3RE8fG",
+    "T4-sponsored": "Tg8qBodnHciT75wTGHKJy9xkPBt9F91Kq18JqEXuPcmdGgJp54gAHJFfj9B8GSdVhWmxxoFUjizUFe5DtNKB8vM",
+    "T5-identical-legs": "4N7XoNnCuaukV2ndqu3xiGazcb3qz31wJAAjXU2Wyk3pEUkBaq3dKX76sDskMZeqmX6uauqcL5nJsrChXDGDfPhU",
+    "T6-later-matching": "5gk5XWaCsNFbGXkiodTcX7TCGyM3QwjrBWyGC16E79abMURcbM44zVsJ1KgfqGgqynTNuNpafmucQF6DfvQJHZ2D"
+  },
+  "funds": [
+    {
+      "from": "FUNDER",
+      "to": "ALICE",
+      "tx": "43TdNuYsyMfn8N59fVPcJM5FgwvPb56UDbfV5FuR2WwdKGpzNxD2XeiHgPHBMvtyQwiFuEWvHQw7k9XM5zAcaGYh",
+      "lamports": "2500000000"
+    },
+    {
+      "from": "BOB",
+      "to": "CAROL",
+      "tx": "4QsUtLRqxRkHfYa1pp2JR7NggicKm86mqtPpKtBbjHwGCNoVVdxbQuRCA7MhP4ZpBz2XufdxxFSPcLdZ7Fy15fHT",
+      "lamports": "1000000000"
+    },
+    {
+      "from": "CAROL",
+      "to": "BOB",
+      "tx": "67Cb9qFp6vUJbqV5wdA4og81yMnvVpfVxyBmxWLHeKetNRjR8cV47e1cnYeAyfQDuWY116hymQMDC2KabP3RE8fG",
+      "lamports": "400000000"
+    },
+    {
+      "from": "ALICE",
+      "to": "BOB",
+      "tx": "Tg8qBodnHciT75wTGHKJy9xkPBt9F91Kq18JqEXuPcmdGgJp54gAHJFfj9B8GSdVhWmxxoFUjizUFe5DtNKB8vM",
+      "lamports": "100000000"
+    },
+    {
+      "from": "ALICE",
+      "to": "SINK",
+      "tx": "4N7XoNnCuaukV2ndqu3xiGazcb3qz31wJAAjXU2Wyk3pEUkBaq3dKX76sDskMZeqmX6uauqcL5nJsrChXDGDfPhU",
+      "lamports": "750000000"
+    },
+    {
+      "from": "ALICE",
+      "to": "SINK",
+      "tx": "4N7XoNnCuaukV2ndqu3xiGazcb3qz31wJAAjXU2Wyk3pEUkBaq3dKX76sDskMZeqmX6uauqcL5nJsrChXDGDfPhU",
+      "lamports": "750000000"
+    },
+    {
+      "from": "DAVE",
+      "to": "SINK",
+      "tx": "5gk5XWaCsNFbGXkiodTcX7TCGyM3QwjrBWyGC16E79abMURcbM44zVsJ1KgfqGgqynTNuNpafmucQF6DfvQJHZ2D",
+      "lamports": "2500000000"
+    }
+  ],
+  "roles": [
+    {
+      "kind": "cosigns",
+      "from": "BOB",
+      "to": "CAROL",
+      "tx": "67Cb9qFp6vUJbqV5wdA4og81yMnvVpfVxyBmxWLHeKetNRjR8cV47e1cnYeAyfQDuWY116hymQMDC2KabP3RE8fG"
+    },
+    {
+      "kind": "pays-fee-for",
+      "from": "FUNDER",
+      "to": null,
+      "tx": "43TdNuYsyMfn8N59fVPcJM5FgwvPb56UDbfV5FuR2WwdKGpzNxD2XeiHgPHBMvtyQwiFuEWvHQw7k9XM5zAcaGYh"
+    },
+    {
+      "kind": "pays-fee-for",
+      "from": "ALICE",
+      "to": null,
+      "tx": "4N7XoNnCuaukV2ndqu3xiGazcb3qz31wJAAjXU2Wyk3pEUkBaq3dKX76sDskMZeqmX6uauqcL5nJsrChXDGDfPhU"
+    },
+    {
+      "kind": "pays-fee-for",
+      "from": "SPONSOR",
+      "to": null,
+      "tx": "4QsUtLRqxRkHfYa1pp2JR7NggicKm86mqtPpKtBbjHwGCNoVVdxbQuRCA7MhP4ZpBz2XufdxxFSPcLdZ7Fy15fHT"
+    },
+    {
+      "kind": "pays-fee-for",
+      "from": "DAVE",
+      "to": null,
+      "tx": "5gk5XWaCsNFbGXkiodTcX7TCGyM3QwjrBWyGC16E79abMURcbM44zVsJ1KgfqGgqynTNuNpafmucQF6DfvQJHZ2D"
+    },
+    {
+      "kind": "pays-fee-for",
+      "from": "SPONSOR",
+      "to": null,
+      "tx": "67Cb9qFp6vUJbqV5wdA4og81yMnvVpfVxyBmxWLHeKetNRjR8cV47e1cnYeAyfQDuWY116hymQMDC2KabP3RE8fG"
+    },
+    {
+      "kind": "pays-fee-for",
+      "from": "SPONSOR",
+      "to": null,
+      "tx": "Tg8qBodnHciT75wTGHKJy9xkPBt9F91Kq18JqEXuPcmdGgJp54gAHJFfj9B8GSdVhWmxxoFUjizUFe5DtNKB8vM"
+    },
+    {
+      "kind": "signs",
+      "from": "BOB",
+      "to": null,
+      "tx": "4QsUtLRqxRkHfYa1pp2JR7NggicKm86mqtPpKtBbjHwGCNoVVdxbQuRCA7MhP4ZpBz2XufdxxFSPcLdZ7Fy15fHT"
+    },
+    {
+      "kind": "signs",
+      "from": "SPONSOR",
+      "to": null,
+      "tx": "4QsUtLRqxRkHfYa1pp2JR7NggicKm86mqtPpKtBbjHwGCNoVVdxbQuRCA7MhP4ZpBz2XufdxxFSPcLdZ7Fy15fHT"
+    }
+  ],
+  "totals": [
+    {
+      "from": "ALICE",
+      "to": "BOB",
+      "lamports": "100000000",
+      "transfers": 1
+    },
+    {
+      "from": "ALICE",
+      "to": "SINK",
+      "lamports": "1500000000",
+      "transfers": 2
+    },
+    {
+      "from": "BOB",
+      "to": "CAROL",
+      "lamports": "1000000000",
+      "transfers": 1
+    },
+    {
+      "from": "CAROL",
+      "to": "BOB",
+      "lamports": "400000000",
+      "transfers": 1
+    },
+    {
+      "from": "DAVE",
+      "to": "SINK",
+      "lamports": "2500000000",
+      "transfers": 1
+    },
+    {
+      "from": "FUNDER",
+      "to": "ALICE",
+      "lamports": "2500000000",
+      "transfers": 1
+    }
+  ],
+  "exclusions": [
+    {
+      "trap": "a fee payer who sponsors wallets without funding them",
+      "from": "SPONSOR",
+      "to": "ALICE"
+    },
+    {
+      "trap": "a fee payer who sponsors wallets without funding them",
+      "from": "SPONSOR",
+      "to": "BOB"
+    },
+    {
+      "trap": "a fee payer who sponsors wallets without funding them",
+      "from": "SPONSOR",
+      "to": "CAROL"
+    },
+    {
+      "trap": "a later transfer that matches an earlier amount",
+      "from": "FUNDER",
+      "to": "DAVE"
+    }
+  ],
+  "missingIntervals": [
+    {
+      "wallet": "ALICE",
+      "from": "2026-07-03T00:00:00Z",
+      "to": "2026-07-06T00:00:00Z"
+    }
+  ],
+  "contradictions": [
+    {
+      "from": "OBS-002",
+      "to": "OBS-001"
+    }
+  ]
+}

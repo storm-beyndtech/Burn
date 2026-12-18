@@ -8,7 +8,7 @@ Seeded generators for the real-shape fixtures in [08-guardrails](../../docs/08-g
 pnpm fixtures:gen --seed 1
 ```
 
-This writes `packages/fixtures/generated/launch-desk/` and `packages/fixtures/generated/worst-case/`, replacing what was there. The folder is gitignored, and CI regenerates it before `pnpm check`. The same seed gives the same bytes on every run; the test in `test/generate.test.ts` checks that, and the shape below.
+This writes `packages/fixtures/generated/launch-desk/`, `packages/fixtures/generated/worst-case/` and `packages/fixtures/generated/adversarial/`, replacing what was there. The folder is gitignored, and CI regenerates it before `pnpm check`. The same seed gives the same bytes on every run; the test in `test/generate.test.ts` checks that, and the shape below.
 
 The layout follows a real launch-desk investigation vault: numbered case notes, one note per wallet and per noted transaction, observation notes with claim blocks, and derived data with a manifest. It writes the conventions real vaults use (ADR-031) beside Burn's own, so `pnpm conformance packages/fixtures/generated/launch-desk` reads the same kinds of things it reads in a real case: transaction notes, `evidence_state`, observations whose `status` says their tier, confidence words, block lists of links, plain-text mentions, and a wallet-history export.
 
@@ -50,6 +50,21 @@ The same command writes `packages/fixtures/generated/worst-case/`: one small cas
 
 `generateWorstCase(seed)` returns `{ files, emptyFolders }`, the shape `FixtureSource` takes.
 
+## The adversarial case
+
+The same command writes `packages/fixtures/generated/adversarial/`: one small case holding the traps an investigation can fall into. Its answers are in `test/__golden__/adversarial-expected.json`, worked out from the generator's model, never by reading the files back. The knowledge graph is tested against that file in `test/adversarial.test.ts`, and the Rust core and the M6 views test against the same file. Ids in it are chain values (addresses, signatures, record ids), so a reader in any language can map them to its own.
+
+| Trap                                  | What the case holds                                                                                          | The answer                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| A sponsor who funds nobody            | SPONSOR pays the fees for transactions by ALICE, BOB and CAROL and sends nothing                             | `pays-fee-for` roles; no funds path from SPONSOR to any of them; no SPONSOR total |
+| A genuine transfer                    | FUNDER sends ALICE 2.5 SOL                                                                                   | one `funds` edge; the funds path FUNDER, ALICE, SINK                              |
+| Two identical legs in one transaction | ALICE sends SINK 0.75 SOL twice in one transaction                                                           | two `funds` edges, 1.5 SOL in total                                               |
+| A missing interval                    | ALICE's history was fetched in two windows (`data/derived/coverage.json`) with three days between them       | the interval is listed; no transfer is placed in it                               |
+| A contradicting explanation           | OBS-001 says SPONSOR funds BOB and CAROL, citing a transaction SPONSOR only paid for; OBS-002 contradicts it | one `contradicts` edge, OBS-002 to OBS-001                                        |
+| A later matching transfer             | after the gap, DAVE sends SINK exactly the 2.5 SOL FUNDER sent ALICE                                         | no funds path from FUNDER to DAVE                                                 |
+
+`TX-001` repeats a sponsored row of the table with its signers, so the case also has `signs` edges; the index reads that transfer once. Addresses and signatures come from the seed; amounts and times are fixed, because the traps depend on them. `generateAdversarial(seed)` returns `{ files, emptyFolders, expected }`.
+
 ## Scripts
 
-`scripts/generate.ts` holds the launch desk and the seeded helpers, `scripts/worst-case.ts` the worst case, and `scripts/cli.ts` writes both. Node runs them as TypeScript directly, so imports between them name the `.ts` file.
+`scripts/generate.ts` holds the launch desk and the seeded helpers, `scripts/worst-case.ts` the worst case, `scripts/adversarial.ts` the adversarial case, and `scripts/cli.ts` writes all three. Node runs them as TypeScript directly, so imports between them name the `.ts` file.
