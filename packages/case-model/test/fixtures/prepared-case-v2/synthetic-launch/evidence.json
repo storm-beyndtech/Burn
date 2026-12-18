@@ -1,0 +1,58 @@
+{
+  "records": [
+    {
+      "id": "SRC-ef0b480bba5cbc84",
+      "title": "funding.md",
+      "source": "notes/funding.md",
+      "excerpt": "# Funding\n\nGJdEHyna9U9Ha1dFvR31CPkffHiUjbXN7iyAGZnD8nYU sent 412.083119207 SOL to EiSzonxXNpK622F4pKiWUjuUk3upJ8LsFYyydUqA5VQJ in Y9b2JhE6JpEQqCBJMCfp2jqpQz8vRq8V1zSoqXUDAGxCaQac68D298WNLdsB1VibQoRHqx1ddDqWvPkcDCdoKgb.\n"
+    },
+    {
+      "id": "SRC-0ce2364a0464bee1",
+      "title": "deploy.md",
+      "source": "notes/deploy.md",
+      "excerpt": "Deployer EiSzonxXNpK622F4pKiWUjuUk3upJ8LsFYyydUqA5VQJ created mint 61A7i2ckXBphMFoadE6AsdkTP4WaZEtotnjsUgSBY3An — 1,000,000,000 supply, 6 decimals.\n"
+    },
+    {
+      "id": "SRC-fb7409690cd458e5",
+      "title": "transfers-2026-11.csv",
+      "source": "exports/transfers-2026-11.csv",
+      "excerpt": "signature,from,to,lamports\n2sAkDJkY5So8TW9igq9mdvraan5fpyNfQ8ULF3Upb5xu1C9K8yEDya4GN8wXaLSGwSS7SrdwdyjmK9dUaH2LeqNs,EiSzonxXNpK622F4pKiWUjuUk3upJ8LsFYyydUqA5VQJ,5dfqSuC3vX2u3W1dpkeTAJ96SSsdJxu2EWZkVo8q8BaG,18446744073709551615\n"
+    },
+    {
+      "id": "SRC-4582dcb6beafbaa2",
+      "title": "open-questions.md",
+      "source": "notes/open-questions.md"
+    }
+  ],
+  "claims": [
+    {
+      "id": "finding-1",
+      "statement": "The deployer was funded by GJdEHyna9U9Ha1dFvR31CPkffHiUjbXN7iyAGZnD8nYU.",
+      "scope": "Funding of the deployer wallet, first 24 hours",
+      "level": "observed",
+      "citations": [
+        "SRC-ef0b480bba5cbc84",
+        "SRC-0ce2364a0464bee1"
+      ]
+    },
+    {
+      "id": "finding-2",
+      "statement": "Proceeds moved to one sink wallet within an hour of launch.",
+      "scope": "Outflows after launch",
+      "level": "derived",
+      "citations": [
+        "SRC-fb7409690cd458e5",
+        "SRC-0000000000000000",
+        "SRC-fb7409690cd458e5"
+      ]
+    },
+    {
+      "id": "finding-3",
+      "statement": "The funder and the sink are run by the same operator.",
+      "scope": "Attribution",
+      "level": "hypothesis",
+      "citations": [],
+      "correction": "Revision r2 withdrew the shared-IP lead: it came from an unverified export."
+    }
+  ]
+}

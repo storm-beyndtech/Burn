@@ -30,7 +30,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-06-03 · Operation projection
 
-- **Goal:** Projection of the knowledge graph to entities plus funds and signs-for edges with amounts and time, for the map, Sankey and heatmap.
+- **Goal:** Projection of the knowledge graph to entities plus funds edges with amounts and time, and the payer, signer and cosigner roles with their transactions (ADR-031), for the map, Sankey and heatmap. Totals count funds only.
 - **Files touched:** `packages/viz/src/projections/operation.ts`
 - **Depends on:** BW-04-14
 - **Acceptance:** Fixture projects within budget; edge totals equal ledger sums (test); updates incrementally through `subscribe`. Plus the Definition of Done.
@@ -311,7 +311,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-06-C16 · OperationMap (viz)
 
-- **Goal:** sigma.js map of entities and funds/signs-for edges from the knowledge graph, with replay and the shared camera controls.
+- **Goal:** sigma.js map of entities, funds edges and payer, signer and cosigner roles from the knowledge graph, with replay and the shared camera controls.
 - **Files touched:** `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.module.css,OperationMap.test.tsx,OperationMap.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** Toolbar (BW-06-C07), Legend (BW-06-C08), Scrubber (BW-06-C15); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.

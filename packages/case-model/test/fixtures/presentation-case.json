@@ -1,0 +1,129 @@
+{
+  "id": "SYN-2026-101",
+  "title": "SYN-2026-101 / Funding-window landmarks",
+  "disclaimer": "Synthetic schematic for tests. Not a real case and not a live blockchain view.",
+  "objects": [
+    {
+      "id": "funding-window",
+      "label": "Deployer-side funding window",
+      "kind": "operation",
+      "evidenceIds": ["scope"]
+    },
+    {
+      "id": "seed-distribution",
+      "label": "Seed distribution",
+      "kind": "funding-event",
+      "evidenceIds": ["seed"]
+    },
+    {
+      "id": "deployer",
+      "label": "Deployer",
+      "kind": "wallet",
+      "evidenceIds": ["scope"]
+    },
+    {
+      "id": "buyer-branches",
+      "label": "Buyer structures",
+      "kind": "operation",
+      "evidenceIds": ["buyer"]
+    },
+    {
+      "id": "exit-wallets",
+      "label": "Exit wallets",
+      "kind": "operation",
+      "evidenceIds": ["exit-slot"]
+    }
+  ],
+  "relations": [
+    {
+      "id": "funding-to-seed",
+      "from": "funding-window",
+      "to": "seed-distribution",
+      "label": "contains the seed distribution",
+      "evidenceIds": ["seed"],
+      "level": "derived"
+    },
+    {
+      "id": "seed-to-deployer",
+      "from": "seed-distribution",
+      "to": "deployer",
+      "label": "ends at the deployer",
+      "evidenceIds": ["scope"],
+      "level": "derived"
+    }
+  ],
+  "events": [
+    {
+      "id": "funding-begins",
+      "timestamp": "2026-11-02T08:14:05Z",
+      "title": "Funding begins",
+      "description": "The first collector pays the deployer.",
+      "objectIds": ["funding-window"],
+      "evidenceIds": ["scope"]
+    },
+    {
+      "id": "funding-complete",
+      "timestamp": "2026-11-02T08:31:40Z",
+      "title": "Funding completes",
+      "description": "The sixth collector pays the deployer.",
+      "objectIds": ["funding-window", "deployer", "seed-distribution"],
+      "evidenceIds": ["scope", "seed"]
+    },
+    {
+      "id": "mint",
+      "timestamp": "2026-11-02T09:02:11Z",
+      "title": "Mint",
+      "description": "The deployer creates the token.",
+      "objectIds": ["deployer", "buyer-branches"],
+      "evidenceIds": ["timeline"]
+    },
+    {
+      "id": "same-slot-exit",
+      "timestamp": "2026-11-05T17:45:00Z",
+      "title": "Exit",
+      "description": "The exit wallets move in one slot.",
+      "objectIds": ["exit-wallets"],
+      "evidenceIds": ["exit-slot"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "scope",
+      "source": "Synthetic block sweep",
+      "level": "derived",
+      "description": "Funding window bounds.",
+      "artifact": "topology"
+    },
+    {
+      "id": "seed",
+      "source": "Synthetic flow edges",
+      "level": "derived",
+      "description": "Seed distribution edges.",
+      "artifact": "topology"
+    },
+    {
+      "id": "buyer",
+      "source": "Synthetic buyer map",
+      "level": "derived",
+      "description": "Buyer structures.",
+      "artifact": "buyers"
+    },
+    {
+      "id": "timeline",
+      "source": "Synthetic slots",
+      "level": "observed",
+      "description": "Launch timeline.",
+      "signature": "5K9hm2zH6ef9PrCA27NQ5bLjNrp4Pnv43q742PzWB6LfVNecjN8eG34Nt56NHyD6wiFZJ5SNU72nekt1WVBqQfQJ",
+      "slot": 441300123,
+      "artifact": "sequence"
+    },
+    {
+      "id": "exit-slot",
+      "source": "Synthetic exit read",
+      "level": "observed",
+      "description": "Same-slot exit.",
+      "limitation": "One provider only.",
+      "artifact": "exit"
+    }
+  ]
+}

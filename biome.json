@@ -10,7 +10,10 @@
       "!**/storybook-static",
       "!**/test-results",
       "!**/.turbo",
-      "!docs"
+      "!docs",
+      "!packages/case-model/test/fixtures/prepared-case-v2",
+      "!packages/fixtures/generated",
+      "!packages/case-model/schema"
     ]
   },
   "formatter": {

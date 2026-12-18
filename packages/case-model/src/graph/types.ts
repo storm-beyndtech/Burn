@@ -1,0 +1,211 @@
+import { z } from "zod";
+import { Amount, Chain, SolanaAddress, SolanaSignature } from "../schema/chain";
+import { HypothesisStatus } from "../schema/hypothesis";
+import {
+  Confidence,
+  RelativePath,
+  StatedConfidence,
+  Text,
+  Tier,
+  Timestamp,
+} from "../schema/primitives";
+
+/**
+ * The knowledge graph's node and edge model (ADR-019, 02-architecture "The knowledge graph").
+ * Extractors return these; the index stores them in a graphology MultiDirectedGraph; every view is
+ * a projection of them. Each kind, with an example, is in ./README.md.
+ */
+
+export const NodeKind = z.enum([
+  "note",
+  "wallet",
+  "token",
+  "tx",
+  "program",
+  "observation",
+  "hypothesis",
+  "receipt",
+  "claim",
+  "unresolved",
+]);
+export type NodeKind = z.infer<typeof NodeKind>;
+
+export const EdgeKind = z.enum([
+  "wikilink",
+  "funds",
+  "pays-fee-for",
+  "signs",
+  "cosigns",
+  "cites",
+  "supports",
+  "contradicts",
+  "derived-from",
+  "mentions",
+]);
+export type EdgeKind = z.infer<typeof EdgeKind>;
+
+/** Where a node or edge came from: a file in the case and a 1-based line and column in it. */
+export const SourcePosition = z.strictObject({
+  file: RelativePath,
+  line: z.number().int().positive(),
+  column: z.number().int().positive(),
+});
+export type SourcePosition = z.infer<typeof SourcePosition>;
+
+// ---------------------------------------------------------------------------------------------
+// Node ids. One rule per kind, so two extractors that see the same thing make the same node.
+
+export const nodeId = {
+  note: (path: string) => `note:${path}`,
+  wallet: (chain: Chain, address: string) => `wallet:${chain}:${address}`,
+  token: (chain: Chain, mint: string) => `token:${chain}:${mint}`,
+  program: (chain: Chain, address: string) => `program:${chain}:${address}`,
+  tx: (chain: Chain, signature: string) => `tx:${chain}:${signature}`,
+  observation: (id: string) => `observation:${id}`,
+  hypothesis: (id: string) => `hypothesis:${id}`,
+  /** A receipt file in the case; a cited transaction is its `tx` node. */
+  receipt: (path: string) => `receipt:${path}`,
+  /** A claim block, by the note it's in and its `^id`. */
+  claim: (path: string, blockId: string) => `claim:${path}#^${blockId}`,
+  unresolved: (target: string) => `unresolved:${target}`,
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// Nodes.
+
+const node = <K extends NodeKind, S extends z.ZodRawShape>(kind: K, shape: S) =>
+  z.strictObject({
+    id: Text,
+    kind: z.literal(kind),
+    label: Text,
+    source: SourcePosition,
+    ...shape,
+  });
+
+export const NoteNode = node("note", { path: RelativePath });
+export const WalletNode = node("wallet", { chain: Chain, address: SolanaAddress });
+export const TokenNode = node("token", { chain: Chain, address: SolanaAddress });
+export const ProgramNode = node("program", { chain: Chain, address: SolanaAddress });
+export const TxNode = node("tx", { chain: Chain, signature: SolanaSignature });
+/** Whether an observation's reading was checked: against the chain, twice, or not yet. */
+export const ObservationStatus = z.enum(["verified", "cross-verified", "draft"]);
+export type ObservationStatus = z.infer<typeof ObservationStatus>;
+
+/**
+ * An observation is read from the chain, so its tier is always observed (ADR-031); `status` says
+ * whether that reading was checked, and null means the case doesn't say. A record's confidence is
+ * as the case states it, or null when it states none.
+ */
+export const ObservationNode = node("observation", {
+  tier: z.literal("observed"),
+  status: ObservationStatus.nullable(),
+  confidence: StatedConfidence.nullable(),
+});
+export const HypothesisNode = node("hypothesis", {
+  status: HypothesisStatus,
+  confidence: StatedConfidence.nullable(),
+});
+export const ReceiptNode = node("receipt", { path: RelativePath });
+export const ClaimNode = node("claim", { tier: Tier, confidence: Confidence });
+/** A link target that doesn't exist yet. It stays a node so the gap is visible (BW-04-15). */
+export const UnresolvedNode = node("unresolved", { target: Text });
+
+export const GraphNode = z.discriminatedUnion("kind", [
+  NoteNode,
+  WalletNode,
+  TokenNode,
+  ProgramNode,
+  TxNode,
+  ObservationNode,
+  HypothesisNode,
+  ReceiptNode,
+  ClaimNode,
+  UnresolvedNode,
+]);
+export type GraphNode = z.infer<typeof GraphNode>;
+
+// ---------------------------------------------------------------------------------------------
+// Edges. Every edge carries its confidence, its tier, when it was first and last seen, and the
+// file and position it came from. Layout is not evidence: nothing here is a position on screen.
+
+/** Sightings in order; an undated side (null) can't be out of order. */
+const seenInOrder = (value: { firstSeen?: unknown; lastSeen?: unknown }) =>
+  typeof value.firstSeen !== "string" ||
+  typeof value.lastSeen !== "string" ||
+  Date.parse(value.firstSeen) <= Date.parse(value.lastSeen);
+
+const edge = <K extends EdgeKind, S extends z.ZodRawShape>(kind: K, shape: S) =>
+  z
+    .strictObject({
+      id: Text,
+      kind: z.literal(kind),
+      from: Text,
+      to: Text,
+      /** A number from 0 to 1, or a word kept as the case wrote it (ADR-031). */
+      confidence: StatedConfidence,
+      tier: Tier,
+      /** null when the case has no time for it, which is shown as undated, never guessed. */
+      firstSeen: Timestamp.nullable(),
+      lastSeen: Timestamp.nullable(),
+      source: SourcePosition,
+      ...shape,
+    })
+    .refine(seenInOrder, { message: "lastSeen must not be before firstSeen", path: ["lastSeen"] });
+
+export const WikilinkEdge = edge("wikilink", {});
+/**
+ * Value moved from one wallet to another: an integer in the chain's base unit (lamports on
+ * Solana) with the chain, the asset and its decimals, and the transaction when there is one.
+ */
+export const FundsEdge = edge("funds", {
+  amount: Amount.extend({ decimals: z.number().int().min(0).max(30) }),
+  tx: SolanaSignature.nullable(),
+});
+/**
+ * A wallet paid a transaction's fee: from the wallet to the transaction (ADR-031). Paying for a
+ * wallet's transactions isn't owning or funding that wallet, so this never runs between wallets.
+ */
+export const PaysFeeForEdge = edge("pays-fee-for", { tx: SolanaSignature });
+/** A wallet signed a transaction: from the wallet to the transaction. */
+export const SignsEdge = edge("signs", { tx: SolanaSignature });
+/**
+ * A table's `cosign` row as it states it: its sender co-signed with its receiver, in the
+ * transaction when the row names one. It moves nothing.
+ */
+export const CosignsEdge = edge("cosigns", { tx: SolanaSignature.nullable() });
+export const CitesEdge = edge("cites", {});
+export const SupportsEdge = edge("supports", {});
+export const ContradictsEdge = edge("contradicts", {});
+export const DerivedFromEdge = edge("derived-from", {});
+/**
+ * Plain text that names something the case defines: a record id, a wallet label, an address, a
+ * signature or a note's title. Told apart from a written `[[link]]`, and never stronger evidence
+ * than what it names (ADR-031).
+ */
+export const MentionsEdge = edge("mentions", {});
+
+export const GraphEdge = z.discriminatedUnion("kind", [
+  WikilinkEdge,
+  FundsEdge,
+  PaysFeeForEdge,
+  SignsEdge,
+  CosignsEdge,
+  CitesEdge,
+  SupportsEdge,
+  ContradictsEdge,
+  DerivedFromEdge,
+  MentionsEdge,
+]);
+export type GraphEdge = z.infer<typeof GraphEdge>;
+export type GraphEdgeOf<K extends EdgeKind> = Extract<GraphEdge, { kind: K }>;
+export type GraphNodeOf<K extends NodeKind> = Extract<GraphNode, { kind: K }>;
+
+/**
+ * Edges read from transactions: value moved, and the roles wallets played in them. The graph keeps
+ * each once however many files record it, and a link to a wallet note stands for its wallet.
+ */
+export const CHAIN_EDGE_KINDS = ["funds", "pays-fee-for", "signs", "cosigns"] as const;
+export type ChainEdgeKind = (typeof CHAIN_EDGE_KINDS)[number];
+export type ChainEdge = GraphEdgeOf<ChainEdgeKind>;
+const chainKinds = new Set<EdgeKind>(CHAIN_EDGE_KINDS);
+export const isChainEdge = (edge: GraphEdge): edge is ChainEdge => chainKinds.has(edge.kind);

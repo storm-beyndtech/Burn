@@ -1,0 +1,363 @@
+{
+  "notes": {
+    "files": 486,
+    "nodes": {
+      "claim": 40,
+      "hypothesis": 3,
+      "note": 486,
+      "observation": 40,
+      "tx": 12,
+      "wallet": 426
+    },
+    "edges": {
+      "cites": 193,
+      "contradicts": 8,
+      "funds": 12,
+      "pays-fee-for": 12,
+      "signs": 12,
+      "supports": 20,
+      "wikilink": 1091
+    },
+    "problems": 0,
+    "sampleEdges": {
+      "wikilink": [
+        {
+          "id": "wikilink:00_CASE.md:13:49:note:00_CASE.md->unresolved:WAL-001",
+          "kind": "wikilink",
+          "from": "note:00_CASE.md",
+          "to": "unresolved:WAL-001",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "00_CASE.md",
+            "line": 13,
+            "column": 49
+          }
+        },
+        {
+          "id": "wikilink:01_TIMELINE.md:6:3:note:01_TIMELINE.md->unresolved:WAL-016",
+          "kind": "wikilink",
+          "from": "note:01_TIMELINE.md",
+          "to": "unresolved:WAL-016",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "01_TIMELINE.md",
+            "line": 6,
+            "column": 3
+          }
+        }
+      ],
+      "funds": [
+        {
+          "id": "funds:entities/transactions/TX-001.md:11",
+          "kind": "funds",
+          "from": "unresolved:INT-306",
+          "to": "unresolved:WAL-003",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "7249n",
+            "decimals": 9
+          },
+          "tx": "4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:03:17Z",
+          "lastSeen": "2026-06-01T00:03:17Z",
+          "source": {
+            "file": "entities/transactions/TX-001.md",
+            "line": 11,
+            "column": 9
+          }
+        },
+        {
+          "id": "funds:entities/transactions/TX-002.md:11",
+          "kind": "funds",
+          "from": "unresolved:INT-183",
+          "to": "unresolved:WAL-014",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "6765856368709n",
+            "decimals": 9
+          },
+          "tx": "EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T02:44:03Z",
+          "lastSeen": "2026-06-01T02:44:03Z",
+          "source": {
+            "file": "entities/transactions/TX-002.md",
+            "line": 11,
+            "column": 9
+          }
+        }
+      ],
+      "pays-fee-for": [
+        {
+          "id": "pays-fee-for:4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f:unresolved:INT-306",
+          "kind": "pays-fee-for",
+          "from": "unresolved:INT-306",
+          "to": "tx:solana:4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "tx": "4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:03:17Z",
+          "lastSeen": "2026-06-01T00:03:17Z",
+          "source": {
+            "file": "entities/transactions/TX-001.md",
+            "line": 13,
+            "column": 12
+          }
+        },
+        {
+          "id": "pays-fee-for:EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU:unresolved:INT-183",
+          "kind": "pays-fee-for",
+          "from": "unresolved:INT-183",
+          "to": "tx:solana:EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU",
+          "tx": "EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T02:44:03Z",
+          "lastSeen": "2026-06-01T02:44:03Z",
+          "source": {
+            "file": "entities/transactions/TX-002.md",
+            "line": 13,
+            "column": 12
+          }
+        }
+      ],
+      "signs": [
+        {
+          "id": "signs:4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f:unresolved:INT-306",
+          "kind": "signs",
+          "from": "unresolved:INT-306",
+          "to": "tx:solana:4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "tx": "4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:03:17Z",
+          "lastSeen": "2026-06-01T00:03:17Z",
+          "source": {
+            "file": "entities/transactions/TX-001.md",
+            "line": 15,
+            "column": 5
+          }
+        },
+        {
+          "id": "signs:EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU:unresolved:INT-183",
+          "kind": "signs",
+          "from": "unresolved:INT-183",
+          "to": "tx:solana:EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU",
+          "tx": "EUGZZfzk54TAy6AS2YbYhVyLgSwmqQQLZkrvp8FHo2D5VvVbvJwyhNUU62k9jMtJpTxTEFGCLdtnJqZJPbqq6WU",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T02:44:03Z",
+          "lastSeen": "2026-06-01T02:44:03Z",
+          "source": {
+            "file": "entities/transactions/TX-002.md",
+            "line": 15,
+            "column": 5
+          }
+        }
+      ],
+      "supports": [
+        {
+          "id": "supports:hypotheses/HYP-001.md:6:12:unresolved:OBS-012->hypothesis:HYP-001",
+          "kind": "supports",
+          "from": "unresolved:OBS-012",
+          "to": "hypothesis:HYP-001",
+          "confidence": 0.45,
+          "tier": "hypothesis",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "hypotheses/HYP-001.md",
+            "line": 6,
+            "column": 12
+          }
+        },
+        {
+          "id": "supports:hypotheses/HYP-001.md:6:23:unresolved:OBS-024->hypothesis:HYP-001",
+          "kind": "supports",
+          "from": "unresolved:OBS-024",
+          "to": "hypothesis:HYP-001",
+          "confidence": 0.45,
+          "tier": "hypothesis",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "hypotheses/HYP-001.md",
+            "line": 6,
+            "column": 23
+          }
+        }
+      ],
+      "contradicts": [
+        {
+          "id": "contradicts:hypotheses/HYP-001.md:7:15:unresolved:OBS-010->hypothesis:HYP-001",
+          "kind": "contradicts",
+          "from": "unresolved:OBS-010",
+          "to": "hypothesis:HYP-001",
+          "confidence": 0.45,
+          "tier": "hypothesis",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "hypotheses/HYP-001.md",
+            "line": 7,
+            "column": 15
+          }
+        },
+        {
+          "id": "contradicts:hypotheses/HYP-001.md:7:26:unresolved:OBS-020->hypothesis:HYP-001",
+          "kind": "contradicts",
+          "from": "unresolved:OBS-020",
+          "to": "hypothesis:HYP-001",
+          "confidence": 0.45,
+          "tier": "hypothesis",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "hypotheses/HYP-001.md",
+            "line": 7,
+            "column": 26
+          }
+        }
+      ],
+      "cites": [
+        {
+          "id": "cites:observations/OBS-001.md:29:80:claim:observations/OBS-001.md#^clm-001->unresolved:NC9MAw9q2b9mvAZD7ateVLaZzVReJgbgxaJKLraSwQqTgQLcKdcCLFhJACJ8rYxnZH5z3rBLjD33UsMJs6UzqaB",
+          "kind": "cites",
+          "from": "claim:observations/OBS-001.md#^clm-001",
+          "to": "unresolved:NC9MAw9q2b9mvAZD7ateVLaZzVReJgbgxaJKLraSwQqTgQLcKdcCLFhJACJ8rYxnZH5z3rBLjD33UsMJs6UzqaB",
+          "confidence": 0.43,
+          "tier": "observed",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "observations/OBS-001.md",
+            "line": 29,
+            "column": 80
+          }
+        },
+        {
+          "id": "cites:observations/OBS-002.md:20:79:claim:observations/OBS-002.md#^clm-002->unresolved:49FRKLqWKQb8WJtzWvy7phWg9m7gTj3abhJv7vwjrUNYhquPKUvsuvoYFPr8crzmo1RgFKmohkuCzoUEEB2DcX4Z",
+          "kind": "cites",
+          "from": "claim:observations/OBS-002.md#^clm-002",
+          "to": "unresolved:49FRKLqWKQb8WJtzWvy7phWg9m7gTj3abhJv7vwjrUNYhquPKUvsuvoYFPr8crzmo1RgFKmohkuCzoUEEB2DcX4Z",
+          "confidence": 0.41,
+          "tier": "derived",
+          "firstSeen": null,
+          "lastSeen": null,
+          "source": {
+            "file": "observations/OBS-002.md",
+            "line": 20,
+            "column": 79
+          }
+        }
+      ]
+    },
+    "digest": "2975d616de04ecb4d2743f60f81f5743ae7659c6b7dde59442a9822988db59c9"
+  },
+  "transfers": {
+    "files": 2,
+    "nodes": {
+      "tx": 22243,
+      "wallet": 1983
+    },
+    "edges": {
+      "funds": 99893,
+      "pays-fee-for": 22000
+    },
+    "problems": 0,
+    "sampleEdges": {
+      "funds": [
+        {
+          "id": "funds:data/derived/transfers.csv:2",
+          "kind": "funds",
+          "from": "wallet:solana:AuhTgTi5FpRh96bquEjmK6CjChC1sEfkJWQuEWyDtDmN",
+          "to": "wallet:solana:EUc3vFNGX9McJGVyNFKSixDqpQn1Ta8ZTM1doFDso3B2",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "7249n",
+            "decimals": 9
+          },
+          "tx": "4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:03:17Z",
+          "lastSeen": "2026-06-01T00:03:17Z",
+          "source": {
+            "file": "data/derived/transfers.csv",
+            "line": 2,
+            "column": 121
+          }
+        },
+        {
+          "id": "funds:data/derived/transfers.csv:3",
+          "kind": "funds",
+          "from": "wallet:solana:CSB5Ya8niaC1rZgmEA328LDEUAYr96jBkKNkmHcxiM4N",
+          "to": "wallet:solana:6JboCyUGAp5KvytMgWgLhKBPFFJoQQwA1KCBkjSz5xnb",
+          "amount": {
+            "chain": "solana",
+            "asset": "SOL",
+            "units": "130126n",
+            "decimals": 9
+          },
+          "tx": "3YpkUhNiG3aGzPqzUcG1QoUUYVgpu8ihf6e4tKws5sFYv75ge2zBrhEnbrKB3bzQTWP1HUWnGCctbDb9WjQRjhFr",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:24:40Z",
+          "lastSeen": "2026-06-01T00:24:40Z",
+          "source": {
+            "file": "data/derived/transfers.csv",
+            "line": 3,
+            "column": 121
+          }
+        }
+      ],
+      "pays-fee-for": [
+        {
+          "id": "pays-fee-for:4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f:AuhTgTi5FpRh96bquEjmK6CjChC1sEfkJWQuEWyDtDmN",
+          "kind": "pays-fee-for",
+          "from": "wallet:solana:AuhTgTi5FpRh96bquEjmK6CjChC1sEfkJWQuEWyDtDmN",
+          "to": "tx:solana:4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "tx": "4sNQKcg9TP2WWKcLJcHoNqpvunn5ZsJtrX7kgkS2YxCmBnv21rFLpTihZxzk8LtKH1N44wD4NCN99EzMEZ3vsE9f",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:03:17Z",
+          "lastSeen": "2026-06-01T00:03:17Z",
+          "source": {
+            "file": "data/derived/transfers.csv",
+            "line": 2,
+            "column": 228
+          }
+        },
+        {
+          "id": "pays-fee-for:3YpkUhNiG3aGzPqzUcG1QoUUYVgpu8ihf6e4tKws5sFYv75ge2zBrhEnbrKB3bzQTWP1HUWnGCctbDb9WjQRjhFr:CSB5Ya8niaC1rZgmEA328LDEUAYr96jBkKNkmHcxiM4N",
+          "kind": "pays-fee-for",
+          "from": "wallet:solana:CSB5Ya8niaC1rZgmEA328LDEUAYr96jBkKNkmHcxiM4N",
+          "to": "tx:solana:3YpkUhNiG3aGzPqzUcG1QoUUYVgpu8ihf6e4tKws5sFYv75ge2zBrhEnbrKB3bzQTWP1HUWnGCctbDb9WjQRjhFr",
+          "tx": "3YpkUhNiG3aGzPqzUcG1QoUUYVgpu8ihf6e4tKws5sFYv75ge2zBrhEnbrKB3bzQTWP1HUWnGCctbDb9WjQRjhFr",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-06-01T00:24:40Z",
+          "lastSeen": "2026-06-01T00:24:40Z",
+          "source": {
+            "file": "data/derived/transfers.csv",
+            "line": 3,
+            "column": 227
+          }
+        }
+      ]
+    },
+    "digest": "0e757b2dec5233d76db2086a78cad95f0657b205565ce45a55b7d0cc803c6eae"
+  }
+}

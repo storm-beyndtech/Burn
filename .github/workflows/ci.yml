@@ -27,10 +27,13 @@ jobs:
         run: pnpm scope
         env:
           SCOPE_BASE: origin/${{ github.base_ref }}
+      - name: Regenerate the fixtures (gitignored, 08-guardrails)
+        run: pnpm fixtures:gen --seed 1
       - run: pnpm check
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:stories
+      - run: pnpm test:browser
       - run: pnpm e2e
 
   secrets:

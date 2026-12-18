@@ -16,6 +16,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "test:browser": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "test:stories": {
       "dependsOn": ["^build"],
       "cache": false

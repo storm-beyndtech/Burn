@@ -1,0 +1,3 @@
+# Prepared-case v2 pins the SHA-256 of the exact bytes of evidence.json, so Git must never
+# rewrite these files' line endings.
+* -text
