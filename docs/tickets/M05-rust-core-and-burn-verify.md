@@ -49,7 +49,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-05 · Solana adapter
 
 - **Goal:** The Solana adapter over JSON-RPC to a user-supplied endpoint: transactions, signatures for an address, blocks and accounts.
-- **Files touched:** `crates/burn-chain-solana/**`, `Cargo.toml` (workspace member), `Cargo.lock`
+- **Files touched:** `crates/burn-chain-solana/**`, `Cargo.toml` (workspace member), `Cargo.lock`, `biome.json` (keeps the recorded responses out of the formatter, so their bytes stay exact)
 - **Depends on:** BW-05-03, BW-05-04
 - **Acceptance:** Tests run on recorded responses with no live network in CI; failed transactions are handled the way the case format records them; no provider key appears in code, tests or recordings; each dependency has an intake note. Plus the Definition of Done.
 - **Out of scope:** Other chains; indexers
@@ -58,7 +58,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-06 · Case-folder writer
 
 - **Goal:** Write receipts and derived records into a case folder in the shared case format: receipts in `receipts/`, and each transaction's transfers as a transfer table (ADR-042).
-- **Files touched:** `crates/burn-core/src/case/**`, `crates/burn-core/tests/schema_conformance.rs`, `crates/burn-core/tests/case-folder/**` (the writer's golden output), `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency), `packages/case-model/src/schema/receipt.ts`, `packages/case-model/src/index.ts` (its export line), `packages/case-model/test/schema-conformance.test.ts` (the receipt format), `packages/case-model/test/rust-case-folder.test.ts`, `packages/case-model/schema/case-format.schema.json` (regenerated)
+- **Files touched:** `crates/burn-core/src/case/**`, `crates/burn-core/tests/schema_conformance.rs`, `crates/burn-core/tests/case-folder/**` (the writer's golden output), `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency), `packages/case-model/src/schema/receipt.ts`, `packages/case-model/src/index.ts` (its export line), `packages/case-model/test/schema-conformance.test.ts` (the receipt format), `packages/case-model/test/rust-case-folder.test.ts`, `packages/case-model/schema/case-format.schema.json` (regenerated), `biome.json` (keeps the golden folder out of the formatter)
 - **Depends on:** BW-05-02, BW-04-17
 - **Acceptance:** Everything written validates against the case-format JSON Schema; the TypeScript FixtureSource loads a folder the writer produced. Plus the Definition of Done.
 - **Out of scope:** Reading other formats

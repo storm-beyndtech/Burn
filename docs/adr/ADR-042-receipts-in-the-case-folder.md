@@ -39,7 +39,7 @@ The folder's files are set by ADR-020, and their types by ADR-021. Neither names
   - `fetchedAt` is RFC 3339 in UTC.
   - `rawDigest` is the SHA-256 of the `.response.json` bytes, so a changed byte shows up without the chain.
 - **The same digest twice keeps the first.** Two reads with the same canonical digest are the same evidence. The file written first stays, with its time and bytes, and a later read never overwrites it ("earlier receipts are kept", ADR-025 amendment 1). A read that differs gets its own digest and its own pair of files, so a changed answer sits beside the old one rather than replacing it.
-- **Checks JSON Schema can't express** are added to ADR-029's zod-only list, and the Rust core tests them:
+- **Checks neither schema can express** are listed in the schema's description as rules about files (ADR-029, amended), and the Rust core tests them:
   - `digest`, `requestKey` and `rawDigest` match the files;
   - the file is named by its digest.
 - **Derived records (added at acceptance, 2026-12-18):** BW-05-06 also writes what it reads from a transaction as a transfer table that the knowledge graph already reads (ADR-031). It writes `transfers/<signature>.csv`, one row per transfer, in the transaction's order:
@@ -68,6 +68,6 @@ The folder's files are set by ADR-020, and their types by ADR-021. Neither names
 - **Amends:**
   - ADR-020 (a new folder, `receipts/`);
   - ADR-021 (a new type, `Receipt`);
-  - ADR-029 (two more zod-only rules);
+  - ADR-029 (a list of rules about files);
   - BW-05-06's files touched;
   - ADR-031 (a `receipt` and a `units` column, which the graph doesn't read yet).
