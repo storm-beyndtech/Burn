@@ -1,0 +1,24 @@
+{
+  "name": "@burn/icons",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "dependencies": {
+    "lucide-react": "1.89.0"
+  },
+  "devDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vitest": "5.1.2"
+  }
+}

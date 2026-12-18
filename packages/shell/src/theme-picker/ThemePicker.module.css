@@ -1,0 +1,16 @@
+/* Replay `.burn-theme-menu`: raised, bordered and small, anchored to its trigger's end. In the
+   status bar it opens upward. Rows keep the UI face, not the bar's mono. */
+.root {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-1));
+  inset-inline-end: var(--space-0);
+  z-index: var(--z-popover);
+  min-width: var(--sidebar-min);
+  padding: var(--space-1);
+  font-family: var(--font-ui);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}

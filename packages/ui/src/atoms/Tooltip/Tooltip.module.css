@@ -1,0 +1,30 @@
+/* Raised, like every floating surface: surface-3, the popover radius and shadow. */
+.content {
+  z-index: var(--z-tooltip);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: var(--sidebar-min);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-popover);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+}
+
+.keys {
+  display: inline-flex;
+  gap: var(--space-half);
+}
+
+.key {
+  padding: var(--space-0) var(--space-1);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}

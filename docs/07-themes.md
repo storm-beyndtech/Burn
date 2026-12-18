@@ -35,7 +35,8 @@ The built-in set is the three themes from the KYLIE replay (ADR-027). Their look
 - Ember (`#ff751a`) for active traces and navigation marks only, as in every theme. The accent (links, focus, primary button) is the layer's soft amber, separate from ember.
 
 **Rugburn Dark** and **Rugburn Light (default light)**
-- Rugburn Dark is the replay's cool blue-grey dark; Rugburn Light is its neutral paper light. BW-03-02 reconciles their 04 columns with the replay before writing the theme files, which then copy them exactly. Until then the 04 columns hold the handbook's earlier warm values and nothing ships them.
+- Rugburn Dark is the replay's cool blue-grey dark; Rugburn Light is its neutral paper light. Like Burn Dark, both recess the map below the working panes. BW-03-02 reconciled their 04 columns with the replay, and the theme files copy them exactly.
+- As in Burn Dark, the current row gets a fill that meets the 1.3:1 selection rule instead of the replay's sunken fill, which stays for pressed controls.
 - Ember orange (`--ember`) for active traces and navigation marks only.
 - The accent (links, focus, primary button) is separate from ember.
 
