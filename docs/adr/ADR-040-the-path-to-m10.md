@@ -5,7 +5,7 @@
 - **Deciders:** Storm (Victor Nwachukwu)
 
 ## Context
-Storm wants Burn usable for proposals as soon as possible, and M10 is the milestone that makes it so: an agent traces a wallet through Burn, every step budgeted, receipt-backed and reviewable, and the trace appears in the graph. On 2026-12-18, with M4 merged, 141 tickets stood between Burn and M10, about 690 estimated hours. About a third of them build M7's fluid layout, M8's desktop app and M9's file viewers, which a proposal demo doesn't need.
+Storm wants Burn usable for proposals as soon as possible, and M10 is the milestone that makes it so: an agent traces a wallet through Burn, every step budgeted, receipt-backed and reviewable, and the trace appears in the graph. On 2026-12-18, with M4 merged, 146 tickets stood between Burn and M10, about 745 estimated hours. About a third of them build M7's fluid layout, M8's desktop app and M9's file viewers, which a proposal demo doesn't need.
 
 The milestone order itself (10-milestones) is right and stays as it is. The problem is that "Depends on: M7" lines make every M7, M8 and M9 ticket a gate for M10, when only a few of them are.
 
@@ -22,10 +22,11 @@ The milestone order itself (10-milestones) is right and stays as it is. The prob
 7. **Nothing else changes.** The Definition of Done, the ticket scope and the replay as the reference (ADR-027) apply to every ticket in both parts.
 
 ## Consequences
-- About 86 tickets and 430 estimated hours stand before M10, down from 141 and 690.
+- About 91 tickets and 490 estimated hours stand before M10, down from 146 and 745.
+- M5's BW-05-11 to BW-05-14 still need the record and event identity rules accepted as an ADR first (drafted in the M4 review as ADR-032). They are the last M5 tickets, so the rest of M5 goes ahead while that ADR is decided.
 - Until the part 2 milestones ship, cases open in the browser through the M4 folder adapter, not in a desktop app, and views open through the workspace host without the palette or saved layouts.
 - The EVM drafts (ADR-038) wait until after M10. The case model keeps the two-chain rule, so adding Base then doesn't redo M5 or M6.
 
 ## Alternatives considered
-- **Build M7 to M9 in full before M10.** This is the plan as written. It is rejected because it puts about 260 hours of work a proposal doesn't need ahead of the agent harness.
+- **Build M7 to M9 in full before M10.** This is the plan as written. It is rejected because it puts about 255 hours of work a proposal doesn't need ahead of the agent harness.
 - **Renumber the parked tickets into a new milestone.** This is rejected because it changes ticket IDs that other docs cite, for no gain over shipping each milestone in two parts.
