@@ -67,7 +67,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-07 · burn fetch and burn case
 
 - **Goal:** The `burn` binary: `burn fetch` turns a signature or address into receipts in a case folder; `burn case` creates and inspects one.
-- **Files touched:** `crates/burn-cli/**`, `Cargo.toml` (workspace member), `Cargo.lock`, `deny.toml` (Unicode-3.0 joins the allow list, ADR-041)
+- **Files touched:** `crates/burn-cli/**`, `Cargo.toml` (workspace member), `Cargo.lock`, `deny.toml` (Unicode-3.0 joins the allow list, ADR-041, and licences are checked for the platforms Burn ships for), `crates/burn-chain-solana/src/lib.rs` and `crates/burn-chain-solana/tests/cache.rs` (the adapter reads through the receipt cache, so a cached answer keeps its first `fetched_at`)
 - **Depends on:** BW-05-05, BW-05-06
 - **Acceptance:** `burn fetch --chain solana --rpc <url> <signature|address>` writes receipts into the folder; every command has `--help`; exit codes are documented. Plus the Definition of Done.
 - **Out of scope:** Verification
