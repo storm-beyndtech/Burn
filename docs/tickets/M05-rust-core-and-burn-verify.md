@@ -22,7 +22,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-02 · Receipt model and canonical hash
 
 - **Goal:** The receipt type (chain, cluster or chain id, method, params, finality, slot or block number and hash, fetched time, raw bytes) and the sha256 of its canonical normalised form.
-- **Files touched:** `crates/burn-core/src/receipt/**`, `crates/burn-core/tests/receipt.rs`
+- **Files touched:** `crates/burn-core/src/receipt/**`, `crates/burn-core/tests/receipt.rs`, `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency)
 - **Depends on:** BW-05-01
 - **Acceptance:** The canonical form is documented and stable under key order and number encoding; golden-hash tests pin it; raw bytes are kept exactly as fetched. Plus the Definition of Done.
 - **Out of scope:** Fetching
@@ -31,7 +31,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-03 · ChainAdapter trait
 
 - **Goal:** The trait every chain implements: address, transaction, transfer, program or contract call, and block anchor in core, with chain detail behind typed extension fields.
-- **Files touched:** `crates/burn-core/src/chain/**`, `crates/burn-core/tests/adapter_shapes.rs`
+- **Files touched:** `crates/burn-core/src/chain/**`, `crates/burn-core/tests/adapter_shapes.rs`, `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency)
 - **Depends on:** BW-05-02
 - **Acceptance:** A Solana-shaped and an EVM-shaped mock adapter both implement the trait in tests, so it isn't Solana-shaped; every adapter call returns receipts. Plus the Definition of Done.
 - **Out of scope:** Real adapters
@@ -40,7 +40,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-04 · Receipt cache
 
 - **Goal:** A local content-addressed cache keyed by receipt, so re-runs don't pay for the same call twice. Verification never answers from it (ADR-025, amended).
-- **Files touched:** `crates/burn-core/src/cache/**`, `crates/burn-core/tests/cache.rs`
+- **Files touched:** `crates/burn-core/src/cache/**`, `crates/burn-core/tests/cache.rs`, `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency)
 - **Depends on:** BW-05-02
 - **Acceptance:** A second identical fetch makes no network call (mock transport); a corrupted entry is detected by its hash and re-fetched; a caller can bypass the cache for a request. Plus the Definition of Done.
 - **Out of scope:** Remote caches
@@ -58,7 +58,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-06 · Case-folder writer
 
 - **Goal:** Write receipts and derived records into a case folder in the shared case format.
-- **Files touched:** `crates/burn-core/src/case/**`, `crates/burn-core/tests/schema_conformance.rs`
+- **Files touched:** `crates/burn-core/src/case/**`, `crates/burn-core/tests/schema_conformance.rs`, `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency)
 - **Depends on:** BW-05-02, BW-04-17
 - **Acceptance:** Everything written validates against the case-format JSON Schema; the TypeScript FixtureSource loads a folder the writer produced. Plus the Definition of Done.
 - **Out of scope:** Reading other formats
@@ -76,7 +76,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-08 · burn verify
 
 - **Goal:** Re-fetch every receipt in a case and report `match`, `mismatch` (with a diff) or `unavailable`. Off-chain sources are reported as cited, not chain-verifiable.
-- **Files touched:** `crates/burn-core/src/verify/**`, `crates/burn-cli/src/verify.rs`, `crates/burn-core/tests/verify.rs`
+- **Files touched:** `crates/burn-core/src/verify/**`, `crates/burn-cli/src/verify.rs`, `crates/burn-core/tests/verify.rs`, `crates/burn-core/src/lib.rs` (its module line), `crates/burn-core/Cargo.toml` and `Cargo.lock` (when it adds a dependency)
 - **Depends on:** BW-05-07
 - **Acceptance:** Every receipt is read again, never from the cache; `unavailable` never counts as a pass; exit codes and `--offline` follow ADR-025 (amended); output is human-readable by default and lists every outcome with `--json`; tests cover match, mismatch, pruned history, an off-chain source, a warm cache with a changed remote response (`mismatch`), a warm cache with a timeout (`unavailable`), the same response with a different request id (`match`), a changed inner instruction (`mismatch`) and `--offline` with no network. Plus the Definition of Done.
 - **Out of scope:** Fixing mismatches
