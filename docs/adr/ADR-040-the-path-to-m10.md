@@ -23,7 +23,7 @@ The milestone order itself (10-milestones) is right and stays as it is. The prob
 
 ## Consequences
 - About 91 tickets and 490 estimated hours stand before M10, down from 146 and 745.
-- M5's BW-05-11 to BW-05-14 still need the record and event identity rules accepted as an ADR first (drafted in the M4 review as ADR-032). They are the last M5 tickets, so the rest of M5 goes ahead while that ADR is decided.
+- M5's BW-05-11 to BW-05-14 still need the record and event identity rules accepted as an ADR first ([ADR-032](ADR-032-identity-and-coverage.md), drafted in the M4 review and written out in full on 2026-12-18, proposed). They are the last M5 tickets, so the rest of M5 goes ahead while that ADR is decided.
 - Until the part 2 milestones ship, cases open in the browser through the M4 folder adapter, not in a desktop app, and views open through the workspace host without the palette or saved layouts.
 - The EVM drafts (ADR-038) wait until after M10. The case model keeps the two-chain rule, so adding Base then doesn't redo M5 or M6.
 
