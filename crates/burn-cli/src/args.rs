@@ -9,6 +9,7 @@ pub enum Command {
     Help(Topic),
     Version,
     Fetch(FetchArgs),
+    Verify(VerifyArgs),
     CaseInit { dir: PathBuf },
     CaseShow { dir: PathBuf },
 }
@@ -18,6 +19,7 @@ pub enum Command {
 pub enum Topic {
     Burn,
     Fetch,
+    Verify,
     Case,
 }
 
@@ -36,6 +38,16 @@ pub struct FetchArgs {
     pub target: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifyArgs {
+    pub case: PathBuf,
+    /// The endpoint, unless `--offline`. Never printed or written anywhere.
+    pub rpc: Option<String>,
+    pub network: Option<String>,
+    pub offline: bool,
+    pub json: bool,
+}
+
 pub const DEFAULT_LIMIT: u32 = 20;
 
 /// Parses everything after the program name.
@@ -46,8 +58,10 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         Some("--help" | "-h") => Ok(Command::Help(Topic::Burn)),
         Some("--version" | "-V") => Ok(Command::Version),
         Some("fetch") if wants_help => Ok(Command::Help(Topic::Fetch)),
+        Some("verify") if wants_help => Ok(Command::Help(Topic::Verify)),
         Some("case") if wants_help => Ok(Command::Help(Topic::Case)),
         Some("fetch") => fetch(&args[1..]).map(Command::Fetch),
+        Some("verify") => verify(&args[1..]).map(Command::Verify),
         Some("case") => case(&args[1..]),
         Some(other) => Err(format!("unknown command `{other}`; see `burn --help`")),
     }
@@ -116,6 +130,50 @@ fn fetch(args: &[String]) -> Result<FetchArgs, String> {
     })
 }
 
+fn verify(args: &[String]) -> Result<VerifyArgs, String> {
+    let mut rpc = None;
+    let mut network = None;
+    let mut offline = false;
+    let mut json = false;
+    let mut case = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        let mut value = |name: &str| {
+            rest.next()
+                .cloned()
+                .ok_or_else(|| format!("`{name}` needs a value"))
+        };
+        match arg.as_str() {
+            "--rpc" => rpc = Some(value("--rpc")?),
+            "--network" => network = Some(value("--network")?),
+            "--offline" => offline = true,
+            "--json" => json = true,
+            flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`")),
+            positional => {
+                if case.replace(PathBuf::from(positional)).is_some() {
+                    return Err("give one case folder".into());
+                }
+            }
+        }
+    }
+    if offline && rpc.is_some() {
+        return Err("`--offline` sends nothing, so it takes no `--rpc`".into());
+    }
+    if !offline && rpc.is_none() {
+        return Err(
+            "`--rpc <url>` is required to read the chain again; `--offline` checks only the stored bytes"
+                .into(),
+        );
+    }
+    Ok(VerifyArgs {
+        case: case.ok_or("give the case folder to verify")?,
+        rpc,
+        network,
+        offline,
+        json,
+    })
+}
+
 fn case(args: &[String]) -> Result<Command, String> {
     match (args.first().map(String::as_str), args.get(1), args.len()) {
         (Some("init"), Some(dir), 2) => Ok(Command::CaseInit {
@@ -134,6 +192,7 @@ burn: chain reads you can verify, written into a case folder.
 
 Usage:
   burn fetch --chain solana --rpc <url> <signature|address> [options]
+  burn verify <case> --rpc <url> | --offline [--json]
   burn case init <dir>
   burn case show <dir>
   burn --help | --version
@@ -141,6 +200,8 @@ Usage:
 Commands:
   fetch   Read a transaction, or an address's recent history, and write the
           receipts and transfer tables into a case folder.
+  verify  Read every receipt in a case again and say, for each, whether the
+          stored bytes and a new read from the chain still agree with it.
   case    Create a case folder, or show what one holds and check its receipts.
 
 Run `burn <command> --help` for a command's options.
@@ -148,9 +209,11 @@ Run `burn <command> --help` for a command's options.
 Exit codes:
   0  everything requested was done
   1  the run failed: bad arguments, an unwritable folder, an invalid response
-  2  a stored receipt doesn't match its files (burn case show)
-  3  a requested read couldn't complete (unavailable, timed out); the rest
-     was still written
+  2  a mismatch: a stored receipt doesn't match its files, or the chain
+     now answers differently (burn verify, burn case show)
+  3  a requested check or read couldn't complete (unavailable, timed out);
+     everything else was still done, and the gap is listed. A mismatch
+     outranks it.
 ";
 
 pub const FETCH_HELP: &str = "\
@@ -177,6 +240,38 @@ Options:
 The local cache is in BURN_CACHE, or the platform's cache folder under burn/.
 
 Exit codes: 0 done, 1 the run failed, 3 a read couldn't complete.
+";
+
+pub const VERIFY_HELP: &str = "\
+burn verify: check a case's receipts against their files and the chain.
+
+Usage:
+  burn verify <case> --rpc <url> [--network <name>] [--json]
+  burn verify <case> --offline [--json]
+
+For every receipt in <case>/receipts/ it answers two questions, side by side:
+  stored  Are these the bytes the receipt names?   match, mismatch, missing
+  chain   Does a new read agree?                   match, mismatch (with a
+                                                   diff), unavailable, or
+                                                   not requested (--offline)
+
+Every receipt is read again from the endpoint, never from the local cache;
+an identical request is sent once. Unavailable is a gap, never a pass.
+A moving read (the chain head, account state, the newest page of an
+address's history) answers only for now: if it has changed, it's reported
+unavailable with the reason, not as a mismatch. Sources the case cites from
+off the chain (evidence.json) are listed as cited, not chain-verifiable.
+
+Options:
+  --rpc <url>        Your JSON-RPC endpoint. Burn never prints or stores it.
+  --network <name>   The cluster the endpoint should serve. Default: read from
+                     its genesis hash. Receipts from another cluster are
+                     reported unavailable.
+  --offline          Check only the stored bytes. Nothing is sent.
+  --json             Every outcome as JSON, on one line.
+
+Exit codes: 0 every check met, 1 the run failed, 2 a mismatch,
+3 a check couldn't complete. A mismatch outranks an incomplete check.
 ";
 
 pub const CASE_HELP: &str = "\

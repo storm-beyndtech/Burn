@@ -5,3 +5,4 @@ pub mod cache;
 pub mod case;
 pub mod chain;
 pub mod receipt;
+pub mod verify;

@@ -4,6 +4,7 @@
 
 pub mod args;
 pub mod http;
+pub mod verify;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -16,7 +17,8 @@ use burn_core::case::{CaseError, CaseFolder, Written};
 use burn_core::chain::{AdapterError, Address, ChainAdapter, Page, TxId};
 use burn_core::receipt::{Json, Receipt, parse};
 
-pub use args::{Command, FetchArgs, Topic};
+pub use args::{Command, FetchArgs, Topic, VerifyArgs};
+pub use verify::verify_command;
 
 /// The exit codes (ADR-025 amendment 4).
 pub mod exit {
