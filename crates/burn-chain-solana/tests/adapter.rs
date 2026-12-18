@@ -347,6 +347,23 @@ fn a_newer_transaction_version_is_unsupported() {
 }
 
 #[test]
+fn a_method_the_endpoint_does_not_serve_is_unsupported() {
+    let request = br#"{"jsonrpc":"2.0","id":1,"method":"getTransaction","params":["sig",{"commitment":"finalized","encoding":"jsonParsed","maxSupportedTransactionVersion":1}]}"#;
+    // What a node answers for a read it no longer serves (Agave 5.0 and RPC 2.0).
+    let response =
+        br#"{"jsonrpc":"2.0","error":{"code":-32601,"message":"Method not found"},"id":1}"#;
+    let adapter = SolanaAdapter::new(
+        Recorded::default().with(request, response).unwrap(),
+        "mainnet-beta",
+    );
+    let result = now(adapter.transaction(&TxId("sig".into()), F));
+    assert!(
+        matches!(result, Err(AdapterError::Unsupported(why)) if why.contains("RPC 2.0")),
+        "{result:?}"
+    );
+}
+
+#[test]
 fn recordings_hold_no_provider_key() {
     for entry in fs::read_dir(recordings()).unwrap() {
         let path = entry.unwrap().path();

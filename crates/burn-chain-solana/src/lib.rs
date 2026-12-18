@@ -379,6 +379,11 @@ fn rpc_error(error: &Json) -> AdapterError {
             AdapterError::Unavailable(described)
         }
         "-32015" => AdapterError::Unsupported("a transaction version newer than 1"),
+        // Method not found. Agave 5.0 plans to stop serving most read methods on Agave nodes and
+        // leave them to the RPC 2.0 stack, so a node may no longer answer a read Burn needs.
+        "-32601" => AdapterError::Unsupported(
+            "a method this endpoint doesn't serve: use an endpoint that serves RPC 2.0 reads",
+        ),
         _ => AdapterError::InvalidResponse(described),
     }
 }
