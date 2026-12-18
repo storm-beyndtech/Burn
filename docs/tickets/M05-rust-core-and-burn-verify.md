@@ -15,7 +15,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Goal:** A Cargo workspace beside the pnpm workspace, with `crates/burn-core` empty, a pinned stable toolchain, licence checks and a CI job.
 - **Files touched:** `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, `crates/burn-core/{Cargo.toml,src/lib.rs}`, `.github/workflows/ci.yml`, `package.json` (script `check:rust`), `.gitignore` (the `target/` build folder)
 - **Depends on:** M4
-- **Acceptance:** `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` run in CI; `cargo deny` fails any licence outside MIT, ISC, Apache-2.0 or BSD; `pnpm check:rust` runs the same three locally. Plus the Definition of Done.
+- **Acceptance:** `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` run in CI; `cargo deny` fails any licence outside MIT, ISC, Apache-2.0 or BSD (Unicode-3.0 joins them in BW-05-07, ADR-041); `pnpm check:rust` runs the same three locally. Plus the Definition of Done.
 - **Out of scope:** Any chain code
 - **Estimate:** S
 
@@ -67,7 +67,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-07 · burn fetch and burn case
 
 - **Goal:** The `burn` binary: `burn fetch` turns a signature or address into receipts in a case folder; `burn case` creates and inspects one.
-- **Files touched:** `crates/burn-cli/**`, `Cargo.toml` (workspace member), `Cargo.lock`
+- **Files touched:** `crates/burn-cli/**`, `Cargo.toml` (workspace member), `Cargo.lock`, `deny.toml` (Unicode-3.0 joins the allow list, ADR-041)
 - **Depends on:** BW-05-05, BW-05-06
 - **Acceptance:** `burn fetch --chain solana --rpc <url> <signature|address>` writes receipts into the folder; every command has `--help`; exit codes are documented. Plus the Definition of Done.
 - **Out of scope:** Verification

@@ -21,7 +21,7 @@ The landing promises that Burn "makes on-chain investigations reproducible, givi
 - **`burn verify <case>`** re-fetches every receipt and reports `match`, `mismatch` (with a diff) or `unavailable` (pruned history, provider gap) for each one. `unavailable` is shown as a gap, never as a pass. That's the evidence discipline of 01-vision, applied to the chain.
 - **The `ChainAdapter` trait is designed against two chains from the start**: Solana and one EVM chain, even though only Solana ships first. Shared concepts (account or address, transaction, transfer, program or contract call, block anchor) live in core. Chain-specific detail stays in the adapter, behind typed extension fields.
 - **Rust and TypeScript share a contract, not code.** The case-folder format (ADR-020, ADR-021) is defined by a JSON Schema checked into the repo. Rust (serde) and TypeScript (zod, ADR-013) are both tested against it. `case-model` stays the knowledge graph and never calls a chain.
-- **Dependencies:** the official Solana RPC client crates, `alloy` for EVM, `tokio`, `reqwest`, `serde`, `sha2`. Each one must be MIT, ISC, Apache-2.0 or BSD, pinned exactly, and get an intake note. Check versions at intake, not in this ADR.
+- **Dependencies:** the official Solana RPC client crates, `alloy` for EVM, `tokio`, `reqwest`, `serde`, `sha2`. Each one must be MIT, ISC, Apache-2.0 or BSD (or Unicode-3.0, added by ADR-041), pinned exactly, and get an intake note. Check versions at intake, not in this ADR.
 - **Data cost:** fetches go through a local content-addressed cache keyed by receipt, so re-runs don't pay twice. Verification never answers from it (amended below). Investigators can bring their own RPC endpoint. Burn never ships or embeds a provider key.
 
 ## Alternatives considered
