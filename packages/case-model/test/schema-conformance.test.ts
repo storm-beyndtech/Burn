@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AgentRun,
   AmountRecord,
+  CoverageRecord,
   Entity,
   Hypothesis,
   InputManifest,
@@ -24,6 +25,7 @@ const formats = {
   receipt: Receipt,
   "record reference": RecordReference,
   "input manifest": InputManifest,
+  "coverage record": CoverageRecord,
 } as const;
 type Format = keyof typeof formats;
 
@@ -166,6 +168,36 @@ const samples: Record<Format, unknown[]> = {
         { path: "00_CASE.md", bytes: 412, sha256: `sha256:${"0f".repeat(32)}` },
         { path: "receipts/a.response.json", bytes: 0, sha256: `sha256:${"e3".repeat(32)}` },
       ],
+    },
+  ],
+  "coverage record": [
+    {
+      version: 1,
+      method: "getSignaturesForAddress",
+      network: "mainnet-beta",
+      provider: "public-rpc",
+      scope: { accounts: [wallet], tokenAccounts: "excluded" },
+      interval: { unit: "time", from: "2026-07-01T00:00:00Z", to: "2026-07-03T00:00:00Z" },
+      commitment: "finalized",
+      pagination: "stopped",
+      stopReason: "pruned",
+      decoder: { name: "burn-chain-solana", version: "0.0.0" },
+      skipped: [{ reason: "failed transaction", count: 2 }],
+      receipts: [`sha256:${"0f".repeat(32)}`],
+      capturedAt: "2026-07-03T00:00:05Z",
+      slotWatermark: "483135594",
+    },
+    {
+      version: 1,
+      method: "wallet-history export",
+      network: "unknown",
+      provider: "explorer",
+      scope: { accounts: [wallet], tokenAccounts: "unknown" },
+      interval: { unit: "slot", from: "483000000", to: "483135594" },
+      commitment: "unknown",
+      pagination: "unknown",
+      skipped: [],
+      receipts: [],
     },
   ],
 };
