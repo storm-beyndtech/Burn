@@ -45,7 +45,8 @@ The folder's files are set by ADR-020, and their types by ADR-021. Neither names
 - **Derived records (added at acceptance, 2026-12-18):** BW-05-06 also writes what it reads from a transaction as a transfer table that the knowledge graph already reads (ADR-031). It writes `transfers/<signature>.csv`, one row per transfer, in the transaction's order:
   - columns `signature`, `block_time`, `from_address`, `to_address`, `kind` and `fee_payer`;
   - `lamports` for SOL, or `token_address` and `units` (base units) for a token;
-  - `receipt`, the canonical digest of the receipt the row was read from.
+  - `receipt`, the canonical digest of the receipt the row was read from;
+  - `instruction` and `network` (added by ADR-032 for BW-05-13): where in the transaction the transfer is, `<outer>` or `<outer>.<inner>`, and the network the receipt names. Two identical legs then stay two transfers, and the same signature on two networks is never merged.
   
   ADR-031 has no column for token base units, so a token row leaves `lamports` empty, and the graph reports it rather than misreading it until a ticket reads `units` with the mint's decimals. A failed transaction moved nothing (ADR-031), so it gets no table; its receipt is still written.
 - **Not in this decision:**

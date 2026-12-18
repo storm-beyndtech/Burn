@@ -123,7 +123,7 @@ BW-05-10 to BW-05-14 come from the review of M4 on 2026-12-17 (Storm): identity,
 ### BW-05-13 · Exact transfer identity and every sighting
 
 - **Goal:** A decoded transfer is identified by its transaction, instruction (outer and inner) and leg, so two identical legs stay two transfers. Every file that records a transfer stays attached to it. ADR-031's matching of identical rows becomes the fallback for files with no instruction position, and says when it can't tell how many transfers there were; the same position with different values is a conflict, never "first file wins".
-- **Files touched:** `packages/case-model/src/graph/*.ts`, `packages/case-model/src/graph/extract/*.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/*.test.ts`, `packages/fixtures/test/**`
+- **Files touched:** `packages/case-model/src/graph/*.ts`, `packages/case-model/src/graph/extract/*.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/index.ts`, `packages/case-model/test/*.test.ts`, `packages/fixtures/test/**`, `crates/burn-core/src/case/mod.rs`, `crates/burn-core/tests/schema_conformance.rs` and `crates/burn-core/tests/case-folder/**` (the case-folder writer's `instruction` and `network` columns, ADR-042)
 - **Depends on:** BW-05-05, BW-05-10, BW-05-11
 - **Acceptance:** Tests cover two identical legs, partial exports in different orders, a conflicting position, deleting the file a transfer was first read from, and the same signature on two networks; the incremental index still equals a rebuild. Plus the Definition of Done.
 - **Out of scope:** Guessing which old export row is which transfer
