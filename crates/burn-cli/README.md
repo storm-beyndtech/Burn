@@ -44,6 +44,7 @@ The comparison rules are `burn-compare/1`, versioned per RPC method (ADR-025 ame
   - for any other cluster, give it a name with `--network`.
 
   If the cluster you name doesn't match the endpoint, nothing is written or verified. `burn verify` reports a receipt from another cluster as `unavailable`.
+- An endpoint that answers HTTP 429 (too many requests) is asked again up to 5 more times, after the wait its `Retry-After` names or 1, 2, 4, 8 and 16 seconds, never more than 30 seconds at once. A read still refused after that is `unavailable`.
 
 ## The cache
 
