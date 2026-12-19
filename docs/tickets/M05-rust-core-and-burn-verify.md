@@ -85,7 +85,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-05-09 · Verify the public KYLIE subset
 
 - **Goal:** Run `burn verify` on the KYLIE subset Storm approves for publication, and make it the README's first demo.
-- **Files touched:** `cases/public/kylie-2026-001/**`, `README.md`
+- **Files touched:** `cases/public/kylie-2026-001/**`, `README.md`, `biome.json` (the case folder is left out of formatting: its receipts are checked byte for byte)
 - **Depends on:** BW-05-08
 - **Acceptance:** Storm's approval of the exact bundle (its hash) is recorded in the PR; the verify report is committed beside the case; E-5 and E-6 report as cited off-chain; bystander addresses follow the publication rules. Plus the Definition of Done.
 - **Out of scope:** Any case data Storm hasn't approved
