@@ -26,3 +26,6 @@ BW-04-17 checks in one JSON Schema for the case folder's JSON files, so the Type
 - **Easier:** one contract, generated from the code that enforces it; the Rust core's tests in M5 read the same file. Changing a case type now changes the checked-in schema in the same commit, visibly.
 - **Harder:** every rule has to be written as a pattern if it should reach the Rust side; the listed zod-only rules need Rust tests of their own in M5.
 - **To watch:** zod's `toJSONSchema` output can change between zod releases. A zod upgrade then shows up as a schema diff, which is the point, but it needs reading, not just re-snapshotting.
+
+## Amended by ADR-042 (2026-12-18)
+The schema's description gains a second list, rules about files, which neither zod nor JSON Schema can check: a receipt's `digest`, `requestKey` and `rawDigest` match its files, and a receipt file is named by its digest. The Rust core checks both when it reads a receipt back, and the case-model test of the writer's folder checks them too.

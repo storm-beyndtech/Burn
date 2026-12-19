@@ -1,7 +1,9 @@
 /**
  * Writes the fixtures: `pnpm fixtures:gen --seed 1` (seed 1 when left out) replaces
- * packages/fixtures/generated/launch-desk/ and packages/fixtures/generated/worst-case/.
+ * packages/fixtures/generated/launch-desk/, packages/fixtures/generated/worst-case/ and
+ * packages/fixtures/generated/adversarial/.
  */
+import { generateAdversarial } from "./adversarial.ts";
 import { type GeneratedCase, generateLaunchDesk } from "./generate.ts";
 import { generateWorstCase } from "./worst-case.ts";
 
@@ -48,4 +50,5 @@ if (!Number.isInteger(seed) || seed < 0) {
 } else {
   write("launch-desk", { files: await generateLaunchDesk(seed), emptyFolders: [] });
   write("worst-case", await generateWorstCase(seed));
+  write("adversarial", generateAdversarial(seed));
 }

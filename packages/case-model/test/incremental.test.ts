@@ -94,13 +94,18 @@ function writer(next: () => number) {
   return (path: string): string => {
     if (path.endsWith(".json")) return '{"note": "not read"}';
     if (path.endsWith(".csv")) {
+      // Half the tables state instruction positions and networks (BW-05-13), so exact identity,
+      // conflicts, ambiguous rows and networks kept apart are all hit across files.
+      const positioned = next() < 0.5;
       const rows = some([0], 4).map(() => {
         const from = pick(addresses);
-        return `${pick(signatures)},2026-06-01T00:03:17Z,${from},${pick(addresses)},${pick(["5", "7", "918524820"])},${next() < 0.5 ? from : pick(addresses)},${next() < 0.2 ? "cosign" : "transfer"}`;
+        const row = `${pick(signatures)},2026-06-01T00:03:17Z,${from},${pick(addresses)},${pick(["5", "7", "918524820"])},${next() < 0.5 ? from : pick(addresses)},${next() < 0.2 ? "cosign" : "transfer"}`;
+        return positioned
+          ? `${row},${pick(["", "0", "1", "1.0"])},${pick(["", "mainnet-beta", "mainnet-beta", "devnet"])}`
+          : row;
       });
-      return ["signature,block_time,from_address,to_address,lamports,fee_payer,kind", ...rows].join(
-        "\n",
-      );
+      const header = "signature,block_time,from_address,to_address,lamports,fee_payer,kind";
+      return [positioned ? `${header},instruction,network` : header, ...rows].join("\n");
     }
     if (path.includes("/transactions/"))
       return [

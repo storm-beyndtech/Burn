@@ -1,6 +1,7 @@
 import { MultiDirectedGraph } from "graphology";
 import type { CaseChange, CaseSource } from "../sources/CaseSource";
 import { type Extraction, extractFile } from "./extract";
+import { settleGroup, type TransferFields } from "./identity";
 import {
   type CaseFile,
   type CaseGraph,
@@ -18,6 +19,7 @@ import {
 } from "./index";
 import {
   CHAIN_EDGE_KINDS,
+  type ChainEdge,
   type ChainEdgeKind,
   type EdgeKind,
   type GraphEdge,
@@ -71,6 +73,8 @@ interface EdgeState {
   from: string;
   to: string;
   kept: boolean;
+  /** What the index adds to a kept transfer (./identity.ts). */
+  fields?: TransferFields | undefined;
 }
 
 /** The names a node answers to in links and in plain text. */
@@ -144,6 +148,8 @@ function keysOf(node: GraphNode | undefined): NodeKeys {
 const same = (a: object, b: object) =>
   a === b || JSON.stringify(a, bigints) === JSON.stringify(b, bigints);
 const bigints = (_key: string, value: unknown) => (typeof value === "bigint" ? `${value}n` : value);
+const sameFields = (a: TransferFields | undefined, b: TransferFields | undefined) =>
+  a === b || (a !== undefined && b !== undefined && same(a, b));
 
 class Engine {
   readonly index: CaseIndex = {
@@ -556,55 +562,29 @@ class Engine {
     };
   }
 
-  /** The full build's transfer key, without the count of earlier copies in the same file. */
-  private keyOf(state: EdgeState) {
-    const { from, to } = this.ends(state);
-    const edge = state.raw;
-    return edge.kind === "funds"
-      ? `${from}|${to}|${edge.amount.asset}|${edge.amount.units}`
-      : `${from}|${to}`;
-  }
-
   /**
-   * The same transfer from two files is kept from the first file read. In one file, identical
-   * rows are separate transfers: the nth copy in a file matches the nth copy in another.
+   * Which of a transaction's edges the graph keeps, and what each kept transfer adds: settled by
+   * ./identity.ts, as the full build settles them.
    */
   private updateGroups(dirty: Dirty) {
     for (const [kind, txs] of dirty.groups) {
       for (const tx of txs) {
-        const members = membersOf(this.groupOf(kind).get(tx));
-        const only = members.length === 1 ? this.edges.get(members[0] as string) : undefined;
-        if (only) {
-          if (!only.kept) dirty.final.add(members[0] as string);
-          only.kept = true;
-          continue;
-        }
-        const ordered = members
+        const members = membersOf(this.groupOf(kind).get(tx))
           .map((id) => [id, this.edges.get(id)] as const)
-          .filter((entry): entry is readonly [string, EdgeState] => entry[1] !== undefined);
-        const file = ordered[0]?.[1].raw.source.file;
-        if (ordered.every(([, state]) => state.raw.source.file === file)) {
-          // One file's rows are all its own transfers (a transaction's several moves, mostly).
-          for (const [id, state] of ordered) {
-            if (!state.kept) dirty.final.add(id);
-            state.kept = true;
-          }
-          continue;
-        }
-        ordered.sort((a, b) => this.before(a[1], b[1]));
-        const counts = new Map<string, number>();
-        const winners = new Map<string, string>();
-        for (const [id, state] of ordered) {
-          const file = state.raw.source.file;
-          const transfer = this.keyOf(state);
-          const count = kind === "funds" ? (counts.get(`${file}\n${transfer}`) ?? 0) : 0;
-          counts.set(`${file}\n${transfer}`, count + 1);
-          const copy = `${transfer}|${count}`;
-          const winner = winners.get(copy) ?? file;
-          winners.set(copy, winner);
-          const kept = winner === file;
-          if (kept !== state.kept) dirty.final.add(id);
-          state.kept = kept;
+          .filter((entry): entry is readonly [string, EdgeState] => entry[1] !== undefined)
+          .sort((a, b) => this.before(a[1], b[1]));
+        const settled = settleGroup(
+          members.map(([id, state]) => {
+            const { from, to } = this.ends(state);
+            return { id, edge: state.raw as ChainEdge, from, to };
+          }),
+        );
+        for (const [id, state] of members) {
+          const result = settled.get(id) ?? { kept: true };
+          if (result.kept !== state.kept || !sameFields(result.fields, state.fields))
+            dirty.final.add(id);
+          state.kept = result.kept;
+          state.fields = result.fields;
         }
       }
     }
@@ -684,8 +664,9 @@ class Engine {
       let wanted: GraphEdge | undefined;
       if (state?.kept) {
         const { from, to } = this.ends(state);
-        wanted =
-          from === state.raw.from && to === state.raw.to
+        wanted = state.fields
+          ? ({ ...state.raw, from, to, ...state.fields } as GraphEdge)
+          : from === state.raw.from && to === state.raw.to
             ? state.raw
             : ({ ...state.raw, from, to } as GraphEdge);
       }

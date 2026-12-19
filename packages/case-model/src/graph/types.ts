@@ -160,6 +160,23 @@ export const WikilinkEdge = edge("wikilink", {});
 export const FundsEdge = edge("funds", {
   amount: Amount.extend({ decimals: z.number().int().min(0).max(30) }),
   tx: SolanaSignature.nullable(),
+  /**
+   * Where in the transaction, when the source states it (ADR-032): `<outer>` or
+   * `<outer>.<inner>`, then `#<leg>` when a leg is given.
+   */
+  position: z
+    .string()
+    .regex(/^\d+(\.\d+)?(#\d+)?$/)
+    .optional(),
+  /** The network the source declares; absent is unknown. */
+  network: Text.optional(),
+  /** Added by the index (./identity.ts): the transfer's durable identity. */
+  transfer: Text.optional(),
+  identity: z.enum(["exact", "matched", "uncertain", "conflict"]).optional(),
+  /** Every place in the case that records this transfer, in file order. */
+  sightings: z
+    .array(SourcePosition.extend({ match: z.enum(["exact", "value", "ambiguous"]) }))
+    .optional(),
 });
 /**
  * A wallet paid a transaction's fee: from the wallet to the transaction (ADR-031). Paying for a

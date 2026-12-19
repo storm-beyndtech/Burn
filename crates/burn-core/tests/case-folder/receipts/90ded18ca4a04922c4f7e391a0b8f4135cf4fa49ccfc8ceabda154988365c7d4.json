@@ -1,0 +1,21 @@
+{
+  "anchor": {
+    "hash": null,
+    "number": "483135594"
+  },
+  "chain": "solana",
+  "digest": "sha256:90ded18ca4a04922c4f7e391a0b8f4135cf4fa49ccfc8ceabda154988365c7d4",
+  "fetchedAt": "2026-12-18T21:30:00Z",
+  "finality": "finalized",
+  "method": "getSlot",
+  "network": "mainnet-beta",
+  "params": [
+    {
+      "commitment": "finalized"
+    }
+  ],
+  "rawDigest": "sha256:f8a10287cf38f4345f96bc1d04a00bfff5403646eefb67a81f3d91a65e9bb2e0",
+  "requestKey": "sha256:6d88ff1c3af628dcd32d6bce759dd688ad5b289639d3bc8bf936cb6068ea742e",
+  "rules": "burn-canonical/1",
+  "version": 1
+}

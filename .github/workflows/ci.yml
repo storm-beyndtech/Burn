@@ -36,6 +36,35 @@ jobs:
       - run: pnpm test:browser
       - run: pnpm e2e
 
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - name: Install and verify cargo-deny
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="0.22.3"
+          name="cargo-deny-${version}-x86_64-unknown-linux-musl"
+          expected="f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c"
+          tools_dir="${RUNNER_TEMP}/cargo-deny-${version}"
+          mkdir -p "$tools_dir"
+          cd "$tools_dir"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}/${name}.tar.gz" --output "${name}.tar.gz"
+          echo "${expected}  ${name}.tar.gz" | sha256sum --check --strict
+          tar -xzf "${name}.tar.gz" --strip-components=1 "${name}/cargo-deny"
+          echo "$tools_dir" >> "$GITHUB_PATH"
+      - name: Licences, bans, sources and advisories (deny.toml)
+        run: cargo deny --locked check
+
   secrets:
     runs-on: ubuntu-latest
     steps:

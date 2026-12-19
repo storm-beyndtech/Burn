@@ -9,6 +9,7 @@ debug-storybook.log
 apps/workshop/__vis__/*
 !apps/workshop/__vis__/linux/
 .turbo/
+target/
 *.tsbuildinfo
 packages/fixtures/generated/
 .env

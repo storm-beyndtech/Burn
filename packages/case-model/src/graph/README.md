@@ -48,7 +48,13 @@ ADR-031 is the contract: which files and fields the graph reads, how names resol
 
 - **Notes:** `[[wikilinks]]` in the body and in any frontmatter field without a meaning of its own (inline lists and `- item` block lists alike); claim blocks; `address` (the wallet the note is about); `type: observation` and `type: hypothesis` records; and `type: transaction` notes, which are a `tx` with its transfer, its fee payer and its signers.
 - **Transfer tables:** Burn's `source`/`target`/`lamports`; chain reads with `from_address`/`to_address`/`lamports`; edge lists with `source`/`target`/`sol` and a row `kind`; and wallet-history exports with `From`/`To`/`Amount`/`Token`. SOL decimals become exact lamports. A transaction's fee payer is a `pays-fee-for` edge to the transaction, even when the payer sent; a second payer for the same transaction in one table, and a fee payer with no transaction, are reported. Failed transactions, token rows without decimals and kinds it doesn't know are reported, not read.
-- **The index** resolves names across the case, runs a transfer that names a wallet note between wallets, keeps one edge for a transfer or a role several files record (two files that name different payers for one transaction keep both, each with its file: telling which is right needs the decoded transaction, M5), and finds mentions once every name is known. A link to nothing is an `unresolved` placeholder listing every place that links to it. Two names spelled with the same words (`Farm B`, `Farm  B`) that point at different things are ambiguous, and neither is matched.
+- **The index** resolves names across the case, runs a transfer that names a wallet note between wallets, keeps one edge for a transfer or a role several files record (two files that name different payers for one transaction keep both, each with its file: telling which is right needs the decoded transaction, M5), and finds mentions once every name is known. Which transfer a funds edge is follows ADR-032 (`./identity.ts`, shared by the full build and the incremental index):
+  - **Exact:** a table that states `instruction` (`<outer>` or `<outer>.<inner>`, plus an optional `leg`) identifies the transfer by its position. Two identical legs stay two transfers. The same position with different values in two files is a `conflict`: both are kept, neither wins.
+  - **Attached by value:** a row with no position, beside exact transfers of the same value, is attached when exactly one matches. When several match, it's an `ambiguous` sighting of each, and it never makes a third transfer.
+  - **Fallback (ADR-031):** with no position, identical rows match by value and occurrence. When files disagree on how many copies there are, the copies are `uncertain`.
+  - **Networks:** a `network` column keeps the same signature on two networks apart.
+
+  Each kept funds edge carries `transfer` (its durable identity), `identity` (`exact`, `matched`, `uncertain` or `conflict`) and `sightings` (every place that records it, in file order). The kept edge is the first sighting, for navigation only: deleting that file changes the edge's local id, never its `transfer`. `transferDiagnostics(graph)` lists conflicts, uncertain copies, ambiguous rows and the networks seen. Burn's own case writer states `instruction` and `network` (ADR-042). A link to nothing is an `unresolved` placeholder listing every place that links to it. Two names spelled with the same words (`Farm B`, `Farm  B`) that point at different things are ambiguous, and neither is matched.
 
 ## Keeping it up to date
 
@@ -70,3 +76,19 @@ ADR-031 is the contract: which files and fields the graph reads, how names resol
 Filters never drop anything quietly. A confidence word compares only with words (low < medium < high) and a number only with numbers, since ADR-031 never turns one into the other; an edge stated the other way is left out and counted in `hidden.confidence`. A time window applies to transfers, the edges that happen at a time; an undated transfer is left out and counted in `hidden.undated`, never placed by guess. Times compare to the nanosecond, past what `Date.parse` keeps.
 
 A hub can make depth 2 the whole case: on the launch desk the desk wallet pays every other wallet, so depth 2 from any wallet is some 117,000 edges. `limit` caps the answer at what a view can draw, keeping nearer rings first and then edges in the order they are written across the whole ring, and `truncated` says the rest exists. A live answer re-checks when an edge it judged goes, even one it left out or cut off, since the gap it reported may close. Capped at 2,000 edges with filters, depth 2 answers within the 20ms budget; a node with more edges than the cap has room for keeps its edges in written order until the next change.
+
+## Evidence queries
+
+`evidenceQuery(index, request)` (`./evidence-query.ts`, ADR-032) is for workflows, `burn verify` and agents, not for drawing. It answers a directed path over allowed roles (funds only, by default: paying a fee isn't funding) or a wallet's transfers. Each answer reports, separately:
+
+- what it found, and the total moved by matched transfers whose identity is exact or matched (uncertain copies and conflicting positions are counted apart);
+- its scope: the network, the `[from, to)` window and the roles;
+- its coverage, from the case's `CoverageRecord`s (`../schema/coverage.ts`): a hole between records, paging that stopped early, or no record at all, which is `unknown`;
+- what it left out:
+  - rows the transfer tables hold that weren't read;
+  - confidence it couldn't compare;
+  - undated transfers against the window;
+  - transfers on another network, or with none stated;
+- whether it stopped at its budget, an analytical limit that makes the answer `partial`.
+
+"No path" comes with a sentence saying within what. A display limit only trims `shown`: the result and its digest never depend on it.

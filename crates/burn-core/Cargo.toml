@@ -1,0 +1,18 @@
+[package]
+name = "burn-core"
+description = "Burn's core: receipts, chain adapters, the case-folder writer and verification (ADR-025)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sha2 = "=0.11.3"
+
+[dev-dependencies]
+# The writer's tests read real recorded responses through the Solana adapter.
+burn-chain-solana = { path = "../burn-chain-solana", version = "=0.0.0" }

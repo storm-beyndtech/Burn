@@ -13,7 +13,10 @@
       "!docs",
       "!packages/case-model/test/fixtures/prepared-case-v2",
       "!packages/fixtures/generated",
-      "!packages/case-model/schema"
+      "!packages/case-model/schema",
+      "!crates/**/tests/recordings",
+      "!crates/burn-core/tests/case-folder",
+      "!target"
     ]
   },
   "formatter": {

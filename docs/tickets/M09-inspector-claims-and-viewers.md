@@ -4,6 +4,8 @@ Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-06, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23 and BW-09-C24. Everything else is part 2 and ships after M10.
+
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
 Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2 days. Nothing bigger than L is allowed; split it.
@@ -14,7 +16,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 - **Goal:** `{canOpen, component, title, icon}` interface and registry wiring into openers.
 - **Files touched:** `packages/viewers/src/{types,registry}.ts`
-- **Depends on:** M7
+- **Depends on:** BW-07-09 (ADR-040)
 - **Acceptance:** Registering a viewer needs one file + one registry line. Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** XS

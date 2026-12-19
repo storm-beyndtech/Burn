@@ -15,3 +15,6 @@ A local database (opaque to git and review), app-only state (lost between machin
 
 ## Consequences
 Everything an analyst did can be reviewed in a PR and replayed. It needs schema versioning for each file type, which the same migration pattern covers.
+
+## Amended by ADR-042 (2026-12-18)
+A case folder also holds `receipts/`: each chain read as `<digest>.json` beside `<digest>.response.json`, the response bytes as fetched. `burn fetch` writes them; analysts never edit them.
