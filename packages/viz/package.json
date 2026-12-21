@@ -15,7 +15,8 @@
     "react-dom": "19.3.1"
   },
   "dependencies": {
-    "@burn/case-model": "workspace:*"
+    "@burn/case-model": "workspace:*",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@burn/fixtures": "workspace:*",
