@@ -33,6 +33,9 @@ export const iconNames = [
   "refresh",
   "play",
   "pause",
+  // Ordering
+  "move-up",
+  "move-down",
   // Status
   "warning",
   "error",

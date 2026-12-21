@@ -3,7 +3,9 @@
 // assistive tech; the Icon atom adds a label when an icon carries meaning.
 import {
   AppWindow,
+  ArrowDown,
   ArrowRightLeft,
+  ArrowUp,
   ArrowUpDown,
   Binary,
   Bot,
@@ -101,6 +103,8 @@ export const lucide: IconSet = {
   refresh: fixed(RefreshCw),
   play: fixed(Play),
   pause: fixed(Pause),
+  "move-up": fixed(ArrowUp),
+  "move-down": fixed(ArrowDown),
   warning: fixed(TriangleAlert),
   error: fixed(CircleX),
   info: fixed(Info),

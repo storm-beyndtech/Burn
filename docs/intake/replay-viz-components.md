@@ -31,6 +31,7 @@
 | Toolbar | `.ws-layers`: raised strip, 1px subtle border, `gap: 1px`, `padding: 2px`, square | `--surface-3` (raised), `--border`, `--space-half` gap and inset (the nearest step); groups parted by a vertical Separator |
 | Legend | no legend in the replay; the map reads its colours from tokens | muted small labels beside Swatches, in the replay's muted type |
 | FilterGroup | `.ws-drawer__section h3` for the title, `.ws-link` rows (hover fill, small type) | the title as SectionHeader's; rows at `--row-height` with `--hover-bg`; a drawn box in `--ember` when checked |
+| ColorGroupRow | no colour groups in the replay | built from the ported parts: a group Swatch, a small TextInput, three small IconButtons; the error reads in `--danger` |
 
 ## Not ported, on purpose
 
