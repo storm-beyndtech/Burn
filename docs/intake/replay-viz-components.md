@@ -23,8 +23,12 @@
 |---|---|---|
 | Badge | `.ws-rail .ws-icon b`: 14px pill, `min-width: 14px`, `padding: 0 3px`, `border-radius: 7px`, primary fill, `700 9px/14px` mono | `--icon-sm` high and wide at least, `--space-1` padding, `--radius-pill`, `--ember` fill with `--accent-fg` for `accent`; `--text-xs` (11px, the smallest step) and `--weight-semibold` (Burn has no 700) |
 | Badge (neutral) | the replay has only the primary badge | `--surface-3` fill, `--text-muted`, a hairline `--border` |
+| IconButton | `.ws-icon`: 32px square, muted, hover shows the foreground on the hover fill; `.ws-title button[aria-label="Toggle pane"]` | `--control-sm` and `--control-md` squares, `--text-muted`, `--hover-bg` and `--text` on hover, `--active-bg` when pressed or on (`aria-pressed`) |
 
 ## Not ported, on purpose
 
 - The replay's `!important` overrides on `.ws-icon`: they fought the page's own styles, which Burn
   doesn't have.
+- The replay's colour transitions on hover (`transition: color .14s, background-color .14s`): a
+  theme switch would animate them through colours no theme has, which the workshop's theme
+  coverage test rejects. Hover changes colour at once.

@@ -46,5 +46,10 @@ afterEach(async (context) => {
   } finally {
     const initial = builtinThemes.find((theme) => theme.id === defaultThemes.dark);
     if (initial) applyTheme(initial, document.documentElement);
+    // The pointer stays where a hover left it, and the next story (in this file or the next)
+    // would be captured hovered. Park it in the page's top-left corner, the stories' padding.
+    if (hover) {
+      await page.elementLocator(document.documentElement).hover({ position: { x: 0, y: 0 } });
+    }
   }
 });

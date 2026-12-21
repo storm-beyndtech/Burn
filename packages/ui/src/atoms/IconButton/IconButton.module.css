@@ -1,0 +1,79 @@
+/* Replay `.ws-icon`: a square, centred icon, muted at rest; hover shows the foreground on the
+   hover fill. The replay's 32px square becomes the control sizes (24 and 28px). */
+.root {
+  box-sizing: border-box;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: var(--space-0);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.sm {
+  width: var(--control-sm);
+  height: var(--control-sm);
+}
+
+.md {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+.icon {
+  color: inherit;
+}
+
+.root:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+
+.root:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Pressed by the pointer, and a toggle that is on (the replay's `aria-pressed="true"`). */
+.root:active,
+.root[aria-pressed="true"] {
+  background: var(--active-bg);
+  color: var(--text);
+}
+
+.root[aria-disabled="true"]:not([data-loading]) {
+  cursor: default;
+  opacity: var(--opacity-disabled);
+}
+
+.root[aria-disabled="true"]:hover,
+.root[aria-disabled="true"]:active {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* Busy: nothing for the loading delay, then the icon breathes, one breath per six panel moves. */
+.root[data-loading] {
+  cursor: progress;
+}
+
+.root[data-loading] .icon {
+  animation: busy calc(var(--motion-panel) * 6) var(--ease) var(--loading-delay) infinite alternate;
+}
+
+@keyframes busy {
+  to {
+    opacity: var(--opacity-disabled);
+  }
+}
+
+/* Reduced motion zeroes the motion tokens; the busy icon then stays dim instead of breathing. */
+@media (prefers-reduced-motion: reduce) {
+  .root[data-loading] .icon {
+    animation: none;
+    opacity: var(--opacity-disabled);
+  }
+}
