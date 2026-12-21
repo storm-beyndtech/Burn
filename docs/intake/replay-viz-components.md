@@ -24,6 +24,7 @@
 | Badge | `.ws-rail .ws-icon b`: 14px pill, `min-width: 14px`, `padding: 0 3px`, `border-radius: 7px`, primary fill, `700 9px/14px` mono | `--icon-sm` high and wide at least, `--space-1` padding, `--radius-pill`, `--ember` fill with `--accent-fg` for `accent`; `--text-xs` (11px, the smallest step) and `--weight-semibold` (Burn has no 700) |
 | Badge (neutral) | the replay has only the primary badge | `--surface-3` fill, `--text-muted`, a hairline `--border` |
 | IconButton | `.ws-icon`: 32px square, muted, hover shows the foreground on the hover fill; `.ws-title button[aria-label="Toggle pane"]` | `--control-sm` and `--control-md` squares, `--text-muted`, `--hover-bg` and `--text` on hover, `--active-bg` when pressed or on (`aria-pressed`) |
+| TextInput | `.ws-note__text`: sunken fill, hairline, focus brings the strong line and a 2px primary edge on the leading side | `--surface-0`, `--border`, `--border-strong` on hover and focus, a `--space-half` (2px) leading edge in `--ember`; single line at the control heights |
 
 ## Not ported, on purpose
 

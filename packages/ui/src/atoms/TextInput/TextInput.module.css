@@ -1,0 +1,71 @@
+/* Replay `.ws-note__text`: a sunken field with a hairline, sans text, muted placeholder; focus
+   brings the strong line and the 2px ember edge on the leading side. Single-line here, at the
+   control heights. */
+.root {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--icon-gap);
+  min-width: 0;
+  padding-inline: var(--space-2);
+  border: var(--border-width) solid var(--border);
+  border-inline-start-width: var(--space-half);
+  border-radius: var(--radius-control);
+  background: var(--surface-0);
+  color: var(--text);
+}
+
+.sm {
+  height: var(--control-sm);
+}
+
+.md {
+  height: var(--control-md);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: var(--space-0);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading-ui);
+}
+
+.sm .input {
+  font-size: var(--text-sm);
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+.icon {
+  flex: none;
+}
+
+.root:hover {
+  border-color: var(--border-strong);
+}
+
+.root:focus-within {
+  border-color: var(--border-strong);
+  border-inline-start-color: var(--ember);
+}
+
+.root[data-invalid] {
+  border-color: var(--danger);
+}
+
+.root[data-disabled] {
+  opacity: var(--opacity-disabled);
+}
+
+.root[data-disabled]:hover {
+  border-color: var(--border);
+}
