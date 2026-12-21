@@ -29,6 +29,7 @@
 | Slider | no slider in the replay; the case clock `.ws-clock` (1px `line-strong` rail, primary head, 9px dot that turns primary at 1.5x) is the nearest | a `--border-width` rail in `--border-strong`, the chosen span in `--ember`, a `--dot-size` (6px, the token scale's dot) thumb that turns `--ember` at 1.5x while moved |
 | SectionHeader | `.ws-drawer__section h3`: muted, `600 .6875rem/1` mono, `letter-spacing: .1em`, upper-case, count pushed to the end | `--text-muted`, `--font-mono`, `--text-xs`, `--weight-semibold`, the same `0.1em` tracking (the token scale has no tracking step); the count is a neutral Badge, as 05-components composes it; the heading is a disclosure button |
 | Toolbar | `.ws-layers`: raised strip, 1px subtle border, `gap: 1px`, `padding: 2px`, square | `--surface-3` (raised), `--border`, `--space-half` gap and inset (the nearest step); groups parted by a vertical Separator |
+| Legend | no legend in the replay; the map reads its colours from tokens | muted small labels beside Swatches, in the replay's muted type |
 
 ## Not ported, on purpose
 
