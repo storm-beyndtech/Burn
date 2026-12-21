@@ -117,9 +117,11 @@ const timeOf = (seen: string | null) => {
 /** Tracks which ids a change touched and whether each existed before it. */
 class Touched {
   private readonly before = new Map<string, boolean>();
+  /** Off for the first build, which reports no delta. */
+  active = true;
   constructor(private readonly map: ReadonlyMap<string, unknown>) {}
   touch(id: string) {
-    if (!this.before.has(id)) this.before.set(id, this.map.has(id));
+    if (this.active && !this.before.has(id)) this.before.set(id, this.map.has(id));
   }
   changes(): Changes {
     const out: Changes = { added: [], changed: [], removed: [] };
@@ -143,7 +145,7 @@ export function projectOperation(index: CaseIndex): LiveOperation {
 
   // What the projection keeps beside the maps, so a removed edge can still be undone.
   const roleEdges = new Map<string, RoleEdge>();
-  const flowsByTx = new Map<string, Set<string>>();
+  const flowsByTx = new Map<string, string[]>();
   const roleEdgesByTx = new Map<string, Set<string>>();
   /** Each role's contributors: a transaction (`tx:` id) or a co-sign edge, with its tx or null. */
   const contributors = new Map<string, Map<string, string | null>>();
@@ -159,10 +161,33 @@ export function projectOperation(index: CaseIndex): LiveOperation {
   };
 
   const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
-    const set = map.get(key) ?? new Set<string>();
-    map.set(key, set);
-    set.add(value);
+    const set = map.get(key);
+    if (set) set.add(value);
+    else map.set(key, new Set([value]));
   };
+  // Many legs share a transaction and a time, so each signature and time is turned into its id
+  // or number once.
+  const txIds = new Map<string, string>();
+  const txId = (chain: Chain, signature: string) => {
+    let id = txIds.get(signature);
+    if (id === undefined) {
+      id = nodeId.tx(chain, signature);
+      txIds.set(signature, id);
+    }
+    return id;
+  };
+  const times = new Map<string, number | null>();
+  const timeAt = (seen: string | null) => {
+    if (seen === null) return null;
+    let time = times.get(seen);
+    if (time === undefined) {
+      time = timeOf(seen);
+      times.set(seen, time);
+    }
+    return time;
+  };
+  /** Totals by sender, receiver and asset, so finding a flow's total builds no key. */
+  const totalsByPair = new Map<string, Map<string, Map<string, OperationTotal>>>();
   const removeFrom = (map: Map<string, Set<string>>, key: string, value: string) => {
     const set = map.get(key);
     if (!set) return;
@@ -180,26 +205,49 @@ export function projectOperation(index: CaseIndex): LiveOperation {
   }
 
   function total(flow: OperationFlow, sign: 1n | -1n) {
-    const id = `${flow.from}->${flow.to}:${flow.asset}`;
-    touched.totals.touch(id);
-    const sum = totals.get(id) ?? {
-      id,
-      from: flow.from,
-      to: flow.to,
-      chain: flow.chain,
-      asset: flow.asset,
-      units: 0n,
-      decimals: flow.decimals,
-      flows: 0,
-    };
-    sum.units += sign * flow.units;
-    sum.flows += sign === 1n ? 1 : -1;
-    if (sum.flows === 0) totals.delete(id);
-    else totals.set(id, sum);
+    let to = totalsByPair.get(flow.from);
+    if (!to) {
+      to = new Map();
+      totalsByPair.set(flow.from, to);
+    }
+    let assets = to.get(flow.to);
+    if (!assets) {
+      assets = new Map();
+      to.set(flow.to, assets);
+    }
+    let sum = assets.get(flow.asset);
+    if (!sum) {
+      const id = `${flow.from}->${flow.to}:${flow.asset}`;
+      sum = {
+        id,
+        from: flow.from,
+        to: flow.to,
+        chain: flow.chain,
+        asset: flow.asset,
+        units: 0n,
+        decimals: flow.decimals,
+        flows: 0,
+      };
+      assets.set(flow.asset, sum);
+    }
+    touched.totals.touch(sum.id);
+    if (sign === 1n) {
+      sum.units += flow.units;
+      sum.flows += 1;
+      if (sum.flows === 1) totals.set(sum.id, sum);
+      return;
+    }
+    sum.units -= flow.units;
+    sum.flows -= 1;
+    if (sum.flows > 0) return;
+    totals.delete(sum.id);
+    assets.delete(flow.asset);
+    if (assets.size === 0) to.delete(flow.to);
+    if (to.size === 0) totalsByPair.delete(flow.from);
   }
 
   function addFlow(edge: GraphEdgeOf<"funds">) {
-    const tx = edge.tx === null ? null : nodeId.tx(edge.amount.chain, edge.tx);
+    const tx = edge.tx === null ? null : txId(edge.amount.chain, edge.tx);
     const flow: OperationFlow = {
       id: edge.id,
       from: edge.from,
@@ -209,14 +257,18 @@ export function projectOperation(index: CaseIndex): LiveOperation {
       units: edge.amount.units,
       decimals: edge.amount.decimals,
       tx,
-      time: timeOf(edge.firstSeen),
+      time: timeAt(edge.firstSeen),
       tier: edge.tier,
       confidence: edge.confidence,
     };
     touched.flows.touch(edge.id);
     flows.set(edge.id, flow);
     total(flow, 1n);
-    if (tx) addTo(flowsByTx, tx, edge.id);
+    if (tx) {
+      const list = flowsByTx.get(tx);
+      if (list) list.push(edge.id);
+      else flowsByTx.set(tx, [edge.id]);
+    }
     return tx;
   }
 
@@ -226,7 +278,12 @@ export function projectOperation(index: CaseIndex): LiveOperation {
     touched.flows.touch(id);
     flows.delete(id);
     total(flow, -1n);
-    if (flow.tx) removeFrom(flowsByTx, flow.tx, id);
+    const list = flow.tx ? flowsByTx.get(flow.tx) : undefined;
+    if (flow.tx && list) {
+      const at = list.indexOf(id);
+      if (at >= 0) list.splice(at, 1);
+      if (list.length === 0) flowsByTx.delete(flow.tx);
+    }
     return flow.tx;
   }
 
@@ -237,6 +294,9 @@ export function projectOperation(index: CaseIndex): LiveOperation {
         : nodeId.tx(chainOf(edge.from), edge.tx)
       : edge.to;
 
+  /** Roles whose contributors changed in this update; `finish` rebuilds each once. */
+  const unsettled = new Map<string, { role: OperationRoleKind; from: string; to: string }>();
+
   function contribute(
     role: OperationRoleKind,
     from: string,
@@ -246,31 +306,39 @@ export function projectOperation(index: CaseIndex): LiveOperation {
   ) {
     const id = `${role}:${from}->${to}`;
     touched.roles.touch(id);
+    unsettled.set(id, { role, from, to });
     const by_ = contributors.get(id) ?? new Map<string, string | null>();
     contributors.set(id, by_);
     by_.set(by, tx);
     addTo(contributed, by, id);
-    const txs = [...new Set([...by_.values()].filter((each): each is string => each !== null))];
-    roles.set(id, { id, role, from, to, txs: txs.sort() });
   }
 
   /** Takes back every role a contributor added. */
   function withdraw(by: string) {
     for (const id of contributed.get(by) ?? []) {
       touched.roles.touch(id);
+      const role = roles.get(id) ?? unsettled.get(id);
+      if (role) unsettled.set(id, { role: role.role, from: role.from, to: role.to });
       const by_ = contributors.get(id);
       by_?.delete(by);
-      if (!by_ || by_.size === 0) {
-        contributors.delete(id);
+      if (by_?.size === 0) contributors.delete(id);
+    }
+    contributed.delete(by);
+  }
+
+  /** Rebuilds each role whose contributors changed: its transactions, or its removal. */
+  function settleRoles() {
+    for (const [id, { role, from, to }] of unsettled) {
+      const by_ = contributors.get(id);
+      if (!by_) {
         roles.delete(id);
         continue;
       }
-      const role = roles.get(id);
-      if (!role) continue;
-      const txs = [...new Set([...by_.values()].filter((each): each is string => each !== null))];
-      roles.set(id, { ...role, txs: txs.sort() });
+      const txs = new Set<string>();
+      for (const tx of by_.values()) if (tx !== null) txs.add(tx);
+      roles.set(id, { id, role, from, to, txs: [...txs].sort() });
     }
-    contributed.delete(by);
+    unsettled.clear();
   }
 
   /** A transaction's payer and signer roles: toward each wallet whose value moved in it. */
@@ -315,16 +383,15 @@ export function projectOperation(index: CaseIndex): LiveOperation {
     return tx;
   }
 
-  /** Reads one edge from the graph into the projection; returns the transaction it touches. */
-  function readEdge(id: string): string | null {
-    if (!graph.hasEdge(id)) return null;
-    const edge = graph.getEdgeAttributes(id);
+  /** Reads one edge into the projection; returns the transaction it touches. */
+  function readEdge(edge: GraphEdge): string | null {
     if (edge.kind === "funds") return addFlow(edge);
     if (ROLE_EDGE_KINDS.has(edge.kind)) return addRoleEdge(edge as RoleEdge);
     return null;
   }
 
   function finish(): OperationDelta {
+    settleRoles();
     const delta = {
       entities: touched.entities.changes(),
       flows: touched.flows.changes(),
@@ -341,15 +408,14 @@ export function projectOperation(index: CaseIndex): LiveOperation {
   }
 
   // The first build: every node and edge, then each transaction's roles once.
+  for (const each of Object.values(touched)) each.active = false;
   graph.forEachNode((_, node) => {
     if (ENTITY_KINDS.has(node.kind)) setEntity(node);
   });
-  const txs = new Set<string>();
-  graph.forEachEdge((id) => {
-    const tx = readEdge(id);
-    if (tx) txs.add(tx);
+  graph.forEachEdge((_, edge) => {
+    readEdge(edge);
   });
-  for (const tx of txs) settleTx(tx);
+  for (const tx of roleEdgesByTx.keys()) settleTx(tx);
   finish();
 
   return {
@@ -367,7 +433,7 @@ export function projectOperation(index: CaseIndex): LiveOperation {
       for (const id of [...change.edges.added, ...change.edges.changed, ...change.edges.removed]) {
         const before = removeFlow(id) ?? removeRoleEdge(id);
         if (before) affected.add(before);
-        const after = readEdge(id);
+        const after = graph.hasEdge(id) ? readEdge(graph.getEdgeAttributes(id)) : null;
         if (after) affected.add(after);
       }
       for (const tx of affected) settleTx(tx);
