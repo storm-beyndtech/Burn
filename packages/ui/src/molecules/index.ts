@@ -2,3 +2,4 @@
 export * from "./SectionHeader";
 export * from "./StatusBarItem";
 export * from "./ThemeOption";
+export * from "./Toolbar";

@@ -28,6 +28,7 @@
 | Timestamp | `.ws-readout` (`ws-mono ws-num`, foreground, .75rem) and `clockTime` (`MM-DD HH:MM:SS` from the ISO time, UTC) | `--font-mono`, `--numeric`, `--text`, `--text-sm`; `clock` keeps the replay's form, `abs` adds the year, and the zone label is always shown |
 | Slider | no slider in the replay; the case clock `.ws-clock` (1px `line-strong` rail, primary head, 9px dot that turns primary at 1.5x) is the nearest | a `--border-width` rail in `--border-strong`, the chosen span in `--ember`, a `--dot-size` (6px, the token scale's dot) thumb that turns `--ember` at 1.5x while moved |
 | SectionHeader | `.ws-drawer__section h3`: muted, `600 .6875rem/1` mono, `letter-spacing: .1em`, upper-case, count pushed to the end | `--text-muted`, `--font-mono`, `--text-xs`, `--weight-semibold`, the same `0.1em` tracking (the token scale has no tracking step); the count is a neutral Badge, as 05-components composes it; the heading is a disclosure button |
+| Toolbar | `.ws-layers`: raised strip, 1px subtle border, `gap: 1px`, `padding: 2px`, square | `--surface-3` (raised), `--border`, `--space-half` gap and inset (the nearest step); groups parted by a vertical Separator |
 
 ## Not ported, on purpose
 
