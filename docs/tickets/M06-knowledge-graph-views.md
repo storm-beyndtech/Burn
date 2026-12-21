@@ -94,7 +94,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-10 · Graph projection
 
 - **Goal:** Projection for GraphView: global (whole index) and local (depth 1–3 around the selection), honouring filters.
-- **Files touched:** `packages/viz/src/projections/graph.ts`, `packages/viz/test/graph.test.ts`, `packages/viz/src/index.ts` (its export line)
+- **Files touched:** `packages/viz/src/projections/graph.ts`, `packages/viz/test/graph.test.ts`, `packages/viz/src/index.ts` (its export line), `packages/case-model/src/graph/query.ts` (exports the query API's edge filter, so the views filter edges as queries do)
 - **Depends on:** BW-04-14
 - **Acceptance:** Local depth-2 opens within budget; global matches node count of the index minus filtered kinds. Plus the Definition of Done.
 - **Out of scope:** Layout (shared worker)
