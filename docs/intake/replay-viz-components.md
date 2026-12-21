@@ -36,6 +36,7 @@
 | FilterPanel | `.ws-drawer__section` spacing between sections | sections at `--space-3`, each a SectionHeader over its controls |
 | VizTooltip | no chart readout in the replay; its drawer facts (`.ws-drawer dl`: muted terms, values right) | the Tooltip atom's raised surface (`--surface-3`, `--shadow-popover`, `--radius-popover`), muted labels, Mono tabular values aligned to the end |
 | Scrubber | `.ws-dock` (play button, readout, clock), `.ws-readout` (8.4rem Mono), `.ws-clock__rail` (1px `line-strong` at 50%), `.ws-clock__head` (2px primary line, 8px dot) | IconButtons for play and step, the Timestamp atom's `clock` form, a `--border-width` rail in `--border-strong`, a `--space-half` ember head with a `--space-2` dot that grows 1.5x while scrubbing |
+| VizAxis | no axis in the replay; its lines and small labels | the strong line for the axis and ticks, muted Mono labels at `--text-xs`; ticks from `d3-scale` |
 
 ## Not ported, on purpose
 

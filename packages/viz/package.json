@@ -17,6 +17,7 @@
   "dependencies": {
     "@burn/case-model": "workspace:*",
     "@burn/ui": "workspace:*",
+    "d3-scale": "4.0.3",
     "graphology": "0.26.0",
     "graphology-layout-forceatlas2": "0.10.1",
     "graphology-types": "0.24.8",
@@ -27,6 +28,7 @@
     "@storybook/react-vite": "10.6.10",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
+    "@types/d3-scale": "4.0.9",
     "jsdom": "31.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
