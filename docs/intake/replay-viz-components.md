@@ -34,6 +34,7 @@
 | ColorGroupRow | no colour groups in the replay | built from the ported parts: a group Swatch, a small TextInput, three small IconButtons; the error reads in `--danger` |
 | FilterChip | `.ws-layers button[aria-pressed="true"]`: foreground on the hover fill, 28px, `.75rem` | `--hover-bg`, `--text`, `--control-md`, `--text-sm`; a hairline that turns strong on hover; `--active-bg` while remove is held |
 | FilterPanel | `.ws-drawer__section` spacing between sections | sections at `--space-3`, each a SectionHeader over its controls |
+| VizTooltip | no chart readout in the replay; its drawer facts (`.ws-drawer dl`: muted terms, values right) | the Tooltip atom's raised surface (`--surface-3`, `--shadow-popover`, `--radius-popover`), muted labels, Mono tabular values aligned to the end |
 
 ## Not ported, on purpose
 
