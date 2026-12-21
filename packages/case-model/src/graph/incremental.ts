@@ -75,6 +75,8 @@ interface EdgeState {
   kept: boolean;
   /** What the index adds to a kept transfer (./identity.ts). */
   fields?: TransferFields | undefined;
+  /** The edge last built for the graph, and the raw edge and fields it was built from. */
+  built?: { edge: GraphEdge; raw: GraphEdge; fields: TransferFields | undefined } | undefined;
 }
 
 /** The names a node answers to in links and in plain text. */
@@ -148,8 +150,24 @@ function keysOf(node: GraphNode | undefined): NodeKeys {
 const same = (a: object, b: object) =>
   a === b || JSON.stringify(a, bigints) === JSON.stringify(b, bigints);
 const bigints = (_key: string, value: unknown) => (typeof value === "bigint" ? `${value}n` : value);
+/** Field by field: settling runs for every edge of every changed transaction. */
 const sameFields = (a: TransferFields | undefined, b: TransferFields | undefined) =>
-  a === b || (a !== undefined && b !== undefined && same(a, b));
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.transfer === b.transfer &&
+    a.identity === b.identity &&
+    a.sightings.length === b.sightings.length &&
+    a.sightings.every((one, i) => {
+      const other = b.sightings[i];
+      return (
+        other !== undefined &&
+        one.file === other.file &&
+        one.line === other.line &&
+        one.column === other.column &&
+        one.match === other.match
+      );
+    }));
 
 class Engine {
   readonly index: CaseIndex = {
@@ -581,10 +599,11 @@ class Engine {
         );
         for (const [id, state] of members) {
           const result = settled.get(id) ?? { kept: true };
-          if (result.kept !== state.kept || !sameFields(result.fields, state.fields))
-            dirty.final.add(id);
+          const unchanged = sameFields(result.fields, state.fields);
+          if (result.kept !== state.kept || !unchanged) dirty.final.add(id);
           state.kept = result.kept;
-          state.fields = result.fields;
+          // Unchanged fields keep their object, so the edge built from them can be reused.
+          if (!unchanged) state.fields = result.fields;
         }
       }
     }
@@ -653,6 +672,29 @@ class Engine {
   // ---------------------------------------------------------------------------------------------
   // The graph.
 
+  /**
+   * The graph's edge for a kept state. The last one built is reused while its raw edge, ends and
+   * fields are the same objects, so an unchanged edge compares equal to the graph's at once.
+   */
+  private build(state: EdgeState, from: string, to: string): GraphEdge {
+    const { fields, raw, built } = state;
+    if (
+      built &&
+      built.raw === raw &&
+      built.fields === fields &&
+      built.edge.from === from &&
+      built.edge.to === to
+    )
+      return built.edge;
+    const edge = fields
+      ? ({ ...raw, from, to, ...fields } as GraphEdge)
+      : from === raw.from && to === raw.to
+        ? raw
+        : ({ ...raw, from, to } as GraphEdge);
+    state.built = { edge, raw, fields };
+    return edge;
+  }
+
   private patch(dirty: Dirty, fresh: Map<string, Extraction | undefined>): IndexChange {
     const { graph } = this.index;
     const change = new ChangeLog();
@@ -662,16 +704,27 @@ class Engine {
     for (const id of dirty.final) {
       const state = this.edges.get(id);
       let wanted: GraphEdge | undefined;
+      // Settling found new fields for an edge built before: it differs, no need to compare.
+      let differs = false;
       if (state?.kept) {
         const { from, to } = this.ends(state);
-        wanted = state.fields
-          ? ({ ...state.raw, from, to, ...state.fields } as GraphEdge)
-          : from === state.raw.from && to === state.raw.to
-            ? state.raw
-            : ({ ...state.raw, from, to } as GraphEdge);
+        differs = state.built !== undefined && state.built.fields !== state.fields;
+        wanted = this.build(state, from, to);
       }
       const current = graph.hasEdge(id) ? graph.getEdgeAttributes(id) : undefined;
-      if (current && wanted && same(current, wanted)) continue;
+      if (current && wanted && !differs && same(current, wanted)) continue;
+      if (
+        current &&
+        wanted &&
+        current.kind === wanted.kind &&
+        current.from === wanted.from &&
+        current.to === wanted.to
+      ) {
+        // Same kind and ends (a transfer's sightings, mostly): no index it sits in moves.
+        graph.replaceEdgeAttributes(id, wanted);
+        change.edge(id, "changed");
+        continue;
+      }
       if (current) this.removeEdge(id, current, dirty, change);
       if (wanted) adds.push(wanted);
     }

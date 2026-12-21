@@ -229,6 +229,8 @@ export function createQueryApi(index: CaseIndex): QueryApi {
    * Kept per node until the next index change that moves an edge, then built again on demand.
    */
   const ordered = new Map<string, Step[]>();
+  /** Where each listed edge's step is, by node: an edge whose fields change is updated there. */
+  const listed = new Map<string, Map<string, Step>>();
   function inPlaceOrder(node: string): Step[] {
     let list = ordered.get(node);
     if (!list) {
@@ -239,8 +241,46 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       }));
       list.sort(byPlace);
       ordered.set(node, list);
+      for (const step of list) {
+        const at = listed.get(step.edge);
+        if (at) at.set(node, step);
+        else listed.set(step.edge, new Map([[node, step]]));
+      }
     }
     return list;
+  }
+
+  /**
+   * Edges whose fields changed in place: each node's list keeps its order and takes the new
+   * fields, unless the edge's place or ends moved, which sends that node's list to be built again.
+   * A transfer gaining or losing a sighting changes its fields, not its place.
+   */
+  function refresh(edges: readonly string[]) {
+    for (const edge of edges) {
+      const at = listed.get(edge);
+      const ends = graph.hasEdge(edge) ? [graph.source(edge), graph.target(edge)] : [];
+      const attributes = ends.length ? graph.getEdgeAttributes(edge) : undefined;
+      for (const node of ends) if (ordered.has(node) && !at?.has(node)) ordered.delete(node);
+      if (!at) continue;
+      for (const [node, step] of at) {
+        if (ordered.get(node) === undefined) {
+          at.delete(node);
+          continue;
+        }
+        const place = step.attributes.source;
+        const now = attributes?.source;
+        if (
+          attributes &&
+          ends.includes(node) &&
+          now &&
+          now.file === place.file &&
+          now.line === place.line &&
+          now.column === place.column
+        )
+          step.attributes = attributes;
+        else ordered.delete(node);
+      }
+    }
   }
 
   /** A small node's edges in written order, sorted on the spot. */
@@ -629,10 +669,12 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       return () => subscriptions.delete(subscription);
     },
     changed(change) {
-      if (change.edges.added.length + change.edges.changed.length + change.edges.removed.length) {
+      if (change.edges.added.length + change.edges.removed.length) {
         ordered.clear();
+        listed.clear();
+      } else refresh(change.edges.changed);
+      if (change.edges.added.length + change.edges.changed.length + change.edges.removed.length)
         byTx = null;
-      }
       for (const subscription of [...subscriptions]) {
         if (!subscriptions.has(subscription) || !touches(subscription, change)) continue;
         const before = subscription.covers;

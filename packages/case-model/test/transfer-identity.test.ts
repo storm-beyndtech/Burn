@@ -4,6 +4,7 @@ import {
   type CaseFile,
   type CaseIndex,
   createIncrementalIndex,
+  createQueryApi,
   type GraphEdgeOf,
   transferDiagnostics,
 } from "../src";
@@ -147,5 +148,64 @@ describe("transfer identity", () => {
       { path: "t.csv", content: table([row(B, "5", ",4.2,1")], ",instruction,leg") },
     ]);
     expect(transfers(index)[0]?.position).toBe("4.2#1");
+  });
+});
+
+describe("transfer identity in a live view", () => {
+  const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  /** Base58 of `size` bytes, each `seed`: synthetic keys that decode to the right length. */
+  const key = (size: number, seed: number) => {
+    let value = 0n;
+    for (let i = 0; i < size; i++) value = value * 256n + BigInt(seed);
+    let text = "";
+    while (value > 0n) {
+      text = ALPHABET[Number(value % 58n)] + text;
+      value /= 58n;
+    }
+    return text;
+  };
+
+  it("keeps a capped hub view right when only the transfers' sightings change", () => {
+    // A hub paying 40 wallets, one transaction each: more edges than the view has room for, so
+    // the view reads the hub's edges in written order from the query layer's cache.
+    const hub = key(32, 1);
+    const legs = Array.from({ length: 40 }, (_, i) => ({
+      sig: key(64, i + 2),
+      to: key(32, i + 2),
+    }));
+    const rows = (position: boolean) =>
+      legs.map(({ sig, to }) => `${sig},${hub},${to},5${position ? ",0" : ""}`);
+    const exported: CaseFile = { path: "data/export.csv", content: table(rows(false)) };
+    const incremental = createIncrementalIndex([
+      { path: "transfers/all.csv", content: table(rows(true), ",instruction") },
+      exported,
+    ]);
+    const { index } = incremental;
+    const queries = createQueryApi(index);
+    const view = {
+      type: "neighbours" as const,
+      id: `wallet:${hub}`,
+      limit: 10,
+      kinds: ["funds" as const],
+    };
+    const answers: unknown[] = [];
+    queries.subscribe(view, (answer) => answers.push(answer));
+    const sightings = () => transfers(index).map((edge) => edge.sightings?.length);
+    expect(sightings()).toEqual(Array(40).fill(2));
+
+    // Removing the export changes every transfer's sightings, and no edge's place.
+    const removed = incremental.apply([{ type: "removed", path: exported.path }]);
+    expect(removed.edges.changed).toHaveLength(40);
+    expect(removed.edges.added.length + removed.edges.removed.length).toBe(0);
+    queries.changed(removed);
+    expect(sightings()).toEqual(Array(40).fill(1));
+    expect(answers.at(-1)).toEqual(createQueryApi(index).neighbours(view.id, view));
+
+    // And back: the cache still answers as a fresh query does.
+    queries.changed(incremental.apply([{ type: "added", ...exported }]));
+    expect(sightings()).toEqual(Array(40).fill(2));
+    expect(createQueryApi(index).neighbours(view.id, view)).toEqual(
+      queries.neighbours(view.id, view),
+    );
   });
 });

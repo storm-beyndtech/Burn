@@ -78,10 +78,17 @@ export function settleGroup(members: readonly Member[]): Map<string, Settled> {
   const byNetwork = new Map<string, Member[]>();
   for (const member of members) {
     const network = (member.edge as Funds).network ?? "unknown";
-    byNetwork.set(network, [...(byNetwork.get(network) ?? []), member]);
+    push(byNetwork, network, member);
   }
   for (const [network, list] of byNetwork) settleFunds(network, list, out);
   return out;
+}
+
+/** Appends to a map's list, making the list on first use. */
+function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
 }
 
 const valueKey = (member: Member) => {
@@ -100,14 +107,12 @@ function settleFunds(network: string, members: Member[], out: Map<string, Settle
   const loose: Member[] = [];
   for (const member of members) {
     const position = (member.edge as Funds).position;
-    if (position !== undefined && tx)
-      positions.set(position, [...(positions.get(position) ?? []), member]);
+    if (position !== undefined && tx) push(positions, position, member);
     else loose.push(member);
   }
   for (const [position, list] of positions) {
     const values = new Map<string, Member[]>();
-    for (const member of list)
-      values.set(valueKey(member), [...(values.get(valueKey(member)) ?? []), member]);
+    for (const member of list) push(values, valueKey(member), member);
     const identity: TransferIdentity = values.size > 1 ? "conflict" : "exact";
     for (const [value, same] of values) {
       const fields: TransferFields = {
@@ -117,7 +122,7 @@ function settleFunds(network: string, members: Member[], out: Map<string, Settle
       };
       for (const [index, member] of same.entries())
         out.set(member.id, index === 0 ? { kept: true, fields } : { kept: false });
-      exactByValue.set(value, [...(exactByValue.get(value) ?? []), fields]);
+      push(exactByValue, value, fields);
     }
   }
 
@@ -126,7 +131,7 @@ function settleFunds(network: string, members: Member[], out: Map<string, Settle
   for (const member of loose) {
     const candidates = exactByValue.get(valueKey(member));
     if (!candidates) {
-      fallback.set(valueKey(member), [...(fallback.get(valueKey(member)) ?? []), member]);
+      push(fallback, valueKey(member), member);
       continue;
     }
     const match = candidates.length === 1 ? "value" : "ambiguous";
@@ -139,7 +144,7 @@ function settleFunds(network: string, members: Member[], out: Map<string, Settle
     const perFile = new Map<string, Member[]>();
     for (const member of list) {
       const file = member.edge.source.file;
-      perFile.set(file, [...(perFile.get(file) ?? []), member]);
+      push(perFile, file, member);
     }
     const counts = new Set([...perFile.values()].map((copies) => copies.length));
     const identity: TransferIdentity = counts.size > 1 ? "uncertain" : "matched";
