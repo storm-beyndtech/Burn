@@ -35,6 +35,7 @@
 | FilterChip | `.ws-layers button[aria-pressed="true"]`: foreground on the hover fill, 28px, `.75rem` | `--hover-bg`, `--text`, `--control-md`, `--text-sm`; a hairline that turns strong on hover; `--active-bg` while remove is held |
 | FilterPanel | `.ws-drawer__section` spacing between sections | sections at `--space-3`, each a SectionHeader over its controls |
 | VizTooltip | no chart readout in the replay; its drawer facts (`.ws-drawer dl`: muted terms, values right) | the Tooltip atom's raised surface (`--surface-3`, `--shadow-popover`, `--radius-popover`), muted labels, Mono tabular values aligned to the end |
+| Scrubber | `.ws-dock` (play button, readout, clock), `.ws-readout` (8.4rem Mono), `.ws-clock__rail` (1px `line-strong` at 50%), `.ws-clock__head` (2px primary line, 8px dot) | IconButtons for play and step, the Timestamp atom's `clock` form, a `--border-width` rail in `--border-strong`, a `--space-half` ember head with a `--space-2` dot that grows 1.5x while scrubbing |
 
 ## Not ported, on purpose
 
@@ -43,3 +44,7 @@
 - The replay's colour transitions on hover (`transition: color .14s, background-color .14s`): a
   theme switch would animate them through colours no theme has, which the workshop's theme
   coverage test rejects. Hover changes colour at once.
+- The clock head's glow (`box-shadow: 0 0 10px` in the signal glow): Burn has no glow token. A
+  token ticket can add one; until then the head is the plain ember line and dot.
+- The clock's density path, break bands and event markers: they draw a case's events, which the
+  Scrubber's props don't carry. The timeline view (BW-06-C18) draws events on its own track.
