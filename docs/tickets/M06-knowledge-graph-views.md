@@ -13,25 +13,25 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-01 · Views registry
 
 - **Goal:** Views registry: `{id, title, icon, component, defaultPlacement, singleton, renderer, stateKey}` (see 02-architecture). The Explorer placeholder registers through it.
-- **Files touched:** `packages/shell/src/registries/views.ts`
+- **Files touched:** `packages/shell/src/registries/views.ts`, `packages/shell/src/chrome/Workspace/index.tsx` (renders views through the registry), `packages/shell/src/index.ts` (its export line), `packages/shell/{package.json,vitest.config.ts}` (the shell's first unit tests), `packages/shell/test/views-registry.test.ts`
 - **Depends on:** BW-02-08
-- **Acceptance:** Registering a view is one entry; the ActivityBar lists registered views; type tests for the entry shape. Plus the Definition of Done.
+- **Acceptance:** Registering a view is one entry; the Workspace renders every view through the registry, the placeholders included; the registry lists views in order for the ActivityBar, which shows them once ActivityBarItem lands (BW-07-C13); type tests for the entry shape. Plus the Definition of Done.
 - **Out of scope:** Placement changes, hiding and popout (M7)
 - **Estimate:** M
 
 ### BW-06-02 · View state store
 
 - **Goal:** Each view keeps its UI state (scroll, expanded rows, camera, filters) in a store keyed by `stateKey`, so unmounting a view never loses it. Heavy views (map, graph) register with `renderer: 'always'`.
-- **Files touched:** `packages/shell/src/layout/view-state.ts`
+- **Files touched:** `packages/shell/src/layout/view-state.ts`, `packages/shell/src/index.ts` (its export line), `packages/shell/test/view-state.test.tsx`
 - **Depends on:** BW-06-01
-- **Acceptance:** Hide → show, move to another group, and pop out all restore scroll and filters exactly (test per view type). Plus the Definition of Done.
+- **Acceptance:** Hide → show and moving to another group restore scroll and filters exactly (test per view type); popout joins the same test with popout windows (BW-07-16). Plus the Definition of Done.
 - **Out of scope:** Persisting view state across reloads beyond the layout envelope
 - **Estimate:** S
 
 ### BW-06-03 · Operation projection
 
 - **Goal:** Projection of the knowledge graph to entities plus funds edges with amounts and time, and the payer, signer and cosigner roles with their transactions (ADR-031), for the map, Sankey and heatmap. Totals count funds only.
-- **Files touched:** `packages/viz/src/projections/operation.ts`
+- **Files touched:** `packages/viz/src/projections/operation.ts`, `packages/viz/test/operation.test.ts`, and the package itself: `packages/viz/{package.json,tsconfig.json,vitest.config.ts,README.md}`, `packages/viz/src/{index.ts,parts/index.ts,views/index.ts}`
 - **Depends on:** BW-04-14
 - **Acceptance:** Fixture projects within budget; edge totals equal ledger sums (test); updates incrementally through `subscribe`. Plus the Definition of Done.
 - **Out of scope:** Layout
@@ -40,7 +40,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-04 · Event timeline projection
 
 - **Goal:** Time-sorted events (transfers, observations, agent runs) with node ids, from the index.
-- **Files touched:** `packages/viz/src/projections/timeline.ts`
+- **Files touched:** `packages/viz/src/projections/timeline.ts`, `packages/viz/test/timeline.test.ts`, `packages/viz/src/index.ts` (its export line)
 - **Depends on:** BW-06-03
 - **Acceptance:** Binary search by time; tests. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -49,16 +49,16 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-05 · Selection store
 
 - **Goal:** zustand store: selectedIds and hoveredId (knowledge-graph node ids), timeWindow; shared by every view, the Inspector and popouts.
-- **Files touched:** `packages/viz/src/store/selection.ts`
+- **Files touched:** `packages/viz/src/store/selection.ts`, `packages/viz/test/selection.test.ts`, `packages/viz/package.json` (zustand), `packages/viz/src/index.ts` (its export line)
 - **Depends on:** BW-06-03
-- **Acceptance:** No view imports another view (lint); selection syncs into popout windows; tests. Plus the Definition of Done.
+- **Acceptance:** No view imports another view (lint); tests. Popout windows render from the main window's React tree and read the same store; their test comes with popout windows (BW-07-16). Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** S
 
 ### BW-06-06 · Cross-view contract harness
 
 - **Goal:** Test harness that mounts two dummy views and checks selection sync.
-- **Files touched:** `packages/viz/test/contract.test.tsx`
+- **Files touched:** `packages/viz/test/{contract.tsx,contract.test.tsx}` (the harness and its first run), `packages/viz/package.json` (test libraries)
 - **Depends on:** BW-06-05
 - **Acceptance:** Each later view adds itself to the harness. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -67,25 +67,25 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-07 · sigma skin
 
 - **Goal:** Node, edge and label styles from tokens; refresh on theme change.
-- **Files touched:** `packages/themes/src/skins/sigma.ts`
+- **Files touched:** `packages/themes/src/skins/sigma.ts`, `packages/themes/src/index.ts` (its export line), `packages/themes/test/sigma-skin.test.ts`
 - **Depends on:** BW-06-03
-- **Acceptance:** Theme switch recolours the map without rebuilding the graph. Plus the Definition of Done.
+- **Acceptance:** The skin is plain data read from the active theme, so a theme switch recolours the map through sigma's settings without rebuilding the graph (tested again in OperationMap, BW-06-C16); every built-in theme gives a complete skin (test). Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** S
 
 ### BW-06-08 · Layout worker
 
 - **Goal:** ForceAtlas2 in a web worker, run incrementally: positions are per-view state cached per case, new or changed nodes are placed around the kept ones, and a full re-layout happens only through an explicit command (09-visualization, Spatial continuity).
-- **Files touched:** `packages/viz/src/layout/layout.worker.ts`
+- **Files touched:** `packages/viz/src/layout/{layout.worker.ts,layout.ts}` (the worker and the client that drives it), `packages/viz/test/layout.test.ts`, `packages/viz/package.json` (graphology-layout-forceatlas2, ADR-009), `packages/viz/src/index.ts` (its export line)
 - **Depends on:** BW-06-03
-- **Acceptance:** Main thread never blocks > 50ms during layout; adding ten nodes to the fixture moves no existing node by more than the visual-test threshold; the re-layout command is undoable. Plus the Definition of Done.
+- **Acceptance:** Main thread never blocks > 50ms during layout; adding ten nodes to the fixture moves no existing node by more than the visual-test threshold; re-layout is a named action that returns its undo, and becomes a command with the command registry (BW-07-04). Plus the Definition of Done.
 - **Out of scope:** Manual pinning
 - **Estimate:** M
 
 ### BW-06-09 · Camera controls (shared)
 
 - **Goal:** Zoom, fit and focus-selection in a corner Toolbar, shared by GraphView and OperationMap.
-- **Files touched:** `packages/viz/src/parts/Camera/*`
+- **Files touched:** `packages/viz/src/parts/Camera/*`, `packages/viz/src/parts/index.ts` (its export line)
 - **Depends on:** Toolbar (BW-06-C07)
 - **Acceptance:** Keyboard reachable; fit frames all nodes. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -94,7 +94,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-10 · Graph projection
 
 - **Goal:** Projection for GraphView: global (whole index) and local (depth 1–3 around the selection), honouring filters.
-- **Files touched:** `packages/viz/src/projections/graph.ts`
+- **Files touched:** `packages/viz/src/projections/graph.ts`, `packages/viz/test/graph.test.ts`, `packages/viz/src/index.ts` (its export line)
 - **Depends on:** BW-04-14
 - **Acceptance:** Local depth-2 opens within budget; global matches node count of the index minus filtered kinds. Plus the Definition of Done.
 - **Out of scope:** Layout (shared worker)
@@ -103,7 +103,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-11 · Graph filter model
 
 - **Goal:** Filters by node kind, edge kind, tier, minimum confidence and time window, saved per view in view state.
-- **Files touched:** `packages/viz/src/views/GraphView/filters.ts`
+- **Files touched:** `packages/viz/src/views/GraphView/{filters.ts,filters.test.ts}`
 - **Depends on:** BW-06-10, BW-06-02
 - **Acceptance:** Each filter narrows the projection correctly (tests); filter change re-renders within budget. Plus the Definition of Done.
 - **Out of scope:** Saved queries (M11)
@@ -112,7 +112,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-12 · Colour groups
 
 - **Goal:** Obsidian-style groups: an ordered list of `{query, colour token}` rules; first match colours the node; legend lists them.
-- **Files touched:** `packages/viz/src/views/GraphView/groups.ts`
+- **Files touched:** `packages/viz/src/views/GraphView/{groups.ts,groups.test.ts}`
 - **Depends on:** BW-06-11
 - **Acceptance:** Rule order respected; colours only from `--viz-group-*` tokens; groups persist with the view. Plus the Definition of Done.
 - **Out of scope:** Free colour pickers
@@ -130,7 +130,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-14 · Graph View perf harness
 
 - **Goal:** Measure global view at 20k nodes / 60k edges and local view open time in CI.
-- **Files touched:** `apps/web/e2e/perf/graph.perf.ts`
+- **Files touched:** `apps/web/e2e/perf/graph.perf.ts`, `apps/web/src/perf/**` (the page that mounts a view on a synthetic graph), `apps/web/{perf.html,vite.config.ts,playwright.perf.config.ts,package.json}`, `.github/workflows/perf.yml`
 - **Depends on:** GraphView (BW-06-C14), BW-04-16
 - **Acceptance:** Budgets from 08-guardrails; > 10% regression fails. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -139,7 +139,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-15 · Replay engine
 
 - **Goal:** Time cursor drives visible edges; reduced motion shows order without particles.
-- **Files touched:** `packages/viz/src/views/OperationMap/replay.ts`
+- **Files touched:** `packages/viz/src/views/OperationMap/{replay.ts,replay.test.ts}`
 - **Depends on:** Scrubber (BW-06-C15)
 - **Acceptance:** Seek to any time in < 16ms on the 5k fixture. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -148,7 +148,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-16 · Map perf harness
 
 - **Goal:** CI job measuring p95 frame time, idle paints and open time on the 5k/20k fixture.
-- **Files touched:** `apps/web/e2e/perf/map.perf.ts`, `.github/workflows/perf.yml`
+- **Files touched:** `apps/web/e2e/perf/map.perf.ts`, `apps/web/src/perf/**`, `.github/workflows/perf.yml`
 - **Depends on:** OperationMap (BW-06-C16)
 - **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -157,7 +157,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-17 · Brush to time window
 
 - **Goal:** Brushing the timeline writes the shared timeWindow; FilterChip shows it.
-- **Files touched:** `packages/viz/src/views/TimelineView/brush.ts`
+- **Files touched:** `packages/viz/src/views/TimelineView/{brush.ts,brush.test.ts}`
 - **Depends on:** TimelineView (BW-06-C18)
 - **Acceptance:** Map and Sankey filter live; clearing restores. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -167,10 +167,19 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 - **Goal:** Prove the graph views keep the analyst's mental map, with the replay as the visual control: positions survive time, layer and filter changes, selection stays consistent across views, an explicit re-layout is distinguishable, and proximity is never read as a relationship.
 - **Files touched:** `apps/web/e2e/continuity.spec.ts`, `packages/viz/test/continuity/**`
-- **Depends on:** GraphView (BW-06-C14), OperationMap (BW-06-C16), TimelineView (BW-06-C18), BW-06-06, BW-06-08, BW-04-06
+- **Depends on:** GraphView (BW-06-C14), OperationMap (BW-06-C16), TimelineView (BW-06-C18), BW-06-06, BW-06-08, BW-06-19, BW-04-06
 - **Acceptance:** On the KYLIE fixture: scrubbing the timeline forward and back and toggling each layer (Funding, Buyers, Exit, Payouts, Cash-out) keeps every unchanged entity within the visual-test threshold of its position; selecting an entity never recentres the camera; graph, map, timeline and Inspector show the same selection throughout; the re-layout command is the only action that moves unchanged nodes, and it is named and undoable; no view, tooltip or export presents proximity or clustering as a finding. On the worst-case drainer fixture, expanding a transfer path moves no unrelated entity. Plus the Definition of Done.
 - **Out of scope:** Choosing a different renderer; new layout algorithms
 - **Estimate:** S
+
+### BW-06-19 · Views in the Workspace
+
+- **Goal:** The web app opens a case and shows GraphView, OperationMap and TimelineView in the default arrangement's graph, map and timeline slots, registered through the views registry and reading one index and one selection store. Until a folder can be opened (Explorer in M7, FolderSource in M16), the app opens a sample case: the launch-desk fixture, indexed in the worker.
+- **Files touched:** `apps/web/src/{App.tsx,App.test.tsx,main.tsx,case.ts,views.ts}`, `apps/web/{package.json,vite.config.ts}`, `apps/web/e2e/views.spec.ts`, `packages/shell/src/{Frame.tsx,index.ts}`, `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx`
+- **Depends on:** BW-06-01, BW-06-02, BW-06-05, GraphView (BW-06-C14), OperationMap (BW-06-C16), TimelineView (BW-06-C18)
+- **Acceptance:** The app opens with the three views showing the sample case; selecting a wallet in one highlights it in the other two (e2e); the graph, map and timeline placeholders are gone, and the other placeholders stay until their milestones. Plus the Definition of Done.
+- **Out of scope:** Opening a folder (M7, M16); the Inspector (M9)
+- **Estimate:** M
 
 ## Component tickets
 
