@@ -29,6 +29,7 @@ import {
   Info,
   Lightbulb,
   ListFilter,
+  LocateFixed,
   type LucideIcon,
   Maximize2,
   Minimize2,
@@ -43,6 +44,7 @@ import {
   RefreshCw,
   Route,
   Rows2,
+  Scan,
   Search,
   Send,
   Settings,
@@ -54,6 +56,8 @@ import {
   Wallet,
   Workflow,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { createElement } from "react";
 import type { IconGlyph, IconSet } from "../glyph";
@@ -105,6 +109,10 @@ export const lucide: IconSet = {
   pause: fixed(Pause),
   "move-up": fixed(ArrowUp),
   "move-down": fixed(ArrowDown),
+  "zoom-in": fixed(ZoomIn),
+  "zoom-out": fixed(ZoomOut),
+  fit: fixed(Scan),
+  focus: fixed(LocateFixed),
   warning: fixed(TriangleAlert),
   error: fixed(CircleX),
   info: fixed(Info),
