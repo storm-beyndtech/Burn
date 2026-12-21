@@ -32,6 +32,7 @@
 | Legend | no legend in the replay; the map reads its colours from tokens | muted small labels beside Swatches, in the replay's muted type |
 | FilterGroup | `.ws-drawer__section h3` for the title, `.ws-link` rows (hover fill, small type) | the title as SectionHeader's; rows at `--row-height` with `--hover-bg`; a drawn box in `--ember` when checked |
 | ColorGroupRow | no colour groups in the replay | built from the ported parts: a group Swatch, a small TextInput, three small IconButtons; the error reads in `--danger` |
+| FilterChip | `.ws-layers button[aria-pressed="true"]`: foreground on the hover fill, 28px, `.75rem` | `--hover-bg`, `--text`, `--control-md`, `--text-sm`; a hairline that turns strong on hover; `--active-bg` while remove is held |
 
 ## Not ported, on purpose
 
