@@ -49,6 +49,7 @@
 | [029](adr/ADR-029-case-format-json-schema.md) | The case-format JSON Schema is generated from zod and checked with ajv; amounts are written as decimal strings |
 | [030](adr/ADR-030-outside-code-is-studied-not-copied.md) | Outside code is studied, not copied; only Storm's own code, dependencies and unchanged licensed assets come in |
 | [031](adr/ADR-031-case-folder-conventions-and-graph-semantics.md) | What the knowledge graph reads in a case folder (Burn's and real vaults' conventions), how names resolve and what edges mean |
+| [043](adr/ADR-043-unlicense-allowed.md) | The Unlicense joins the allowed licences (visx needs it through `robust-predicates`) |
 
 ## Questions you'll get, and short answers
 
@@ -73,6 +74,6 @@
 - **How do you know it's fast?**
   - Budgets in 08-guardrails, measured in CI on a 5k/20k fixture, failing on a 10% regression.
 - **Licences?**
-  - The repo is Apache-2.0. Everything runtime is MIT, ISC or Apache-2.0, checked in CI.
+  - The repo is Apache-2.0. Everything runtime is MIT, ISC, Apache-2.0, BSD or the Unlicense, checked in CI.
   - Every file brought in from the fork or rugburn-client has an intake note recording where it came from and under which licence.
   - Copyleft projects are references only, and every bundled asset is credited in NOTICE.md.
