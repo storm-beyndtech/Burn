@@ -9,5 +9,6 @@ export * from "./Surface";
 export * from "./Swatch";
 export * from "./Text";
 export * from "./TextInput";
+export * from "./Timestamp";
 export * from "./Tooltip";
 export * from "./VisuallyHidden";

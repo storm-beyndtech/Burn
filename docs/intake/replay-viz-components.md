@@ -25,6 +25,7 @@
 | Badge (neutral) | the replay has only the primary badge | `--surface-3` fill, `--text-muted`, a hairline `--border` |
 | IconButton | `.ws-icon`: 32px square, muted, hover shows the foreground on the hover fill; `.ws-title button[aria-label="Toggle pane"]` | `--control-sm` and `--control-md` squares, `--text-muted`, `--hover-bg` and `--text` on hover, `--active-bg` when pressed or on (`aria-pressed`) |
 | TextInput | `.ws-note__text`: sunken fill, hairline, focus brings the strong line and a 2px primary edge on the leading side | `--surface-0`, `--border`, `--border-strong` on hover and focus, a `--space-half` (2px) leading edge in `--ember`; single line at the control heights |
+| Timestamp | `.ws-readout` (`ws-mono ws-num`, foreground, .75rem) and `clockTime` (`MM-DD HH:MM:SS` from the ISO time, UTC) | `--font-mono`, `--numeric`, `--text`, `--text-sm`; `clock` keeps the replay's form, `abs` adds the year, and the zone label is always shown |
 
 ## Not ported, on purpose
 
