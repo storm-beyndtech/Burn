@@ -267,7 +267,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-C10 · ColorGroupRow (molecule)
 
 - **Goal:** One colour-group rule: query text, swatch from the group palette, move up/down, delete.
-- **Files touched:** `packages/ui/src/molecules/ColorGroupRow/{ColorGroupRow.tsx,ColorGroupRow.module.css,ColorGroupRow.test.tsx,ColorGroupRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Files touched:** `packages/ui/src/molecules/ColorGroupRow/{ColorGroupRow.tsx,ColorGroupRow.module.css,ColorGroupRow.test.tsx,ColorGroupRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/icons/src/{names.ts,sets/lucide.ts}` for the `move-up` and `move-down` roles (06-icons, Ordering), `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** TextInput (BW-06-C03), Swatch (BW-03-C01), IconButton (BW-06-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
