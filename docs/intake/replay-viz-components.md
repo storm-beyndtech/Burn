@@ -30,6 +30,7 @@
 | SectionHeader | `.ws-drawer__section h3`: muted, `600 .6875rem/1` mono, `letter-spacing: .1em`, upper-case, count pushed to the end | `--text-muted`, `--font-mono`, `--text-xs`, `--weight-semibold`, the same `0.1em` tracking (the token scale has no tracking step); the count is a neutral Badge, as 05-components composes it; the heading is a disclosure button |
 | Toolbar | `.ws-layers`: raised strip, 1px subtle border, `gap: 1px`, `padding: 2px`, square | `--surface-3` (raised), `--border`, `--space-half` gap and inset (the nearest step); groups parted by a vertical Separator |
 | Legend | no legend in the replay; the map reads its colours from tokens | muted small labels beside Swatches, in the replay's muted type |
+| FilterGroup | `.ws-drawer__section h3` for the title, `.ws-link` rows (hover fill, small type) | the title as SectionHeader's; rows at `--row-height` with `--hover-bg`; a drawn box in `--ember` when checked |
 
 ## Not ported, on purpose
 
