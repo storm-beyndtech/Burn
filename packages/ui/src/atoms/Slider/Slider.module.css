@@ -1,0 +1,91 @@
+/* After the replay's case clock (`.ws-clock`): a 1px rail in the strong line, the chosen span in
+   ember, and a dot that turns ember and grows 1.5x when it is moved. The replay's 9px dot is the
+   dot size here. The label is muted, the value Mono. */
+.root {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--control-md);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.control {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: var(--control-sm);
+  touch-action: none;
+  cursor: ew-resize;
+  user-select: none;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  height: var(--border-width);
+  background: var(--border-strong);
+}
+
+.range {
+  position: absolute;
+  inset-block: 0;
+  background: var(--ember);
+}
+
+.thumb {
+  display: block;
+  box-sizing: border-box;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  transition: transform var(--motion-panel) var(--ease);
+}
+
+.control:hover .thumb {
+  border-color: var(--text-muted);
+}
+
+.control .thumb:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* While moved, by pointer or key: Radix focuses the thumb being moved. */
+.control[data-active] .thumb:focus {
+  border-color: var(--ember);
+  background: var(--ember);
+  transform: scale(1.5);
+}
+
+.value {
+  flex: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-variant-numeric: var(--numeric);
+  white-space: nowrap;
+}
+
+/* Disabled: the text goes faint (still readable), the track and thumb fade. */
+.root[data-disabled],
+.root[data-disabled] .value {
+  color: var(--text-faint);
+}
+
+.root[data-disabled] .control {
+  cursor: default;
+  opacity: var(--opacity-disabled);
+}
+
+.root[data-disabled] .control:hover .thumb {
+  border-color: var(--border-strong);
+}

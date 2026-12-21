@@ -26,6 +26,7 @@
 | IconButton | `.ws-icon`: 32px square, muted, hover shows the foreground on the hover fill; `.ws-title button[aria-label="Toggle pane"]` | `--control-sm` and `--control-md` squares, `--text-muted`, `--hover-bg` and `--text` on hover, `--active-bg` when pressed or on (`aria-pressed`) |
 | TextInput | `.ws-note__text`: sunken fill, hairline, focus brings the strong line and a 2px primary edge on the leading side | `--surface-0`, `--border`, `--border-strong` on hover and focus, a `--space-half` (2px) leading edge in `--ember`; single line at the control heights |
 | Timestamp | `.ws-readout` (`ws-mono ws-num`, foreground, .75rem) and `clockTime` (`MM-DD HH:MM:SS` from the ISO time, UTC) | `--font-mono`, `--numeric`, `--text`, `--text-sm`; `clock` keeps the replay's form, `abs` adds the year, and the zone label is always shown |
+| Slider | no slider in the replay; the case clock `.ws-clock` (1px `line-strong` rail, primary head, 9px dot that turns primary at 1.5x) is the nearest | a `--border-width` rail in `--border-strong`, the chosen span in `--ember`, a `--dot-size` (6px, the token scale's dot) thumb that turns `--ember` at 1.5x while moved |
 
 ## Not ported, on purpose
 
