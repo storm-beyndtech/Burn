@@ -147,8 +147,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-06-16 · Map perf harness
 
-- **Goal:** CI job measuring p95 frame time, idle paints and open time on the 5k/20k fixture.
-- **Files touched:** `apps/web/e2e/perf/map.perf.ts`, `apps/web/src/perf/**`, `.github/workflows/perf.yml`
+- **Goal:** CI job measuring p95 frame time, idle paints and open time on the 5k/20k fixture, and benchmarks of the viz projections' budgets (operation and timeline build and update, local graph open) under the same 10% gate as the index benchmarks. Unit tests check what the projections hold; the benchmarks check how fast.
+- **Files touched:** `apps/web/e2e/perf/map.perf.ts`, `apps/web/src/perf/**`, `.github/workflows/perf.yml`, `packages/viz/bench/**`, `packages/viz/package.json` (its bench script)
 - **Depends on:** OperationMap (BW-06-C16)
 - **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails. Plus the Definition of Done.
 - **Out of scope:** anything not named above
