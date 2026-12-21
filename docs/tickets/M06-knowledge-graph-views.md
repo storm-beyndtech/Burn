@@ -195,7 +195,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-C02 · IconButton (atom)
 
 - **Goal:** A square icon-only button. `label` is required and drives the tooltip and aria-label.
-- **Files touched:** `packages/ui/src/atoms/IconButton/{IconButton.tsx,IconButton.module.css,IconButton.test.tsx,IconButton.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Files touched:** `packages/ui/src/atoms/IconButton/{IconButton.tsx,IconButton.module.css,IconButton.test.tsx,IconButton.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `apps/workshop/.storybook/vitest.setup.ts` (after a hover capture, the pointer is parked off the story, so the next story isn't captured hovered), `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active, disabled, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
