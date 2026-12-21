@@ -1,0 +1,30 @@
+# Intake: replay parts for the M6 components
+
+- **Tickets:** BW-06-C01 to BW-06-C18 (port the replay, ADR-027)
+- **Sources:** rules only; no file is copied.
+  - rugburn-client `app/casefiles/kylie-2026-001/case/case-workstation.css`, `case-workstation.tsx`
+    and `map-renderer.ts` at `33d4a494e63102994a26e6a3d89f3afa01974691`.
+  - The Burn appearance layer, `burn-replay-study/candidate.css` (SHA-256
+    `5d250ea9da4d39844b9ef8eab1225b7cf8a721aeb2eb63c91eb4ac4d6695461d`).
+  - Reference captures: `apps/workshop/__reference__/<Component>/` (BW-03-07), at 1440 and 430 px in
+    each frozen theme.
+- **Purpose:** The M6 atoms, molecules and viz parts take the replay's look before the graph views
+  are built on them.
+- **Provenance and licence:** rugburn-client and the replay study are Storm's own work (Apache-2.0
+  on entry). Only layout and style rules cross over, rewritten with tokens.
+- **Destination:** `packages/ui/src/{atoms,molecules,organisms}/<Component>/`,
+  `packages/viz/src/{parts,views}/<Component>/`.
+- **Permitted changes:** Every value becomes a token; where the replay uses a size or weight the
+  token scale lacks, the nearest token is used and named below. Props and states are 05-components'.
+
+## Changes made
+
+| Component | Replay rule | Ported as |
+|---|---|---|
+| Badge | `.ws-rail .ws-icon b`: 14px pill, `min-width: 14px`, `padding: 0 3px`, `border-radius: 7px`, primary fill, `700 9px/14px` mono | `--icon-sm` high and wide at least, `--space-1` padding, `--radius-pill`, `--ember` fill with `--accent-fg` for `accent`; `--text-xs` (11px, the smallest step) and `--weight-semibold` (Burn has no 700) |
+| Badge (neutral) | the replay has only the primary badge | `--surface-3` fill, `--text-muted`, a hairline `--border` |
+
+## Not ported, on purpose
+
+- The replay's `!important` overrides on `.ws-icon`: they fought the page's own styles, which Burn
+  doesn't have.
