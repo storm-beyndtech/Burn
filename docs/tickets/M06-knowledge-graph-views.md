@@ -13,7 +13,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-01 · Views registry
 
 - **Goal:** Views registry: `{id, title, icon, component, defaultPlacement, singleton, renderer, stateKey}` (see 02-architecture). The Explorer placeholder registers through it.
-- **Files touched:** `packages/shell/src/registries/views.ts`, `packages/shell/src/chrome/Workspace/index.tsx` (renders views through the registry), `packages/shell/src/index.ts` (its export line), `packages/shell/{package.json,vitest.config.ts}` (the shell's first unit tests), `packages/shell/test/views-registry.test.ts`
+- **Files touched:** `packages/shell/src/registries/views.ts`, `packages/shell/src/chrome/Workspace/index.tsx` (renders views through the registry), `packages/shell/src/index.ts` (its export line), `packages/shell/{package.json,tsconfig.json,vitest.config.ts}` (the shell's first unit tests, type-checked), `packages/shell/test/views-registry.test.ts`
 - **Depends on:** BW-02-08
 - **Acceptance:** Registering a view is one entry; the Workspace renders every view through the registry, the placeholders included; the registry lists views in order for the ActivityBar, which shows them once ActivityBarItem lands (BW-07-C13); type tests for the entry shape. Plus the Definition of Done.
 - **Out of scope:** Placement changes, hiding and popout (M7)
