@@ -85,7 +85,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-09 · Camera controls (shared)
 
 - **Goal:** Zoom, fit and focus-selection in a corner Toolbar, shared by GraphView and OperationMap.
-- **Files touched:** `packages/viz/src/parts/Camera/*`, `packages/viz/src/parts/index.ts` (its export line)
+- **Files touched:** `packages/viz/src/parts/Camera/*`, `packages/viz/src/parts/index.ts` (its export line), `packages/icons/src/{names.ts,sets/lucide.ts}` for the `zoom-in`, `zoom-out`, `fit` and `focus` roles (06-icons, Camera), `packages/viz/package.json` (sigma, ADR-009, whose camera the controls drive)
 - **Depends on:** Toolbar (BW-06-C07)
 - **Acceptance:** Keyboard reachable; fit frames all nodes. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -303,8 +303,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-C14 · GraphView (viz)
 
 - **Goal:** Obsidian-style knowledge graph over the index: local (depth 1–3 around the selection) or global, with FilterPanel, colour groups and the shared camera.
-- **Files touched:** `packages/viz/src/views/GraphView/{GraphView.tsx,GraphView.module.css,GraphView.test.tsx,GraphView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** FilterPanel (BW-06-C12), Legend (BW-06-C08), VizTooltip (BW-06-C13); scaffolder BW-02-06; workshop BW-02-05
+- **Files touched:** `packages/viz/src/views/GraphView/{GraphView.tsx,GraphView.module.css,GraphView.test.tsx,GraphView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` to depend on `@burn/themes` (the sigma skin, BW-06-07), and otherwise only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** FilterPanel (BW-06-C12), Legend (BW-06-C08), VizTooltip (BW-06-C13), Camera controls (BW-06-09), BW-06-07, BW-06-08, BW-06-10, BW-06-11, BW-06-12; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** M

@@ -70,6 +70,7 @@ This is our own set for the 42 icons people see most. It swaps in through the re
 | Chrome | explorer, search, entities, timeline, graph, settings, close, chevron-right, chevron-down, more, plus |
 | Layout | split-right, split-down, maximise, restore, float, popout, hide (Lucide glyphs from M7; if M20 goes ahead, add them as one more drawing batch) |
 | Ordering | move-up, move-down (Lucide glyphs from M6, for reordering colour groups; if M20 goes ahead, add them to the layout batch) |
+| Camera | zoom-in, zoom-out, fit, focus (Lucide glyphs from M6, for the graph and map camera controls; if M20 goes ahead, add them to the layout batch) |
 | Actions | filter, sort, copy, check, external-link, split, maximize, pin, refresh, play, pause |
 | Status | warning, error, info, step, seal, publish, agent, cost, flow, heatmap |
 | Domain | wallet, token, transaction, program, receipt, observation, hypothesis, derived, trace, replay |
