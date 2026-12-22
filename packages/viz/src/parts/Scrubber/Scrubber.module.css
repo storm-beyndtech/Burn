@@ -31,6 +31,20 @@
   pointer-events: none;
 }
 
+/* A folded wait, hatched as the replay's `.ws-clock__break` is. */
+.break {
+  --hatch: repeating-linear-gradient(
+    -60deg,
+    transparent 0 var(--space-1),
+    var(--border-strong) var(--space-1) calc(var(--space-1) + var(--border-width))
+  );
+
+  position: absolute;
+  top: calc(50% - var(--space-1));
+  height: var(--space-2);
+  background-image: var(--hatch);
+}
+
 .head {
   position: absolute;
   inset-block: var(--space-1);

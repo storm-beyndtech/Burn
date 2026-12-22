@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { TooltipProvider } from "@burn/ui";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createCaseClock } from "../../projections/clock";
 import { Scrubber, type ScrubberProps } from "./Scrubber";
 
 afterEach(cleanup);
@@ -52,6 +53,35 @@ describe("Scrubber", () => {
       scrubber({ value: T1 + 1_000_000 });
 
       expect(clock()).toHaveAttribute("aria-valuenow", String(T1));
+    });
+  });
+
+  describe("clock", () => {
+    // Ten seconds, a two-hour wait, ten seconds.
+    const elastic = createCaseClock([T0, T0 + 10_000, T1 - 10_000, T1]);
+    if (!elastic) throw new Error("the times make a clock");
+
+    it("hatches each folded wait where it stands, named by its length", () => {
+      scrubber({ clock: elastic });
+
+      const [wait] = elastic.breaks;
+      const band = screen.getByTestId("scrubber-break");
+      expect(band).toHaveAttribute("title", "2h with nothing on record");
+      expect(Number.parseFloat(band.style.left)).toBeCloseTo((wait?.from ?? 0) * 100, 3);
+    });
+
+    it("steps along the clock, not the calendar", () => {
+      const onChange = scrubber({ clock: elastic, value: T0 });
+
+      fireEvent.keyDown(clock(), { key: "ArrowRight" });
+      expect(onChange).toHaveBeenLastCalledWith({ value: elastic.timeAt(0.01), playing: false });
+      expect(elastic.timeAt(0.01)).toBeLessThan(T0 + 2_000);
+    });
+
+    it("hatches nothing without one", () => {
+      scrubber();
+
+      expect(screen.queryByTestId("scrubber-break")).not.toBeInTheDocument();
     });
   });
 

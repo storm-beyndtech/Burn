@@ -15,6 +15,7 @@ It ports the replay's dock clock (rugburn-client `case-workstation.css` and `.ts
 | `domain`   | `[t0, t1]` (ms)                      | required | The case's first and last moment                                          |
 | `value`    | `number` (ms)                        | required | The cursor; held inside the domain                                        |
 | `playing`  | `boolean`                            | required | Shows Pause while playing                                                 |
+| `clock`    | `CaseClock`                          | –        | The elastic clock (BW-06-26); without it the rail is linear               |
 | `onChange` | `(next: { value, playing }) => void` | required | After a scrub, key, play, pause or step; scrubbing and stepping stop play |
 | `disabled` | `boolean`                            | `false`  | For the `disabled` state: nothing to replay                               |
 
@@ -28,9 +29,11 @@ It ports the replay's dock clock (rugburn-client `case-workstation.css` and `.ts
 | active   | While scrubbing, the head's dot grows                   | `Active`   |
 | disabled | Faint head, faded buttons, no scrubbing                 | `Disabled` |
 
+With a `clock`, waits that are long for the case are folded and hatched, as the replay's are, and each names its length on hover.
+
 ## Keyboard
 
-Tab to Play, Step and the clock. On the clock: Left and Right (or Down and Up) move a hundredth of the span, Shift moves ten; Page Up and Page Down move ten; Home and End go to the ends.
+Tab to Play, Step and the clock. On the clock: Left and Right (or Down and Up) move a hundredth of the clock, Shift moves ten; Page Up and Page Down move ten; Home and End go to the ends.
 
 ## Accessibility
 

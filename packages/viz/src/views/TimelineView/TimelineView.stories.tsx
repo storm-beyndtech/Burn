@@ -3,6 +3,7 @@ import { generateLaunchDesk } from "@burn/fixtures";
 import { TooltipProvider } from "@burn/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
+import { promoterCase } from "../../../test/promoter-case";
 import { createSelectionStore } from "../../store/selection";
 import { TimelineView } from "./TimelineView";
 
@@ -119,6 +120,11 @@ export const Clock: Story = { args: { cursor: AUGUST, selected: [OBSERVATION] } 
 
 /** A brushed window from July to mid-September, named in the chip above the chart. */
 export const Window: Story = { args: { window: [JULY, SEPTEMBER] } };
+
+/** Bursts of seconds between a wait of two days and one of hours: the waits fold (BW-06-26). */
+export const Waits: Story = {
+  render: (args) => <Demo {...args} index={buildIndex(promoterCase().files)} runs={[]} />,
+};
 
 /** The case is still loading. */
 export const Loading: Story = {

@@ -1,11 +1,11 @@
 import type { AgentRun, CaseIndex } from "@burn/case-model";
 import { FilterChip, VisuallyHidden } from "@burn/ui";
-import { scaleUtc } from "d3-scale";
 import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -14,6 +14,7 @@ import {
 import { selectMode } from "../../parts/SigmaStage/keyboard";
 import { VizAxis } from "../../parts/VizAxis";
 import { VizTooltip } from "../../parts/VizTooltip";
+import { clockScale, createCaseClock } from "../../projections/clock";
 import {
   firstAtOrAfter,
   pastLastAtOrBefore,
@@ -62,9 +63,16 @@ const MARKER_R = 4.5;
 const HEAD_DOT_R = 4;
 /** One instant still needs a span to draw on: half an hour each side of it. */
 const LONE_SPAN = 1_800_000;
-/** An arrow key moves the clock a hundredth of the case; Shift or Page Up and Down a tenth. */
+/** An arrow key moves the clock a hundredth of its length; Shift or Page Up and Down a tenth. */
 const STEP_SHARE = 0.01;
 const PAGE_SHARE = 0.1;
+/** A wait's label: a Mono character's width at `--text-xs`, and the gap each side of it. */
+const WAIT_CHAR_PX = 7;
+const WAIT_GAP_PX = 6;
+/** The hatch that marks a folded wait, in px, as the replay's `.ws-clock__break` spaces it. */
+const HATCH = 5;
+/** The waits' labels sit at the top of the transfers lane, above the density's low bars. */
+const WAIT_Y = LANE.observations + 8;
 const NO_RUNS: readonly AgentRun[] = [];
 
 const RESULT_LABEL: Record<AgentRun["result"], string> = {
@@ -149,24 +157,27 @@ export function TimelineView({
   }, [timeline]);
   const runsById = useMemo(() => new Map(runs.map((run) => [`run:${run.id}`, run])), [runs]);
 
-  const domain = useMemo((): [number, number] | null => {
-    const events = timeline?.events ?? [];
-    const first = events[0];
-    if (!first) return null;
-    let end = first.time;
-    for (const event of events) end = Math.max(end, event.end ?? event.time);
-    return end > first.time ? [first.time, end] : [first.time - LONE_SPAN, end + LONE_SPAN];
+  // The elastic clock (BW-06-26): a wait folds, a burst opens up.
+  const elastic = useMemo(() => {
+    const times: number[] = [];
+    for (const event of timeline?.events ?? []) {
+      times.push(event.time);
+      if (event.end !== undefined) times.push(event.end);
+    }
+    const made = createCaseClock(times);
+    if (!made || made.domain[1] > made.domain[0]) return made;
+    const [lone] = made.domain;
+    return createCaseClock([lone - LONE_SPAN, lone, lone + LONE_SPAN]);
   }, [timeline]);
+  const domain = elastic?.domain ?? null;
 
+  const hatch = useId();
   const [plotRef, measured] = useWidth();
   const width = measured > 0 ? measured : FALLBACK_WIDTH;
   const plotWidth = Math.max(0, width - LABELS - PAD);
   const scale = useMemo(
-    () =>
-      scaleUtc()
-        .domain(domain ?? [0, 1])
-        .range([0, plotWidth]),
-    [domain, plotWidth],
+    () => (elastic ? clockScale(elastic, plotWidth) : null),
+    [elastic, plotWidth],
   );
 
   const showRuns = groups.agentRuns.length > 0;
@@ -177,14 +188,10 @@ export function TimelineView({
 
   // Density: transfers per bar, as tall as the busiest bar allows, as the replay draws its clock.
   const density = useMemo(() => {
-    if (!domain || plotWidth <= 0) return "";
+    if (!elastic || plotWidth <= 0) return "";
     const bins = new Array<number>(Math.max(1, Math.floor(plotWidth / BIN_PX))).fill(0);
-    const span = domain[1] - domain[0];
     for (const event of groups.transfers) {
-      const at = Math.min(
-        bins.length - 1,
-        Math.floor(((event.time - domain[0]) / span) * bins.length),
-      );
+      const at = Math.min(bins.length - 1, Math.floor(elastic.placeOf(event.time) * bins.length));
       bins[at] = (bins[at] ?? 0) + 1;
     }
     const most = Math.max(1, ...bins);
@@ -197,7 +204,7 @@ export function TimelineView({
       path += `L${at * step} ${y}L${(at + 1) * step} ${y}`;
     });
     return `${path}L${plotWidth} ${base}Z`;
-  }, [domain, plotWidth, groups.transfers]);
+  }, [elastic, plotWidth, groups.transfers]);
 
   // The selected or hovered wallets' transfers, as ticks over the density.
   const marked = useMemo(() => {
@@ -243,7 +250,7 @@ export function TimelineView({
     else showDensityTip(event);
   };
   const release = () => {
-    if (!brush) return;
+    if (!brush || !scale) return;
     setBrush(null);
     const outcome = letGo(brush, plotWidth, (x) => scale.invert(x).getTime());
     if (outcome.kind === "seek") seek(outcome.time);
@@ -253,7 +260,7 @@ export function TimelineView({
   // Hover over the strip: how many transfers fall under the pointer's bar.
   const [tip, setTip] = useState<Tip | null>(null);
   const showDensityTip = (event: PointerEvent<SVGRectElement>) => {
-    if (!domain) return;
+    if (!scale) return;
     const bar = Math.floor(xOf(event.clientX) / BIN_PX) * BIN_PX;
     const from = scale.invert(bar).getTime();
     const to = scale.invert(bar + BIN_PX).getTime();
@@ -271,16 +278,17 @@ export function TimelineView({
 
   // The clock by keyboard, on the chart: the arrows step it, Home and End go to the ends.
   const onClockKey = (event: KeyboardEvent<SVGRectElement>) => {
-    if (!domain) return;
-    const span = domain[1] - domain[0];
-    const step = span * (event.shiftKey ? PAGE_SHARE : STEP_SHARE);
+    if (!domain || !elastic) return;
+    const place = elastic.placeOf(at);
+    const moved = (share: number) => elastic.timeAt(place + share);
+    const step = event.shiftKey ? PAGE_SHARE : STEP_SHARE;
     const next = {
-      ArrowRight: at + step,
-      ArrowUp: at + step,
-      ArrowLeft: at - step,
-      ArrowDown: at - step,
-      PageUp: at + span * PAGE_SHARE,
-      PageDown: at - span * PAGE_SHARE,
+      ArrowRight: moved(step),
+      ArrowUp: moved(step),
+      ArrowLeft: moved(-step),
+      ArrowDown: moved(-step),
+      PageUp: moved(PAGE_SHARE),
+      PageDown: moved(-PAGE_SHARE),
       Home: domain[0],
       End: domain[1],
     }[event.key];
@@ -354,9 +362,20 @@ export function TimelineView({
   }
 
   const selected = new Set(selectedIds);
-  const windowX = timeWindow && domain ? [scale(timeWindow[0]), scale(timeWindow[1])] : null;
+  const windowX = timeWindow && scale ? [scale(timeWindow[0]), scale(timeWindow[1])] : null;
   const brushSpan = brush ? pressSpan(brush) : null;
-  const headX = scale(at);
+  const headX = scale?.(at) ?? 0;
+  // The waits, and the labels with room for them: one that would touch the last is left out.
+  let labelled = Number.NEGATIVE_INFINITY;
+  const waits = (elastic?.breaks ?? []).map((wait) => {
+    const x = wait.from * plotWidth;
+    const span = (wait.to - wait.from) * plotWidth;
+    const half = (wait.label.length * WAIT_CHAR_PX) / 2 + WAIT_GAP_PX;
+    const middle = x + span / 2;
+    const named = middle - half > labelled && middle - half > 0 && middle + half < plotWidth;
+    if (named) labelled = middle + half;
+    return { ...wait, x, span, named };
+  });
   const undated = timeline?.undated.length ?? 0;
 
   return (
@@ -391,7 +410,7 @@ export function TimelineView({
       )}
 
       <div ref={plotRef} className={styles.plot} hidden={status !== "default"}>
-        {status === "default" && domain && (
+        {status === "default" && domain && scale && (
           // biome-ignore lint/a11y/useSemanticElements: an SVG chart; its parts are the controls
           <svg
             ref={svg}
@@ -416,7 +435,35 @@ export function TimelineView({
               )}
             </g>
 
+            <defs>
+              <pattern
+                id={hatch}
+                width={HATCH}
+                height={HATCH}
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(30)"
+              >
+                <line className={styles.hatch} x1={0} x2={0} y1={0} y2={HATCH} />
+              </pattern>
+            </defs>
+
             <g transform={`translate(${LABELS},0)`}>
+              {waits.map((wait) => (
+                <g key={wait.start} data-testid="timeline-break">
+                  <rect
+                    x={wait.x}
+                    width={wait.span}
+                    y={0}
+                    height={plotHeight}
+                    fill={`url(#${hatch})`}
+                  />
+                  {wait.named && (
+                    <text className={styles.wait} x={wait.x + wait.span / 2} y={WAIT_Y}>
+                      {wait.label}
+                    </text>
+                  )}
+                </g>
+              ))}
               {windowX && (
                 <rect
                   className={styles.window}

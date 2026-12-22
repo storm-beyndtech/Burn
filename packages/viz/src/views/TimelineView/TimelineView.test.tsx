@@ -5,6 +5,8 @@ import { generateLaunchDesk } from "@burn/fixtures";
 import { TooltipProvider } from "@burn/ui";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { promoterCase } from "../../../test/promoter-case";
+import { type ClockBreak, createCaseClock } from "../../projections/clock";
 import { projectTimeline, type TimelineEvent } from "../../projections/timeline";
 import { createSelectionStore, type SelectionStore, selection } from "../../store/selection";
 import { TimelineView, type TimelineViewProps, windowLabel } from "./TimelineView";
@@ -68,8 +70,13 @@ const domainOf = (events: readonly TimelineEvent[]) => {
   const first = events[0] as TimelineEvent;
   return [first.time, Math.max(...events.map((event) => event.end ?? event.time))] as const;
 };
-const timeAt = ([from, to]: readonly [number, number], x: number) =>
-  from + (x / PLOT) * (to - from);
+/** The elastic clock over the case's events, which the chart places time by (BW-06-26). */
+const elastic = (of: CaseIndex = index) => {
+  const made = createCaseClock(projectTimeline(of).current.events.map((event) => event.time));
+  if (!made) throw new Error("the case has dated events");
+  return made;
+};
+const timeAt = (x: number) => elastic().timeAt(x / PLOT);
 const clock = () => screen.getByRole("slider", { name: "Case clock" });
 const head = () => screen.getByTestId("timeline-head");
 
@@ -154,8 +161,9 @@ describe("TimelineView", () => {
     it("follows the shared clock when another view moves it", () => {
       const store = setup();
       const domain = domainOf(timeline().events);
-      act(() => store.getState().setCursor(timeAt(domain, PLOT / 2)));
-      expect(head()).toHaveAttribute("transform", `translate(${PLOT / 2},0)`);
+      act(() => store.getState().setCursor(timeAt(PLOT / 2)));
+      const [, x] = /translate\((.+),0\)/.exec(head().getAttribute("transform") ?? "") ?? [];
+      expect(Number(x)).toBeCloseTo(PLOT / 2, 1);
       // A time before the case holds the head at its start.
       act(() => store.getState().setCursor(domain[0] - 1_000_000));
       expect(head()).toHaveAttribute("transform", "translate(0,0)");
@@ -163,46 +171,78 @@ describe("TimelineView", () => {
 
     it("moves the shared clock where a click lands", () => {
       const store = setup();
-      const domain = domainOf(timeline().events);
       fireEvent.pointerDown(clock(), { clientX: LABELS + 131, button: 0, pointerId: 1 });
       fireEvent.pointerUp(clock(), { clientX: LABELS + 132, button: 0, pointerId: 1 });
-      expect(store.getState().cursor).toBeCloseTo(timeAt(domain, 131), -3);
+      expect(store.getState().cursor).toBeCloseTo(timeAt(131), -3);
       expect(store.getState().timeWindow).toBeNull();
     });
 
     it("steps by keyboard: the arrows, Shift, Home and End", () => {
       const store = setup();
       const [start, end] = domainOf(timeline().events);
-      const span = end - start;
+      const { timeAt: at } = elastic();
       clock().focus();
       fireEvent.keyDown(clock(), { key: "ArrowRight" });
       expect(store.getState().cursor).toBe(end);
       fireEvent.keyDown(clock(), { key: "Home" });
       expect(store.getState().cursor).toBe(start);
       fireEvent.keyDown(clock(), { key: "ArrowRight" });
-      expect(store.getState().cursor).toBeCloseTo(start + span * 0.01, -1);
+      expect(store.getState().cursor).toBeCloseTo(at(0.01), -2);
       fireEvent.keyDown(clock(), { key: "ArrowRight", shiftKey: true });
-      expect(store.getState().cursor).toBeCloseTo(start + span * 0.11, -1);
+      expect(store.getState().cursor).toBeCloseTo(at(0.11), -2);
       fireEvent.keyDown(clock(), { key: "PageDown" });
-      expect(store.getState().cursor).toBeCloseTo(start + span * 0.01, -1);
+      expect(store.getState().cursor).toBeCloseTo(at(0.01), -2);
       fireEvent.keyDown(clock(), { key: "End" });
       expect(store.getState().cursor).toBe(end);
       expect(clock()).toHaveAttribute("aria-valuetext", expect.stringMatching(/ UTC\./));
     });
   });
 
+  describe("a folded wait", () => {
+    // Bursts of seconds between a wait of two days and one of hours.
+    const bursts = buildIndex(promoterCase().files);
+
+    it("is left out of a case that trades steadily", () => {
+      setup();
+      expect(screen.queryByTestId("timeline-break")).not.toBeInTheDocument();
+    });
+
+    it("is hatched across the lanes, and names its length where there is room", () => {
+      setup({ index: bursts });
+      const { breaks } = elastic(bursts);
+      expect(breaks.map((wait) => wait.label)).toEqual(["2d", "6h 44m"]);
+      const bands = screen.getAllByTestId("timeline-break");
+      expect(bands).toHaveLength(breaks.length);
+      const named = bands.map((band) => band.textContent).filter(Boolean);
+      const labels = breaks.map((wait) => wait.label);
+      for (const label of named) expect(labels).toContain(label);
+    });
+
+    it("brushes across it to the real times at its ends", () => {
+      const store = setup({ index: bursts });
+      const [, wait] = elastic(bursts).breaks as [ClockBreak, ClockBreak];
+      const from = LABELS + wait.from * PLOT - 6;
+      const to = LABELS + wait.to * PLOT + 6;
+      fireEvent.pointerDown(clock(), { clientX: from, button: 0, pointerId: 1 });
+      fireEvent.pointerMove(clock(), { clientX: to, pointerId: 1 });
+      fireEvent.pointerUp(clock(), { clientX: to, pointerId: 1 });
+      const [start, end] = store.getState().timeWindow ?? [0, 0];
+      expect(start).toBeLessThanOrEqual(wait.start);
+      expect(end).toBeGreaterThanOrEqual(wait.end);
+    });
+  });
+
   describe("the time window", () => {
     it("brushes the shared window with a drag, outlined while dragging", () => {
       const store = setup();
-      const domain = domainOf(timeline().events);
       fireEvent.pointerDown(clock(), { clientX: LABELS + 100, button: 0, pointerId: 1 });
       fireEvent.pointerMove(clock(), { clientX: LABELS + 300, pointerId: 1 });
       expect(screen.getByTestId("timeline-brushing")).toHaveAttribute("width", "200");
       fireEvent.pointerUp(clock(), { clientX: LABELS + 300, pointerId: 1 });
       expect(screen.queryByTestId("timeline-brushing")).not.toBeInTheDocument();
       const [from, to] = store.getState().timeWindow ?? [0, 0];
-      expect(from).toBeCloseTo(timeAt(domain, 100), -3);
-      expect(to).toBeCloseTo(timeAt(domain, 300), -3);
+      expect(from).toBeCloseTo(timeAt(100), -3);
+      expect(to).toBeCloseTo(timeAt(300), -3);
       expect(screen.getByTestId("timeline-window")).toBeInTheDocument();
       // The clock stays where it was: a brush is not a click.
       expect(store.getState().cursor).toBeNull();
@@ -219,8 +259,7 @@ describe("TimelineView", () => {
 
     it("names the window in a chip, counts what falls in it, and clears it from the chip", () => {
       const store = setup();
-      const domain = domainOf(timeline().events);
-      const window = [timeAt(domain, 0), timeAt(domain, PLOT / 2)] as const;
+      const window = [timeAt(0), timeAt(PLOT / 2)] as const;
       act(() => store.getState().setTimeWindow(window));
       expect(screen.getByText(windowLabel(window))).toBeInTheDocument();
       expect(screen.getByText(/ in the window$/)).toBeInTheDocument();

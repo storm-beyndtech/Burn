@@ -28,6 +28,7 @@ import {
   whenFlag,
 } from "../../parts/SigmaStage";
 import { VizTooltip } from "../../parts/VizTooltip";
+import { createCaseClock } from "../../projections/clock";
 import { type OperationProjection, projectOperation } from "../../projections/operation";
 import {
   type SelectionStore,
@@ -116,6 +117,8 @@ const TIER_DASH: Record<Tier, { dash: number; gap: number; solid: boolean }> = {
 
 /** One pass of the whole case, as the replay's clock runs (rugburn-client `case-workstation.tsx`). */
 export const REPLAY_MS = 16_000;
+/** Play crosses a folded wait this many times faster, as the replay does. */
+const BREAK_SPEED = 7;
 /** A comet's run along one link while playing, and a quiet dot's after a step or scrub. */
 const SPARK_MS = 650;
 const QUIET_MS = 1100;
@@ -534,6 +537,10 @@ export function OperationMap({
   // The clock spans the dated flows; a role's time is its transactions' first flow, so it falls inside.
   const flowReplay = useMemo(() => createReplay(data?.flowEvents ?? []), [data]);
   const domain = flowReplay.domain;
+  const elastic = useMemo(
+    () => createCaseClock(flowReplay.order.map((flow) => flow.time as number)) ?? undefined,
+    [flowReplay],
+  );
   const census = useMemo(() => {
     const counts: Record<OperationLayer, number> = { funds: 0, payer: 0, signer: 0, cosigner: 0 };
     for (const edge of data?.edges ?? []) counts[edge.layer]++;
@@ -663,15 +670,15 @@ export function OperationMap({
   // the case's time, in order, in place of comets. Keyed by its links, so the look changes only
   // when a link joins or leaves the trail.
   const trailKey = useMemo(() => {
-    if (!reduced || cursor === null || !domain || !data) return "";
+    if (!reduced || cursor === null || !elastic || !data) return "";
     const lit = new Set<string>();
-    const back = (domain[1] - domain[0]) * TRAIL_SHARE;
-    for (const flow of flowReplay.crossed(cursor - back, cursor)) {
+    const back = elastic.timeAt(elastic.placeOf(cursor) - TRAIL_SHARE);
+    for (const flow of flowReplay.crossed(back, cursor)) {
       const edge = data.edgeOfFlow.get(flow.id);
       if (edge) lit.add(edge);
     }
     return [...lit].sort().join("\n");
-  }, [reduced, cursor, domain, data, flowReplay]);
+  }, [reduced, cursor, elastic, data, flowReplay]);
   const trail = useMemo(() => new Set(trailKey === "" ? [] : trailKey.split("\n")), [trailKey]);
 
   const step = revealStep(reveals, cursor);
@@ -882,18 +889,20 @@ export function OperationMap({
   // Playing runs one pass of the case in REPLAY_MS, measuring each frame on one clock. It reads
   // the cursor from the store, so a move from elsewhere carries on from where it lands.
   useEffect(() => {
-    if (!playing || !domain) return;
+    if (!playing || !domain || !elastic) return;
     let frame = 0;
     let last = performance.now();
-    const span = domain[1] - domain[0];
     const tick = () => {
       const now = performance.now();
       const current = store.getState().cursor;
       const from = current === null ? domain[1] : Math.min(domain[1], Math.max(domain[0], current));
-      const next = from + (Math.max(0, now - last) / REPLAY_MS) * span;
+      // The clock's place moves evenly, faster over a folded wait, where nothing happens.
+      const place = elastic.placeOf(from);
+      const folded = elastic.breaks.some((wait) => place >= wait.from && place < wait.to);
+      const next = place + (Math.max(0, now - last) / REPLAY_MS) * (folded ? BREAK_SPEED : 1);
       last = now;
-      seek(next);
-      if (next >= domain[1]) {
+      seek(elastic.timeAt(next));
+      if (next >= 1) {
         setPlaying(false);
         return;
       }
@@ -901,7 +910,7 @@ export function OperationMap({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, domain, store, seek]);
+  }, [playing, domain, elastic, store, seek]);
 
   const toggleLayer = (layer: OperationLayer) =>
     setState((previous) => ({
@@ -1056,6 +1065,7 @@ export function OperationMap({
               domain={domain ?? [0, 0]}
               value={at}
               playing={playing}
+              clock={elastic}
               disabled={!domain || walletCount === 0}
               onChange={(next) => {
                 // Playing first, so the move it starts with already burns.

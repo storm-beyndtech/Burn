@@ -1,5 +1,6 @@
 import { IconButton, Timestamp } from "@burn/ui";
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import type { CaseClock } from "../../projections/clock";
 import styles from "./Scrubber.module.css";
 
 export type ScrubberState = {
@@ -13,6 +14,8 @@ export type ScrubberProps = {
   domain: readonly [number, number];
   value: number;
   playing: boolean;
+  /** The case's elastic clock (BW-06-26): waits fold. Without it the rail is linear. */
+  clock?: CaseClock | undefined;
   /** The cursor and play state after a scrub, a key, play or pause, or a step. */
   onChange: (next: ScrubberState) => void;
   /** No case loaded, or nothing to replay. */
@@ -20,7 +23,7 @@ export type ScrubberProps = {
   className?: string;
 };
 
-/** One step: a hundredth of the case's span. Shift moves ten. */
+/** One step: a hundredth of the clock. Shift moves ten. */
 const STEPS = 100;
 
 const clamp = (value: number, [from, to]: readonly [number, number]) =>
@@ -34,6 +37,7 @@ export function Scrubber({
   domain,
   value,
   playing,
+  clock: elastic,
   onChange,
   disabled = false,
   className,
@@ -42,14 +46,18 @@ export function Scrubber({
   const [active, setActive] = useState(false);
   const [from, to] = domain;
   const span = Math.max(to - from, 0);
-  const step = span / STEPS;
   const at = clamp(value, domain);
-  const share = span === 0 ? 0 : (at - from) / span;
+  // A place on the rail, 0 to 1, and the time there.
+  const placeOf = (time: number) =>
+    elastic ? elastic.placeOf(time) : span === 0 ? 0 : (time - from) / span;
+  const timeAt = (place: number) => (elastic ? elastic.timeAt(place) : from + place * span);
+  const share = placeOf(at);
+  const moved = (steps: number) => clamp(timeAt(share + steps / STEPS), domain);
 
   const valueAt = (clientX: number) => {
     const rect = clock.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return at;
-    return from + span * Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return timeAt(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)));
   };
 
   const press = (event: PointerEvent<HTMLDivElement>) => {
@@ -66,14 +74,14 @@ export function Scrubber({
 
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
-    const size = event.shiftKey ? step * 10 : step;
+    const steps = event.shiftKey ? 10 : 1;
     const next: Record<string, number> = {
-      ArrowRight: at + size,
-      ArrowUp: at + size,
-      ArrowLeft: at - size,
-      ArrowDown: at - size,
-      PageUp: at + step * 10,
-      PageDown: at - step * 10,
+      ArrowRight: moved(steps),
+      ArrowUp: moved(steps),
+      ArrowLeft: moved(-steps),
+      ArrowDown: moved(-steps),
+      PageUp: moved(10),
+      PageDown: moved(-10),
       Home: from,
       End: to,
     };
@@ -81,7 +89,7 @@ export function Scrubber({
     if (target === undefined) return;
     event.preventDefault();
     setActive(true);
-    onChange({ value: clamp(target, domain), playing: false });
+    onChange({ value: target, playing: false });
   };
 
   const readout = new Date(at).toISOString();
@@ -103,7 +111,7 @@ export function Scrubber({
         label="Step forward"
         size="sm"
         disabled={disabled || at >= to}
-        onClick={() => onChange({ value: clamp(at + step, domain), playing: false })}
+        onClick={() => onChange({ value: moved(1), playing: false })}
       />
       <Timestamp value={at} format="clock" className={styles.readout as string} />
       <div
@@ -127,6 +135,15 @@ export function Scrubber({
         onBlur={() => setActive(false)}
       >
         <span className={styles.rail} />
+        {elastic?.breaks.map((wait) => (
+          <span
+            key={wait.start}
+            className={styles.break}
+            data-testid="scrubber-break"
+            title={`${wait.label} with nothing on record`}
+            style={{ left: `${wait.from * 100}%`, width: `${(wait.to - wait.from) * 100}%` }}
+          />
+        ))}
         <span className={styles.head} style={{ left: `${share * 100}%` }} />
       </div>
     </div>

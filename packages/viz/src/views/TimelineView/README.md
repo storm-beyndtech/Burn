@@ -10,6 +10,8 @@ The case's events on a time axis, ported from the replay's dock clock (09-visual
 - **Transfers**: a density strip, the transfers per 4px bar, filled with the ember at 18% as the replay's clock density is. The selected or hovered wallets' transfers are drawn over it as ember ticks.
 - **Agent runs**: one span per run from `agent-runs.jsonl` (ADR-021), coloured by result. The lane shows only when the case has runs.
 
+**An elastic axis.** Time is placed by the case's elastic clock (BW-06-26), as the replay's is: a burst of seconds opens up, and a wait that is long for this case folds into a hatched band named by its length (`2d`). Ticks are evenly spaced on screen, not in time, so read their labels. A label that would touch the last is left out. The density is transfers per bar of the clock.
+
 **One clock, shared.** The replay's head, a 2px ember line with an 8px dot on top, stands at the selection store's `cursor` (BW-06-20). Playing or stepping the map moves it. A click on the chart moves the clock there, and the map follows. Picking an observation moves the clock to it, as the replay's markers do. A `null` cursor is the whole case, and the head stands at its end.
 
 **Brushing.** Dragging across the chart outlines a span, and letting go sets the shared time window, which the map, the graph, the Sankey and the heatmap filter to (09-visualization). A press that moves less than 4px is a click, not a brush. The window shows as a band under the lanes, the counts say how many transfers and observations fall in it, and a FilterChip above the chart names it in UTC and clears it. Escape clears it too.
@@ -37,11 +39,11 @@ The view reads the timeline projection (BW-06-04) and writes only the shared sto
 | empty   | "This case has no dated events yet."                          | `Empty`   |
 | error   | Why the case couldn't be read                                 | `Error`   |
 
-`Clock` shows the head on 20 August with the first observation picked, and `Window` a brushed window from July to mid-September. `AllStates` stacks the four states. The stories use a slice of the launch desk: every 200th transfer, the transfers of its transaction notes (which place three of its observations), those notes and three agent runs. The whole desk belongs to the perf harness (BW-06-16).
+`Clock` shows the head on 20 August with the first observation picked, `Waits` a case of bursts with its waits folded, and `Window` a brushed window from July to mid-September. `AllStates` stacks the four states. The stories use a slice of the launch desk: every 200th transfer, the transfers of its transaction notes (which place three of its observations), those notes and three agent runs. The whole desk belongs to the perf harness (BW-06-16).
 
 ## Keyboard
 
-- The chart's clock is one Tab stop, a slider: the arrow keys move the clock a hundredth of the case, Shift or Page Up and Page Down a tenth, Home and End go to the ends.
+- The chart's clock is one Tab stop, a slider: the arrow keys move the clock a hundredth of the clock, Shift or Page Up and Page Down a tenth, Home and End go to the ends.
 - The observations are one Tab stop, as a toolbar's buttons are: Left and Right move between them, Home and End go to the ends, Enter or Space picks one (Shift adds, Ctrl or Cmd toggles) and moves the clock to it. Focus shows it as the hover in every view, with its tooltip.
 - Escape clears the time window.
 

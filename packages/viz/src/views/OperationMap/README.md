@@ -10,7 +10,7 @@ It is drawn by sigma.js (ADR-009) from the operation projection (BW-06-03), and 
 
 **One clock, shared.** The cursor is the selection store's (BW-06-20), not the map's: playing or stepping here moves the timeline's head, and a click on the timeline moves this clock. Every forward move sends comets, whoever made it.
 
-**The clock never moves a wallet.** A wallet or link the cursor hasn't reached waits as a faint ghost in its place. Play runs one pass of the case in 16 seconds (`REPLAY_MS`), as the replay does. Each flow the cursor crosses sends a comet along its link (the replay engine, BW-06-15). A step, a scrub or a click on the timeline sends one calm dot instead of a streak. Under reduced motion there are no particles: the links whose flows the cursor has just crossed light up instead, so the order still shows.
+**The clock never moves a wallet.** A wallet or link the cursor hasn't reached waits as a faint ghost in its place. Play runs one pass of the elastic clock (BW-06-26) in 16 seconds (`REPLAY_MS`), and crosses a folded wait seven times faster, as the replay does. Each flow the cursor crosses sends a comet along its link (the replay engine, BW-06-15). A step, a scrub or a click on the timeline sends one calm dot instead of a streak. Under reduced motion there are no particles: the links whose flows the cursor has just crossed light up instead, so the order still shows.
 
 **The clock runs in the shader.** Each link carries the moment it appears and the shader compares it with the clock (BW-06-25), so a tick redraws the canvas without redoing a link. A wallet's flag changes only when the clock reaches it. The comets are stamped from dots drawn once, and at most 480 fly at a time.
 
