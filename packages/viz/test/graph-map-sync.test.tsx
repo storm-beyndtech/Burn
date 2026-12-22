@@ -13,12 +13,28 @@ import { createSelectionStore, type SelectionStore } from "../src/store/selectio
 import { defaultGraphViewState, GraphView } from "../src/views/GraphView";
 import { defaultOperationMapState, OperationMap } from "../src/views/OperationMap";
 import { type ContractView, selectionContract } from "./contract";
+import { clickAt, type Frame, givePanels, leave, onScreen, pointAt } from "./map-canvas";
 
 /**
  * BW-06-13: GraphView and OperationMap read the same index and selection store, and both join the
  * cross-view contract (BW-06-06) here. Popouts render from the main window's tree, so they read
  * the same store (BW-06-05) and need no case of their own.
  */
+
+const frames = vi.hoisted(() => [] as Frame[]);
+vi.mock("../src/views/OperationMap/renderer", async (original) => {
+  const { recordFrames } = await import("./map-canvas");
+  return recordFrames(await original<object>(), frames);
+});
+/** Frames run when the test asks: what the map shows is read from the frame a change asked for. */
+let waiting: FrameRequestCallback[] = [];
+function runFrames() {
+  const due = waiting;
+  waiting = [];
+  act(() => {
+    for (const each of due) each(performance.now());
+  });
+}
 
 // jsdom has no WebGL: a stand-in keeps what each view hands sigma, so the test reads what it draws.
 type Handler = (payload: unknown) => void;
@@ -76,6 +92,9 @@ let ids: [string, string];
 let positions: Record<string, { x: number; y: number }>;
 
 beforeAll(async () => {
+  givePanels();
+  vi.stubGlobal("requestAnimationFrame", (each: FrameRequestCallback) => waiting.push(each));
+  vi.stubGlobal("cancelAnimationFrame", () => {});
   const files = (await generateLaunchDesk(1))
     .filter((file) => file.path.startsWith("entities/wallets/"))
     .slice(0, 3);
@@ -150,15 +169,31 @@ const graphView = drawnView("GraphView", (store) => (
   />
 ));
 
-const operationMap = drawnView("OperationMap", (store) => (
-  <OperationMap
-    index={index}
-    skin={skin}
-    store={store}
-    layout={idle}
-    state={{ ...defaultOperationMapState, positions }}
-  />
-));
+/** Reads the case map through its last frame: its own canvas (ADR-044), not sigma's. */
+const operationMap: ContractView = {
+  name: "OperationMap",
+  mount(store, container) {
+    const { getByTestId } = render(
+      <TooltipProvider>
+        <OperationMap index={index} skin={skin} store={store} state={defaultOperationMapState} />
+      </TooltipProvider>,
+      { container },
+    );
+    const stage = getByTestId("operation-stage");
+    const frame = () => {
+      runFrames();
+      const last = frames.at(-1);
+      if (!last) throw new Error("OperationMap drew nothing");
+      return last;
+    };
+    return {
+      select: (id) => clickAt(stage, onScreen(frame(), id)),
+      hover: (id) => (id ? pointAt(stage, onScreen(frame(), id)) : leave(stage)),
+      selected: () => [...frame().state.selected],
+      hovered: () => frame().state.hovered,
+    };
+  },
+};
 
 describe("one index, two views", () => {
   // The contract's ids are read when its tests run, after the sample is built.

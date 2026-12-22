@@ -29,3 +29,13 @@
 | Groups are runs of a column under 60 units apart | Six or more wallets with the same job and first funder, drawn as a grid | The same idea without KYLIE's rows |
 | Rows as listed | Ordered to cut crossings, then drawn level with what they deal with | Nobody ordered these rows |
 | Every wallet has funds | Wallets with none wait in a tray under the map | None may be dropped |
+| Hundreds of arcs filled in one path | Dots drawn once and stamped, for comets and for a crowd's wallets | The path took the GPU 100ms a frame on the launch desk |
+| A comet follows its own edge until the map bundles | On a case with over 3,000 funds links it always rides the ribbon | Single lines aren't drawn there, and 2,400 stamps a frame took replay to 33ms |
+| A ribbon has its full width from its first move | Its width is how many links the clock has reached | The width is a count, so it shouldn't say more than has happened |
+| A trace follows every link both ways | Only in an order the dates allow, and never past 2,000 links | Money can't leave before it arrives |
+| Dots run along a trace while it's selected | They rest after four seconds | A still map paints nothing |
+| Node marks by hand-written kind | Marks by job, on lone wallets only | Same rule as the jobs |
+| Labels to one side by kind | Under the mark, or the nearest free side; left out where none is | No kinds to choose by |
+| No column heads, no arrowheads | "Start", "1 step" and so on; arrowheads on links that run back or are lit | The columns need naming, and a link running left would read as running right |
+| Wheel zoom jumps | It glides to where it's going, about the pointer | Storm found the map jerky |
+| Fit once | Fits again on resize until the analyst moves the camera | The panel often opens small and grows |

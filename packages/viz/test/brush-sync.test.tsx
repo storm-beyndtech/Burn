@@ -8,16 +8,22 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, Positions } from "../src/layout/layout";
 import { computeLayout } from "../src/layout/layout.worker";
-import { edgeLook } from "../src/parts/SigmaStage/looks";
 import { createSelectionStore } from "../src/store/selection";
 import { defaultGraphViewState, GraphView } from "../src/views/GraphView";
 import { defaultOperationMapState, OperationMap } from "../src/views/OperationMap";
 import { TimelineView } from "../src/views/TimelineView";
+import { type Frame, givePanels } from "./map-canvas";
 
 /**
  * BW-06-17: a brush on the timeline sets the shared time window, and the map and the graph filter
  * to it live; clearing the window gives them everything back. The Sankey joins in M21.
  */
+
+const frames = vi.hoisted(() => [] as Frame[]);
+vi.mock("../src/views/OperationMap/renderer", async (original) => {
+  const { recordFrames } = await import("./map-canvas");
+  return recordFrames(await original<object>(), frames);
+});
 
 // jsdom has no WebGL: a stand-in keeps what each view hands sigma, so the test reads what it draws.
 interface FakeSigma {
@@ -90,7 +96,7 @@ beforeAll(async () => {
   });
   if (reply.type !== "laid-out") throw new Error("layout failed");
   positions = reply.positions;
-  HTMLCanvasElement.prototype.getContext = (() => null) as never;
+  givePanels();
 }, 60_000);
 
 const idle: LayoutClient = {
@@ -99,28 +105,18 @@ const idle: LayoutClient = {
   dispose: () => {},
 };
 
-/** The map's links its look shows, as sigma reads its styles with each link's flags. */
-const shownLinks = (sigma: FakeSigma) =>
-  sigma.graph
-    .edges()
-    .filter(
-      (id) =>
-        edgeLook(sigma.styles, sigma.graph.getEdgeAttributes(id), sigma.edgeStates.get(id))
-          .visibility === "visible",
-    ).length;
+/** The links the map's last frame shows: all of them, or those the shared window leaves. */
+const shownLinks = () => {
+  const { scene, state } = frames.at(-1) as Frame;
+  return state.window ? state.window.edges.size : scene.edges.length;
+};
 
 describe("brushing the timeline", () => {
   it("filters the map and the graph live, and clearing gives everything back", async () => {
     const store = createSelectionStore();
     render(
       <TooltipProvider>
-        <OperationMap
-          index={index}
-          skin={skin}
-          store={store}
-          layout={idle}
-          state={{ ...defaultOperationMapState, positions }}
-        />
+        <OperationMap index={index} skin={skin} store={store} state={defaultOperationMapState} />
         <GraphView
           index={index}
           skin={skin}
@@ -131,10 +127,11 @@ describe("brushing the timeline", () => {
         <TimelineView index={index} store={store} />
       </TooltipProvider>,
     );
-    await waitFor(() => expect(sigmas).toHaveLength(2));
-    const [map, graph] = sigmas as [FakeSigma, FakeSigma];
+    await waitFor(() => expect(sigmas).toHaveLength(1));
+    const [graph] = sigmas as [FakeSigma];
+    await waitFor(() => expect(frames.length).toBeGreaterThan(0));
     await waitFor(() => expect(graph.graph.order).toBeGreaterThan(0));
-    const links = shownLinks(map);
+    const links = shownLinks();
     // The graph keeps its wallets and drops the links with no flow in the window.
     const flows = graph.graph.edges().length;
     expect(links).toBeGreaterThan(0);
@@ -146,46 +143,34 @@ describe("brushing the timeline", () => {
     fireEvent.pointerUp(clock, { clientX: 204, pointerId: 1 });
     expect(store.getState().timeWindow).not.toBeNull();
 
-    await waitFor(() => expect(shownLinks(map)).toBeLessThan(links));
-    expect(shownLinks(map)).toBeGreaterThan(0);
+    await waitFor(() => expect(shownLinks()).toBeLessThan(links));
+    expect(shownLinks()).toBeGreaterThan(0);
     await waitFor(() => expect(graph.graph.edges().length).toBeLessThan(flows));
     expect(graph.graph.edges().length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: /remove/i }));
     expect(store.getState().timeWindow).toBeNull();
-    await waitFor(() => expect(shownLinks(map)).toBe(links));
+    await waitFor(() => expect(shownLinks()).toBe(links));
     await waitFor(() => expect(graph.graph.edges().length).toBe(flows));
   });
 
   it("moves no wallet when the window changes", async () => {
     const store = createSelectionStore();
-    sigmas.length = 0;
+    frames.length = 0;
     render(
       <TooltipProvider>
-        <OperationMap
-          index={index}
-          skin={skin}
-          store={store}
-          layout={idle}
-          state={{ ...defaultOperationMapState, positions }}
-        />
+        <OperationMap index={index} skin={skin} store={store} state={defaultOperationMapState} />
       </TooltipProvider>,
     );
-    await waitFor(() => expect(sigmas).toHaveLength(1));
-    const [map] = sigmas as [FakeSigma];
-    const drawn = map.graph as unknown as {
-      nodes(): string[];
-      getNodeAttributes(id: string): { x: number; y: number };
-    };
+    await waitFor(() => expect(frames.length).toBeGreaterThan(0));
     const where = () =>
-      drawn.nodes().map((id) => {
-        const { x, y } = drawn.getNodeAttributes(id);
-        return [id, x, y];
-      });
-    const before = JSON.stringify(where());
+      JSON.stringify((frames.at(-1) as Frame).scene.nodes.map(({ id, x, y }) => [id, x, y]));
+    const before = where();
+    const count = frames.length;
     const [from, to] = [Date.parse("2026-06-01T00:00:00Z"), Date.parse("2026-07-01T00:00:00Z")];
     act(() => store.getState().setTimeWindow([from, to]));
-    act(() => store.getState().setTimeWindow(null));
-    expect(JSON.stringify(where())).toBe(before);
+    await waitFor(() => expect(frames.length).toBeGreaterThan(count));
+    expect((frames.at(-1) as Frame).state.window).not.toBeNull();
+    expect(where()).toBe(before);
   });
 });

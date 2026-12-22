@@ -1,6 +1,6 @@
 /**
  * BW-06-14, BW-06-16: what the perf harness reads off the page. Installed before anything draws:
- * every WebGL draw call is counted, and draws that land together make one paint; every animation
+ * every WebGL draw call and 2D canvas clear is counted, and draws that land together make one paint; every animation
  * frame's callbacks are timed. e2e/perf drives the views and reads the numbers through `burnPerf`.
  */
 
@@ -48,6 +48,14 @@ for (const context of [globalThis.WebGLRenderingContext, globalThis.WebGL2Render
     };
   }
 }
+
+// The case map draws on a 2D canvas (BW-06-28): each of its frames clears the canvas once. One not
+// in the page, a comet's dot being prepared, isn't a paint.
+const nativeClear = CanvasRenderingContext2D.prototype.clearRect;
+CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+  if (this.canvas.isConnected) drew();
+  return nativeClear.apply(this, args);
+};
 
 // Each frame's callbacks share the frame's timestamp; their run times add up to the frame's work.
 const nativeFrame = window.requestAnimationFrame.bind(window);

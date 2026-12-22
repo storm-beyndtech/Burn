@@ -7,109 +7,28 @@ import { TooltipProvider } from "@burn/ui";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
-import { dependencyOf, edgeLook, nodeLook } from "../../parts/SigmaStage/looks";
-import { createSelectionStore } from "../../store/selection";
 import {
-  defaultOperationMapState,
-  OperationMap,
-  type OperationMapState,
-  revealStep,
-} from "./OperationMap";
+  clickAt,
+  dragBy,
+  type Frame,
+  givePanels,
+  leave,
+  onScreen,
+  PANEL,
+  pointAt,
+} from "../../../test/map-canvas";
+import { PROMOTER_LAUNCH, type PromoterName, promoterCase } from "../../../test/promoter-case";
+import { createSelectionStore } from "../../store/selection";
+import { defaultOperationMapState, OperationMap, type OperationMapState } from "./OperationMap";
 
-// jsdom has no WebGL: a stand-in records what OperationMap hands sigma.
-type Handler = (payload: unknown) => void;
-const sigmas = vi.hoisted(() => [] as FakeSigma[]);
-interface FakeSigma {
-  graph: {
-    order: number;
-    nodes(): string[];
-    edges(): string[];
-    hasNode(id: string): boolean;
-    getNodeAttributes(id: string): Record<string, unknown>;
-    getEdgeAttributes(id: string): Record<string, unknown>;
-  };
-  styles: unknown;
-  nodeStates: Map<string, Record<string, boolean>>;
-  edgeStates: Map<string, Record<string, boolean>>;
-  primitives: {
-    edges: {
-      extremities: unknown[];
-      layers: { name: string; glsl: string; uniforms: { name: string; value: number }[] }[];
-    };
-  };
-  scheduleRender: ReturnType<typeof vi.fn>;
-  handlers: Map<string, Handler>;
-  camera: { animate: ReturnType<typeof vi.fn> };
-  killed: boolean;
-  settings: Record<string, unknown>;
-}
-vi.mock("sigma", () => ({
-  default: class {
-    graph: unknown;
-    styles: unknown;
-    primitives: unknown;
-    handlers = new Map<string, Handler>();
-    killed = false;
-    camera = {
-      getState: () => ({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }),
-      animate: vi.fn(async () => {}),
-      getBoundedRatio: (ratio: number) => ratio,
-    };
-    settings: unknown;
-    constructor(
-      graph: unknown,
-      _container: HTMLElement,
-      options: { styles: unknown; settings: unknown; primitives: unknown },
-    ) {
-      this.graph = graph;
-      this.styles = options.styles;
-      this.settings = options.settings;
-      this.primitives = options.primitives;
-      sigmas.push(this as unknown as FakeSigma);
-    }
-    setStyles(styles: unknown) {
-      this.styles = styles;
-    }
-    scheduleRender = vi.fn();
-    // Item flags, as sigma keeps them (BW-06-25).
-    nodeStates = new Map<string, Record<string, boolean>>();
-    edgeStates = new Map<string, Record<string, boolean>>();
-    setNodesState(ids: string[], state: Record<string, boolean>) {
-      for (const id of ids) this.nodeStates.set(id, { ...this.nodeStates.get(id), ...state });
-    }
-    setEdgesState(ids: string[], state: Record<string, boolean>) {
-      for (const id of ids) this.edgeStates.set(id, { ...this.edgeStates.get(id), ...state });
-    }
-    on(event: string, handler: Handler) {
-      this.handlers.set(event, handler);
-    }
-    off(event: string) {
-      this.handlers.delete(event);
-    }
-    kill() {
-      this.killed = true;
-    }
-    getCamera() {
-      return this.camera;
-    }
-    graphToFramedGraph(point: { x: number; y: number }) {
-      return point;
-    }
-    graphToViewport(point: { x: number; y: number }) {
-      return { x: point.x * 10, y: point.y * 10 };
-    }
-    getDimensions() {
-      return { width: 400, height: 300 };
-    }
-  },
-}));
-vi.mock("sigma/rendering", () => ({
-  extremityArrow: () => ({ name: "arrow" }),
-  layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
-  pathLine: () => ({ name: "line" }),
-  pathLoop: () => ({ name: "loop" }),
-}));
+// The stage the graph uses comes with sigma, which wants a WebGL jsdom lacks; the map never starts it.
+vi.mock("sigma", () => ({ default: class {} }));
+vi.mock("sigma/rendering", () => ({}));
+const frames = vi.hoisted(() => [] as Frame[]);
+vi.mock("./renderer", async (original) => {
+  const { recordFrames } = await import("../../../test/map-canvas");
+  return recordFrames(await original<object>(), frames);
+});
 
 const HUB = "3QzMrcyf5TTH4U9wSvgaq9F379qyFA6eY5utGdju3QKe";
 const HUB_ID = `wallet:solana:${HUB}`;
@@ -118,6 +37,9 @@ const MIDWAY = Date.parse("2026-06-01T03:00:00Z");
 
 let index: CaseIndex;
 let bare: CaseIndex;
+const promoter = promoterCase();
+const promoterIndex = buildIndex(promoter.files);
+const wallet = (name: PromoterName) => `wallet:solana:${promoter.named[name]}`;
 const skins = builtinThemes.map(sigmaSkin);
 const skin = skins[0] as SigmaSkin;
 
@@ -141,38 +63,13 @@ beforeAll(async () => {
   });
   index = buildIndex([{ ...transfers, content: `${[header, ...picked].join("\n")}\n` }, ...notes]);
   bare = buildIndex(files.filter((file) => file.path === "00_CASE.md"));
-  // The comets' canvas: jsdom draws nothing.
-  HTMLCanvasElement.prototype.getContext = (() => null) as never;
+  givePanels();
 });
 
 afterEach(() => {
   cleanup();
-  sigmas.length = 0;
+  frames.length = 0;
 });
-
-/** Places every wallet it's asked about on a row; records each request. */
-function fakeLayout() {
-  const calls: { input: LayoutInput; kept: Positions }[] = [];
-  const layout: LayoutClient = {
-    async place(input, kept) {
-      calls.push({ input, kept });
-      const placed: Record<string, { x: number; y: number }> = {};
-      input.nodes.forEach((id, at) => {
-        placed[id] = kept[id] ?? { x: at, y: at % 3 };
-      });
-      return placed;
-    },
-    async relayout(input, current) {
-      const positions: Record<string, { x: number; y: number }> = {};
-      input.nodes.forEach((id, at) => {
-        positions[id] = { x: -at, y: 0 };
-      });
-      return { name: "Re-layout", positions, undo: current };
-    },
-    dispose: vi.fn(),
-  };
-  return { layout, calls };
-}
 
 type Props = Parameters<typeof OperationMap>[0];
 /** `harness` keeps the state as an owner would; `fixed` never changes it; `own` gives none. */
@@ -220,12 +117,11 @@ function setup(
   const store = createSelectionStore();
   store.getState().select(selected);
   store.getState().setCursor(cursor);
-  const { layout, calls } = fakeLayout();
   const element = (extra: Partial<Props>) => {
     const { state: given, onStateChange, ...rest } = { ...props, ...extra };
     return (
       <Harness
-        base={{ index, skin, store, layout, ...rest }}
+        base={{ index, skin, store, ...rest }}
         given={given}
         onStateChange={onStateChange}
         holder={holder}
@@ -234,7 +130,7 @@ function setup(
   };
   const rendered = render(element({}));
   const rerender = (next: Partial<Props>) => rendered.rerender(element(next));
-  return { store, calls, layout, rerender };
+  return { store, rerender };
 }
 
 /** The last state a spy was given. */
@@ -244,31 +140,21 @@ function lastState(spy: ReturnType<typeof vi.fn>): OperationMapState {
   return state as OperationMapState;
 }
 
+/** The map's last frame, once one has been drawn. */
 const drawn = async () => {
-  await waitFor(() => expect(sigmas).toHaveLength(1));
-  const sigma = sigmas[0] as FakeSigma;
-  // The view listens once sigma has started, a render later.
-  await waitFor(() => expect(sigma.handlers.has("enterNode")).toBe(true));
-  return sigma;
+  await waitFor(() => expect(frames.length).toBeGreaterThan(0));
+  return frames.at(-1) as Frame;
 };
-/** An item's display value for `key`, as sigma would draw it with the flags the view gave it. */
-const nodeStyle = (sigma: FakeSigma, key: string) => (attributes: Record<string, unknown>) =>
-  nodeLook(sigma.styles, attributes, sigma.nodeStates.get(attributes.id as string))[key];
-const edgeStyle = (sigma: FakeSigma, key: string) => (attributes: Record<string, unknown>) =>
-  edgeLook(sigma.styles, attributes, sigma.edgeStates.get(attributes.id as string))[key];
-const node = (sigma: FakeSigma, id: string) => sigma.graph.getNodeAttributes(id);
-const edges = (sigma: FakeSigma) =>
-  sigma.graph.edges().map((id) => sigma.graph.getEdgeAttributes(id));
-/** The links' layer that reads the clock (BW-06-25). */
-const clockLayer = (sigma: FakeSigma) => {
-  const layer = sigma.primitives.edges.layers.find((each) => each.name === "clocked");
-  if (!layer) throw new Error("the map draws no clocked links");
-  return layer;
+/** The frame a change asks for. */
+const frameAfter = async (change: () => void) => {
+  const count = frames.length;
+  act(change);
+  await waitFor(() => expect(frames.length).toBeGreaterThan(count));
+  return frames.at(-1) as Frame;
 };
-/** Whether the links' shader quiets a link: its reveal step is past the clock's, as the glsl reads. */
-const notReached = (sigma: FakeSigma, attributes: Record<string, unknown>) =>
-  (edgeLook(sigma.styles, attributes).reveal as number) >
-  (clockLayer(sigma).uniforms.find((uniform) => uniform.name === "u_cursor")?.value as number);
+const stage = () => screen.getByTestId("operation-stage");
+const key = (name: string) => void fireEvent.keyDown(stage(), { key: name });
+const spoken = () => screen.getByTestId("operation-map").querySelector("[aria-live]")?.textContent;
 
 describe("OperationMap", () => {
   describe("index", () => {
@@ -280,27 +166,25 @@ describe("OperationMap", () => {
       expect(screen.getByText("Loading the case…")).toBeInTheDocument();
     });
 
-    it("draws the wallets, the funds between them and the fee payers' roles", async () => {
+    it("draws every wallet and link, and says how many", async () => {
       setup();
-      const sigma = await drawn();
-      expect(sigma.graph.hasNode(HUB_ID)).toBe(true);
-      const layers = new Set(edges(sigma).map((edge) => edge.layer));
-      expect(layers).toEqual(new Set(["funds", "payer"]));
+      const { scene, state } = await drawn();
+      expect(scene.node.has(HUB_ID)).toBe(true);
+      expect(new Set(scene.edges.map((edge) => edge.layer))).toEqual(new Set(["funds", "payer"]));
+      expect(state.selected.size).toBe(0);
       expect(screen.getByRole("application")).toHaveAccessibleName(
-        expect.stringMatching(/^Operation map: \d+ wallets, \d+ links\./),
+        expect.stringMatching(/^Operation map: 44 wallets, \d+ links\./),
       );
       // A funds link sums every flow between two wallets in one asset.
-      const funds = edges(sigma).filter((edge) => edge.layer === "funds");
-      expect(new Set(funds.map((edge) => edge.id)).size).toBe(funds.length);
+      expect(scene.edge.size).toBe(scene.edges.length);
     });
 
-    it("funds point the way the value went; roles carry no arrow", async () => {
-      setup();
-      const sigma = await drawn();
-      expect(sigma.primitives.edges.extremities).toEqual([{ name: "arrow" }]);
-      const head = edgeStyle(sigma, "head");
-      for (const edge of edges(sigma)) {
-        expect(head(edge)).toBe(edge.layer === "funds" ? "arrow" : "none");
+    it("fits the case to its panel when it opens", async () => {
+      setup({ index: promoterIndex });
+      const frame = await drawn();
+      for (const { id } of frame.scene.nodes) {
+        const { x, y } = onScreen(frame, id);
+        expect(x > 0 && x < PANEL.width && y > 0 && y < PANEL.height).toBe(true);
       }
     });
 
@@ -323,60 +207,29 @@ describe("OperationMap", () => {
   });
 
   describe("skin", () => {
-    it("draws wallets, funds by tier and each role in its own colour", async () => {
-      setup();
-      const sigma = await drawn();
-      for (const id of sigma.graph.nodes()) {
-        expect(nodeStyle(sigma, "color")(node(sigma, id))).toBe(skin.node.rest);
-      }
-      const colour = edgeStyle(sigma, "color");
-      const all = edges(sigma);
-      expect(all.some((edge) => edge.layer === "payer")).toBe(true);
-      for (const edge of all) {
-        const layer = edge.layer as "funds" | "payer" | "signer" | "cosigner";
-        expect(colour(edge)).toBe(layer === "funds" ? skin.tier.observed : skin.role[layer]);
-      }
-    });
-
-    it("draws the selection, and every link touching it, in the active colours", async () => {
-      setup({}, [HUB_ID]);
-      const sigma = await drawn();
-      expect(nodeStyle(sigma, "color")(node(sigma, HUB_ID))).toBe(skin.node.selected);
-      const colour = edgeStyle(sigma, "color");
-      for (const edge of edges(sigma)) {
-        if (edge.from === HUB_ID || edge.to === HUB_ID) expect(colour(edge)).toBe(skin.edge.active);
-      }
-    });
-
-    it("names each role in the legend in its colour", async () => {
-      setup();
-      await drawn();
-      const item = screen.getByText("Paid the fee").closest("li") as HTMLElement;
-      expect(item.querySelector('[data-testid="swatch"]')).toHaveAttribute(
-        "data-token",
-        "rolePayer",
-      );
-      expect(screen.queryByText("Signed")).not.toBeInTheDocument();
-    });
-
-    it("restyles on a new skin by installing its declaration, without starting sigma again", async () => {
+    it("a new skin is one redraw of the same scene", async () => {
       const { rerender } = setup();
-      const sigma = await drawn();
-      const next = skins[2] as SigmaSkin;
-      const install = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
-      rerender({ skin: next });
-      await waitFor(() => expect(nodeStyle(sigma, "labelColor")({})).toBe(next.label.color));
-      expect(install).toHaveBeenCalledTimes(1);
-      expect(sigmas).toHaveLength(1);
-      expect(sigma.killed).toBe(false);
+      const { scene } = await drawn();
+      const next = await frameAfter(() => rerender({ skin: skins[2] as SigmaSkin }));
+      expect(next.skin).toBe(skins[2]);
+      expect(next.scene).toBe(scene);
     });
 
-    // BW-06-25: a pan, a zoom, a hover or a clock tick redoes only the items it touches.
-    it("never reads sigma's graph state, only each item's attributes and flags", async () => {
+    it("names the marks and the layers on show in the legend", async () => {
+      setup({ index: promoterIndex });
+      const token = (label: string) =>
+        screen
+          .getByText(label)
+          .closest("li")
+          ?.querySelector('[data-testid="swatch"]')
+          ?.getAttribute("data-token");
+      expect(token("Collects")).toBe("mapEdgeActive");
+      expect(token("Observed funds")).toBe("mapEdge");
+      expect(screen.queryByText("Paid the fee")).not.toBeInTheDocument();
+      cleanup();
       setup();
-      const sigma = await drawn();
-      expect(dependencyOf(sigma.styles, "nodes")).not.toBe("graph-state");
-      expect(dependencyOf(sigma.styles, "edges")).not.toBe("graph-state");
+      act(() => key("2"));
+      expect(token("Paid the fee")).toBe("rolePayer");
     });
   });
 
@@ -385,19 +238,19 @@ describe("OperationMap", () => {
       const onStateChange = vi.fn();
       const { rerender } = setup({ onStateChange }, [], "fixed");
       const payers = screen.getByRole("button", { name: /Fee payers/ });
-      expect(payers).toHaveAttribute("aria-pressed", "true");
+      expect(payers).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(payers);
-      expect(lastState(onStateChange).layers.payer).toBe(false);
+      expect(lastState(onStateChange).layers.payer).toBe(true);
       // Controlled: nothing changes until the owner passes the new state.
-      expect(payers).toHaveAttribute("aria-pressed", "true");
+      expect(payers).toHaveAttribute("aria-pressed", "false");
       rerender({
         onStateChange,
         state: {
           ...defaultOperationMapState,
-          layers: { ...defaultOperationMapState.layers, payer: false },
+          layers: { ...defaultOperationMapState.layers, payer: true },
         },
       });
-      expect(payers).toHaveAttribute("aria-pressed", "false");
+      expect(payers).toHaveAttribute("aria-pressed", "true");
     });
 
     it("keeps its own state when none is given", () => {
@@ -413,34 +266,34 @@ describe("OperationMap", () => {
       expect(screen.getByRole("button", { name: /^3\s*Signers/ })).toBeDisabled();
     });
 
-    it("a hidden layer's links go, and every wallet keeps its place", async () => {
-      const { rerender } = setup();
-      const sigma = await drawn();
-      const visibility = () => edgeStyle(sigma, "visibility");
-      const role = edges(sigma).find((edge) => edge.layer === "payer") as Record<string, unknown>;
-      expect(visibility()(role)).toBe("visible");
-      const before = { ...node(sigma, HUB_ID) };
-      fireEvent.keyDown(screen.getByRole("application"), { key: "2" });
-      await waitFor(() => expect(visibility()(role)).toBe("hidden"));
-      expect(node(sigma, HUB_ID)).toMatchObject({ x: before.x, y: before.y });
-      rerender({});
-      expect(screen.queryByText("Paid the fee")).not.toBeInTheDocument();
+    it("a layer comes and goes, and every wallet keeps its place", async () => {
+      setup();
+      const { scene } = await drawn();
+      const on = await frameAfter(() => key("2"));
+      expect(on.state.layers.payer).toBe(true);
+      expect(on.scene).toBe(scene);
+      const off = await frameAfter(() => key("1"));
+      expect(off.state.layers.funds).toBe(false);
+      expect(off.scene).toBe(scene);
     });
   });
 
   describe("the clock", () => {
-    it("waits as ghosts what the cursor hasn't reached, in their places", async () => {
+    it("draws to the shared clock, and counts the flows it has reached", async () => {
       setup({}, [], "harness", MIDWAY);
-      const sigma = await drawn();
-      const later = edges(sigma).find((edge) => (edge.first as number) > MIDWAY);
-      const earlier = edges(sigma).find((edge) => (edge.first as number) <= MIDWAY);
-      // The links' shader quiets those whose first flow is past its clock.
-      expect(later && notReached(sigma, later)).toBe(true);
-      expect(earlier && notReached(sigma, earlier)).toBe(false);
-      expect(clockLayer(sigma).glsl).toContain("v_reveal > u_cursor");
-      const waiting = sigma.graph.nodes().find((id) => (node(sigma, id).first as number) > MIDWAY);
-      expect(waiting && nodeStyle(sigma, "opacity")(node(sigma, waiting))).toBeLessThan(0.1);
+      expect((await drawn()).state.cursor).toBe(MIDWAY);
       expect(screen.getByText(/of 60 flows by the cursor/)).toBeInTheDocument();
+    });
+
+    it("says how many links have no date, since the clock can't hide them", async () => {
+      const [table, ...notes] = promoter.files;
+      const [header, first = "", ...rest] = (table?.content ?? "").trimEnd().split("\n");
+      const cells = first.split(",");
+      cells[1] = "";
+      const content = `${[header, cells.join(","), ...rest].join("\n")}\n`;
+      setup({ index: buildIndex([{ path: table?.path ?? "", content }, ...notes]) });
+      await drawn();
+      expect(screen.getByText(/117 links · 1 with no date, always shown/)).toBeInTheDocument();
     });
 
     it("a step moves the shared clock forward, and keeps no clock in the view's state", async () => {
@@ -454,112 +307,43 @@ describe("OperationMap", () => {
 
     it("follows the shared clock when another view moves it", async () => {
       const { store } = setup();
-      const sigma = await drawn();
-      const later = edges(sigma).find((edge) => (edge.first as number) > MIDWAY) as Record<
-        string,
-        unknown
-      >;
-      expect(notReached(sigma, later)).toBe(false);
-      act(() => store.getState().setCursor(MIDWAY));
-      await waitFor(() => expect(notReached(sigma, later)).toBe(true));
+      const { scene } = await drawn();
+      const next = await frameAfter(() => store.getState().setCursor(MIDWAY));
+      expect(next.state.cursor).toBe(MIDWAY);
+      expect(next.scene).toBe(scene);
       expect(screen.getByRole("slider", { name: "Case clock" })).toHaveAttribute(
         "aria-valuenow",
         String(MIDWAY),
       );
     });
 
-    it("restyles only when the clock reaches a wallet or a link, not on every move", async () => {
-      const { store } = setup();
-      const sigma = await drawn();
-      const times = new Set<number>();
-      for (const edge of edges(sigma)) if (edge.first !== null) times.add(edge.first as number);
-      for (const id of sigma.graph.nodes()) {
-        const { first } = node(sigma, id);
-        if (first !== null) times.add(first as number);
-      }
-      const sorted = [...times].sort((a, b) => a - b);
-      // The widest gap between two reveals, so the moves inside it reach nothing.
-      let at = 0;
-      for (let index = 1; index < sorted.length - 1; index++) {
-        const gap = (sorted[index + 1] as number) - (sorted[index] as number);
-        if (gap > (sorted[at + 1] as number) - (sorted[at] as number)) at = index;
-      }
-      const [start, end] = [sorted[at] as number, sorted[at + 1] as number];
-      act(() => store.getState().setCursor(start));
-      const told = () => nodesTold.mock.calls.length + edgesTold.mock.calls.length;
-      sigma.scheduleRender.mockClear();
-      const nodesTold = vi.spyOn(
-        sigma as unknown as { setNodesState: () => void },
-        "setNodesState",
-      );
-      const edgesTold = vi.spyOn(
-        sigma as unknown as { setEdgesState: () => void },
-        "setEdgesState",
-      );
-      for (const share of [0.2, 0.4, 0.6, 0.8]) {
-        act(() => store.getState().setCursor(start + (end - start) * share));
-      }
-      expect(told()).toBe(0);
-      expect(sigma.scheduleRender).not.toHaveBeenCalled();
-      const clock = clockLayer(sigma).uniforms.at(-1)?.value;
-      act(() => store.getState().setCursor(end));
-      // A step moves the links' clock and asks for one frame: no link is sent to sigma again.
-      expect(clockLayer(sigma).uniforms.at(-1)?.value).toBeGreaterThan(clock as number);
-      expect(sigma.scheduleRender).toHaveBeenCalledTimes(1);
-      expect(edgesTold).not.toHaveBeenCalled();
-      // Only the wallets the clock reached: far fewer than the map holds.
-      const wallets = nodesTold.mock.calls.flatMap((call) => (call as unknown as [string[]])[0]);
-      expect(wallets.length).toBeLessThan(sigma.graph.nodes().length);
-    });
-
-    it("snaps the cursor to the last reveal at or before it", () => {
-      expect(revealStep([10, 20, 30], null)).toBeNull();
-      expect(revealStep([10, 20, 30], 5)).toBe(Number.NEGATIVE_INFINITY);
-      expect(revealStep([10, 20, 30], 10)).toBe(10);
-      expect(revealStep([10, 20, 30], 29.9)).toBe(20);
-      expect(revealStep([10, 20, 30], 99)).toBe(30);
-      expect(revealStep([], 5)).toBe(Number.NEGATIVE_INFINITY);
-    });
-
-    it("a forward move from another view sends comets; a move back sends none", async () => {
-      const arc = vi.fn();
-      const drawImage = vi.fn();
-      const context = {
-        drawImage,
-        setTransform: vi.fn(),
-        clearRect: vi.fn(),
-        beginPath: vi.fn(),
-        fill: vi.fn(),
-        moveTo: vi.fn(),
-        arc,
-        fillStyle: "",
-        globalAlpha: 1,
-      };
-      const original = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = (() => context) as never;
-      try {
-        const { store } = setup({}, [], "harness", MIDWAY);
-        await drawn();
-        act(() => store.getState().setCursor(MIDWAY - 3_600_000));
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(drawImage).not.toHaveBeenCalled();
-        act(() => store.getState().setCursor(MIDWAY + 3_600_000));
-        await waitFor(() => expect(drawImage).toHaveBeenCalled());
-        expect(context.fillStyle).toBe(skin.edge.active);
-        // Each kind of dot is drawn once and stamped: the arcs don't grow with the comets.
-        expect(arc.mock.calls.length).toBeLessThanOrEqual(6);
-        expect(drawImage.mock.calls.length).toBeGreaterThan(arc.mock.calls.length);
-      } finally {
-        HTMLCanvasElement.prototype.getContext = original;
-      }
-    });
-
-    it("Play runs the shared clock forward on its own", async () => {
+    it("a forward move from another view sends calm dots; a move back sends none", async () => {
       const { store } = setup({}, [], "harness", MIDWAY);
+      await drawn();
+      const back = await frameAfter(() => store.getState().setCursor(MIDWAY - 3_600_000));
+      expect(back.state.sparks).toEqual([]);
+      const { scene, state } = await frameAfter(() =>
+        store.getState().setCursor(MIDWAY + 3_600_000),
+      );
+      expect(state.sparks.length).toBeGreaterThan(0);
+      for (const spark of state.sparks) {
+        expect(spark).toMatchObject({ kind: "edge", flame: false });
+        expect(scene.edge.get(spark.id)?.layer).toBe("funds");
+      }
+    });
+
+    it("Play runs the shared clock forward on its own, and its comets burn", async () => {
+      const { store } = setup({ index: promoterIndex }, [], "harness", PROMOTER_LAUNCH + 89_000);
       await drawn();
       fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
       expect(screen.getByRole("button", { name: "Pause replay" })).toBeInTheDocument();
-      await waitFor(() => expect(store.getState().cursor).toBeGreaterThan(MIDWAY + 60_000));
+      await waitFor(() => {
+        const sparks = frames.flatMap(({ state }) => state.sparks);
+        expect(sparks.some(({ kind, flame }) => kind === "edge" && flame)).toBe(true);
+        // Money reached a buyer for the first time.
+        expect(sparks.some(({ kind }) => kind === "ring")).toBe(true);
+      });
+      expect(store.getState().cursor).toBeGreaterThan(PROMOTER_LAUNCH + 89_000);
       fireEvent.click(screen.getByRole("button", { name: "Pause replay" }));
       expect(screen.getByRole("button", { name: "Play replay" })).toBeInTheDocument();
     });
@@ -567,14 +351,15 @@ describe("OperationMap", () => {
     it("under reduced motion, the links just crossed light up in place of comets", async () => {
       vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") }));
       try {
-        setup({}, [], "harness", MIDWAY);
-        const sigma = await drawn();
-        expect(sigma.settings).toMatchObject({ zoomDuration: 0, inertiaDuration: 0 });
-        const colour = edgeStyle(sigma, "color");
-        const lit = edges(sigma).filter((edge) => colour(edge) === skin.edge.active);
-        expect(lit.length).toBeGreaterThan(0);
+        const { store } = setup({}, [], "harness", MIDWAY);
+        const { scene, state } = await drawn();
+        expect(state.focus?.edges.size).toBeGreaterThan(0);
         // Only links whose flows the cursor has reached.
-        for (const edge of lit) expect(edge.first as number).toBeLessThanOrEqual(MIDWAY);
+        for (const id of state.focus?.edges ?? []) {
+          expect(scene.edge.get(id)?.first).toBeLessThanOrEqual(MIDWAY);
+        }
+        const next = await frameAfter(() => store.getState().setCursor(MIDWAY + 3_600_000));
+        expect(next.state.sparks).toEqual([]);
       } finally {
         vi.unstubAllGlobals();
       }
@@ -582,117 +367,163 @@ describe("OperationMap", () => {
 
     it("the shared time window hides links with no flow inside it", async () => {
       const { store } = setup();
-      const sigma = await drawn();
-      const all = edges(sigma).filter((edge) => edge.layer === "funds");
-      act(() => store.getState().setTimeWindow([MIDWAY, MIDWAY + 60_000]));
-      await waitFor(() => {
-        const visibility = edgeStyle(sigma, "visibility");
-        const shown = all.filter((edge) => visibility(edge) === "visible");
-        expect(shown.length).toBeLessThan(all.length);
-        for (const edge of shown) {
-          const times = edge.times as number[];
-          expect(times.some((time) => time >= MIDWAY && time <= MIDWAY + 60_000)).toBe(true);
-        }
-      });
+      const { scene } = await drawn();
+      const { state } = await frameAfter(() =>
+        store.getState().setTimeWindow([MIDWAY, MIDWAY + 60_000]),
+      );
+      const shown = state.window?.edges as ReadonlySet<string>;
+      expect(shown.size).toBeLessThan(scene.edges.length);
+      for (const edge of scene.edges) {
+        if (edge.times.length === 0) continue;
+        const inside = edge.times.some((time) => time >= MIDWAY && time <= MIDWAY + 60_000);
+        expect(shown.has(edge.id)).toBe(inside);
+      }
     });
   });
 
   describe("store", () => {
-    it("a click selects; Shift adds; the empty canvas clears", async () => {
-      const { store } = setup();
-      const sigma = await drawn();
-      const other = sigma.graph.nodes().find((id) => id !== HUB_ID) as string;
-      const click = sigma.handlers.get("clickNode") as Handler;
-      act(() => click({ node: other, event: { original: new MouseEvent("click") } }));
-      expect(store.getState().selectedIds).toEqual([other]);
-      act(() =>
-        click({ node: HUB_ID, event: { original: new MouseEvent("click", { shiftKey: true }) } }),
-      );
-      expect(store.getState().selectedIds).toEqual([other, HUB_ID]);
-      act(() => (sigma.handlers.get("clickStage") as Handler)({}));
+    it("a click selects; Shift adds; the empty canvas clears; a drag does neither", async () => {
+      const { store } = setup({ index: promoterIndex });
+      const frame = await drawn();
+      clickAt(stage(), onScreen(frame, wallet("POOL")));
+      expect(store.getState().selectedIds).toEqual([wallet("POOL")]);
+      clickAt(stage(), onScreen(frame, wallet("COLLECTOR")), { shiftKey: true });
+      expect(store.getState().selectedIds).toEqual([wallet("POOL"), wallet("COLLECTOR")]);
+      dragBy(stage(), { x: 5, y: 5 }, 60, 40);
+      expect(store.getState().selectedIds).toHaveLength(2);
+      clickAt(stage(), { x: 5, y: 5 });
       expect(store.getState().selectedIds).toEqual([]);
     });
 
-    it("hover goes to the store and shows the tooltip; leaving clears both", async () => {
-      const { store } = setup();
-      const sigma = await drawn();
-      act(() =>
-        (sigma.handlers.get("enterNode") as Handler)({ node: HUB_ID, event: { x: 40, y: 50 } }),
-      );
-      expect(store.getState().hoveredId).toBe(HUB_ID);
+    it("lights a selected wallet's trail, by the dates, and says how far it runs", async () => {
+      setup({ index: promoterIndex }, [wallet("COLLECTOR")]);
+      const { state } = await drawn();
+      expect(state.focus?.nodes.has(wallet("FUNDER"))).toBe(true);
+      expect(state.focus?.nodes.has(wallet("EXCHANGE"))).toBe(true);
+      expect(state.focus?.nodes.has(wallet("PROMOTER"))).toBe(false);
+      expect(screen.getByText(/traced back to 28 wallets, on to 1 wallet/)).toBeInTheDocument();
+    });
+
+    it("hover goes to the store, and the tooltip gives the job and its rule", async () => {
+      const { store } = setup({ index: promoterIndex });
+      const frame = await drawn();
+      pointAt(stage(), onScreen(frame, wallet("COLLECTOR")));
+      expect(store.getState().hoveredId).toBe(wallet("COLLECTOR"));
       const tooltip = screen.getByTestId("viz-tooltip");
-      expect(tooltip).toHaveTextContent("WAL-001");
-      expect(tooltip).toHaveTextContent("First seen2026-06-01");
-      act(() => (sigma.handlers.get("leaveNode") as Handler)({}));
+      expect(tooltip).toHaveTextContent("COLLECTOR");
+      expect(tooltip).toHaveTextContent("JobCollects");
+      expect(tooltip).toHaveTextContent("Received from 24 wallets and paid 1");
+      leave(stage());
       expect(store.getState().hoveredId).toBeNull();
       expect(screen.queryByTestId("viz-tooltip")).not.toBeInTheDocument();
     });
 
     it("arrow keys move a cursor between wallets, Enter selects it, Escape clears", async () => {
-      const { store } = setup();
+      const { store } = setup({ index: promoterIndex });
       await drawn();
-      const stage = screen.getByRole("application");
-      fireEvent.keyDown(stage, { key: "ArrowRight" });
+      act(() => key("ArrowRight"));
       const cursor = store.getState().hoveredId;
       expect(cursor).not.toBeNull();
-      fireEvent.keyDown(stage, { key: "Enter" });
+      expect(spoken()).toMatch(/, wallet, /);
+      act(() => key("Enter"));
       expect(store.getState().selectedIds).toEqual([cursor]);
-      fireEvent.keyDown(stage, { key: "Escape" });
+      act(() => key("Escape"));
       expect(store.getState().selectedIds).toEqual([]);
     });
+  });
 
-    it("camera keys reach the camera: F fits", async () => {
-      setup();
-      const sigma = await drawn();
-      fireEvent.keyDown(screen.getByRole("application"), { key: "f" });
-      expect(sigma.camera.animate).toHaveBeenCalled();
+  describe("the camera", () => {
+    const settle = async (test: (frame: Frame) => void) =>
+      waitFor(() => test(frames.at(-1) as Frame));
+
+    it("a drag pans, and F fits again", async () => {
+      setup({ index: promoterIndex });
+      const { camera } = (await drawn()).state;
+      dragBy(stage(), { x: 5, y: 5 }, 120, 60);
+      await settle(({ state }) =>
+        expect(state.camera).toEqual({ k: camera.k, x: camera.x + 120, y: camera.y + 60 }),
+      );
+      act(() => key("f"));
+      await settle(({ state }) => expect(state.camera).toEqual(camera));
+    });
+
+    it("the wheel zooms about the pointer", async () => {
+      setup({ index: promoterIndex });
+      const frame = await drawn();
+      const at = onScreen(frame, wallet("POOL"));
+      fireEvent.wheel(stage(), { deltaY: -200, clientX: at.x, clientY: at.y });
+      await settle(({ state }) =>
+        expect(state.camera.k).toBeCloseTo(frame.state.camera.k * Math.exp(0.36), 4),
+      );
+      const now = onScreen(frames.at(-1) as Frame, wallet("POOL"));
+      expect(now.x).toBeCloseTo(at.x, 0);
+      expect(now.y).toBeCloseTo(at.y, 0);
+    });
+
+    /** Zoomed out until each crowd is one capsule. */
+    const zoomedOut = async () => {
+      setup({ index: promoterIndex });
+      await drawn();
+      for (let press = 0; press < 6; press++) act(() => key("-"));
+      await settle(({ state }) => expect(state.camera.k).toBeLessThan(0.25));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return frames.at(-1) as Frame;
+    };
+    const opened = (id: string) =>
+      settle((frame) => {
+        expect(frame.state.camera.k).toBeGreaterThanOrEqual(0.399);
+        const { x, y } = onScreen(frame, id);
+        expect(x > 0 && x < PANEL.width && y > 0 && y < PANEL.height).toBe(true);
+      });
+
+    it("a click on a capsule zooms to its wallets", async () => {
+      const frame = await zoomedOut();
+      const buyer = `wallet:solana:${promoter.buyers[0]}`;
+      const { group } = frame.scene.node.get(buyer) as { group: { x: number; y: number } };
+      const { camera } = frame.state;
+      const at = { x: group.x * camera.k + camera.x, y: group.y * camera.k + camera.y };
+      pointAt(stage(), at);
+      expect(screen.getByTestId("viz-tooltip")).toHaveTextContent("8 wallets · pass on");
+      clickAt(stage(), at);
+      await opened(buyer);
+    });
+
+    it("the arrows reach a capsule, and Enter opens it", async () => {
+      await zoomedOut();
+      for (let press = 0; press < 12 && !spoken()?.includes("Enter opens it"); press++) {
+        act(() => key(press % 3 === 2 ? "ArrowDown" : "ArrowLeft"));
+      }
+      expect(spoken()).toMatch(/^\d+ wallets · .*Enter opens it\.$/);
+      const group = (await frameAfter(() => {})).state.hoveredGroup;
+      act(() => key("Enter"));
+      expect(spoken()).toMatch(/^Opened \d+ wallets/);
+      const member = frames.at(-1)?.scene.groups.find(({ id }) => id === group)?.nodes[0]?.id;
+      await opened(member as string);
     });
   });
 
   describe("layout", () => {
-    it("places every wallet with every link, whatever the clock and layers show", async () => {
-      const { calls } = setup(
-        { state: { layers: { ...defaultOperationMapState.layers, payer: false }, positions: {} } },
-        [],
-        "harness",
-        MIDWAY,
-      );
-      await waitFor(() => expect(calls).toHaveLength(1));
-      const sigma = await drawn();
-      expect(calls[0]?.input.nodes).toHaveLength(sigma.graph.order);
-      expect(calls[0]?.input.edges.length).toBe(sigma.graph.edges().length);
-    });
-
-    it("places only wallets without a position, and keeps the rest", async () => {
-      const kept = { [HUB_ID]: { x: 7, y: 7 } };
+    it("keeps where the analyst's wallets stood, and Re-layout is what moves them", async () => {
+      const kept = { [HUB_ID]: { x: 7_000, y: 700 } };
       const onStateChange = vi.fn();
-      const { calls } = setup({
-        onStateChange,
-        state: { ...defaultOperationMapState, positions: kept },
-      });
-      await waitFor(() => expect(calls).toHaveLength(1));
-      expect(calls[0]?.kept).toEqual(kept);
-      await waitFor(() => expect(onStateChange).toHaveBeenCalled());
-      expect(lastState(onStateChange).positions[HUB_ID]).toEqual({ x: 7, y: 7 });
+      setup({ onStateChange, state: { ...defaultOperationMapState, positions: kept } });
+      const { scene } = await drawn();
+      expect(scene.node.get(HUB_ID)).toMatchObject({ x: 7_000, y: 700 });
+      expect(Object.keys(lastState(onStateChange).positions)).toHaveLength(scene.nodes.length);
+      const button = screen.getByRole("button", { name: "Re-layout" });
+      const next = await frameAfter(() => void fireEvent.click(button));
+      expect(next.scene.node.get(HUB_ID)?.x).toBeLessThan(7_000);
+      // Everything stands where the layout puts it: there is nothing left to do.
+      expect(button).toHaveAttribute("aria-disabled", "true");
     });
 
-    it("Re-layout is the one action that moves kept wallets", async () => {
-      const onStateChange = vi.fn();
-      setup({ onStateChange });
-      await drawn();
-      const before = lastState(onStateChange).positions[HUB_ID];
-      fireEvent.click(screen.getByRole("button", { name: "Re-layout" }));
-      await waitFor(() => expect(lastState(onStateChange).positions[HUB_ID]).not.toEqual(before));
-    });
-
-    it("shows a layout failure as an error", async () => {
-      const layout: LayoutClient = {
-        place: () => Promise.reject(new Error("worker died")),
-        relayout: () => Promise.reject(new Error("worker died")),
-        dispose: () => {},
-      };
-      setup({ layout });
-      expect(await screen.findByRole("alert")).toHaveTextContent("worker died");
+    it("draws nothing behind another tab, and the latest when it shows", async () => {
+      const { store, rerender } = setup({ hidden: true });
+      act(() => store.getState().setCursor(MIDWAY));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(frames).toHaveLength(0);
+      act(() => rerender({ hidden: false }));
+      expect((await drawn()).state.cursor).toBe(MIDWAY);
     });
   });
 
@@ -701,12 +532,5 @@ describe("OperationMap", () => {
       setup({ className: "panel-fill" });
       expect(screen.getByTestId("operation-map")).toHaveClass("panel-fill");
     });
-  });
-
-  it("stops sigma when it unmounts", async () => {
-    setup();
-    const sigma = await drawn();
-    cleanup();
-    expect(sigma.killed).toBe(true);
   });
 });

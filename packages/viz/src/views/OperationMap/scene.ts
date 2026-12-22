@@ -41,6 +41,8 @@ export interface SceneGroup {
   id: string;
   crowd: boolean;
   job: Job["kind"];
+  /** Steps from money already in the case; null for wallets with no funds on record. */
+  column: number | null;
   nodes: SceneNode[];
   /** The box round its wallets, and its middle. */
   x0: number;
@@ -59,7 +61,10 @@ export interface Ribbon {
   from: SceneGroup;
   to: SceneGroup;
   edges: MapEdge[];
+  ids: ReadonlySet<string>;
   first: number | null;
+  /** Its links' first moments, sorted, so the clock's share of them is one search; undated first. */
+  firsts: Float64Array;
   /** The surest tier it carries. */
   tier: Tier | null;
 }
@@ -69,7 +74,13 @@ export interface Scene {
   node: ReadonlyMap<string, SceneNode>;
   groups: SceneGroup[];
   edges: readonly MapEdge[];
+  edge: ReadonlyMap<string, MapEdge>;
+  /** How many of the links are funds. */
+  funds: number;
+  /** Where each column stands: the middle of its blocks. */
+  columns: readonly { step: number; x: number }[];
   ribbons: Ribbon[];
+  ribbonsBy: Readonly<Record<OperationLayer, readonly Ribbon[]>>;
   ribbonOf: ReadonlyMap<string, Ribbon>;
   /** Each wallet's links. */
   edgesOf: ReadonlyMap<string, readonly MapEdge[]>;
@@ -86,6 +97,10 @@ const LONE_R_MOST = 11;
 /** The earlier of two first moments, where null has no date and so is always there. */
 const earlier = (a: number | null, b: number | null) =>
   a === null || b === null ? null : Math.min(a, b);
+
+/** The links' first moments, sorted; one with no date counts from the start. */
+export const firstsOf = (edges: readonly MapEdge[]) =>
+  Float64Array.from(edges, (edge) => edge.first ?? Number.NEGATIVE_INFINITY).sort();
 
 export function buildScene(
   wallets: readonly { id: string; label: string; first: number | null }[],
@@ -120,6 +135,7 @@ export function buildScene(
       id: block.id,
       crowd: block.crowd,
       job: block.job,
+      column: block.column,
       nodes: [],
       x0: Number.POSITIVE_INFINITY,
       y0: Number.POSITIVE_INFINITY,
@@ -158,7 +174,7 @@ export function buildScene(
     groups.push(group);
   }
 
-  const ribbons = new Map<string, Ribbon>();
+  const ribbons = new Map<string, Ribbon & { ids: Set<string> }>();
   const ribbonOf = new Map<string, Ribbon>();
   for (const edge of edges) {
     const from = node.get(edge.from)?.group;
@@ -168,15 +184,31 @@ export function buildScene(
     let ribbon = ribbons.get(key);
     if (!ribbon) {
       const { layer, first, tier } = edge;
-      ribbon = { id: key, layer, from, to, edges: [], first, tier };
+      const empty = { edges: [], ids: new Set<string>(), firsts: new Float64Array() };
+      ribbon = { id: key, layer, from, to, ...empty, first, tier };
       ribbons.set(key, ribbon);
     }
     ribbon.edges.push(edge);
+    ribbon.ids.add(edge.id);
     ribbon.first = earlier(ribbon.first, edge.first);
     if (edge.tier && TIER_RANK[edge.tier] < TIER_RANK[ribbon.tier ?? "hypothesis"]) {
       ribbon.tier = edge.tier;
     }
     ribbonOf.set(edge.id, ribbon);
+  }
+
+  for (const ribbon of ribbons.values()) ribbon.firsts = firstsOf(ribbon.edges);
+  const byLayer = (layer: OperationLayer) =>
+    [...ribbons.values()].filter((ribbon) => ribbon.layer === layer);
+
+  const spread = new Map<number, { x0: number; x1: number }>();
+  for (const { column, x } of groups) {
+    if (column === null) continue;
+    const seen = spread.get(column);
+    spread.set(column, {
+      x0: Math.min(seen?.x0 ?? x, x),
+      x1: Math.max(seen?.x1 ?? x, x),
+    });
   }
 
   const bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
@@ -191,7 +223,18 @@ export function buildScene(
     node,
     groups,
     edges,
+    edge: new Map(edges.map((edge) => [edge.id, edge])),
+    funds: edges.filter((edge) => edge.layer === "funds").length,
+    columns: [...spread]
+      .map(([step, { x0, x1 }]) => ({ step, x: (x0 + x1) / 2 }))
+      .sort((a, b) => a.step - b.step),
     ribbons: [...ribbons.values()],
+    ribbonsBy: {
+      funds: byLayer("funds"),
+      payer: byLayer("payer"),
+      signer: byLayer("signer"),
+      cosigner: byLayer("cosigner"),
+    },
     ribbonOf,
     edgesOf,
     bounds,

@@ -4,14 +4,12 @@ import { builtinThemes, defaultThemes, sigmaSkin } from "@burn/themes";
 import { TooltipProvider } from "@burn/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useMemo, useState } from "react";
-import { createLayoutClient, type LayoutWorker } from "../../layout/layout";
-import { computeLayout, type LayoutReply } from "../../layout/layout.worker";
+import { PROMOTER_LAUNCH, type PromoterName, promoterCase } from "../../../test/promoter-case";
 import { createSelectionStore } from "../../store/selection";
 import { defaultOperationMapState, OperationMap, type OperationMapState } from "./OperationMap";
 
 /** The launch desk's hub. */
 const HUB = "3QzMrcyf5TTH4U9wSvgaq9F379qyFA6eY5utGdju3QKe";
-const HUB_ID = `wallet:solana:${HUB}`;
 
 /**
  * A readable slice of the launch-desk fixture, built once for every story: the first 60 transfers
@@ -46,6 +44,15 @@ const sampleIndex = () => {
   });
   return sample;
 };
+/**
+ * The promoter case of ADR-044's sketches, all synthetic: one funder pays a promoter and three
+ * stages, the stages fund 24 buyers, the public buys in after the post, and the buyers' proceeds
+ * meet in one wallet that pays an exchange.
+ */
+const promoter = promoterCase();
+const promoterIndex = buildIndex(promoter.files);
+const promoterWallet = (name: PromoterName) => `wallet:solana:${promoter.named[name]}`;
+
 /** A case with no wallets: only its front page. */
 let bare: Promise<CaseIndex> | undefined;
 const bareIndex = () => {
@@ -54,25 +61,6 @@ const bareIndex = () => {
   );
   return bare;
 };
-
-/**
- * The layout runs in the page here, from the worker's own code. A module worker's imports are
- * found after Vite's first scan, and the reload that follows would cut a test run short.
- */
-function inPageWorker(): LayoutWorker {
-  const listeners: ((event: { data: LayoutReply }) => void)[] = [];
-  return {
-    postMessage: (request) =>
-      setTimeout(() => {
-        const reply = computeLayout(request);
-        for (const listener of listeners) listener({ data: reply });
-      }, 0),
-    addEventListener: (_type, listener) => listeners.push(listener),
-    terminate: () => {
-      listeners.length = 0;
-    },
-  };
-}
 
 /** The skin of the theme on the page. */
 function pageSkin() {
@@ -103,9 +91,18 @@ type DemoProps = {
   /** The shared clock (BW-06-20); the whole case when absent. */
   cursor?: number;
   height?: string;
+  width?: string;
 };
 
-function Demo({ index, error, selected = [], state, cursor, height = "36rem" }: DemoProps) {
+function Demo({
+  index,
+  error,
+  selected = [],
+  state,
+  cursor,
+  height = "36rem",
+  width = "100%",
+}: DemoProps) {
   const skin = usePageSkin();
   const store = useMemo(() => {
     const created = createSelectionStore();
@@ -114,16 +111,13 @@ function Demo({ index, error, selected = [], state, cursor, height = "36rem" }: 
     return created;
   }, [selected, cursor]);
   const [view, setView] = useState<OperationMapState>({ ...defaultOperationMapState, ...state });
-  const layout = useMemo(() => createLayoutClient(inPageWorker), []);
-  useEffect(() => () => layout.dispose(), [layout]);
   return (
-    <div style={{ position: "relative", height }}>
+    <div style={{ position: "relative", height, width }}>
       <OperationMap
         index={index}
         error={error ?? null}
         skin={skin}
         store={store}
-        layout={layout}
         state={view}
         onStateChange={setView}
       />
@@ -131,14 +125,15 @@ function Demo({ index, error, selected = [], state, cursor, height = "36rem" }: 
   );
 }
 
-/** Two hours into the slice: the early flows drawn, the rest waiting as ghosts in their places. */
-const MIDWAY = Date.parse("2026-06-01T03:00:00Z");
+const COLLECTOR = [promoterWallet("COLLECTOR")];
+/** Every buyer funded, two having bought: the public, the collector and the exit are still to come. */
+const FUNDED = PROMOTER_LAUNCH + 600_500;
 
 const meta = {
   title: "Viz/Views/OperationMap",
   component: Demo,
   tags: ["snapshot"],
-  loaders: [async () => ({ index: await sampleIndex(), bare: await bareIndex() })],
+  loaders: [async () => ({ desk: await sampleIndex(), bare: await bareIndex() })],
   decorators: [
     (Story) => (
       <TooltipProvider>
@@ -147,8 +142,8 @@ const meta = {
     ),
   ],
   args: { index: null },
-  render: (args, { loaded }) => <Demo {...args} index={(loaded.index as CaseIndex) ?? null} />,
-  // The canvas is ready once the layout has placed the wallets and sigma has drawn them.
+  render: (args) => <Demo {...args} index={promoterIndex} />,
+  // The canvas is ready once it has a size and the label font is in.
   play: async ({ canvasElement }) => {
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
@@ -156,12 +151,13 @@ const meta = {
       if (
         root &&
         root.getAttribute("aria-busy") !== "true" &&
-        root.querySelectorAll("canvas").length > 1
+        (root.querySelector("canvas")?.width ?? 0) > 300
       )
         break;
       if (root && root.dataset.state !== "default") break;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+    await document.fonts.ready;
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
   },
@@ -171,15 +167,29 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The hub's first sixty transfers: funds with their direction, and the wallets that paid the fees. */
+/** The whole case at a glance: who paid whom, left to right, and what each wallet did. */
 export const Default: Story = {};
 
-/** The clock part-way through: what has happened is drawn, what hasn't waits in place. */
-export const Replay: Story = { args: { cursor: MIDWAY } };
+/** The collector picked out: where its money came from and where it went, by the dates. */
+export const Trail: Story = {
+  args: { selected: COLLECTOR },
+  // The dots run along the trail for four seconds, then rest.
+  play: async (context) => {
+    await meta.play(context as never);
+    await new Promise((resolve) => setTimeout(resolve, 4_300));
+  },
+};
 
-/** The fee payers' layer hidden: their links go, every wallet stays where it was. */
+/** The clock when the buyers have been funded and the post is still to come. */
+export const Replay: Story = { args: { cursor: FUNDED } };
+
+/** A small panel: each crowd is one capsule and its links one ribbon. */
+export const Bundled: Story = { args: { height: "18rem", width: "30rem" } };
+
+/** The launch desk's hub and its first sixty transfers, with the fee payers' layer on. */
 export const Layers: Story = {
-  args: { state: { layers: { ...defaultOperationMapState.layers, payer: false } } },
+  args: { state: { layers: { ...defaultOperationMapState.layers, payer: true } } },
+  render: (args, { loaded }) => <Demo {...args} index={(loaded.desk as CaseIndex) ?? null} />,
 };
 
 /** The case is still loading. */
@@ -201,10 +211,10 @@ export const ErrorState: Story = {
 /** Default, loading, empty and error, side by side. */
 export const AllStates: Story = {
   render: (_args, { loaded }) => {
-    const index = (loaded.index as CaseIndex) ?? null;
+    const index = promoterIndex;
     return (
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-2)" }}>
-        <Demo index={index} selected={[HUB_ID]} height="22rem" />
+        <Demo index={index} height="22rem" />
         <Demo index={null} height="22rem" />
         <Demo index={(loaded.bare as CaseIndex) ?? null} height="22rem" />
         <Demo index={index} error="the index failed" height="22rem" />

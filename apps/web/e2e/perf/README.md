@@ -17,9 +17,9 @@ PERF_GPU=d3d11 PERF_BUDGETS=1 pnpm --filter @burn/web perf   # on the GPU, budge
 | View                         | Case                                                                                                            | Measured                                                                                                                                           |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GraphView (`graph.perf.ts`)  | The launch desk cut to 20,000 nodes and 60,000 edges: its best-connected nodes and the first edges between them | Open with the layout from cache; 2s idle; pan and zoom; a theme switch; a filter change; the local view two rings out from the best-connected node |
-| OperationMap (`map.perf.ts`) | The whole launch desk (about 1,800 wallets and 76,000 links)                                                    | Open with the layout from cache; 2s idle; pan and zoom; a theme switch; Play across the whole case                                                 |
+| OperationMap (`map.perf.ts`) | The whole launch desk (about 1,800 wallets and 68,000 funds links)                                              | Open with the layout from cache; 2s idle; pan and zoom; a theme switch; Play across the whole case                                                 |
 
-`src/perf/probe.ts` counts every WebGL draw call (draws in one task make one paint) and times each
+`src/perf/probe.ts` counts every WebGL draw call and every clear of a 2D canvas on the page (those in one task make one paint) and times each
 animation frame. Each spec writes `test-results/perf/<view>.json`:
 
 - `open`, `filter`, `theme`, `localDepth2`: milliseconds from the action to its first paint.
@@ -46,7 +46,7 @@ Idle must paint nothing, on any machine: that check always holds.
 
 ## Where the views stand
 
-Measured on 2026-12-22 on an Intel Iris Xe (`PERF_GPU=d3d11`), on mains power, after BW-06-25:
+Measured on 2026-12-22 on an Intel Iris Xe (`PERF_GPU=d3d11`), on mains power, after BW-06-28:
 
 | Metric                               |    First run |       Now | Budget |
 | ------------------------------------ | -----------: | --------: | -----: |
@@ -54,15 +54,14 @@ Measured on 2026-12-22 on an Intel Iris Xe (`PERF_GPU=d3d11`), on mains power, a
 | GraphView local depth 2              |        191ms |      73ms |  100ms |
 | GraphView filter change              |    304–380ms | 106–255ms |  100ms |
 | GraphView theme switch               | not measured |     476ms |  100ms |
-| OperationMap open                    |         2.2s | 0.97–1.0s |     1s |
-| OperationMap pan and zoom, p95 frame |        267ms |    16.7ms | 16.7ms |
-| OperationMap theme switch            | not measured |     341ms |  100ms |
-| OperationMap replay, p95 frame       |        383ms |      50ms |   33ms |
+| OperationMap open                    |         2.2s |  0.5–0.7s |     1s |
+| OperationMap pan and zoom, p95 frame |        267ms |    16.8ms | 16.7ms |
+| OperationMap theme switch            | not measured |     8–9ms |  100ms |
+| OperationMap replay, p95 frame       |        383ms |    16.8ms |   33ms |
 
 Chromium rounds frame times to 0.1ms, so a frame on a 60Hz display's beat reads 16.7 or 16.8; the
 budget check allows that step. On battery the same laptop is about twice as slow, so measure on
 mains power.
 
-Still over: the map's replay and theme switch, which BW-06-28 takes with its canvas renderer, and
-the graph's filter and theme switch at this size, which BW-06-29 takes. sigma drops and adds items
+Still over: the graph's filter and theme switch at this size, which BW-06-29 takes. sigma drops and adds items
 one by one, and re-evaluates every item when the colours change.

@@ -1,0 +1,848 @@
+import type { Tier } from "@burn/case-model";
+import type { SigmaSkin } from "@burn/themes";
+import { JOB_LABEL, type JobKind } from "./jobs";
+import type { MapEdge, OperationLayer, Ribbon, Scene, SceneGroup, SceneNode } from "./scene";
+
+/**
+ * BW-06-28: the case map's renderer, ported from the replay's (rugburn-client `map-renderer.ts` at
+ * `33d4a49`, ADR-044). Pure: the view owns the state; this draws it and answers hit tests.
+ *
+ * Two levels of detail, cross-faded by zoom:
+ * - close up, every wallet, and each link when the case has few enough to tell apart;
+ * - further out, a crowd is one capsule and the links between two blocks one ribbon, sized by how
+ *   many it carries. A lone wallet stays a mark in both.
+ * Comets and rings ride whichever is showing, so a replay reads the same zoomed in or out.
+ */
+export interface Camera {
+  x: number;
+  y: number;
+  /** Screen pixels a world unit. */
+  k: number;
+}
+
+/** Something the clock just crossed: a comet along a link, or a ring round a wallet it reached. */
+export interface Spark {
+  kind: "edge" | "ring";
+  id: string;
+  start: number;
+  /** Playing: it burns. A step or a scrub: one calm dot. */
+  flame: boolean;
+}
+
+export interface Focus {
+  nodes: ReadonlySet<string>;
+  edges: ReadonlySet<string>;
+}
+
+export interface MapState {
+  camera: Camera;
+  layers: Readonly<Record<OperationLayer, boolean>>;
+  /** What is lit; the rest goes quiet. Null when nothing is picked out. */
+  focus: Focus | null;
+  selected: ReadonlySet<string>;
+  hovered: string | null;
+  hoveredGroup: string | null;
+  /** The clock; null is the end of the case. */
+  cursor: number | null;
+  /** The links each ribbon carries inside the shared time window, when there is one. */
+  window: WindowView | null;
+  /** Links with dots running along them: the path just picked out. */
+  flow: readonly MapEdge[];
+  sparks: Spark[];
+  now: number;
+}
+
+/** What the shared time window leaves: the links with a flow in it, and each ribbon's share. */
+export interface WindowView {
+  edges: ReadonlySet<string>;
+  /** Per ribbon, its shown links' first moments, sorted; a ribbon with none left is absent. */
+  firsts: ReadonlyMap<string, Float64Array>;
+}
+
+/** Past this many funds links, single lines are mush at any zoom: only what is in focus has them. */
+export const SINGLE_LINKS = 3_000;
+const SPARK_MS = 650;
+const QUIET_MS = 1_100;
+const RING_MS = 760;
+/** World units between the dots of a lit path, and how fast they run, in units a millisecond. */
+const FLOW_GAP = 150;
+const FLOW_SPEED = 0.07;
+
+const FUTURE_NODE = 0.07;
+const FUTURE_LINK = 0.035;
+const LAYERS: readonly OperationLayer[] = ["cosigner", "signer", "payer", "funds"];
+
+/** A panel shorter than this has no room for the heads of the columns. */
+export const SHORT = 320;
+
+/** Labels longer than this end in an ellipsis on the canvas; the tooltip has the rest. */
+const LABEL_CHARS = 22;
+const shortLabel = (label: string) =>
+  label.length > LABEL_CHARS ? `${label.slice(0, LABEL_CHARS - 1).trimEnd()}…` : label;
+
+/** 0 is all detail, 1 all bundles: they take over once rows sit closer than about 7px (`k` 0.36). */
+export function bundleMix(k: number): number {
+  const s = Math.min(1, Math.max(0, (0.36 - k) / 0.1));
+  return s * s * (3 - 2 * s);
+}
+/** From this zoom on, a crowd's wallets are drawn one by one. */
+export const DETAIL_K = 0.4;
+
+/** What a crowd says of itself: `24 wallets · pass on`. */
+const CROWD_VERB: Record<JobKind, string> = {
+  "money-in": "bring money in",
+  "pays-out": "pay out",
+  "passes-on": "pass on",
+  collects: "collect",
+  "end-of-trail": "end of the trail",
+  unknown: "no single job",
+};
+export const crowdLabel = (group: SceneGroup) =>
+  `${group.nodes.length} wallets · ${CROWD_VERB[group.job]}`;
+
+/** How many of `firsts` (sorted) the clock has reached. */
+function reached(firsts: Float64Array, cursor: number | null): number {
+  if (cursor === null) return firsts.length;
+  let low = 0;
+  let high = firsts.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if ((firsts[middle] as number) <= cursor) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+const ahead = (first: number | null, cursor: number | null) =>
+  cursor !== null && first !== null && first > cursor;
+
+type Point = { x: number; y: number };
+/**
+ * A link's control points: the replay's, level at both ends and turning halfway. Between two
+ * wallets in one column it bows out to the right, so it isn't drawn through what stands between.
+ */
+function controls(a: Point, b: Point): [number, number] {
+  const middle = (a.x + b.x) / 2;
+  if (Math.abs(a.x - b.x) > 30) return [middle, middle];
+  const bow = middle + Math.min(140, 24 + Math.abs(a.y - b.y) * 0.35);
+  return [bow, bow];
+}
+function trace(path: Path2D, a: Point, b: Point) {
+  const [c1, c2] = controls(a, b);
+  path.moveTo(a.x, a.y);
+  path.bezierCurveTo(c1, a.y, c2, b.y, b.x, b.y);
+}
+function along(a: Point, b: Point, s: number): Point {
+  const [c1, c2] = controls(a, b);
+  const u = 1 - s;
+  return {
+    x: u * u * u * a.x + 3 * u * u * s * c1 + 3 * u * s * s * c2 + s * s * s * b.x,
+    y: u * u * u * a.y + 3 * u * u * s * a.y + 3 * u * s * s * b.y + s * s * s * b.y,
+  };
+}
+
+/** A wallet's radius in world units, never under about 2px on screen. */
+const radiusOf = (node: SceneNode, ink: number) => Math.max(node.r, 1.8 * ink);
+
+/** What is under a point of the screen: a wallet, or a capsule when crowds are drawn as one. */
+export function hitTest(
+  scene: Scene,
+  camera: Camera,
+  sx: number,
+  sy: number,
+): { node: SceneNode | null; group: SceneGroup | null } {
+  const x = (sx - camera.x) / camera.k;
+  const y = (sy - camera.y) / camera.k;
+  const bundled = bundleMix(camera.k) > 0.5;
+  let best: SceneNode | null = null;
+  let least = Number.POSITIVE_INFINITY;
+  for (const node of scene.nodes) {
+    if (bundled && node.group.crowd) continue;
+    const reach = Math.max(node.r, 2 / camera.k) + 6 / camera.k;
+    const distance = (node.x - x) ** 2 + (node.y - y) ** 2;
+    if (distance <= reach * reach && distance < least) {
+      best = node;
+      least = distance;
+    }
+  }
+  if (best || !bundled) return { node: best, group: null };
+  const pad = 7 / camera.k;
+  const group = scene.groups.find(
+    (each) => each.crowd && Math.abs(x - each.x) <= pad && y >= each.y0 - pad && y <= each.y1 + pad,
+  );
+  return { node: null, group: group ?? null };
+}
+
+/** One look, and everything drawn in it: a frame costs a stroke a look, however many links. */
+interface Look {
+  path: Path2D;
+  colour: string;
+  alpha: number;
+  width: number;
+  dash: readonly number[];
+}
+function looks() {
+  const all = new Map<string, Look>();
+  return {
+    all,
+    path(colour: string, alpha: number, width: number, dash: readonly number[] = []) {
+      const key = `${colour}|${alpha}|${width}|${dash.join()}`;
+      let look = all.get(key);
+      if (!look) {
+        look = { path: new Path2D(), colour, alpha, width, dash };
+        all.set(key, look);
+      }
+      return look.path;
+    },
+  };
+}
+
+/** 09-visualization: solid observed, dashed derived, dotted hypothesis. In CSS pixels. */
+const TIER_DASH: Record<Tier, readonly number[]> = {
+  observed: [],
+  derived: [5, 4],
+  hypothesis: [1, 4],
+};
+
+/**
+ * A comet's dot drawn once, in one colour at one pixel ratio, to be stamped where each comet is:
+ * hundreds of arcs in a path took the GPU 100ms a frame to fill (BW-06-25). Null where the page
+ * can't draw off screen.
+ */
+function dotSprite(radius: number, alpha: number, colour: string, ratio: number) {
+  const sprite = document.createElement("canvas");
+  const side = Math.ceil((radius * 2 + 2) * ratio);
+  sprite.width = side;
+  sprite.height = side;
+  const context = sprite.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = colour;
+  context.globalAlpha = alpha;
+  context.beginPath();
+  context.arc(side / 2, side / 2, radius * ratio, 0, Math.PI * 2);
+  context.fill();
+  return sprite;
+}
+/** A comet is a quick trail of dots, each smaller and fainter: at this speed the eye smears them. */
+const COMET = [0, 1, 2, 3, 4].map((dot) => ({
+  lag: dot * 0.035,
+  radius: 2.2 - dot * 0.35,
+  alpha: 1 - dot * 0.19,
+}));
+const CALM = { lag: 0, radius: 1.5, alpha: 0.7 };
+type Dot = typeof CALM;
+const sprites = { key: "", dots: new Map<Dot, HTMLCanvasElement | null>() };
+/** A crowd's wallets, likewise: a dot a wallet, by colour and size, for the zoom on screen. */
+const crowdDots = { key: "", dots: new Map<string, HTMLCanvasElement | null>() };
+
+const words = (count: number) =>
+  count === 0 ? "start" : count === 1 ? "1 step" : `${count} steps`;
+
+/** Draws one frame. Returns whether something is still moving. */
+export function drawMap(
+  context: CanvasRenderingContext2D,
+  ratio: number,
+  scene: Scene,
+  state: MapState,
+  skin: SigmaSkin,
+): boolean {
+  const { camera, layers, focus, cursor, window: brushed, now } = state;
+  const width = context.canvas.width / ratio;
+  const height = context.canvas.height / ratio;
+  const ink = 1 / camera.k;
+  const world = () =>
+    context.setTransform(
+      ratio * camera.k,
+      0,
+      0,
+      ratio * camera.k,
+      ratio * camera.x,
+      ratio * camera.y,
+    );
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = 1;
+  context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+  world();
+  context.lineCap = "round";
+  context.lineJoin = "round";
+
+  // The view in world units, padded, for culling.
+  const x0 = (-camera.x - 160) * ink;
+  const y0 = (-camera.y - 160) * ink;
+  const x1 = (width - camera.x + 160) * ink;
+  const y1 = (height - camera.y + 160) * ink;
+  const visible = (a: Point, b: Point) =>
+    Math.max(a.x, b.x) >= x0 &&
+    Math.min(a.x, b.x) <= x1 &&
+    Math.max(a.y, b.y) >= y0 &&
+    Math.min(a.y, b.y) <= y1;
+
+  const mix = bundleMix(camera.k);
+  const detail = 1 - mix;
+  const bundled = mix > 0.5;
+  const single = scene.funds <= SINGLE_LINKS;
+  /** Dashes are costly over many links, and unreadable from afar: there the colour says the tier. */
+  const dashes = camera.k >= 0.5;
+  const isLit = (id: string) => focus?.edges.has(id) ?? false;
+  const inWindow = (id: string) => brushed === null || brushed.edges.has(id);
+  const colourOf = (layer: OperationLayer, tier: Tier | null) =>
+    layer !== "funds"
+      ? skin.role[layer]
+      : tier === null || tier === "observed"
+        ? skin.edge.rest
+        : skin.tier[tier];
+  const stroke = (set: ReturnType<typeof looks>) => {
+    for (const look of set.all.values()) {
+      context.globalAlpha = look.alpha;
+      context.strokeStyle = look.colour;
+      context.lineWidth = look.width * ink;
+      context.setLineDash(look.dash.map((each) => each * ink));
+      context.stroke(look.path);
+    }
+    context.setLineDash([]);
+  };
+  const heads = new Map<string, { path: Path2D; colour: string; alpha: number }>();
+  /**
+   * An arrowhead where a link lands. Money reads left to right, so only a link that runs back, or
+   * one in focus, needs to say which way it went.
+   */
+  const head = (a: Point, b: Point, gap: number, colour: string, alpha: number) => {
+    const key = `${colour}|${alpha}`;
+    let each = heads.get(key);
+    if (!each) {
+      each = { path: new Path2D(), colour, alpha };
+      heads.set(key, each);
+    }
+    const from = Math.sign(controls(a, b)[1] - b.x) || -1;
+    const tip = b.x + from * gap;
+    const size = 6 * ink;
+    each.path.moveTo(tip, b.y);
+    each.path.lineTo(tip + from * size, b.y - size * 0.55);
+    each.path.lineTo(tip + from * size, b.y + size * 0.55);
+    each.path.closePath();
+  };
+
+  // ── Ribbons: every link zoomed out; the quiet layers, and a dense case's funds, at any zoom ──
+  const ribbons = looks();
+  const litRibbons = looks();
+  for (const layer of LAYERS) {
+    if (!layers[layer]) continue;
+    const role = layer !== "funds";
+    // Single lines take over from funds ribbons close up.
+    const fade = !role && single ? mix : 1;
+    if (fade <= 0.01) continue;
+    for (const ribbon of scene.ribbonsBy[layer]) {
+      if (!visible(ribbon.from, ribbon.to)) continue;
+      const firsts = brushed ? brushed.firsts.get(ribbon.id) : ribbon.firsts;
+      if (!firsts || firsts.length === 0) continue;
+      const many = reached(firsts, cursor);
+      const lit = bundled && focus !== null && litRibbon(ribbon, focus);
+      const colour = lit ? skin.edge.active : colourOf(layer, ribbon.tier);
+      const alpha =
+        many === 0
+          ? FUTURE_LINK * 1.7
+          : lit
+            ? 0.85
+            : focus
+              ? 0.1
+              : role
+                ? 0.35
+                : scene.funds > SINGLE_LINKS
+                  ? 0.4
+                  : 0.6;
+      // Its width says how many links it carries so far, in half-pixel steps so looks are shared.
+      const count = Math.sqrt(many || firsts.length);
+      const wide = role ? Math.min(6, 0.75 + count * 0.6) : Math.min(10, 1 + count * 1.1);
+      const dash = dashes || bundled ? TIER_DASH[ribbon.tier ?? "observed"] : [];
+      const set = lit ? litRibbons : ribbons;
+      trace(set.path(colour, alpha * fade, Math.round(wide * 2) / 2, dash), ribbon.from, ribbon.to);
+      const back = ribbon.to.x - ribbon.from.x <= 30;
+      if (!role && many > 0 && (lit || (back && !focus))) {
+        head(ribbon.from, ribbon.to, endGap(ribbon.to, bundled, ink), colour, alpha * fade);
+      }
+    }
+  }
+  stroke(ribbons);
+  stroke(litRibbons);
+
+  // ── Single links ─────────────────────────────────────────────────────
+  const link = (set: ReturnType<typeof looks>, edge: MapEdge, lit: boolean) => {
+    const a = scene.node.get(edge.from);
+    const b = scene.node.get(edge.to);
+    if (!a || !b || !visible(a, b) || !inWindow(edge.id)) return;
+    const late = ahead(edge.first, cursor);
+    const colour = lit && !late ? skin.edge.active : colourOf(edge.layer, edge.tier);
+    const alpha = (late ? FUTURE_LINK : lit ? 0.85 : focus ? 0.14 : 1) * (lit ? 1 : detail);
+    const path = set.path(
+      colour,
+      alpha,
+      lit && !late ? 1.5 : 1,
+      dashes ? TIER_DASH[edge.tier ?? "observed"] : [],
+    );
+    if (a === b) {
+      // A wallet that paid itself: a loop above it.
+      const r = radiusOf(a, ink);
+      path.moveTo(a.x + r * 0.9, a.y - r * 1.7);
+      path.arc(a.x, a.y - r * 1.7, r * 0.9, 0, Math.PI * 2);
+      return;
+    }
+    trace(path, a, b);
+    if (edge.layer === "funds" && !late && (lit || (b.x - a.x <= 30 && !focus))) {
+      head(a, b, radiusOf(b, ink) + 2 * ink, colour, alpha);
+    }
+  };
+  if (single && layers.funds && detail > 0.01) {
+    const rest = looks();
+    for (const edge of scene.edges) {
+      if (edge.layer === "funds" && !isLit(edge.id)) link(rest, edge, false);
+    }
+    stroke(rest);
+  }
+  if (focus && !bundled) {
+    const lit = looks();
+    for (const id of focus.edges) {
+      const edge = scene.edge.get(id);
+      if (edge && layers[edge.layer]) link(lit, edge, true);
+    }
+    stroke(lit);
+  }
+  for (const { path, colour, alpha } of heads.values()) {
+    context.globalAlpha = alpha;
+    context.fillStyle = colour;
+    context.fill(path);
+  }
+
+  // ── Capsules: a crowd as one mark ────────────────────────────────────
+  if (mix > 0.01) {
+    const half = 3.2 * ink;
+    for (const group of scene.groups) {
+      if (!group.crowd || !visible({ x: group.x, y: group.y0 }, { x: group.x, y: group.y1 }))
+        continue;
+      const hot =
+        state.hoveredGroup === group.id ||
+        (state.hovered !== null && scene.node.get(state.hovered)?.group === group);
+      const lit = focus !== null && group.nodes.some((node) => focus.nodes.has(node.id));
+      const chosen = group.nodes.some((node) => state.selected.has(node.id));
+      context.globalAlpha =
+        mix * (ahead(group.first, cursor) ? FUTURE_NODE : focus && !lit ? 0.2 : 1);
+      context.beginPath();
+      context.roundRect(
+        group.x - half,
+        group.y0 - half,
+        half * 2,
+        group.y1 - group.y0 + half * 2,
+        half,
+      );
+      context.fillStyle = chosen ? skin.node.selected : skin.background;
+      context.fill();
+      context.strokeStyle = hot
+        ? skin.node.hovered
+        : lit || chosen
+          ? skin.label.color
+          : skin.node.rest;
+      context.lineWidth = (hot ? 2 : 1) * ink;
+      context.stroke();
+    }
+  }
+
+  // ── Wallets: a mark for the job a lone one does; a crowd's are dots ──
+  const dotKey = `${camera.k} ${ratio}`;
+  if (crowdDots.key !== dotKey) {
+    crowdDots.key = dotKey;
+    crowdDots.dots.clear();
+  }
+  const crowds: { node: SceneNode; fill: string; alpha: number }[] = [];
+  const marks = new Map<
+    string,
+    { path: Path2D; fill: string; line: string; width: number; dash: boolean; alpha: number }
+  >();
+  for (const node of scene.nodes) {
+    const { crowd } = node.group;
+    const fade = crowd ? detail : 1;
+    if (fade <= 0.01 || !visible(node, node)) continue;
+    const r = radiusOf(node, ink);
+    const alpha =
+      (ahead(node.first, cursor) ? FUTURE_NODE : focus && !focus.nodes.has(node.id) ? 0.16 : 1) *
+      fade;
+    let fill = skin.background;
+    let line = skin.node.rest;
+    let wide = 1.5;
+    let dash = false;
+    if (state.selected.has(node.id)) {
+      fill = skin.node.selected;
+      line = skin.node.selected;
+    } else if (crowd) {
+      crowds.push({ node, fill: skin.node.rest, alpha });
+      continue;
+    } else if (node.job.kind === "money-in" || node.job.kind === "collects") {
+      fill = skin.edge.active;
+      line = skin.edge.active;
+    } else if (node.job.kind === "end-of-trail") {
+      fill = skin.label.color;
+      line = skin.label.color;
+    } else if (node.job.kind === "unknown") {
+      dash = true;
+    } else line = skin.label.color;
+    // Under about 2.5px an outline is mush: a solid mark in its colour instead.
+    if (r * camera.k < 2.5) {
+      if (fill === skin.background) fill = line;
+      wide = 0;
+    }
+    const key = `${fill}|${line}|${wide}|${dash}|${alpha}`;
+    let mark = marks.get(key);
+    if (!mark) {
+      mark = { path: new Path2D(), fill, line, width: wide, dash, alpha };
+      marks.set(key, mark);
+    }
+    if (!crowd && node.job.kind === "collects")
+      mark.path.rect(node.x - r, node.y - r, r * 2, r * 2);
+    else {
+      mark.path.moveTo(node.x + r, node.y);
+      mark.path.arc(node.x, node.y, r, 0, Math.PI * 2);
+    }
+  }
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  for (const { node, fill, alpha } of crowds) {
+    const r = Math.max(node.r * camera.k, 1.8);
+    if (!crowdDots.dots.has(fill)) crowdDots.dots.set(fill, dotSprite(r, 1, fill, ratio));
+    const sprite = crowdDots.dots.get(fill);
+    if (!sprite) continue;
+    const side = sprite.width / ratio;
+    context.globalAlpha = alpha;
+    context.drawImage(
+      sprite,
+      node.x * camera.k + camera.x - side / 2,
+      node.y * camera.k + camera.y - side / 2,
+      side,
+      side,
+    );
+  }
+  world();
+  for (const mark of marks.values()) {
+    // The canvas's colour first, so no link shows through a faded or hollow mark.
+    if (mark.alpha >= 0.16) {
+      context.globalAlpha = 1;
+      context.fillStyle = skin.background;
+      context.fill(mark.path);
+    }
+    context.globalAlpha = mark.alpha;
+    context.fillStyle = mark.fill;
+    context.fill(mark.path);
+    if (mark.width === 0) continue;
+    context.strokeStyle = mark.line;
+    context.lineWidth = mark.width * ink;
+    context.setLineDash(mark.dash ? [3 * ink, 3 * ink] : []);
+    context.stroke(mark.path);
+  }
+  context.setLineDash([]);
+  const ringed = [...state.selected].map((id) => [id, skin.label.color] as const);
+  if (state.hovered) ringed.push([state.hovered, skin.node.hovered]);
+  for (const [id, colour] of ringed) {
+    const node = scene.node.get(id);
+    if (!node || !visible(node, node)) continue;
+    context.globalAlpha = 1;
+    context.strokeStyle = colour;
+    context.lineWidth = 2 * ink;
+    context.beginPath();
+    context.arc(node.x, node.y, radiusOf(node, ink) + 3.5 * ink, 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  // ── Motion ───────────────────────────────────────────────────────────
+  /** A link's ends as drawn: its blocks' middles when it rides a ribbon. */
+  const ends = (edge: MapEdge, riding: boolean): readonly [Point, Point] | null => {
+    if (riding) {
+      const ribbon = scene.ribbonOf.get(edge.id);
+      return ribbon ? [ribbon.from, ribbon.to] : null;
+    }
+    const a = scene.node.get(edge.from);
+    const b = scene.node.get(edge.to);
+    return a && b && a !== b ? [a, b] : null;
+  };
+  if (state.flow.length > 0) {
+    // Dots on the path say "this is picked out", not "this is happening": small, sparse, no trail.
+    const dots = new Path2D();
+    const ridden = new Set<string>();
+    const r = (bundled ? 1.6 : 1.2) * ink;
+    for (const edge of state.flow) {
+      if (!layers[edge.layer] || ahead(edge.first, cursor) || !inWindow(edge.id)) continue;
+      const pair = ends(edge, bundled);
+      if (!pair || !visible(...pair)) continue;
+      if (bundled) {
+        const id = scene.ribbonOf.get(edge.id)?.id ?? "";
+        if (ridden.has(id)) continue;
+        ridden.add(id);
+      }
+      const length = Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) * 1.08;
+      const count = Math.max(1, Math.round(length / FLOW_GAP));
+      const offset = (now * FLOW_SPEED) / Math.max(1, length);
+      for (let at = 0; at < count; at++) {
+        const point = along(...pair, (offset + at / count) % 1);
+        dots.moveTo(point.x + r, point.y);
+        dots.arc(point.x, point.y, r, 0, Math.PI * 2);
+      }
+    }
+    context.globalAlpha = 0.8;
+    context.fillStyle = skin.label.color;
+    context.fill(dots);
+  }
+
+  const key = `${skin.edge.active} ${ratio}`;
+  if (sprites.key !== key) {
+    sprites.key = key;
+    sprites.dots.clear();
+  }
+  const stamp = (pair: readonly [Point, Point], s: number, dot: Dot) => {
+    if (!sprites.dots.has(dot)) {
+      sprites.dots.set(dot, dotSprite(dot.radius, dot.alpha, skin.edge.active, ratio));
+    }
+    const sprite = sprites.dots.get(dot);
+    if (!sprite) return;
+    const at = along(...pair, Math.max(0, s - dot.lag));
+    const side = sprite.width / ratio;
+    context.drawImage(
+      sprite,
+      at.x * camera.k + camera.x - side / 2,
+      at.y * camera.k + camera.y - side / 2,
+      side,
+      side,
+    );
+  };
+  // Comets keep to what is drawn: a case too dense for single lines sends them down its ribbons.
+  const riding = bundled || !single;
+  const rings = [0, 1, 2, 3].map(() => new Path2D());
+  let ringing = false;
+  // Comets whose heads would land within a few pixels of each other are one comet, and so are those
+  // that set off together along one ribbon.
+  const taken = new Set<string>();
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.globalAlpha = 1;
+  state.sparks = state.sparks.filter((spark) => {
+    // One made during a frame can start a moment after that frame's timestamp.
+    const age = Math.max(0, now - spark.start);
+    const beat = Math.round(spark.start / 90);
+    if (spark.kind === "ring") {
+      const node = scene.node.get(spark.id);
+      if (!node || age > RING_MS) return false;
+      if (!visible(node, node)) return true;
+      const capsule = bundled && node.group.crowd;
+      if (capsule) {
+        const ride = `${node.group.id}@${beat}`;
+        if (taken.has(ride)) return true;
+        taken.add(ride);
+      }
+      const s = age / RING_MS;
+      const at = capsule ? node.group : node;
+      const r = (capsule ? 3 * ink : radiusOf(node, ink)) + 14 * s * ink;
+      const path = rings[Math.min(3, Math.floor(s * 4))] as Path2D;
+      path.moveTo(at.x + r, at.y);
+      path.arc(at.x, at.y, r, 0, Math.PI * 2);
+      ringing = true;
+      return true;
+    }
+    const edge = scene.edge.get(spark.id);
+    const pair = edge ? ends(edge, riding) : null;
+    const life = spark.flame ? SPARK_MS : QUIET_MS;
+    if (!edge || !pair || age > life) return false;
+    if (!layers[edge.layer] || !visible(...pair)) return true;
+    if (riding) {
+      const ride = `${scene.ribbonOf.get(edge.id)?.id}@${beat}`;
+      if (taken.has(ride)) return true;
+      taken.add(ride);
+    }
+    const progress = age / life;
+    const s = spark.flame ? 1 - (1 - progress) ** 2 : progress * progress * (3 - 2 * progress);
+    const at = along(...pair, s);
+    const cell = `${Math.floor((at.x * camera.k) / 5)} ${Math.floor((at.y * camera.k) / 5)}`;
+    if (taken.has(cell)) return true;
+    taken.add(cell);
+    if (spark.flame) for (const dot of COMET) stamp(pair, s, dot);
+    else stamp(pair, s, CALM);
+    return true;
+  });
+  if (ringing) {
+    world();
+    context.strokeStyle = skin.edge.active;
+    context.lineWidth = 1.4 * ink;
+    rings.forEach((path, fade) => {
+      context.globalAlpha = (1 - (fade + 0.5) / 4) * 0.9;
+      context.stroke(path);
+    });
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+
+  drawLabels(context, scene, state, skin, { width, height, bundled });
+  context.globalAlpha = 1;
+  return state.flow.length > 0 || state.sparks.length > 0;
+}
+
+/** From a block's middle to where a ribbon's arrowhead stops short of it. */
+const endGap = (group: SceneGroup, bundled: boolean, ink: number) =>
+  group.crowd
+    ? (bundled ? 3.2 * ink : (group.x1 - group.x0) / 2 + 4) + 2 * ink
+    : radiusOf(group.nodes[0] as SceneNode, ink) + 2 * ink;
+
+const litRibbon = (ribbon: Ribbon, focus: Focus) =>
+  focus.edges.size < ribbon.edges.length
+    ? [...focus.edges].some((id) => ribbon.ids.has(id))
+    : ribbon.edges.some((edge) => focus.edges.has(edge.id));
+
+/**
+ * Names in screen pixels, so they hold their size at any zoom. What the analyst picked comes first,
+ * then lone wallets by how many they deal with, then crowds, then a crowd's own. A name that would
+ * sit on another name or on a lone wallet is left out: the tooltip has it.
+ */
+function drawLabels(
+  context: CanvasRenderingContext2D,
+  scene: Scene,
+  state: MapState,
+  skin: SigmaSkin,
+  { width, height, bundled }: { width: number; height: number; bundled: boolean },
+) {
+  const { camera, cursor, focus } = state;
+  const { size } = skin.label;
+  const on = (point: Point) => ({
+    x: point.x * camera.k + camera.x,
+    y: point.y * camera.k + camera.y,
+  });
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+  // What is placed, by coarse cells, so each name is checked against its neighbours only.
+  const cells = new Map<string, Box[]>();
+  const cellsOf = function* (box: Box) {
+    for (let x = Math.floor(box.x0 / 80); x <= Math.floor(box.x1 / 80); x++) {
+      for (let y = Math.floor(box.y0 / 40); y <= Math.floor(box.y1 / 40); y++) yield `${x} ${y}`;
+    }
+  };
+  const take = (box: Box) => {
+    for (const cell of cellsOf(box)) {
+      const list = cells.get(cell);
+      if (list) list.push(box);
+      else cells.set(cell, [box]);
+    }
+  };
+  const free = (box: Box) => {
+    for (const cell of cellsOf(box)) {
+      for (const other of cells.get(cell) ?? []) {
+        if (box.x0 < other.x1 && box.x1 > other.x0 && box.y0 < other.y1 && box.y1 > other.y0)
+          return false;
+      }
+    }
+    return true;
+  };
+
+  context.font = `${skin.label.weight} ${size}px ${skin.label.font}`;
+  context.textBaseline = "middle";
+  context.textAlign = "left";
+  context.lineJoin = "round";
+  context.strokeStyle = skin.label.halo;
+  context.lineWidth = 4;
+  context.fillStyle = skin.label.color;
+  const write = (text: string, x: number, y: number, alpha: number) => {
+    context.globalAlpha = Math.min(1, alpha * 1.5);
+    context.strokeText(text, x, y);
+    context.globalAlpha = alpha;
+    context.fillText(text, x, y);
+  };
+
+  // Each column says how many steps the money took to reach it.
+  const top = Math.max(56, scene.bounds.y0 * camera.k + camera.y - 34);
+  let edge = Number.NEGATIVE_INFINITY;
+  if (height >= SHORT && top < height) {
+    for (const column of scene.columns) {
+      const text = words(column.step).toUpperCase();
+      const wide = context.measureText(text).width;
+      const x = column.x * camera.k + camera.x - wide / 2;
+      if (x < edge + 12 || x > width || x + wide < 0) continue;
+      const box = { x0: x - 4, y0: top - size, x1: x + wide + 4, y1: top + size };
+      take(box);
+      write(text, x, top, 0.5);
+      edge = x + wide;
+    }
+  }
+
+  const faint = (first: number | null, lit: boolean) =>
+    ahead(first, cursor) ? 0 : focus && !lit ? 0.25 : 1;
+  type Name = { text: string; under: string | null; at: Point; r: number; alpha: number };
+  const names: Name[] = [];
+  const lone: SceneNode[] = [];
+  const members: SceneNode[] = [];
+  const roomy = camera.k >= 0.7;
+  for (const node of scene.nodes) {
+    const at = on(node);
+    if (at.x < -80 || at.x > width + 80 || at.y < -40 || at.y > height + 40) continue;
+    const picked = state.selected.has(node.id) || state.hovered === node.id;
+    // A crowd's dots only get in the way once they are big enough to tell apart.
+    if (!node.group.crowd || camera.k >= 1.1) {
+      const r = Math.max(node.r * camera.k, 1.8);
+      take({ x0: at.x - r, y0: at.y - r, x1: at.x + r, y1: at.y + r });
+    }
+    if (picked) {
+      names.push({
+        text: shortLabel(node.label),
+        under: JOB_LABEL[node.job.kind].toLowerCase(),
+        at,
+        r: Math.max(node.r * camera.k, 1.8) + 4,
+        alpha: 1,
+      });
+    } else if (!node.group.crowd) lone.push(node);
+    else if (camera.k >= 1.1 && (!focus || focus.nodes.has(node.id))) members.push(node);
+  }
+  if (camera.k < 1.1) {
+    for (const group of scene.groups) {
+      if (!group.crowd) continue;
+      const a = on({ x: bundled ? group.x : group.x0, y: group.y0 });
+      const b = on({ x: bundled ? group.x : group.x1, y: group.y1 });
+      take({ x0: a.x - 4, y0: a.y - 3, x1: b.x + 4, y1: b.y + 3 });
+    }
+  }
+  const named = (node: SceneNode, under: string | null): Name => ({
+    text: shortLabel(node.label),
+    under,
+    at: on(node),
+    r: Math.max(node.r * camera.k, 1.8),
+    alpha: faint(node.first, focus?.nodes.has(node.id) ?? false),
+  });
+  lone.sort((a, b) => b.partners - a.partners || (a.id < b.id ? -1 : 1));
+  for (const node of lone) {
+    // From afar, a bare address that dealt with one or two others says nothing a mark doesn't.
+    const bare = node.label.includes("…") && node.partners < 3;
+    if (bare && camera.k < 0.6 && !focus?.nodes.has(node.id)) continue;
+    names.push(named(node, roomy ? JOB_LABEL[node.job.kind].toLowerCase() : null));
+  }
+  for (const group of scene.groups) {
+    if (!group.crowd) continue;
+    const at = on({ x: group.x, y: group.y1 });
+    names.push({
+      text: crowdLabel(group),
+      under: null,
+      at,
+      r: bundled ? 4 : 3.4 * camera.k,
+      alpha:
+        0.75 * faint(group.first, focus !== null && group.nodes.some((n) => focus.nodes.has(n.id))),
+    });
+  }
+  for (const node of members) names.push(named(node, null));
+
+  for (const { text, under, at, r, alpha } of names) {
+    if (alpha === 0) continue;
+    const wide = context.measureText(text).width;
+    const second = under ? context.measureText(under).width : 0;
+    const most = Math.max(wide, second);
+    const tall = under ? size * 2.5 : size * 1.25;
+    // Under the mark first, then beside it, then above.
+    const spots = [
+      { x: at.x - most / 2, y: at.y + r + 6, middle: true },
+      { x: at.x + r + 6, y: at.y - tall / 2, middle: false },
+      { x: at.x - r - 6 - most, y: at.y - tall / 2, middle: false },
+      { x: at.x - most / 2, y: at.y - r - 6 - tall, middle: true },
+    ];
+    for (const spot of spots) {
+      const box = { x0: spot.x - 2, y0: spot.y, x1: spot.x + most + 2, y1: spot.y + tall };
+      if (box.x0 < 2 || box.x1 > width - 2 || !free(box)) continue;
+      take(box);
+      const shift = (own: number) => (spot.middle ? (most - own) / 2 : 0);
+      write(text, spot.x + shift(wide), spot.y + size * 0.62, alpha);
+      if (under) write(under, spot.x + shift(second), spot.y + size * 1.87, alpha * 0.6);
+      break;
+    }
+  }
+}

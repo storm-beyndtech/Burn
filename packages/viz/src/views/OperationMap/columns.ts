@@ -49,12 +49,12 @@ export const CROWD = 6;
 /** A column with more blocks than this groups its wallets by job alone. */
 const BUSY_COLUMN = 28;
 /** World units between a lone wallet and the next: room for a label. */
-const ROW = 36;
+const ROW = 50;
 /** World units between a crowd's wallets, and between blocks. */
 const PITCH = 14;
-const BLOCK_GAP = 34;
+const BLOCK_GAP = 46;
 /** A crowd's column is this tall before it takes a second one. */
-const CROWD_ROWS = 24;
+const CROWD_ROWS = 12;
 /** The space between columns, stretched toward a panel's shape within these. */
 const COLUMN_LEAST = 190;
 const COLUMN_MOST = 460;

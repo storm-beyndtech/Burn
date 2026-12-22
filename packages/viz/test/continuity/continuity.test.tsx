@@ -16,6 +16,7 @@ import {
   OperationMap,
   type OperationMapState,
 } from "../../src/views/OperationMap";
+import { clickAt, type Frame, givePanels, leave, onScreen, pointAt } from "../map-canvas";
 
 /**
  * BW-06-18: the graph views keep the analyst's mental map. Positions survive the clock, the map's
@@ -24,7 +25,13 @@ import {
  * on screen reads closeness as a finding. The layout is the real one, run in this thread.
  */
 
-// jsdom has no WebGL: a stand-in keeps the graph each view draws and records the camera's moves.
+const frames = vi.hoisted(() => [] as Frame[]);
+vi.mock("../../src/views/OperationMap/renderer", async (original) => {
+  const { recordFrames } = await import("../map-canvas");
+  return recordFrames(await original<object>(), frames);
+});
+
+// jsdom has no WebGL: a stand-in keeps the graph GraphView draws and records the camera's moves.
 type Handler = (payload: unknown) => void;
 interface FakeSigma {
   graph: {
@@ -164,12 +171,13 @@ let sample: CaseIndex;
 
 beforeAll(async () => {
   sample = buildIndex(deskSlice(await generateLaunchDesk(1)));
-  HTMLCanvasElement.prototype.getContext = (() => null) as never;
+  givePanels();
 }, 120_000);
 
 afterEach(() => {
   cleanup();
   sigmas.length = 0;
+  frames.length = 0;
 });
 
 /** Where each drawn node is, by id. */
@@ -188,17 +196,10 @@ function moved(before: ReturnType<typeof placesOf>, after: ReturnType<typeof pla
   });
 }
 
-function MapHarness({ store, layout }: { store: SelectionStore; layout: LayoutClient }) {
+function MapHarness({ store }: { store: SelectionStore }) {
   const [state, setState] = useState<OperationMapState>(defaultOperationMapState);
   return (
-    <OperationMap
-      index={sample}
-      skin={skin}
-      store={store}
-      layout={layout}
-      state={state}
-      onStateChange={setState}
-    />
+    <OperationMap index={sample} skin={skin} store={store} state={state} onStateChange={setState} />
   );
 }
 
@@ -235,43 +236,56 @@ async function drawn() {
   return sigma;
 }
 
+/** The map's last frame, once it has drawn. */
+async function mapped() {
+  await waitFor(() => expect(frames.length).toBeGreaterThan(0));
+  return frames.at(-1) as Frame;
+}
+const mapPlaces = ({ scene }: Frame) =>
+  new Map(scene.nodes.map(({ id, x, y }) => [id, [x, y] as const]));
+/** The frame after `act`, whatever it changed. */
+async function nextFrame(change: () => void) {
+  const count = frames.length;
+  act(change);
+  await waitFor(() => expect(frames.length).toBeGreaterThan(count));
+  return frames.at(-1) as Frame;
+}
+
 describe("spatial continuity (BW-06-18)", () => {
   it("the map keeps every wallet in place while the clock runs and the layers change", async () => {
     const store = createSelectionStore();
     render(
       <TooltipProvider>
-        <MapHarness store={store} layout={inThread()} />
+        <MapHarness store={store} />
       </TooltipProvider>,
     );
-    const sigma = await drawn();
-    const start = placesOf(sigma);
+    const start = mapPlaces(await mapped());
+    const { camera } = (frames.at(-1) as Frame).state;
     expect(start.size).toBeGreaterThan(100);
 
     // The clock, forward and back: a wallet it hasn't reached waits as a ghost in its place.
     const [first, last] = [Date.parse("2026-06-01T00:00:00Z"), Date.parse("2026-11-01T00:00:00Z")];
-    for (const at of [first, (first + last) / 2, last, (first + last) / 2, first, null]) {
-      act(() => store.getState().setCursor(at));
-      expect(moved(start, placesOf(sigma))).toEqual([]);
+    for (const at of [first, (first + last) / 2, last, first, null]) {
+      const frame = await nextFrame(() => store.getState().setCursor(at));
+      expect(moved(start, mapPlaces(frame))).toEqual([]);
+      expect(frame.state.camera).toEqual(camera);
     }
 
-    // Each layer off and on again, from the keyboard.
+    // Each layer the case has off and on again, from the keyboard.
     const stage = screen.getByRole("application");
-    for (const key of ["1", "2", "3", "4"]) {
-      fireEvent.keyDown(stage, { key });
-      await act(async () => {});
-      expect(moved(start, placesOf(sigma))).toEqual([]);
-      fireEvent.keyDown(stage, { key });
-      await act(async () => {});
-      expect(moved(start, placesOf(sigma))).toEqual([]);
+    for (const key of ["1", "2", "1", "2"]) {
+      const frame = await nextFrame(() => void fireEvent.keyDown(stage, { key }));
+      expect(moved(start, mapPlaces(frame))).toEqual([]);
+      expect(frame.state.camera).toEqual(camera);
     }
-    expect(placesOf(sigma).size).toBe(start.size);
+    expect(mapPlaces(await mapped()).size).toBe(start.size);
   });
 
   it("a selection never moves the camera, in the map or the graph", async () => {
     const store = createSelectionStore();
     render(
       <TooltipProvider>
-        <MapHarness store={store} layout={inThread()} />
+        <MapHarness store={store} />
         <GraphHarness
           index={sample}
           store={store}
@@ -280,19 +294,21 @@ describe("spatial continuity (BW-06-18)", () => {
         />
       </TooltipProvider>,
     );
-    await waitFor(() => expect(sigmas).toHaveLength(2));
-    const [map, graph] = sigmas as [FakeSigma, FakeSigma];
-    await waitFor(() => expect(graph.graph.order).toBeGreaterThan(0));
-    const wallet = map.graph.nodes()[0] as string;
+    const graph = await drawn();
+    const frame = await mapped();
+    const { camera } = frame.state;
+    const stage = screen.getByTestId("operation-stage");
+    const wallet = frame.scene.nodes.find((node) => !node.group.crowd)?.id as string;
 
-    act(() => map.handlers.get("clickNode")?.({ node: wallet, event: { original: {} } }));
+    clickAt(stage, onScreen(frame, wallet));
     expect(store.getState().selectedIds).toEqual([wallet]);
     act(() => store.getState().hover(wallet));
+    await waitFor(() => expect((frames.at(-1) as Frame).state.hovered).toBe(wallet));
     act(() => store.getState().clearSelection());
-    for (const sigma of [map, graph]) {
-      expect(sigma.camera.animate).not.toHaveBeenCalled();
-      expect(sigma.camera.setState).not.toHaveBeenCalled();
-    }
+    await waitFor(() => expect((frames.at(-1) as Frame).state.selected.size).toBe(0));
+    for (const { state } of frames) expect(state.camera).toEqual(camera);
+    expect(graph.camera.animate).not.toHaveBeenCalled();
+    expect(graph.camera.setState).not.toHaveBeenCalled();
   });
 
   it("the graph keeps every node in place through the shared window and its filters", async () => {
@@ -374,15 +390,16 @@ describe("spatial continuity (BW-06-18)", () => {
     const store = createSelectionStore();
     const { container } = render(
       <TooltipProvider>
-        <MapHarness store={store} layout={inThread()} />
+        <MapHarness store={store} />
       </TooltipProvider>,
     );
-    const sigma = await drawn();
+    const frame = await mapped();
     const near = /cluster|proximity|nearby|close to|closeness|near each other|same group/i;
-    for (const id of sigma.graph.nodes().slice(0, 25)) {
-      act(() => sigma.handlers.get("enterNode")?.({ node: id, event: { x: 10, y: 10 } }));
+    const stage = screen.getByTestId("operation-stage");
+    for (const { id } of frame.scene.nodes.slice(0, 25)) {
+      pointAt(stage, onScreen(frame, id));
       expect(container.textContent ?? "").not.toMatch(near);
-      act(() => sigma.handlers.get("leaveNode")?.({ node: id }));
+      leave(stage);
     }
     expect(container.textContent ?? "").not.toMatch(near);
   });

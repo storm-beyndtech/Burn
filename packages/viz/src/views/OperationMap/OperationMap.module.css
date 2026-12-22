@@ -8,6 +8,7 @@
   position: absolute;
   inset: var(--space-0);
   overflow: hidden;
+  container: operation-map / size;
   background: var(--surface-0);
   color: var(--text);
   font-size: var(--text-sm);
@@ -25,7 +26,7 @@
   outline: 0;
 }
 
-/* The ring sits inside the canvas, over sigma's layers, since the view clips its edges. */
+/* The ring sits inside the canvas, over the drawing, since the view clips its edges. */
 .stage:focus-visible::after {
   content: "";
   position: absolute;
@@ -34,12 +35,17 @@
   pointer-events: none;
 }
 
-/* Comets ride above sigma's layers and never take the pointer. */
-.overlay {
+.stage[data-over="mark"] {
+  cursor: pointer;
+}
+
+.stage[data-dragging] {
+  cursor: grabbing;
+}
+
+.canvas {
   position: absolute;
-  top: var(--space-0);
-  left: var(--space-0);
-  pointer-events: none;
+  inset: var(--space-0);
 }
 
 .toolbar {
@@ -100,6 +106,13 @@
   pointer-events: none;
 }
 
+/* A short panel keeps what room it has for the map (the renderer's SHORT, plus the dock). */
+@container operation-map (max-height: 360px) {
+  .legend {
+    display: none;
+  }
+}
+
 .footer {
   position: absolute;
   left: var(--space-3);
@@ -110,6 +123,11 @@
   font-size: var(--text-xs);
   font-variant-numeric: var(--numeric);
   pointer-events: none;
+}
+
+/* What a selected wallet's trail found, in the footer. */
+.trail {
+  color: var(--text-muted);
 }
 
 /* The camera keeps its corner, above the dock. */
