@@ -11,7 +11,7 @@ import { FixtureSource } from "../src/sources/FixtureSource";
 
 // BW-04-13: an index kept up to date file by file is the index a full build gives. The random
 // cases below are small and dense on purpose: every rule that reaches across files (names, paths
-// and stems, placeholders, a transfer read twice, a wallet note standing for its wallet, mentions,
+// and stems, placeholders, a transfer or a launch read twice, a wallet note standing for its wallet, mentions,
 // ambiguous names) is hit by most edits. Keys are synthetic.
 
 const addresses = [
@@ -24,6 +24,10 @@ const signatures = [
   "2UrPAcs6DjVDJ25qB65sKnZRbfbYw8k8SdwcxPV6VYuGCGs2J1KXT22Za82pFPR7xNGjqKPGGNFJwQetxxFrmJUn",
   "6ZkzLsE3BTYxjSu23bX2kGKf9PDTmRTsXPB7LxUwQWPRQHXWp9JQBKYQjptq2ctKVykSNR8iKmx12J2D8BivTFk",
   "Y9b2JhE6JpEQqCBJMCfp2jqpQz8vRq8V1zSoqXUDAGxCaQac68D298WNLdsB1VibQoRHqx1ddDqWvPkcDCdoKgb",
+];
+const mints = [
+  "61A7i2ckXBphMFoadE6AsdkTP4WaZEtotnjsUgSBY3An",
+  "5dfqSuC3vX2u3W1dpkeTAJ96SSsdJxu2EWZkVo8q8BaG",
 ];
 const records = ["OBS-001", "OBS-002", "HYP-001", "WAL-001", "WAL-002", "TX-001"];
 const labels = ["Farm B", "Farm  B", "Desk 2", "Desk"];
@@ -43,6 +47,8 @@ const paths = [
   "data/raw/hub.csv",
   "data/raw/relay.csv",
   "data/notes.json",
+  "data/derived/launches.json",
+  "data/raw/scan.json",
 ];
 
 const decoder = new (
@@ -92,7 +98,15 @@ function writer(next: () => number) {
   const wallet = () => (next() < 0.7 ? `"[[${pick(["WAL-001", "WAL-002"])}]]"` : pick(addresses));
 
   return (path: string): string => {
-    if (path.endsWith(".json")) return '{"note": "not read"}';
+    if (path === "data/notes.json") return '{"note": "not read"}';
+    if (path.endsWith(".json"))
+      return JSON.stringify(
+        some([0], 3).map(() => ({
+          mint: pick(mints),
+          creator: next() < 0.6 ? pick(["WAL-001", "WAL-002"]) : pick(addresses),
+          ...(next() < 0.7 ? { signature: pick(signatures) } : {}),
+        })),
+      );
     if (path.endsWith(".csv")) {
       // Half the tables state instruction positions and networks (BW-05-13), so exact identity,
       // conflicts, ambiguous rows and networks kept apart are all hit across files.

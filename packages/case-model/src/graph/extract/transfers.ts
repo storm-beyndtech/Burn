@@ -104,7 +104,7 @@ export function isTransferTable(header: string): boolean {
 }
 
 /** A row's time: ISO 8601 as written, or Unix seconds; anything else (a bare date) is undated. */
-function timeOf(value: string | undefined): string | null {
+export function timeOf(value: string | undefined): string | null {
   if (!value) return null;
   if (/^\d{9,11}$/.test(value)) return new Date(Number(value) * 1000).toISOString();
   return Timestamp.safeParse(value).success ? value : null;

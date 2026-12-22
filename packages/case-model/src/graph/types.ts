@@ -36,6 +36,7 @@ export const EdgeKind = z.enum([
   "pays-fee-for",
   "signs",
   "cosigns",
+  "launches",
   "cites",
   "supports",
   "contradicts",
@@ -190,6 +191,15 @@ export const SignsEdge = edge("signs", { tx: SolanaSignature });
  * transaction when the row names one. It moves nothing.
  */
 export const CosignsEdge = edge("cosigns", { tx: SolanaSignature.nullable() });
+/**
+ * A wallet created a token, from the wallet to the token, in the transaction when the list names
+ * one (ADR-045). `creator-or-fee-payer` is a scan that couldn't tell which: a fee payer isn't
+ * always the creator.
+ */
+export const LaunchesEdge = edge("launches", {
+  tx: SolanaSignature.nullable(),
+  role: z.enum(["creator", "creator-or-fee-payer"]),
+});
 export const CitesEdge = edge("cites", {});
 export const SupportsEdge = edge("supports", {});
 export const ContradictsEdge = edge("contradicts", {});
@@ -207,6 +217,7 @@ export const GraphEdge = z.discriminatedUnion("kind", [
   PaysFeeForEdge,
   SignsEdge,
   CosignsEdge,
+  LaunchesEdge,
   CitesEdge,
   SupportsEdge,
   ContradictsEdge,
@@ -218,10 +229,10 @@ export type GraphEdgeOf<K extends EdgeKind> = Extract<GraphEdge, { kind: K }>;
 export type GraphNodeOf<K extends NodeKind> = Extract<GraphNode, { kind: K }>;
 
 /**
- * Edges read from transactions: value moved, and the roles wallets played in them. The graph keeps
+ * Edges read from transactions: value moved, the roles wallets played in them, and token launches. The graph keeps
  * each once however many files record it, and a link to a wallet note stands for its wallet.
  */
-export const CHAIN_EDGE_KINDS = ["funds", "pays-fee-for", "signs", "cosigns"] as const;
+export const CHAIN_EDGE_KINDS = ["funds", "pays-fee-for", "signs", "cosigns", "launches"] as const;
 export type ChainEdgeKind = (typeof CHAIN_EDGE_KINDS)[number];
 export type ChainEdge = GraphEdgeOf<ChainEdgeKind>;
 const chainKinds = new Set<EdgeKind>(CHAIN_EDGE_KINDS);
