@@ -1,7 +1,7 @@
 import { MultiDirectedGraph } from "graphology";
 import type { CaseChange, CaseSource } from "../sources/CaseSource";
 import { type Extraction, extractFile } from "./extract";
-import { settleGroup, type TransferFields } from "./identity";
+import { type Member, type Settled, settleGroup, type TransferFields } from "./identity";
 import {
   type CaseFile,
   type CaseGraph,
@@ -79,6 +79,11 @@ interface EdgeState {
   built?: { edge: GraphEdge; raw: GraphEdge; fields: TransferFields | undefined } | undefined;
 }
 
+/** A transaction's edge as settling reads it, with the state it updates. */
+interface GroupMember extends Member {
+  state: EdgeState;
+}
+
 /** The names a node answers to in links and in plain text. */
 interface NodeKeys {
   record?: string | undefined;
@@ -147,27 +152,51 @@ function keysOf(node: GraphNode | undefined): NodeKeys {
   return {};
 }
 
-const same = (a: object, b: object) =>
-  a === b || JSON.stringify(a, bigints) === JSON.stringify(b, bigints);
-const bigints = (_key: string, value: unknown) => (typeof value === "bigint" ? `${value}n` : value);
-/** Field by field: settling runs for every edge of every changed transaction. */
-const sameFields = (a: TransferFields | undefined, b: TransferFields | undefined) =>
-  a === b ||
-  (a !== undefined &&
-    b !== undefined &&
-    a.transfer === b.transfer &&
-    a.identity === b.identity &&
-    a.sightings.length === b.sightings.length &&
-    a.sightings.every((one, i) => {
-      const other = b.sightings[i];
-      return (
-        other !== undefined &&
-        one.file === other.file &&
-        one.line === other.line &&
-        one.column === other.column &&
-        one.match === other.match
-      );
-    }));
+/**
+ * Whether two nodes or edges hold the same data: plain values compared field by field, as JSON
+ * would see them (a key whose value is undefined counts as absent), without writing either out.
+ */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
+    return true;
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  let count = 0;
+  for (const key in left) {
+    if (left[key] === undefined) continue;
+    count++;
+    if (!same(left[key], right[key])) return false;
+  }
+  for (const key in right) if (right[key] !== undefined) count--;
+  return count === 0;
+}
+/**
+ * Field by field: settling runs for every edge of every changed transaction. The sightings go
+ * first: a transfer that changed has most often gained or lost one, and they're cheaper to compare
+ * than the long transfer key.
+ */
+function sameFields(a: TransferFields | undefined, b: TransferFields | undefined) {
+  if (a === b) return true;
+  if (a === undefined || b === undefined || a.identity !== b.identity) return false;
+  if (a.sightings.length !== b.sightings.length) return false;
+  for (let i = 0; i < a.sightings.length; i++) {
+    const one = a.sightings[i] as TransferFields["sightings"][number];
+    const other = b.sightings[i] as TransferFields["sightings"][number];
+    if (
+      one.line !== other.line ||
+      one.column !== other.column ||
+      one.match !== other.match ||
+      one.file !== other.file
+    )
+      return false;
+  }
+  return a.transfer === b.transfer;
+}
 
 class Engine {
   readonly index: CaseIndex = {
@@ -574,10 +603,12 @@ class Engine {
 
   private ends(state: EdgeState) {
     if (!isChainEdge(state.raw)) return { from: state.from, to: state.to };
-    return {
-      from: this.subjects.get(state.from) ?? state.from,
-      to: this.subjects.get(state.to) ?? state.to,
-    };
+    return { from: this.standIn(state.from), to: this.standIn(state.to) };
+  }
+
+  /** The wallet a wallet note stands for, when an end is such a note (only notes have subjects). */
+  private standIn(end: string) {
+    return end.startsWith(NOTE_PREFIX) ? (this.subjects.get(end) ?? end) : end;
   }
 
   /**
@@ -585,25 +616,35 @@ class Engine {
    * ./identity.ts, as the full build settles them.
    */
   private updateGroups(dirty: Dirty) {
+    const settled = new Map<string, Settled>();
+    const byPosition = (a: GroupMember, b: GroupMember) => this.before(a.state, b.state);
     for (const [kind, txs] of dirty.groups) {
+      const group = this.groupOf(kind);
       for (const tx of txs) {
-        const members = membersOf(this.groupOf(kind).get(tx))
-          .map((id) => [id, this.edges.get(id)] as const)
-          .filter((entry): entry is readonly [string, EdgeState] => entry[1] !== undefined)
-          .sort((a, b) => this.before(a[1], b[1]));
-        const settled = settleGroup(
-          members.map(([id, state]) => {
-            const { from, to } = this.ends(state);
-            return { id, edge: state.raw as ChainEdge, from, to };
-          }),
-        );
-        for (const [id, state] of members) {
-          const result = settled.get(id) ?? { kept: true };
-          const unchanged = sameFields(result.fields, state.fields);
-          if (result.kept !== state.kept || !unchanged) dirty.final.add(id);
-          state.kept = result.kept;
+        const members: GroupMember[] = [];
+        for (const id of membersOf(group.get(tx))) {
+          const state = this.edges.get(id);
+          if (!state) continue;
+          members.push({
+            id,
+            edge: state.raw as ChainEdge,
+            from: this.standIn(state.from),
+            to: this.standIn(state.to),
+            state,
+          });
+        }
+        if (members.length > 1) members.sort(byPosition);
+        settled.clear();
+        settleGroup(members, settled);
+        for (const { id, state } of members) {
+          const result = settled.get(id);
+          const kept = result?.kept ?? true;
+          const fields = result?.fields;
+          const unchanged = sameFields(fields, state.fields);
+          if (kept !== state.kept || !unchanged) dirty.final.add(id);
+          state.kept = kept;
           // Unchanged fields keep their object, so the edge built from them can be reused.
-          if (!unchanged) state.fields = result.fields;
+          if (!unchanged) state.fields = fields;
         }
       }
     }

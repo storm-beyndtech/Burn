@@ -56,31 +56,53 @@ const sighting = (edge: ChainEdge, match: Sighting["match"]): Sighting => ({
   match,
 });
 
+/** A member the graph keeps with nothing added, and one it drops: shared, never changed. */
+const KEPT: Settled = Object.freeze({ kept: true });
+const DROPPED: Settled = Object.freeze({ kept: false });
+
 /**
  * Settles one transaction's edges of one kind, given in file order (file, then position in the
- * file). Returns, for every member, whether the graph keeps it and what a kept funds edge adds.
+ * file). Writes, for every member, whether the graph keeps it and what a kept funds edge adds, to
+ * `out` (a new map by default), and returns it. A full build settles every transaction, so the
+ * common shapes (one member, one network) take no maps of their own.
  */
-export function settleGroup(members: readonly Member[]): Map<string, Settled> {
-  const out = new Map<string, Settled>();
+export function settleGroup(
+  members: readonly Member[],
+  out: Map<string, Settled> = new Map(),
+): Map<string, Settled> {
   const [first] = members;
   if (!first) return out;
   if (first.edge.kind !== "funds") {
+    if (members.length === 1) {
+      out.set(first.id, KEPT);
+      return out;
+    }
     // Roles: the same role read from two files is kept from the first; one file's are its own.
     const winners = new Map<string, string>();
     for (const member of members) {
       const key = `${member.from}|${member.to}`;
       const winner = winners.get(key) ?? member.edge.source.file;
       winners.set(key, winner);
-      out.set(member.id, { kept: winner === member.edge.source.file });
+      out.set(member.id, winner === member.edge.source.file ? KEPT : DROPPED);
     }
     return out;
   }
-  const byNetwork = new Map<string, Member[]>();
-  for (const member of members) {
-    const network = (member.edge as Funds).network ?? "unknown";
-    push(byNetwork, network, member);
+  const network = (first.edge as Funds).network ?? "unknown";
+  if (members.length === 1) {
+    settleOne(network, first, out);
+    return out;
   }
-  for (const [network, list] of byNetwork) settleFunds(network, list, out);
+  let mixed = false;
+  for (const member of members)
+    if (((member.edge as Funds).network ?? "unknown") !== network) mixed = true;
+  if (!mixed) {
+    settleFunds(network, members, out);
+    return out;
+  }
+  const byNetwork = new Map<string, Member[]>();
+  for (const member of members)
+    push(byNetwork, (member.edge as Funds).network ?? "unknown", member);
+  for (const [each, list] of byNetwork) settleFunds(each, list, out);
   return out;
 }
 
@@ -96,59 +118,137 @@ const valueKey = (member: Member) => {
   return `${member.from}|${member.to}|${amount.asset}|${amount.units}`;
 };
 
-function settleFunds(network: string, members: Member[], out: Map<string, Settled>) {
+const SMALL_GROUP = 16;
+
+/** Whether two members have the same value key, without writing either out. */
+function sameValue(a: Member, b: Member) {
+  const left = (a.edge as Funds).amount;
+  const right = (b.edge as Funds).amount;
+  return (
+    left.units === right.units && left.asset === right.asset && a.from === b.from && a.to === b.to
+  );
+}
+
+/** A transaction with one funds edge: its own transfer, exact when it states its position. */
+function settleOne(network: string, member: Member, out: Map<string, Settled>) {
+  const funds = member.edge as Funds;
+  const tx = funds.tx ?? "";
+  const prefix = `solana:${network}:${tx}`;
+  const exact = funds.position !== undefined && tx !== "";
+  out.set(member.id, {
+    kept: true,
+    fields: exact
+      ? {
+          transfer: `${prefix}:${funds.position}`,
+          identity: "exact",
+          sightings: [sighting(member.edge, "exact")],
+        }
+      : {
+          transfer: `${prefix}:~${valueKey(member)}:0`,
+          identity: "matched",
+          sightings: [sighting(member.edge, "value")],
+        },
+  });
+}
+
+/**
+ * One file's rows and no positions (most transactions): every row is its own transfer, the nth
+ * copy of a value being copy n. The general path below gives the same, through maps it needn't.
+ */
+function settleOneFile(prefix: string, members: readonly Member[], out: Map<string, Settled>) {
+  // Small groups count earlier copies field by field, which is cheaper than hashing value keys.
+  const copies = members.length > SMALL_GROUP ? new Map<string, number>() : undefined;
+  for (let i = 0; i < members.length; i++) {
+    const member = members[i] as Member;
+    const value = valueKey(member);
+    let copy = 0;
+    if (copies) {
+      copy = copies.get(value) ?? 0;
+      copies.set(value, copy + 1);
+    } else for (let j = 0; j < i; j++) if (sameValue(members[j] as Member, member)) copy++;
+    out.set(member.id, {
+      kept: true,
+      fields: {
+        transfer: `${prefix}:~${value}:${copy}`,
+        identity: "matched",
+        sightings: [sighting(member.edge, "value")],
+      },
+    });
+  }
+}
+
+function settleFunds(network: string, members: readonly Member[], out: Map<string, Settled>) {
   const tx = (members[0]?.edge as Funds | undefined)?.tx ?? "";
   const prefix = `solana:${network}:${tx}`;
+  const file = members[0]?.edge.source.file;
+  let simple = true;
+  for (const member of members) {
+    if (member.edge.source.file !== file || ((member.edge as Funds).position !== undefined && tx)) {
+      simple = false;
+      break;
+    }
+  }
+  if (simple) {
+    settleOneFile(prefix, members, out);
+    return;
+  }
+  const values = members.map(valueKey);
   /** Exact transfers by value, for rows with no position to attach to. */
   const exactByValue = new Map<string, TransferFields[]>();
 
   // Exact: by position, then by value within it.
-  const positions = new Map<string, Member[]>();
-  const loose: Member[] = [];
-  for (const member of members) {
+  const positions = new Map<string, number[]>();
+  const loose: number[] = [];
+  members.forEach((member, i) => {
     const position = (member.edge as Funds).position;
-    if (position !== undefined && tx) push(positions, position, member);
-    else loose.push(member);
-  }
+    if (position !== undefined && tx) push(positions, position, i);
+    else loose.push(i);
+  });
   for (const [position, list] of positions) {
-    const values = new Map<string, Member[]>();
-    for (const member of list) push(values, valueKey(member), member);
-    const identity: TransferIdentity = values.size > 1 ? "conflict" : "exact";
-    for (const [value, same] of values) {
+    const byValue = new Map<string, number[]>();
+    for (const i of list) push(byValue, values[i] as string, i);
+    const identity: TransferIdentity = byValue.size > 1 ? "conflict" : "exact";
+    for (const [value, same] of byValue) {
       const fields: TransferFields = {
         transfer: `${prefix}:${position}`,
         identity,
-        sightings: same.map((member) => sighting(member.edge, "exact")),
+        sightings: same.map((i) => sighting((members[i] as Member).edge, "exact")),
       };
-      for (const [index, member] of same.entries())
-        out.set(member.id, index === 0 ? { kept: true, fields } : { kept: false });
+      for (const [index, i] of same.entries())
+        out.set((members[i] as Member).id, index === 0 ? { kept: true, fields } : DROPPED);
       push(exactByValue, value, fields);
     }
   }
 
   // Rows with no position: attach to exact transfers when there are any of that value.
-  const fallback = new Map<string, Member[]>();
-  for (const member of loose) {
-    const candidates = exactByValue.get(valueKey(member));
+  const fallback = new Map<string, number[]>();
+  for (const i of loose) {
+    const member = members[i] as Member;
+    const value = values[i] as string;
+    const candidates = exactByValue.get(value);
     if (!candidates) {
-      push(fallback, valueKey(member), member);
+      push(fallback, value, i);
       continue;
     }
     const match = candidates.length === 1 ? "value" : "ambiguous";
     for (const fields of candidates) fields.sightings.push(sighting(member.edge, match));
-    out.set(member.id, { kept: false });
+    out.set(member.id, DROPPED);
   }
 
   // The fallback: the nth copy in one file is the nth copy in another.
   for (const [value, list] of fallback) {
     const perFile = new Map<string, Member[]>();
-    for (const member of list) {
-      const file = member.edge.source.file;
-      push(perFile, file, member);
+    for (const i of list) {
+      const member = members[i] as Member;
+      push(perFile, member.edge.source.file, member);
     }
-    const counts = new Set([...perFile.values()].map((copies) => copies.length));
-    const identity: TransferIdentity = counts.size > 1 ? "uncertain" : "matched";
-    const most = Math.max(...counts);
+    let fewest = Number.POSITIVE_INFINITY;
+    let most = 0;
+    for (const copies of perFile.values()) {
+      fewest = Math.min(fewest, copies.length);
+      most = Math.max(most, copies.length);
+    }
+    const identity: TransferIdentity = fewest !== most ? "uncertain" : "matched";
     for (let copy = 0; copy < most; copy++) {
       const sightings: Member[] = [];
       for (const copies of perFile.values()) {
@@ -165,7 +265,7 @@ function settleFunds(network: string, members: Member[], out: Map<string, Settle
           sightings: sightings.map((member) => sighting(member.edge, "value")),
         },
       });
-      for (const member of rest) out.set(member.id, { kept: false });
+      for (const member of rest) out.set(member.id, DROPPED);
     }
   }
 }

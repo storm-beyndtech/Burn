@@ -311,30 +311,34 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
   const graph: CaseGraph = new MultiDirectedGraph<IndexedNode, GraphEdge>();
   const resolved: GraphEdge[] = [];
   // Ends first: a link to a wallet note, read from a transaction, stands for its wallet.
-  const ends: { edge: GraphEdge; from: string; to: string }[] = [];
+  const ends: Member[] = [];
   const groups = new Map<string, Member[]>();
   for (const edge of edges.values()) {
     if (++work % STEP === 0) yield;
     let from = endpoint(edge.from, edge.source);
     let to = endpoint(edge.to, edge.source);
+    const end: Member = { id: edge.id, edge: edge as Member["edge"], from, to };
     if (isChainEdge(edge)) {
       from = subjects.get(from) ?? from;
       to = subjects.get(to) ?? to;
+      end.from = from;
+      end.to = to;
       const group = `${edge.kind}|${edge.tx ?? ""}`;
-      const list = groups.get(group) ?? [];
-      list.push({ id: edge.id, edge, from, to });
-      groups.set(group, list);
+      const list = groups.get(group);
+      if (list) list.push(end);
+      else groups.set(group, [end]);
     }
-    ends.push({ edge, from, to });
+    ends.push(end);
   }
   // One transfer, however many files record it; two identical legs stay two (./identity.ts).
   const settled = new Map<string, Settled>();
   for (const members of groups.values()) {
     if (++work % STEP === 0) yield;
-    for (const [id, result] of settleGroup(members)) settled.set(id, result);
+    settleGroup(members, settled);
   }
   const linked = new Map<string, Set<string>>();
-  for (const { edge, from, to } of ends) {
+  for (const { edge: end, from, to } of ends) {
+    const edge = end as GraphEdge;
     const result = isChainEdge(edge) ? settled.get(edge.id) : undefined;
     if (result && !result.kept) continue;
     const targets = linked.get(from) ?? new Set<string>();

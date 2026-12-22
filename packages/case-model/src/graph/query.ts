@@ -680,15 +680,16 @@ export function createQueryApi(index: CaseIndex): QueryApi {
         const before = subscription.covers;
         const { result, judged } = answer(subscription.query);
         const after = covers(subscription.query, result, judged);
+        // The id checks first: a changed id the answer holds is news without comparing answers.
         const same =
-          JSON.stringify(result) === JSON.stringify(subscription.last) &&
           ![...change.nodes.changed, ...change.edges.changed].some((id) => after.has(id)) &&
           ![
             ...change.nodes.added,
             ...change.nodes.removed,
             ...change.edges.added,
             ...change.edges.removed,
-          ].some((id) => before.has(id) || after.has(id));
+          ].some((id) => before.has(id) || after.has(id)) &&
+          JSON.stringify(result) === JSON.stringify(subscription.last);
         subscription.last = result;
         subscription.covers = after;
         if (!same) subscription.listener(result as never);
