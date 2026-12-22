@@ -69,6 +69,8 @@ const PAGE_SHARE = 0.1;
 /** A wait's label: a Mono character's width at `--text-xs`, and the gap each side of it. */
 const WAIT_CHAR_PX = 7;
 const WAIT_GAP_PX = 6;
+/** A wait drawn narrower than this is hatched but not named: its name would float over the bars. */
+const WAIT_LEAST_PX = 10;
 /** The hatch that marks a folded wait, in px, as the replay's `.ws-clock__break` spaces it. */
 const HATCH = 5;
 /** The waits' labels sit at the top of the transfers lane, above the density's low bars. */
@@ -365,14 +367,19 @@ export function TimelineView({
   const windowX = timeWindow && scale ? [scale(timeWindow[0]), scale(timeWindow[1])] : null;
   const brushSpan = brush ? pressSpan(brush) : null;
   const headX = scale?.(at) ?? 0;
-  // The waits, and the labels with room for them: one that would touch the last is left out.
+  // The waits, and the labels with room for them: one too narrow to see, or that would
+  // touch the last, is left out.
   let labelled = Number.NEGATIVE_INFINITY;
   const waits = (elastic?.breaks ?? []).map((wait) => {
     const x = wait.from * plotWidth;
     const span = (wait.to - wait.from) * plotWidth;
     const half = (wait.label.length * WAIT_CHAR_PX) / 2 + WAIT_GAP_PX;
     const middle = x + span / 2;
-    const named = middle - half > labelled && middle - half > 0 && middle + half < plotWidth;
+    const named =
+      span >= WAIT_LEAST_PX &&
+      middle - half > labelled &&
+      middle - half > 0 &&
+      middle + half < plotWidth;
     if (named) labelled = middle + half;
     return { ...wait, x, span, named };
   });

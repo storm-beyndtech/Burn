@@ -10,7 +10,7 @@ The case's events on a time axis, ported from the replay's dock clock (09-visual
 - **Transfers**: a density strip, the transfers per 4px bar, filled with the ember at 18% as the replay's clock density is. The selected or hovered wallets' transfers are drawn over it as ember ticks.
 - **Agent runs**: one span per run from `agent-runs.jsonl` (ADR-021), coloured by result. The lane shows only when the case has runs.
 
-**An elastic axis.** Time is placed by the case's elastic clock (BW-06-26), as the replay's is: a burst of seconds opens up, and a wait that is long for this case folds into a hatched band named by its length (`2d`). Ticks are evenly spaced on screen, not in time, so read their labels. A label that would touch the last is left out. The density is transfers per bar of the clock.
+**An elastic axis.** Time is placed by the case's elastic clock (BW-06-26), as the replay's is: a burst of seconds opens up, and a wait that is long for this case folds into a hatched band named by its length (`2d`). Ticks are evenly spaced on screen, not in time, so read their labels. A label that would touch the last is left out, and so is one for a wait under 10px wide. The density is transfers per bar of the clock.
 
 **One clock, shared.** The replay's head, a 2px ember line with an 8px dot on top, stands at the selection store's `cursor` (BW-06-20). Playing or stepping the map moves it. A click on the chart moves the clock there, and the map follows. Picking an observation moves the clock to it, as the replay's markers do. A `null` cursor is the whole case, and the head stands at its end.
 
