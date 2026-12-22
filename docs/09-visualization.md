@@ -9,7 +9,7 @@ Every chart reads a **projection** of the knowledge-graph index (02-architecture
 | `projections/graph.ts` | the whole index | All node and edge kinds, filtered by kind, tier, confidence and time | GraphView |
 | `projections/operation.ts` | wallet, token, tx and program nodes, plus funds, pays-fee-for, signs and cosigns edges (a role drawn between wallets keeps its transactions; only funds move value) | Entities and flows with amounts (integer base units: lamports or wei, with chain and asset) and time | OperationMap, SankeyView, HeatmapView |
 | `projections/timeline.ts` | transfers, observations, agent runs | Time-sorted events with node ids | TimelineView, WaterfallView, replay |
-| `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow` | everything, including popouts |
+| `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow`, the replay's `cursor` | everything, including popouts |
 
 Projections subscribe to the index, so a changed file updates every open view incrementally.
 
@@ -20,6 +20,7 @@ Projections subscribe to the index, so a changed file updates every open view in
 
 How the views share the store:
 - Brushing the timeline writes `timeWindow`, and the map, graph, Sankey and heatmap filter to it.
+- The replay has one clock, the store's `cursor`: playing or stepping the map moves the timeline's head, and a click on the timeline moves the map's clock (BW-06-20).
 - A contract harness (BW-06-06) checks that every view reads and writes the store the same way.
 
 ## The replay is the reference, sigma is the stack

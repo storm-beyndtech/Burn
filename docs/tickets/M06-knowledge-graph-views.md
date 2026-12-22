@@ -150,7 +150,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Goal:** CI job measuring p95 frame time, idle paints and open time on the 5k/20k fixture, and benchmarks of the viz projections' budgets (operation and timeline build and update, local graph open) under the same 10% gate as the index benchmarks. Unit tests check what the projections hold; the benchmarks check how fast.
 - **Files touched:** `apps/web/e2e/perf/map.perf.ts`, `apps/web/src/perf/**`, `.github/workflows/perf.yml`, `packages/viz/bench/**`, `packages/viz/package.json` (its bench script)
 - **Depends on:** OperationMap (BW-06-C16)
-- **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails. Plus the Definition of Done.
+- **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails; the frame-time run includes the map playing its clock across the whole launch desk. Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** M
 
@@ -180,6 +180,35 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Acceptance:** The app opens with the three views showing the sample case; selecting a wallet in one highlights it in the other two (e2e); the graph, map and timeline placeholders are gone, and the other placeholders stay until their milestones. Plus the Definition of Done.
 - **Out of scope:** Opening a folder (M7, M16); the Inspector (M9)
 - **Estimate:** M
+
+BW-06-20 to BW-06-22 come from Storm's review of OperationMap on 2026-12-22: one clock for the map and the timeline, one place for the sigma plumbing the two graph views share, and a colour for each role.
+
+### BW-06-20 · Shared replay clock
+
+- **Goal:** The replay's cursor lives in the selection store beside the time window, so the map's clock and the timeline's head are one clock: playing or stepping the map moves the timeline's head, and a click on the timeline moves the map's clock (09-visualization, the replay's dock).
+- **Files touched:** `packages/viz/src/store/selection.ts`, `packages/viz/test/selection.test.ts`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,OperationMap.stories.tsx,README.md}`
+- **Depends on:** BW-06-05, OperationMap (BW-06-C16)
+- **Acceptance:** The cursor is null, the whole case, until something moves it, and a new case resets it; OperationMap reads and writes it through the store and keeps no clock in its view state; two views mounted on one store show the same cursor (test). Plus the Definition of Done.
+- **Out of scope:** Playing from the timeline: Play stays in the map's dock
+- **Estimate:** S
+
+### BW-06-21 · Sigma stage (shared)
+
+- **Goal:** The sigma plumbing GraphView and OperationMap share, in one part: starting sigma once the graph has nodes and the label font has loaded, keeping the graphology graph in step without restarting sigma, restyling in place, the pointer events that read and write the selection, the keyboard cursor between nodes, and the camera actions. Each view keeps only what it draws.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/{useSigmaStage.ts,keyboard.ts,SigmaStage.test.tsx,index.ts,README.md}`, `packages/viz/src/parts/index.ts` (its export line), `packages/viz/src/views/GraphView/GraphView.tsx`, `packages/viz/src/views/OperationMap/OperationMap.tsx`
+- **Depends on:** GraphView (BW-06-C14), OperationMap (BW-06-C16), BW-06-09
+- **Acceptance:** Neither view starts sigma, listens to it or moves the keyboard cursor itself; both views' unit tests and visual snapshots pass unchanged; the part's own tests cover the font wait, the in-place sync, the restyle, the pointer events and the keyboard cursor. Plus the Definition of Done.
+- **Out of scope:** Changing either view's look or behaviour
+- **Estimate:** M
+
+### BW-06-22 · Role colours
+
+- **Goal:** Each role a wallet plays for another gets its own colour in the sigma skin, from the categorical chart tokens: fee payer `--viz-cat-3`, signer `--viz-cat-7`, co-signer `--viz-cat-5`. OperationMap draws each role's links in its colour, and the legend names them.
+- **Files touched:** `packages/themes/src/skins/sigma.ts`, `packages/themes/test/sigma-skin.test.ts`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`
+- **Depends on:** BW-06-07, OperationMap (BW-06-C16)
+- **Acceptance:** In every built-in theme the three role colours differ from each other, from the tier colours and from the ember (test); the map's role links and legend use them; theme coverage passes. Plus the Definition of Done.
+- **Out of scope:** New tokens
+- **Estimate:** S
 
 ## Component tickets
 
@@ -338,9 +367,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-06-C18 · TimelineView (viz)
 
-- **Goal:** Events on a time axis. Brushing sets the shared time window.
+- **Goal:** Events on a time axis, with the replay's clock head. Brushing sets the shared time window; a click moves the shared clock.
 - **Files touched:** `packages/viz/src/views/TimelineView/{TimelineView.tsx,TimelineView.module.css,TimelineView.test.tsx,TimelineView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** VizAxis (BW-06-C17), VizTooltip (BW-06-C13), FilterChip (BW-06-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Depends on:** VizAxis (BW-06-C17), VizTooltip (BW-06-C13), FilterChip (BW-06-C11), BW-06-20; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** M
