@@ -208,4 +208,8 @@ These are measured in CI by `perf.yml` on a fixed Chromium profile and posted as
 - zero-value transfers;
 - right-to-left text in a note.
 
+**The crew fixture** (ADR-045):
+- twelve launches, no creator used twice, eight of them paid for by one wallet two or three steps upstream;
+- the false links: a payment after the launch, a service that pays everyone, and a creator with no funding on record.
+
 Every screenshot test and every story that shows data uses one of these. Real private cases are only opened locally through FolderSource for manual checks, and they're never committed or screenshotted into the repo.

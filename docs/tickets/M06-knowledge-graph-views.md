@@ -301,6 +301,17 @@ BW-06-30, BW-06-C19 and BW-06-31 add the proof view, the next of the five sketch
 - **Out of scope:** Opening a note from the proof (M9)
 - **Estimate:** S
 
+BW-06-32 is the first ticket of the campaign view (ADR-045), the next of the sketches Storm compared, accepted on 2026-12-22. The replay has no counterpart.
+
+### BW-06-32 · Launch lists in the index
+
+- **Goal:** The graph reads launch lists (ADR-045): each launch is a `token` node and a `launches` edge from the wallet that created it, with its transaction and time, so a view can ask who stands behind each launch. A crew fixture has twelve launches that never reuse a creator, eight of them paid for by one wallet two or three steps upstream, and the ways to get it wrong: a payment after the launch, a service that pays everyone, and a creator with no funding on record.
+- **Files touched:** `packages/case-model/src/graph/types.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/graph/extract/{launches,transfers,index}.ts`, `packages/case-model/test/{extract-launches,graph-types,incremental}.test.ts`, `packages/fixtures/scripts/{crew,cli}.ts`, `packages/fixtures/test/{crew,extract-golden}.test.ts`, `packages/fixtures/test/__golden__/**`, `packages/fixtures/{package.json,README.md}`
+- **Depends on:** BW-04-11, BW-04-13
+- **Acceptance:** The launch desk's 120 tokens are nodes, each with one launch from its creator's wallet (golden test); a list is read at any depth of a file, and every node and edge has its own line and column (test); an item that can't be read is reported, and a word like `unknown` never becomes a creator (test); a launch with no time is undated (test); the same launch in two files is one edge, and the incremental index matches a full build over random edits of launch lists (test); on the crew fixture the backer reaches the crew's launches and no others, by dated funds before each launch (test); the index benchmarks stay within 10%. Plus the Definition of Done.
+- **Out of scope:** The crew projection, the campaign view and its tab; token transfers; reading launches in the Rust core
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
