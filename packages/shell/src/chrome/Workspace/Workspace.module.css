@@ -13,8 +13,10 @@
   place-items: center;
 }
 
-/* dockview mounts each view in a plain block; a one-cell grid lets the view fill it. */
+/* dockview mounts each view in a plain block; a one-cell grid lets the view fill it. It is also
+   the view's positioned box, so a view that fills it stays under the tabs instead of over them. */
 .root :global(.dv-react-part) {
+  position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }

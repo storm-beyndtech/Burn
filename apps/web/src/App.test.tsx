@@ -1,7 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { buildIndex, type CaseFile } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
 import { defaultArrangement, placeholderViews } from "@burn/shell";
 import { ThemeProvider } from "@burn/themes";
+import { projectProof } from "@burn/viz";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -73,7 +75,7 @@ describe("the app's views (BW-06-19)", () => {
         </ThemeProvider>,
       );
       const placeholder = screen.queryByTestId("placeholder-view") !== null;
-      expect([id, placeholder]).toEqual([id, !["graph", "map", "timeline"].includes(id)]);
+      expect([id, placeholder]).toEqual([id, !["graph", "map", "proof", "timeline"].includes(id)]);
       cleanup();
     }
     // The canvases keep their camera and layout while their tab is hidden.
@@ -101,5 +103,12 @@ describe("the sample case", () => {
     expect(rows(kept.content)).toBeLessThan(23_000);
     expect(kept.content.split("\n")[0]).toBe(all.content.split("\n")[0]);
     expect(readRuns(files)).toHaveLength(2000);
+  }, 30_000);
+
+  it("has the whole desk's gaps and no others: every receipt a claim cites came with it", async () => {
+    const files = await generateLaunchDesk(1);
+    const gaps = (of: CaseFile[]) =>
+      projectProof(buildIndex(of)).proofs.map(({ id, gaps, supports }) => [id, gaps, supports]);
+    expect(gaps(deskSlice(files))).toEqual(gaps(files));
   }, 30_000);
 });

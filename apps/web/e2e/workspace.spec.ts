@@ -14,7 +14,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
 
   const tabsOf = (tab: string) => group(page, tab).locator(".dv-tab");
   await expect(tabsOf("Explorer")).toHaveText(["Explorer", "Search", "Entities", "Runs"]);
-  await expect(tabsOf("map")).toHaveText(["map", "WAL-001.md", "graph"]);
+  await expect(tabsOf("map")).toHaveText(["map", "WAL-001.md", "graph", "proof"]);
   await expect(tabsOf("timeline")).toHaveText(["timeline"]);
   await expect(tabsOf("Inspector")).toHaveText(["Inspector"]);
 
@@ -24,6 +24,26 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   expect((await box("statusbar"))?.height).toBe(24);
   expect((await group(page, "Explorer").boundingBox())?.width).toBe(240);
   expect((await group(page, "Inspector").boundingBox())?.width).toBe(280);
+});
+
+test("no view covers the tabs of its group", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("timeline-view")).toHaveAttribute("data-state", "default", {
+    timeout: 30_000,
+  });
+  for (const front of ["map", "proof"]) {
+    await page.locator(".dv-tab", { hasText: front }).click();
+    const covered = await page.locator(".dv-tab:visible").evaluateAll((tabs) =>
+      tabs
+        .filter((tab) => {
+          const { x, y, width, height } = tab.getBoundingClientRect();
+          const top = document.elementFromPoint(x + width / 2, y + height / 2);
+          return !(top && tab.contains(top));
+        })
+        .map((tab) => tab.textContent?.trim()),
+    );
+    expect(covered).toEqual([]);
+  }
 });
 
 test("draws the bars as the replay chrome", async ({ page }) => {
@@ -74,6 +94,10 @@ test("drags a view's tab into another group", async ({ page }) => {
   await mapTab.dragTo(timeline.locator(".dv-content-container"));
 
   await expect(timeline.locator(".dv-tab")).toHaveText(["timeline", "map"]);
-  await expect(group(page, "WAL-001.md").locator(".dv-tab")).toHaveText(["WAL-001.md", "graph"]);
+  await expect(group(page, "WAL-001.md").locator(".dv-tab")).toHaveText([
+    "WAL-001.md",
+    "graph",
+    "proof",
+  ]);
   await expect(page.getByTestId("operation-map")).toBeVisible();
 });

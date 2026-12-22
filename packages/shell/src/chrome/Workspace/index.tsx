@@ -46,6 +46,7 @@ const placeholderIcons: Record<string, IconName> = {
   map: "flow",
   "wal-001": "wallet",
   graph: "graph",
+  proof: "receipt",
   timeline: "timeline",
   inspector: "info",
 };

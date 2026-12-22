@@ -9,8 +9,8 @@ import {
 
 /**
  * The sample case the app opens until a folder can be opened (Explorer in M7, FolderSource in
- * M16): the launch desk's own wallets, every note of the desk and the transfers between the
- * wallets they name. A worker builds it (case.worker.ts), so the page never blocks while it loads.
+ * M16): the launch desk's own wallets, every note of the desk, the transfers between the wallets
+ * they name and the transfers they cite. A worker builds it (case.worker.ts), so the page never blocks while it loads.
  */
 
 /** The launch desk's seed: the one CI generates the fixtures with. */
@@ -32,7 +32,8 @@ export type CaseMessage =
 
 /**
  * The desk's own slice of its files: every note, and the transfer rows whose source and target
- * are both wallets the notes name, as the index reads them. The other rows run through wallets
+ * are both wallets the notes name, as the index reads them, or whose transaction a note cites: a
+ * receipt left out here would show as a gap the case doesn't have. The other rows run through wallets
  * the case never names; the whole desk is the perf harnesses' (BW-06-14, BW-06-16).
  */
 export function deskSlice(files: readonly CaseFile[]): CaseFile[] {
@@ -43,16 +44,27 @@ export function deskSlice(files: readonly CaseFile[]): CaseFile[] {
       (id) => (named.graph.getNodeAttributes(id) as { address: string }).address,
     ),
   );
+  // With no transfers beside them, every transaction the notes cite is a link to nothing yet.
+  const cited = new Set(
+    [...(named.nodesByKind.get("unresolved") ?? [])].map(
+      (id) => (named.graph.getNodeAttributes(id) as { target: string }).target,
+    ),
+  );
   const table = files.find((file) => file.path === TRANSFERS);
   if (!table) return notes;
   const [header = "", ...rows] = table.content.trimEnd().split("\n");
   const columns = header.split(",");
   const source = columns.indexOf("source");
   const target = columns.indexOf("target");
-  if (source < 0 || target < 0) throw new Error(`${TRANSFERS} has no source or target column`);
+  const signature = columns.indexOf("signature");
+  if (source < 0 || target < 0 || signature < 0)
+    throw new Error(`${TRANSFERS} has no signature, source or target column`);
   const kept = rows.filter((row) => {
     const cells = row.split(",");
-    return desk.has(cells[source] ?? "") && desk.has(cells[target] ?? "");
+    return (
+      cited.has(cells[signature] ?? "") ||
+      (desk.has(cells[source] ?? "") && desk.has(cells[target] ?? ""))
+    );
   });
   return [...notes, { path: TRANSFERS, content: `${[header, ...kept].join("\n")}\n` }];
 }

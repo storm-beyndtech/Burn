@@ -68,3 +68,28 @@ test("a wallet selected on the map is selected in the graph and the timeline", a
   await expect(focusSelection(map(page))).toBeDisabled();
   await expect(timeline(page).getByTestId("timeline-mark")).toHaveCount(0);
 });
+
+test("a claim's proof opens in its tab, and its evidence is selected in the graph", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(map(page)).toBeVisible();
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  const proof = page.getByTestId("proof-view");
+  await expect(proof).toHaveAttribute("data-state", "default");
+  await expect(proof.getByTestId("proof-summary")).toHaveText(/hypotheses and claims/);
+
+  await proof.getByRole("button", { name: /^HYP-001/ }).click();
+  await expect(proof.getByTestId("proof-tree")).toBeVisible();
+  await expect(focusSelection(graph(page))).toBeEnabled();
+
+  const evidence = proof.getByTestId("proof-evidence").first().getByRole("button").first();
+  await evidence.click();
+  await expect(evidence).toHaveAttribute("aria-pressed", "true");
+  await expect(proof.getByTestId("proof-tree")).toBeVisible();
+
+  // The open proof is the view's own state: it is still there after another tab was in front.
+  await page.locator(".dv-tab", { hasText: "map" }).click();
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  await expect(proof.getByTestId("proof-tree")).toBeVisible();
+});

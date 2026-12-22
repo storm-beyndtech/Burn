@@ -11,8 +11,10 @@ import { sigmaSkin, useTheme } from "@burn/themes";
 import {
   defaultGraphViewState,
   defaultOperationMapState,
+  defaultProofViewState,
   GraphView,
   OperationMap,
+  ProofView,
   TimelineView,
 } from "@burn/viz";
 import { type ComponentType, createContext, useContext, useMemo } from "react";
@@ -72,6 +74,12 @@ function MapPanel({ stateKey, visible }: ViewProps) {
   );
 }
 
+function ProofPanel({ stateKey }: ViewProps) {
+  const { index, error } = useCase();
+  const [state, setState] = useViewState(stateKey, defaultProofViewState);
+  return <ProofView index={index} error={error} state={state} onStateChange={setState} />;
+}
+
 function TimelinePanel(_: ViewProps) {
   const { index, runs, error } = useCase();
   return <TimelineView index={index} error={error} {...(runs && { runs })} />;
@@ -81,11 +89,12 @@ function TimelinePanel(_: ViewProps) {
 const real: Record<string, ComponentType<ViewProps>> = {
   graph: GraphPanel,
   map: MapPanel,
+  proof: ProofPanel,
   timeline: TimelinePanel,
 };
 
 /**
- * The app's views: the graph, the map and the timeline in their slots, and a placeholder for each
+ * The app's views: the graph, the map, the proof and the timeline in their slots, and a placeholder for each
  * view still to come. The two canvases stay mounted while their tab is hidden, and rest there.
  */
 export function caseViews(): ViewsRegistry {
@@ -96,7 +105,7 @@ export function caseViews(): ViewsRegistry {
       return {
         ...entry,
         component,
-        renderer: entry.id === "timeline" ? "onlyWhenVisible" : "always",
+        renderer: entry.id === "graph" || entry.id === "map" ? "always" : "onlyWhenVisible",
       };
     }),
   );
