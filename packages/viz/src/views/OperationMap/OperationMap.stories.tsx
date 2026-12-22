@@ -139,7 +139,6 @@ const meta = {
   title: "Viz/Views/OperationMap",
   component: Demo,
   tags: ["snapshot"],
-  loaders: [async () => ({ desk: await sampleIndex(), bare: await bareIndex() })],
   decorators: [
     (Story) => (
       <TooltipProvider>
@@ -191,6 +190,7 @@ export const Bundled: Story = { args: { height: "18rem", width: "30rem" } };
 /** The launch desk's hub and its first sixty transfers, with the fee payers' layer on. */
 export const Layers: Story = {
   args: { state: { layers: { ...defaultOperationMapState.layers, payer: true } } },
+  loaders: [async () => ({ desk: await sampleIndex() })],
   render: (args, { loaded }) => <Demo {...args} index={(loaded.desk as CaseIndex) ?? null} />,
 };
 
@@ -201,6 +201,7 @@ export const Loading: Story = {
 
 /** A case with no wallets yet. */
 export const Empty: Story = {
+  loaders: [async () => ({ bare: await bareIndex() })],
   render: (args, { loaded }) => <Demo {...args} index={(loaded.bare as CaseIndex) ?? null} />,
 };
 
@@ -212,6 +213,7 @@ export const ErrorState: Story = {
 
 /** Default, loading, empty and error, side by side. */
 export const AllStates: Story = {
+  loaders: [async () => ({ bare: await bareIndex() })],
   render: (_args, { loaded }) => {
     const index = promoterIndex;
     return (
