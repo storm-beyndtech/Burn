@@ -56,6 +56,20 @@ vi.mock("sigma", () => ({
       this.styles = styles;
     }
     setGraphState() {}
+    // A big scene change lets go of the graph and takes it back (BW-06-24).
+    bbox: unknown = null;
+    getBBox() {
+      return { x: [0, 1], y: [0, 1] };
+    }
+    getCustomBBox() {
+      return this.bbox;
+    }
+    setCustomBBox(bbox: unknown) {
+      this.bbox = bbox;
+    }
+    setGraph(graph: unknown) {
+      this.graph = graph;
+    }
     on(event: string, handler: Handler) {
       this.handlers.set(event, handler);
     }
