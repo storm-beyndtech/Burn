@@ -31,32 +31,23 @@ test("OperationMap: the whole launch desk opened, idle, panned and zoomed, and p
 
   expect(await idlePaints(page), "the map paints while idle").toBe(0);
 
-  let work = 0;
-  await results.measure("panZoomFrameP95", async () => {
-    const report = await record(page, () => panAndZoom(page, stage));
-    work = report.workP95;
-    return report.frameP95;
-  });
-  results.metrics.panZoomWorkP95 = work;
+  await results.measureFrames("panZoom", () => record(page, () => panAndZoom(page, stage)));
   await still(page);
 
   // Play runs one pass of the case (REPLAY_MS) from the clock; it's over when the button offers
   // Play again.
   const map = page.getByTestId("operation-map");
-  await results.measure("replayFrameP95", async () => {
+  await results.measureFrames("replay", async () => {
     await page.evaluate(() => window.burnPerf.page?.rewind());
     await still(page);
-    const report = await record(page, async () => {
+    return record(page, async () => {
       await map.getByRole("button", { name: "Play replay" }).click();
       await expect(map.getByRole("button", { name: "Pause replay" })).toBeVisible();
       await expect(map.getByRole("button", { name: "Play replay" })).toBeVisible({
         timeout: 120_000,
       });
     });
-    work = report.workP95;
-    return report.frameP95;
   });
-  results.metrics.replayWorkP95 = work;
 
   results.write();
   results.budget("open", 1_000);
