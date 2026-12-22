@@ -41,11 +41,15 @@ test("OperationMap: the whole launch desk opened, idle, panned and zoomed, and p
     await page.evaluate(() => window.burnPerf.page?.rewind());
     await still(page);
     return record(page, async () => {
-      await map.getByRole("button", { name: "Play replay" }).click();
-      await expect(map.getByRole("button", { name: "Pause replay" })).toBeVisible();
-      await expect(map.getByRole("button", { name: "Play replay" })).toBeVisible({
-        timeout: 120_000,
-      });
+      const play = map.getByRole("button", { name: "Play replay" });
+      await play.click();
+      // In software a frame can take seconds: wait for the clock to move, then for the pass to end.
+      await expect
+        .poll(() => page.evaluate(() => window.burnPerf.page?.cursor() ?? 0), {
+          timeout: 120_000,
+        })
+        .toBeGreaterThan(0);
+      await expect(play).toBeVisible({ timeout: 120_000 });
     });
   });
 

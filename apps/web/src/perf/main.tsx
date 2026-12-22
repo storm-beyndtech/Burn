@@ -39,6 +39,8 @@ export interface PerfPage {
   filter(on: boolean): number;
   /** The clock before the case's first moment, so Play runs the whole case. */
   rewind(): number;
+  /** Where the clock is: null for the whole case. */
+  cursor(): number | null;
 }
 
 declare global {
@@ -99,6 +101,7 @@ function Harness() {
         setGraphState((previous) => ({ ...previous, mode: "global" }));
         return at;
       },
+      cursor: () => store.getState().cursor,
       rewind() {
         const at = performance.now();
         store.getState().setCursor(0);
