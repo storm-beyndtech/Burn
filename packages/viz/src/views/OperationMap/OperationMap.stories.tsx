@@ -129,6 +129,12 @@ const COLLECTOR = [promoterWallet("COLLECTOR")];
 /** Every buyer funded, two having bought: the public, the collector and the exit are still to come. */
 const FUNDED = PROMOTER_LAUNCH + 600_500;
 
+/** The canvas has its panel's size, and not the 300px a canvas starts with. */
+const sized = (canvas: HTMLCanvasElement | null) =>
+  canvas !== null &&
+  canvas.clientWidth > 0 &&
+  Math.abs(canvas.width - canvas.clientWidth * window.devicePixelRatio) <= 2;
+
 const meta = {
   title: "Viz/Views/OperationMap",
   component: Demo,
@@ -148,11 +154,7 @@ const meta = {
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
       const root = canvasElement.querySelector<HTMLElement>('[data-testid="operation-map"]');
-      if (
-        root &&
-        root.getAttribute("aria-busy") !== "true" &&
-        (root.querySelector("canvas")?.width ?? 0) > 300
-      )
+      if (root && root.getAttribute("aria-busy") !== "true" && sized(root.querySelector("canvas")))
         break;
       if (root && root.dataset.state !== "default") break;
       await new Promise((resolve) => setTimeout(resolve, 100));
