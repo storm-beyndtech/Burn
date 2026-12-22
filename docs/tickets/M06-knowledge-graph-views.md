@@ -148,7 +148,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-06-16 · Map perf harness
 
 - **Goal:** CI job measuring p95 frame time, idle paints and open time on the whole launch desk (about 1,800 wallets and 76,000 links, past the 5,000 / 20,000 the budgets name), and benchmarks of the viz projections' budgets (operation and timeline build and update, local graph open) under the same 10% gate as the index benchmarks. Unit tests check what the projections hold; the benchmarks check how fast.
-- **Files touched:** `apps/web/e2e/perf/**` (the map spec and the README), `apps/web/src/perf/**`, `.github/workflows/perf.yml`, `packages/viz/bench/**`, `packages/viz/package.json` (its bench script)
+- **Files touched:** `apps/web/e2e/perf/**` (the map spec and the README), `apps/web/src/perf/**`, `.github/workflows/perf.yml`, `packages/viz/bench/**`, `packages/case-model/bench/**` (the gate both suites share), `packages/viz/package.json` (its bench script)
 - **Depends on:** OperationMap (BW-06-C16), BW-06-14
 - **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails; the frame-time run includes the map playing its clock across the whole launch desk; budgets are held as in BW-06-14. Plus the Definition of Done.
 - **Out of scope:** Bringing the view within its budgets (BW-06-25)
