@@ -34,11 +34,14 @@ Idle must paint nothing, on any machine: that check always holds.
 - **Regressions.** With `PERF_BASELINE` naming a folder of results from the base branch (CI's perf
   workflow runs it first, on the same runner), a metric fails when it's more than 10% slower than
   the base's, and by more than 1ms. A metric over its limit is measured again, up to three times,
-  and the best counts.
+  and the best counts. The times to first paint and each frame's main-thread work (`…WorkP95`) are
+  held everywhere; frame times (`…FrameP95`) only with `PERF_GPU`, since in software a frame lasts
+  as long as the rasteriser takes: seconds at these sizes.
 - **Budgets.** With `PERF_BUDGETS=1` the specs also hold each metric to its 08-guardrails budget.
   Run that on a machine that draws on its GPU (`PERF_GPU` names the ANGLE backend: `d3d11`,
   `metal` or `vulkan`). CI's runners draw in software, where no frame budget can hold, so CI gates
   regressions only and posts the numbers.
+- **`PERF_QUICK=1`** pans and zooms in fewer steps, for runners that draw in software. CI sets it.
 
 ## Where the views stand
 

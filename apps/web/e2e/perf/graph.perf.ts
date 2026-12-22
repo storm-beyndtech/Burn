@@ -26,13 +26,7 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
 
   expect(await idlePaints(page), "the global graph paints while idle").toBe(0);
 
-  let work = 0;
-  await results.measure("panZoomFrameP95", async () => {
-    const report = await record(page, () => panAndZoom(page, stage));
-    work = report.workP95;
-    return report.frameP95;
-  });
-  results.metrics.panZoomWorkP95 = work;
+  await results.measureFrames("panZoom", () => record(page, () => panAndZoom(page, stage)));
   await still(page);
 
   await results.measure("filter", async () => {

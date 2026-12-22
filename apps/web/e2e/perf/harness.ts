@@ -30,6 +30,13 @@ const { existsSync, mkdirSync, readFileSync, writeFileSync } = process.getBuilti
 const baselineFolder = process.env.PERF_BASELINE;
 /** The budgets hold on a machine that draws on its GPU (PERF_GPU), not in software. */
 export const budgets = process.env.PERF_BUDGETS === "1";
+/**
+ * Drawing on the GPU. In software a frame's length is the rasteriser's, seconds at these sizes,
+ * so only the main thread's work per frame is held to the baseline; on a GPU the frame is too.
+ */
+const gpu = Boolean(process.env.PERF_GPU);
+/** Fewer pan and zoom steps, for runners that draw in software, where each frame takes seconds. */
+const quick = process.env.PERF_QUICK === "1";
 
 export type View = "graph" | "map";
 
@@ -96,14 +103,14 @@ export async function panAndZoom(page: Page, stage: Locator) {
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   for (const delta of [-120, 120]) {
-    for (let step = 0; step < 8; step += 1) {
+    for (let step = 0; step < (quick ? 3 : 8); step += 1) {
       await page.mouse.wheel(0, delta);
       await page.waitForTimeout(60);
     }
   }
   await page.mouse.down();
-  await page.mouse.move(x + 240, y + 120, { steps: 40 });
-  await page.mouse.move(x, y, { steps: 40 });
+  await page.mouse.move(x + 240, y + 120, { steps: quick ? 10 : 40 });
+  await page.mouse.move(x, y, { steps: quick ? 10 : 40 });
   await page.mouse.up();
   await page.waitForTimeout(400);
 }
@@ -124,24 +131,53 @@ export class Results {
         : undefined;
   }
 
-  /**
-   * Measures a metric, again while it's over its limit, keeps the best, and checks it against the
-   * base branch's when there is one. A failure is soft: the metrics after it are still measured.
-   */
-  async measure(name: string, run: () => Promise<number>): Promise<number> {
+  /** A metric's limit: 10% (and 1ms) over the base branch's, or none without a baseline. */
+  private limit(name: string): number {
     const base = this.base?.[name];
-    const limit = base === undefined ? Number.POSITIVE_INFINITY : base * TOLERANCE + SLACK_MS;
+    return base === undefined ? Number.POSITIVE_INFINITY : base * TOLERANCE + SLACK_MS;
+  }
+
+  /** Checks a metric against the base branch's. A failure is soft: the rest are still measured. */
+  private hold(name: string) {
+    const base = this.base?.[name];
+    const value = this.metrics[name];
+    if (base === undefined || value === undefined) return;
+    expect
+      .soft(value, `${this.view} ${name}: ${value.toFixed(1)}ms against ${base.toFixed(1)}ms`)
+      .toBeLessThanOrEqual(this.limit(name));
+  }
+
+  /** Measures a metric, again while it's over its limit, and keeps the best. */
+  async measure(name: string, run: () => Promise<number>): Promise<number> {
     let best = await run();
-    for (let attempt = 1; attempt < ATTEMPTS && best > limit; attempt += 1) {
+    for (let attempt = 1; attempt < ATTEMPTS && best > this.limit(name); attempt += 1) {
       best = Math.min(best, await run());
     }
     this.metrics[name] = best;
-    if (base !== undefined) {
-      expect
-        .soft(best, `${this.view} ${name}: ${best.toFixed(1)}ms against ${base.toFixed(1)}ms`)
-        .toBeLessThanOrEqual(limit);
-    }
+    this.hold(name);
     return best;
+  }
+
+  /**
+   * Records a stretch of frames as `<name>FrameP95` and `<name>WorkP95`, again while a held one
+   * is over its limit, keeping the best of each. The work is always held; the frame on a GPU only.
+   */
+  async measureFrames(name: string, run: () => Promise<FrameReport>) {
+    const frame = `${name}FrameP95`;
+    const work = `${name}WorkP95`;
+    const over = () =>
+      (this.metrics[work] ?? 0) > this.limit(work) ||
+      (gpu && (this.metrics[frame] ?? 0) > this.limit(frame));
+    for (let attempt = 0; attempt < ATTEMPTS && (attempt === 0 || over()); attempt += 1) {
+      const report = await run();
+      this.metrics[frame] = Math.min(
+        this.metrics[frame] ?? Number.POSITIVE_INFINITY,
+        report.frameP95,
+      );
+      this.metrics[work] = Math.min(this.metrics[work] ?? Number.POSITIVE_INFINITY, report.workP95);
+    }
+    this.hold(work);
+    if (gpu) this.hold(frame);
   }
 
   /** Holds a metric to its 08-guardrails budget, when the run measures budgets. */
