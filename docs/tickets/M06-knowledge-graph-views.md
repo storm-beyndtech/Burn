@@ -132,7 +132,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Goal:** Measure GraphView in a browser in CI: the global view at 20k nodes / 60k edges (open, pan and zoom, idle), the local view's open time two rings out, and a filter change.
 - **Files touched:** `apps/web/e2e/perf/**` (the graph spec, what the harnesses share, and their README), `apps/web/src/perf/**` (the page that mounts a view on a case cut from the launch desk), `apps/web/{perf.html,vite.config.ts,playwright.perf.config.ts,package.json,tsconfig.json}`, `.github/workflows/perf.yml`
 - **Depends on:** GraphView (BW-06-C14), BW-04-16
-- **Acceptance:** The numbers are posted as an artifact and in the run's summary; a pull request measures its base branch first, on the same runner, and a metric more than 10% (and 1ms) slower fails; idle paints nothing. The 08-guardrails budgets are held with `PERF_BUDGETS=1` on a machine that draws on its GPU: CI's runners draw in software, where no frame budget can hold, so CI gates regressions and the README records where the view stands against each budget. Plus the Definition of Done.
+- **Acceptance:** The numbers are posted as an artifact and in the run's summary; a pull request measures its base branch first, on the same runner, and a metric more than 10% (and 1ms) slower fails: the times to first paint and each frame's main-thread work everywhere, and frame times on a GPU only, since in software a frame lasts as long as the rasteriser takes; idle paints nothing. The 08-guardrails budgets are held with `PERF_BUDGETS=1` on a machine that draws on its GPU: CI's runners draw in software, where no frame budget can hold, so CI gates regressions and the README records where the view stands against each budget. Plus the Definition of Done.
 - **Out of scope:** Bringing the view within its budgets (BW-06-24, BW-06-25)
 - **Estimate:** S
 
@@ -228,7 +228,7 @@ BW-06-24 and BW-06-25 come from the perf harnesses' first runs on 2026-12-22: bo
 ### BW-06-24 · One pass for a big scene change
 
 - **Goal:** A scene change that replaces most of what a view draws (the global graph giving way to a local one) reaches sigma in one pass instead of item by item. sigma redoes each added or dropped item as it happens, and re-adds a dropped edge's siblings: on the GraphView perf harness the local view two rings out took 3s to open. The stage pins the extent sigma framed the graph with, lets go of the graph while the change is applied, and takes it back, so sigma draws the result once and nothing moves on screen.
-- **Files touched:** `packages/viz/src/parts/SigmaStage/{useSigmaStage.ts,index.ts,SigmaStage.test.tsx,README.md}`
+- **Files touched:** `packages/viz/src/parts/SigmaStage/{useSigmaStage.ts,index.ts,SigmaStage.test.tsx,README.md}`, `packages/viz/test/continuity/continuity.test.tsx` (its stand-in for sigma)
 - **Depends on:** BW-06-14, BW-06-21
 - **Acceptance:** A change of at least 2,000 items that is larger than what stays goes in one pass, and smaller ones stay item by item (test); the extent is pinned before sigma lets go of the graph and the same graph comes back (test); the local view two rings out opens over ten times faster on the GraphView perf harness. Plus the Definition of Done.
 - **Out of scope:** The styles (BW-06-25)
