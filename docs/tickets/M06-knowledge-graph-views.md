@@ -154,13 +154,15 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** anything not named above
 - **Estimate:** M
 
+BW-06-17 to BW-06-19 were amended on 2026-12-22, when M6's last tickets started: there is no Sankey until M21, no KYLIE fixture until Storm approves the public subset (BW-05-09) and no Inspector until M9; the map's layers are its own four; and the whole launch desk (24,500 nodes, 122,000 edges) is past GraphView's budget, so the app opens the desk's own wallets and the perf harnesses take the whole desk.
+
 ### BW-06-17 · Brush to time window
 
 - **Goal:** Brushing the timeline writes the shared timeWindow; FilterChip shows it.
-- **Files touched:** `packages/viz/src/views/TimelineView/{brush.ts,brush.test.ts}`
+- **Files touched:** `packages/viz/src/views/TimelineView/{brush.ts,brush.test.ts,TimelineView.tsx}`, `packages/viz/test/brush-sync.test.tsx`
 - **Depends on:** TimelineView (BW-06-C18)
-- **Acceptance:** Map and Sankey filter live; clearing restores. Plus the Definition of Done.
-- **Out of scope:** anything not named above
+- **Acceptance:** The brush's rules (a press that moves less than the click threshold moves the clock; a drag in either direction gives an ordered window inside the case) live in `brush.ts` and are tested there; with the timeline and the map on one store, a brush filters the map live and clearing restores it, and the graph filters the same way (test). The Sankey filters through the same store when it lands (M21). Plus the Definition of Done.
+- **Out of scope:** Brushing by keyboard
 - **Estimate:** S
 
 ### BW-06-18 · Spatial continuity test
@@ -168,14 +170,14 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Goal:** Prove the graph views keep the analyst's mental map, with the replay as the visual control: positions survive time, layer and filter changes, selection stays consistent across views, an explicit re-layout is distinguishable, and proximity is never read as a relationship.
 - **Files touched:** `apps/web/e2e/continuity.spec.ts`, `packages/viz/test/continuity/**`
 - **Depends on:** GraphView (BW-06-C14), OperationMap (BW-06-C16), TimelineView (BW-06-C18), BW-06-06, BW-06-08, BW-06-19, BW-04-06
-- **Acceptance:** On the KYLIE fixture: scrubbing the timeline forward and back and toggling each layer (Funding, Buyers, Exit, Payouts, Cash-out) keeps every unchanged entity within the visual-test threshold of its position; selecting an entity never recentres the camera; graph, map, timeline and Inspector show the same selection throughout; the re-layout command is the only action that moves unchanged nodes, and it is named and undoable; no view, tooltip or export presents proximity or clustering as a finding. On the worst-case drainer fixture, expanding a transfer path moves no unrelated entity. Plus the Definition of Done.
-- **Out of scope:** Choosing a different renderer; new layout algorithms
+- **Acceptance:** On the app's sample case (BW-06-19): scrubbing the timeline forward and back and toggling each of the map's layers (Funds, Fee payers, Signers, Co-signers) keeps every unchanged entity within the visual-test threshold of its position; selecting an entity never recentres the camera; graph, map and timeline show the same selection throughout; re-layout is the only action that moves unchanged nodes, and it is named and returns its undo; no view or tooltip presents proximity or clustering as a finding. On the worst-case fixture, opening a wallet's neighbourhood a ring deeper moves no entity already drawn. Plus the Definition of Done.
+- **Out of scope:** Choosing a different renderer; new layout algorithms; the Inspector (M9); the KYLIE subset, which joins once Storm approves it (BW-05-09); re-layout as an undoable command (BW-07-04)
 - **Estimate:** S
 
 ### BW-06-19 · Views in the Workspace
 
-- **Goal:** The web app opens a case and shows GraphView, OperationMap and TimelineView in the default arrangement's graph, map and timeline slots, registered through the views registry and reading one index and one selection store. Until a folder can be opened (Explorer in M7, FolderSource in M16), the app opens a sample case: the launch-desk fixture, indexed in the worker.
-- **Files touched:** `apps/web/src/{App.tsx,App.test.tsx,main.tsx,case.ts,views.ts}`, `apps/web/{package.json,vite.config.ts}`, `apps/web/e2e/views.spec.ts`, `packages/shell/src/{Frame.tsx,index.ts}`, `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx`
+- **Goal:** The web app opens a case and shows GraphView, OperationMap and TimelineView in the default arrangement's graph, map and timeline slots, registered through the views registry and reading one index and one selection store. Until a folder can be opened (Explorer in M7, FolderSource in M16), the app opens a sample case: the launch desk's own wallets, every note of the desk and the transfers between the wallets they name (about 18,000 of its 99,000 transfers; the whole desk is the perf harnesses', BW-06-14 and BW-06-16). A worker generates and indexes it and sends the main thread a snapshot of the index, so the page never blocks while the case loads.
+- **Files touched:** `apps/web/src/{App.tsx,App.test.tsx,main.tsx,case.ts,case.worker.ts,views.tsx}`, `apps/web/{package.json,vite.config.ts,tsconfig.json}`, `apps/web/e2e/views.spec.ts`, `packages/shell/src/{Frame.tsx,index.ts}`, `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx`, `packages/case-model/src/graph/snapshot.ts`, `packages/case-model/test/snapshot.test.ts`, `packages/case-model/src/index.ts` (its export line)
 - **Depends on:** BW-06-01, BW-06-02, BW-06-05, GraphView (BW-06-C14), OperationMap (BW-06-C16), TimelineView (BW-06-C18)
 - **Acceptance:** The app opens with the three views showing the sample case; selecting a wallet in one highlights it in the other two (e2e); the graph, map and timeline placeholders are gone, and the other placeholders stay until their milestones. Plus the Definition of Done.
 - **Out of scope:** Opening a folder (M7, M16); the Inspector (M9)
