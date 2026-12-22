@@ -8,7 +8,9 @@ The operation map, ported from the replay's map (09-visualization). It shows the
 
 It is drawn by sigma.js (ADR-009) from the operation projection (BW-06-03), and it reads and writes the shared selection (BW-06-05). A wallet picked here is picked in the graph, the timeline and the Inspector. The replay's map (rugburn-client `map-renderer.ts` and `case-workstation.tsx` at `33d4a49`) is the reference for the layer toggles and their keys, the ghosts of what hasn't happened yet, the comets and their timing, and the dock.
 
-**The clock never moves a wallet.** A wallet or link the cursor hasn't reached waits as a faint ghost in its place. Play runs one pass of the case in 16 seconds (`REPLAY_MS`), as the replay does. Each flow the cursor crosses sends a comet along its link (the replay engine, BW-06-15). A step or a scrub sends one calm dot instead of a streak. Under reduced motion there are no particles: the links whose flows the cursor has just crossed light up instead, so the order still shows.
+**One clock, shared.** The cursor is the selection store's (BW-06-20), not the map's: playing or stepping here moves the timeline's head, and a click on the timeline moves this clock. Every forward move sends comets, whoever made it.
+
+**The clock never moves a wallet.** A wallet or link the cursor hasn't reached waits as a faint ghost in its place. Play runs one pass of the case in 16 seconds (`REPLAY_MS`), as the replay does. Each flow the cursor crosses sends a comet along its link (the replay engine, BW-06-15). A step, a scrub or a click on the timeline sends one calm dot instead of a streak. Under reduced motion there are no particles: the links whose flows the cursor has just crossed light up instead, so the order still shows.
 
 Positions are per-view state. Every wallet and link takes part in the layout, whatever the clock or the layers show, so neither the clock nor a layer toggle moves anything. Only wallets without a position are placed (BW-06-08), and only **Re-layout** moves the rest (09-visualization, Spatial continuity). Positions are presentation, never evidence: they are not written to the case.
 
@@ -19,13 +21,13 @@ Positions are per-view state. Every wallet and link takes part in the layout, wh
 | `index`         | `CaseIndex \| null` | required            | The case's index; `null` while it loads                      |
 | `error`         | `string \| null`    | `null`              | Why the case couldn't be read; shown instead of the map      |
 | `skin`          | `SigmaSkin`         | required            | `sigmaSkin(theme)` (BW-06-07); a new skin recolours in place |
-| `state`         | `OperationMapState` | the view's own      | Layers shown, positions, and the clock's cursor              |
+| `state`         | `OperationMapState` | the view's own      | Layers shown and positions                                   |
 | `onStateChange` | `(next) => void`    | –                   | Every change, for the view state store (BW-06-02) to keep    |
-| `store`         | `SelectionStore`    | the session's store | The shared selection, hover and time window                  |
+| `store`         | `SelectionStore`    | the session's store | The shared selection, hover, time window and replay clock    |
 | `layout`        | `LayoutClient`      | a worker client     | Places new wallets; Re-layout runs through it                |
 | `className`     | `string`            | –                   | On the root                                                  |
 
-`state.cursor` is `null` until the clock is moved, and the map then shows the whole case. The shared time window (brushed on the timeline, BW-06-17) hides the links with no flow inside it. The wallets stay.
+The store's `cursor` is `null` until something moves the clock, and the map then shows the whole case. A cursor outside this case's span is drawn at the nearer end. The shared time window (brushed on the timeline, BW-06-17) hides the links with no flow inside it. The wallets stay.
 
 ## States
 
@@ -52,6 +54,6 @@ The root is a group named `Operation map`. The canvas is an `application` with t
 
 ## Do / don't
 
-- Do: keep `state` in the view state store, so positions, layers and the cursor survive a hide, a move or a popout.
+- Do: keep `state` in the view state store, so positions and layers survive a hide, a move or a popout. The clock lives in the selection store and survives them too.
 - Don't: re-layout on a clock, layer or filter change. New wallets get a place; the rest stay put.
 - Don't: read closeness on the canvas as a relationship. Only links backed by receipts say that.

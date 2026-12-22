@@ -188,9 +188,15 @@ function Harness({ base, given, onStateChange, holder }: HarnessProps) {
   return <TooltipProvider>{view}</TooltipProvider>;
 }
 
-function setup(props: Partial<Props> = {}, selected: string[] = [], holder: Holder = "harness") {
+function setup(
+  props: Partial<Props> = {},
+  selected: string[] = [],
+  holder: Holder = "harness",
+  cursor: number | null = null,
+) {
   const store = createSelectionStore();
   store.getState().select(selected);
+  store.getState().setCursor(cursor);
   const { layout, calls } = fakeLayout();
   const element = (extra: Partial<Props>) => {
     const { state: given, onStateChange, ...rest } = { ...props, ...extra };
@@ -360,7 +366,7 @@ describe("OperationMap", () => {
 
   describe("the clock", () => {
     it("waits as ghosts what the cursor hasn't reached, in their places", async () => {
-      setup({ state: { ...defaultOperationMapState, cursor: MIDWAY } });
+      setup({}, [], "harness", MIDWAY);
       const sigma = await drawn();
       const opacity = edgeStyle(sigma, "opacity");
       const later = edges(sigma).find((edge) => (edge.first as number) > MIDWAY);
@@ -372,21 +378,65 @@ describe("OperationMap", () => {
       expect(screen.getByText(/of 60 flows by the cursor/)).toBeInTheDocument();
     });
 
-    it("a step moves the cursor forward and lands in the state", async () => {
+    it("a step moves the shared clock forward, and keeps no clock in the view's state", async () => {
       const onStateChange = vi.fn();
-      setup({ onStateChange, state: { ...defaultOperationMapState, cursor: MIDWAY } });
+      const { store } = setup({ onStateChange }, [], "harness", MIDWAY);
       await drawn();
       fireEvent.click(screen.getByRole("button", { name: "Step forward" }));
-      expect(lastState(onStateChange).cursor).toBeGreaterThan(MIDWAY);
+      expect(store.getState().cursor).toBeGreaterThan(MIDWAY);
+      expect(Object.keys(lastState(onStateChange)).sort()).toEqual(["layers", "positions"]);
     });
 
-    it("Play runs the cursor forward on its own", async () => {
-      const onStateChange = vi.fn();
-      setup({ onStateChange, state: { ...defaultOperationMapState, cursor: MIDWAY } });
+    it("follows the shared clock when another view moves it", async () => {
+      const { store } = setup();
+      const sigma = await drawn();
+      const opacity = edgeStyle(sigma, "opacity");
+      const later = edges(sigma).find((edge) => (edge.first as number) > MIDWAY) as Record<
+        string,
+        unknown
+      >;
+      expect(opacity(later)).toBeGreaterThan(0.3);
+      act(() => store.getState().setCursor(MIDWAY));
+      await waitFor(() => expect(edgeStyle(sigma, "opacity")(later)).toBeLessThan(0.1));
+      expect(screen.getByRole("slider", { name: "Case clock" })).toHaveAttribute(
+        "aria-valuenow",
+        String(MIDWAY),
+      );
+    });
+
+    it("a forward move from another view sends comets; a move back sends none", async () => {
+      const arc = vi.fn();
+      const context = {
+        setTransform: vi.fn(),
+        clearRect: vi.fn(),
+        beginPath: vi.fn(),
+        fill: vi.fn(),
+        arc,
+        fillStyle: "",
+        globalAlpha: 1,
+      };
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = (() => context) as never;
+      try {
+        const { store } = setup({}, [], "harness", MIDWAY);
+        await drawn();
+        act(() => store.getState().setCursor(MIDWAY - 3_600_000));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(arc).not.toHaveBeenCalled();
+        act(() => store.getState().setCursor(MIDWAY + 3_600_000));
+        await waitFor(() => expect(arc).toHaveBeenCalled());
+        expect(context.fillStyle).toBe(skin.edge.active);
+      } finally {
+        HTMLCanvasElement.prototype.getContext = original;
+      }
+    });
+
+    it("Play runs the shared clock forward on its own", async () => {
+      const { store } = setup({}, [], "harness", MIDWAY);
       await drawn();
       fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
       expect(screen.getByRole("button", { name: "Pause replay" })).toBeInTheDocument();
-      await waitFor(() => expect(lastState(onStateChange).cursor).toBeGreaterThan(MIDWAY + 60_000));
+      await waitFor(() => expect(store.getState().cursor).toBeGreaterThan(MIDWAY + 60_000));
       fireEvent.click(screen.getByRole("button", { name: "Pause replay" }));
       expect(screen.getByRole("button", { name: "Play replay" })).toBeInTheDocument();
     });
@@ -394,7 +444,7 @@ describe("OperationMap", () => {
     it("under reduced motion, the links just crossed light up in place of comets", async () => {
       vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") }));
       try {
-        setup({ state: { ...defaultOperationMapState, cursor: MIDWAY } });
+        setup({}, [], "harness", MIDWAY);
         const sigma = await drawn();
         expect(sigma.settings).toMatchObject({ zoomDuration: 0, inertiaDuration: 0 });
         const colour = edgeStyle(sigma, "color");
@@ -478,13 +528,12 @@ describe("OperationMap", () => {
 
   describe("layout", () => {
     it("places every wallet with every link, whatever the clock and layers show", async () => {
-      const { calls } = setup({
-        state: {
-          ...defaultOperationMapState,
-          cursor: MIDWAY,
-          layers: { ...defaultOperationMapState.layers, payer: false },
-        },
-      });
+      const { calls } = setup(
+        { state: { layers: { ...defaultOperationMapState.layers, payer: false }, positions: {} } },
+        [],
+        "harness",
+        MIDWAY,
+      );
       await waitFor(() => expect(calls).toHaveLength(1));
       const sigma = await drawn();
       expect(calls[0]?.input.nodes).toHaveLength(sigma.graph.order);

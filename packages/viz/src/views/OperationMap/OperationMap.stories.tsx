@@ -100,16 +100,19 @@ type DemoProps = {
   error?: string;
   selected?: readonly string[];
   state?: Partial<OperationMapState>;
+  /** The shared clock (BW-06-20); the whole case when absent. */
+  cursor?: number;
   height?: string;
 };
 
-function Demo({ index, error, selected = [], state, height = "36rem" }: DemoProps) {
+function Demo({ index, error, selected = [], state, cursor, height = "36rem" }: DemoProps) {
   const skin = usePageSkin();
   const store = useMemo(() => {
     const created = createSelectionStore();
     created.getState().select(selected);
+    created.getState().setCursor(cursor ?? null);
     return created;
-  }, [selected]);
+  }, [selected, cursor]);
   const [view, setView] = useState<OperationMapState>({ ...defaultOperationMapState, ...state });
   const layout = useMemo(() => createLayoutClient(inPageWorker), []);
   useEffect(() => () => layout.dispose(), [layout]);
@@ -172,7 +175,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /** The clock part-way through: what has happened is drawn, what hasn't waits in place. */
-export const Replay: Story = { args: { state: { cursor: MIDWAY } } };
+export const Replay: Story = { args: { cursor: MIDWAY } };
 
 /** The fee payers' layer hidden: their links go, every wallet stays where it was. */
 export const Layers: Story = {

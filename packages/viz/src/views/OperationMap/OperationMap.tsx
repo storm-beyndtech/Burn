@@ -46,14 +46,11 @@ export interface OperationMapState {
   layers: Record<OperationLayer, boolean>;
   /** Laid-out positions by wallet id: presentation state, never written to the case. */
   positions: Positions;
-  /** The replay's time cursor, in milliseconds since the epoch; null shows the whole case. */
-  cursor: number | null;
 }
 
 export const defaultOperationMapState: OperationMapState = {
   layers: { funds: true, payer: true, signer: true, cosigner: true },
   positions: {},
-  cursor: null,
 };
 
 export type OperationMapProps = {
@@ -66,7 +63,7 @@ export type OperationMapProps = {
   /** Controlled state, from the view state store; the view keeps its own when absent. */
   state?: OperationMapState;
   onStateChange?: (next: OperationMapState) => void;
-  /** The selection every view shares; the session's store by default. */
+  /** The selection every view shares, with the replay's clock; the session's store by default. */
   store?: SelectionStore;
   /** Places wallets off the main thread; a worker-backed client by default. */
   layout?: LayoutClient;
@@ -622,11 +619,13 @@ export function OperationMap({
     [],
   );
 
-  // The clock: the cursor sits in the view's state; null is the end of the case.
+  // The clock is the store's, shared with the timeline (BW-06-20); null is the end of the case.
   const [playing, setPlaying] = useState(false);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
   const reduced = useMemo(prefersReducedMotion, []);
-  const cursor = state.cursor;
-  const at = cursor ?? domain?.[1] ?? 0;
+  const cursor = useSelection((s) => s.cursor, store);
+  const at = Math.min(domain?.[1] ?? 0, Math.max(domain?.[0] ?? 0, cursor ?? domain?.[1] ?? 0));
 
   // Comets: each flow the cursor crosses going forward sends one along its link.
   const overlay = useRef<HTMLCanvasElement>(null);
@@ -691,33 +690,40 @@ export function OperationMap({
   }, [graph]);
   useEffect(() => () => cancelAnimationFrame(sparkFrame.current), []);
 
-  const seek = useCallback(
-    (target: number, flame: boolean) => {
-      if (!domain || !data) return;
-      const previous = stateRef.current.cursor ?? domain[1];
-      const next = Math.min(domain[1], Math.max(domain[0], target));
-      if (next > previous && !reduced && stateRef.current.layers.funds && renderer.current) {
-        const now = performance.now();
-        const seen = new Set<string>();
-        for (const flow of flowReplay.crossed(previous, next)) {
-          const edge = data.edgeOfFlow.get(flow.id);
-          if (!edge || seen.has(edge)) continue;
-          seen.add(edge);
-          sparks.current.push({ from: flow.from, to: flow.to, start: now, flame });
-          if (seen.size >= SPARKS_PER_MOVE) break;
-        }
-        if (seen.size > 0 && !sparkFrame.current)
-          sparkFrame.current = requestAnimationFrame(drawSparks);
+  // Every forward move of the clock sends comets, whoever moved it: this map's Play or step, or a
+  // click on the timeline. Playing burns; a step or a click moves one calm dot.
+  useEffect(() => {
+    if (!domain || !data || reduced) return;
+    return store.subscribe((now, before) => {
+      if (now.cursor === before.cursor) return;
+      const from = before.cursor ?? domain[1];
+      const to = now.cursor ?? domain[1];
+      if (!(to > from) || !stateRef.current.layers.funds || !renderer.current) return;
+      const start = performance.now();
+      const seen = new Set<string>();
+      for (const flow of flowReplay.crossed(from, to)) {
+        const edge = data.edgeOfFlow.get(flow.id);
+        if (!edge || seen.has(edge)) continue;
+        seen.add(edge);
+        sparks.current.push({ from: flow.from, to: flow.to, start, flame: playingRef.current });
+        if (seen.size >= SPARKS_PER_MOVE) break;
       }
-      setState((previous) => ({ ...previous, cursor: next }));
+      if (seen.size > 0 && !sparkFrame.current) {
+        sparkFrame.current = requestAnimationFrame(drawSparks);
+      }
+    });
+  }, [store, domain, data, reduced, flowReplay, drawSparks]);
+
+  const seek = useCallback(
+    (target: number) => {
+      if (!domain) return;
+      store.getState().setCursor(Math.min(domain[1], Math.max(domain[0], target)));
     },
-    [domain, data, reduced, flowReplay, drawSparks, setState],
+    [domain, store],
   );
 
-  // Playing runs one pass of the case in REPLAY_MS. The loop reads the latest seek through a ref,
-  // so a new cursor doesn't restart it, and measures each frame on one clock.
-  const seekRef = useRef(seek);
-  seekRef.current = seek;
+  // Playing runs one pass of the case in REPLAY_MS, measuring each frame on one clock. It reads
+  // the cursor from the store, so a move from elsewhere carries on from where it lands.
   useEffect(() => {
     if (!playing || !domain) return;
     let frame = 0;
@@ -725,10 +731,11 @@ export function OperationMap({
     const span = domain[1] - domain[0];
     const tick = () => {
       const now = performance.now();
-      const from = stateRef.current.cursor ?? domain[1];
+      const current = store.getState().cursor;
+      const from = current === null ? domain[1] : Math.min(domain[1], Math.max(domain[0], current));
       const next = from + (Math.max(0, now - last) / REPLAY_MS) * span;
       last = now;
-      seekRef.current(next, true);
+      seek(next);
       if (next >= domain[1]) {
         setPlaying(false);
         return;
@@ -737,7 +744,7 @@ export function OperationMap({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, domain]);
+  }, [playing, domain, store, seek]);
 
   // Under reduced motion, the links whose flows the cursor just crossed stay lit for a moment of
   // the case's time, in order, in place of comets.
@@ -1055,8 +1062,10 @@ export function OperationMap({
               playing={playing}
               disabled={!domain || walletCount === 0}
               onChange={(next) => {
-                seek(next.value, false);
+                // Playing first, so the move it starts with already burns.
                 setPlaying(next.playing);
+                playingRef.current = next.playing;
+                seek(next.value);
               }}
             />
           </div>

@@ -12,12 +12,21 @@ export interface SelectionState {
   hoveredId: string | null;
   /** From and to, in milliseconds since the epoch, both included; null for all time. */
   timeWindow: readonly [number, number] | null;
+  /**
+   * The replay's clock, in milliseconds since the epoch; null shows the whole case (BW-06-20).
+   * One clock for every view: the map plays and steps it, the timeline draws its head.
+   */
+  cursor: number | null;
   /** `replace` (a click), `add` (shift-click) or `toggle` (ctrl/cmd-click). */
   select(ids: readonly string[], mode?: "replace" | "add" | "toggle"): void;
   clearSelection(): void;
   hover(id: string | null): void;
   /** Sets the shared window; the ends may come in either order. */
   setTimeWindow(window: readonly [number, number] | null): void;
+  /** Moves the replay's clock; null goes back to the whole case. */
+  setCursor(time: number | null): void;
+  /** A new case starts from nothing: no selection, hover, window or clock. */
+  reset(): void;
 }
 
 export type SelectionStore = StoreApi<SelectionState>;
@@ -37,6 +46,7 @@ export function createSelectionStore(): SelectionStore {
       selectedIds: [],
       hoveredId: null,
       timeWindow: null,
+      cursor: null,
       select(ids, mode = "replace") {
         const current = get().selectedIds;
         if (mode === "replace") setIds(unique(ids));
@@ -65,6 +75,18 @@ export function createSelectionStore(): SelectionStore {
           return;
         }
         set({ timeWindow: next });
+      },
+      setCursor(time) {
+        if (time !== null && !Number.isFinite(time)) {
+          throw new RangeError("the clock needs a finite time");
+        }
+        if (get().cursor !== time) set({ cursor: time });
+      },
+      reset() {
+        const { selectedIds, hoveredId, timeWindow, cursor } = get();
+        if (selectedIds.length === 0 && hoveredId === null && !timeWindow && cursor === null)
+          return;
+        set({ selectedIds: [], hoveredId: null, timeWindow: null, cursor: null });
       },
     };
   });

@@ -60,6 +60,41 @@ describe("selection store", () => {
     expect(calls).toBe(4);
   });
 
+  it("keeps one replay clock: null for the whole case, a finite time otherwise", () => {
+    const store = createSelectionStore();
+    let calls = 0;
+    store.subscribe(() => calls++);
+    expect(store.getState().cursor).toBeNull();
+    store.getState().setCursor(1_500);
+    store.getState().setCursor(1_500);
+    expect(store.getState().cursor).toBe(1_500);
+    expect(calls).toBe(1);
+    expect(() => store.getState().setCursor(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(store.getState().cursor).toBe(1_500);
+    store.getState().setCursor(null);
+    expect(store.getState().cursor).toBeNull();
+  });
+
+  it("starts a new case from nothing: no selection, hover, window or clock", () => {
+    const store = createSelectionStore();
+    const { select, hover, setTimeWindow, setCursor, reset } = store.getState();
+    select([W1]);
+    hover(W1);
+    setTimeWindow([1, 2]);
+    setCursor(1);
+    reset();
+    expect(store.getState()).toMatchObject({
+      selectedIds: [],
+      hoveredId: null,
+      timeWindow: null,
+      cursor: null,
+    });
+    let calls = 0;
+    store.subscribe(() => calls++);
+    store.getState().reset();
+    expect(calls).toBe(0);
+  });
+
   it("gives every store its own selection", () => {
     const a = createSelectionStore();
     const b = createSelectionStore();
