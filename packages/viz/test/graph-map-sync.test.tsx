@@ -4,21 +4,22 @@ import { generateLaunchDesk } from "@burn/fixtures";
 import { builtinThemes, type SigmaSkin, sigmaSkin } from "@burn/themes";
 import { TooltipProvider } from "@burn/ui";
 import { act, render } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient } from "../src/layout/layout";
 import { computeLayout } from "../src/layout/layout.worker";
-import { createSelectionStore } from "../src/store/selection";
+import { createSelectionStore, type SelectionStore } from "../src/store/selection";
 import { defaultGraphViewState, GraphView } from "../src/views/GraphView";
-import { type ContractView, readMarked, selectionContract } from "./contract";
+import { defaultOperationMapState, OperationMap } from "../src/views/OperationMap";
+import { type ContractView, selectionContract } from "./contract";
 
 /**
- * BW-06-13: GraphView and OperationMap read the same index and selection store. GraphView joins
- * the cross-view contract (BW-06-06) here, against a plain list of the same nodes, and
- * OperationMap joins this file when it lands (BW-06-C16). Popouts render from the main window's
- * tree, so they read the same store (BW-06-05) and need no case of their own.
+ * BW-06-13: GraphView and OperationMap read the same index and selection store, and both join the
+ * cross-view contract (BW-06-06) here. Popouts render from the main window's tree, so they read
+ * the same store (BW-06-05) and need no case of their own.
  */
 
-// jsdom has no WebGL: a stand-in keeps what GraphView hands sigma, so the test reads what it draws.
+// jsdom has no WebGL: a stand-in keeps what each view hands sigma, so the test reads what it draws.
 type Handler = (payload: unknown) => void;
 type StyleFn = (attributes: Record<string, unknown>) => unknown;
 interface FakeSigma {
@@ -50,6 +51,7 @@ vi.mock("sigma", () => ({
   },
 }));
 vi.mock("sigma/rendering", () => ({
+  extremityArrow: () => ({}),
   layerDashed: () => ({}),
   pathLine: () => ({}),
   pathLoop: () => ({}),
@@ -91,85 +93,74 @@ const idle: LayoutClient = {
   dispose: () => {},
 };
 
-const graphView: ContractView = {
-  name: "GraphView",
-  mount(store, container) {
-    const before = sigmas.length;
-    render(
-      <TooltipProvider>
-        <GraphView
-          index={index}
-          skin={skin}
-          store={store}
-          layout={idle}
-          state={{ ...defaultGraphViewState, positions }}
-        />
-      </TooltipProvider>,
-      { container },
-    );
-    const sigma = sigmas[before];
-    if (!sigma) throw new Error("GraphView didn't start sigma");
-    const handler = (event: string) => {
-      const found = sigma.handlers.get(event);
-      if (!found) throw new Error(`GraphView doesn't listen for ${event}`);
-      return found;
-    };
-    // What the canvas shows: the nodes drawn in the selection's or the hover's colour.
-    const drawnIn = (colour: string) => {
-      const paint = sigma.styles.nodes.color as StyleFn;
-      return sigma.graph
-        .nodes()
-        .filter((id) => paint(sigma.graph.getNodeAttributes(id)) === colour);
-    };
-    return {
-      select: (id) =>
-        handler("clickNode")({ node: id, event: { original: new MouseEvent("click") } }),
-      hover: (id) =>
-        id ? handler("enterNode")({ node: id, event: { x: 0, y: 0 } }) : handler("leaveNode")({}),
-      selected: () => drawnIn(skin.node.selected),
-      hovered: () => drawnIn(skin.node.hovered)[0] ?? null,
-    };
-  },
-};
+/** Reads a sigma-drawn view through the stand-in: what it selects, hovers and paints. */
+function drawnView(name: string, view: (store: SelectionStore) => ReactElement): ContractView {
+  return {
+    name,
+    mount(store, container) {
+      const before = sigmas.length;
+      render(<TooltipProvider>{view(store)}</TooltipProvider>, { container });
+      const sigma = sigmas[before];
+      if (!sigma) throw new Error(`${name} didn't start sigma`);
+      const handler = (event: string) => {
+        const found = sigma.handlers.get(event);
+        if (!found) throw new Error(`${name} doesn't listen for ${event}`);
+        return found;
+      };
+      // What the canvas shows: the nodes drawn in the selection's or the hover's colour.
+      const drawnIn = (colour: string) => {
+        const paint = sigma.styles.nodes.color as StyleFn;
+        return sigma.graph
+          .nodes()
+          .filter((id) => paint(sigma.graph.getNodeAttributes(id)) === colour);
+      };
+      return {
+        select: (id) =>
+          handler("clickNode")({ node: id, event: { original: new MouseEvent("click") } }),
+        hover: (id) =>
+          id ? handler("enterNode")({ node: id, event: { x: 0, y: 0 } }) : handler("leaveNode")({}),
+        selected: () => drawnIn(skin.node.selected),
+        hovered: () => drawnIn(skin.node.hovered)[0] ?? null,
+      };
+    },
+  };
+}
 
-/** A plain list of the same nodes: the other side of the contract until OperationMap lands. */
-const list: ContractView = {
-  name: "a node list",
-  mount(store, container) {
-    const draw = () => {
-      const { selectedIds, hoveredId } = store.getState();
-      container.replaceChildren(
-        ...ids.map((id) => {
-          const button = document.createElement("button");
-          button.dataset.nodeId = id;
-          button.setAttribute("aria-pressed", String(selectedIds.includes(id)));
-          button.dataset.hovered = String(hoveredId === id);
-          return button;
-        }),
-      );
-    };
-    draw();
-    store.subscribe(draw);
-    return {
-      select: (id) => store.getState().select([id]),
-      hover: (id) => store.getState().hover(id),
-      selected: () => readMarked(container, "aria-pressed"),
-      hovered: () => readMarked(container, "data-hovered")[0] ?? null,
-    };
-  },
-};
+const graphView = drawnView("GraphView", (store) => (
+  <GraphView
+    index={index}
+    skin={skin}
+    store={store}
+    layout={idle}
+    state={{ ...defaultGraphViewState, positions }}
+  />
+));
+
+const operationMap = drawnView("OperationMap", (store) => (
+  <OperationMap
+    index={index}
+    skin={skin}
+    store={store}
+    layout={idle}
+    state={{ ...defaultOperationMapState, positions }}
+  />
+));
 
 describe("one index, two views", () => {
   // The contract's ids are read when its tests run, after the sample is built.
   const lazy = new Proxy([] as unknown as [string, string], {
     get: (_target, key) => ids[key as unknown as 0 | 1],
   });
-  selectionContract(graphView, list, lazy);
+  selectionContract(graphView, operationMap, lazy);
 
   it("both views draw the same wallets from the one index", () => {
     const store = createSelectionStore();
-    const handle = graphView.mount(store, document.body.appendChild(document.createElement("div")));
+    const mount = (view: ContractView) =>
+      view.mount(store, document.body.appendChild(document.createElement("div")));
+    const graph = mount(graphView);
+    const map = mount(operationMap);
     act(() => store.getState().select([...ids]));
-    expect([...handle.selected()].sort()).toEqual([...ids].sort());
+    expect([...graph.selected()].sort()).toEqual([...ids].sort());
+    expect([...map.selected()].sort()).toEqual([...ids].sort());
   });
 });
