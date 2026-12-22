@@ -18,9 +18,15 @@ const HUB_ID = `wallet:solana:${HUB}`;
  * that touch the hub, with the notes that name their wallets. The whole desk (1,826 wallets and
  * 99k flows) is the perf harness's (BW-06-16).
  */
+/** The desk is generated once, for both cases the stories use. */
+let desk: ReturnType<typeof generateLaunchDesk> | undefined;
+const launchDesk = () => {
+  desk ??= generateLaunchDesk(1);
+  return desk;
+};
 let sample: Promise<CaseIndex> | undefined;
 const sampleIndex = () => {
-  sample ??= generateLaunchDesk(1).then((files) => {
+  sample ??= launchDesk().then((files) => {
     const transfers = files.find((file) => file.path === "data/derived/transfers.csv");
     if (!transfers) throw new Error("the launch desk has no transfers");
     const [header, ...rows] = transfers.content.trim().split("\n");
@@ -43,7 +49,7 @@ const sampleIndex = () => {
 /** A case with no wallets: only its front page. */
 let bare: Promise<CaseIndex> | undefined;
 const bareIndex = () => {
-  bare ??= generateLaunchDesk(1).then((files) =>
+  bare ??= launchDesk().then((files) =>
     buildIndex(files.filter((file) => file.path === "00_CASE.md")),
   );
   return bare;
