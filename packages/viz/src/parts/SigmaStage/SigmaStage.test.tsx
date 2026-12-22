@@ -6,10 +6,14 @@ import Graph from "graphology";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSelectionStore, type SelectionStore } from "../../store/selection";
 import { nearestInDirection, nextNode, selectMode } from "./keyboard";
+import { inkOf, rgba } from "./looks";
+import { createPalette } from "./palette";
 import {
   inOnePass,
   markItems,
   ONE_PASS_CHANGES,
+  REPAINT_SLICE,
+  repaint,
   type SigmaStage,
   type SigmaStyles,
   type StageFlags,
@@ -389,6 +393,62 @@ describe("SigmaStage", () => {
       const rule = whenFlag("hot", { size: 3 }) as Record<string, unknown>;
       expect(rule.whenState).toBe("hot");
       expect(rule.then).toEqual({ size: 3 });
+    });
+  });
+
+  // BW-06-29: a theme switch reads labels again, and no other item.
+  describe("repainting", () => {
+    function setupRepaint(nodes: number) {
+      const graph = new Graph();
+      for (let at = 0; at < nodes; at++) graph.addNode(`n${at}`);
+      const refresh = vi.fn();
+      const sigma = { refresh, getNodeDisplayedLabels: () => new Set(["n3", "gone"]) };
+      const frames: FrameRequestCallback[] = [];
+      vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((frame) =>
+        frames.push(frame),
+      );
+      const cancel = vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation(() => {});
+      const read = () =>
+        refresh.mock.calls.map(([{ partialGraph }]) => partialGraph.nodes as string[]);
+      return { graph, sigma: sigma as never, refresh, frames, cancel, read };
+    }
+    afterEach(() => vi.restoreAllMocks());
+
+    it("reads the labels on screen at once, then the rest a slice a frame", () => {
+      const { graph, sigma, refresh, frames, read } = setupRepaint(REPAINT_SLICE + 10);
+      const done = vi.fn();
+      repaint(sigma, graph, done);
+      expect(read()).toEqual([["n3"]]);
+      expect(refresh.mock.calls[0]?.[0]).toMatchObject({ skipIndexation: true, schedule: true });
+      frames[0]?.(0);
+      expect(read()[1]).toHaveLength(REPAINT_SLICE);
+      expect(done).not.toHaveBeenCalled();
+      frames[1]?.(0);
+      expect(new Set(read().flat()).size).toBe(REPAINT_SLICE + 10);
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops when told, and skips a node that left meanwhile", () => {
+      const { graph, sigma, frames, cancel, read } = setupRepaint(5);
+      const stop = repaint(sigma, graph, () => {});
+      graph.dropNode("n4");
+      frames[0]?.(0);
+      expect(read()[1]).toEqual(["n0", "n1", "n2"]);
+      stop();
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it("keeps each name's code and writes the colours in place", () => {
+      const palette = createPalette({ a: "#ff0000", b: "#00ff00" });
+      const { labels } = palette;
+      const code = palette.code("b");
+      palette.paint({ a: "#000000", b: "#0000ff" });
+      expect(palette.code("b")).toBe(code);
+      expect(palette.labels).toBe(labels);
+      expect(labels.b).toBe("#0000ff");
+      expect(inkOf({ nodes: { layers: [palette.nodeLayer] } }, code)).toBe(rgba("#0000ff"));
+      expect(() => palette.code("c")).toThrow("no c");
+      expect(() => palette.paint({ a: "#000000" })).toThrow("no b");
     });
   });
 

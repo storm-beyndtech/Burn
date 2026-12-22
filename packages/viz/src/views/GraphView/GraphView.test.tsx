@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
-import { dependencyOf, edgeLook, nodeLook } from "../../parts/SigmaStage/looks";
+import { dependencyOf, edgeLook, inkOf, nodeLook, rgba } from "../../parts/SigmaStage/looks";
 import { createSelectionStore } from "../../store/selection";
 import { defaultGraphViewState, GraphView, type GraphViewState } from "./GraphView";
 
@@ -36,6 +36,7 @@ interface FakeSigma {
     getNodeAttributes(id: string): Record<string, unknown>;
   };
   styles: unknown;
+  primitives: unknown;
   nodeStates: Map<string, Record<string, boolean>>;
   edgeStates: Map<string, Record<string, boolean>>;
   handlers: Map<string, Handler>;
@@ -50,6 +51,7 @@ vi.mock("sigma", () => ({
   default: class {
     graph: unknown;
     styles: unknown;
+    primitives: unknown;
     handlers = new Map<string, Handler>();
     killed = false;
     camera = {
@@ -61,14 +63,19 @@ vi.mock("sigma", () => ({
     constructor(
       graph: unknown,
       _container: HTMLElement,
-      options: { styles: unknown; settings: unknown },
+      options: { styles: unknown; settings: unknown; primitives: unknown },
     ) {
       this.graph = graph;
       this.styles = options.styles;
+      this.primitives = options.primitives;
       this.settings = options.settings;
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
+    getNodeDisplayedLabels() {
+      return new Set<string>();
+    }
+    refresh() {}
     setStyles(styles: unknown) {
       this.styles = styles;
     }
@@ -106,6 +113,7 @@ vi.mock("sigma", () => ({
 }));
 vi.mock("sigma/rendering", () => ({
   layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
+  sdfCircle: () => ({ name: "circle" }),
   pathLine: () => ({ name: "line" }),
   pathLoop: () => ({ name: "loop" }),
 }));
@@ -278,13 +286,14 @@ describe("GraphView", () => {
       setup();
       const sigma = await drawn();
       const colour = nodeStyle(sigma, "color");
-      expect(colour(attributesOf(sigma, CENTRE))).toBe(skin.node.selected);
+      const ink = (id: string) => inkOf(sigma.primitives, colour(attributesOf(sigma, id)));
+      expect(ink(CENTRE)).toBe(rgba(skin.node.selected));
       const other = (sigma.graph as unknown as { nodes(): string[] })
         .nodes()
         .find((id) => id !== CENTRE) as string;
       const kind = attributesOf(sigma, other).kind as keyof SigmaSkin["kind"];
-      expect(colour(attributesOf(sigma, other))).toBe(skin.kind[kind]);
-      expect(nodeStyle(sigma, "labelColor")({})).toBe(skin.label.color);
+      expect(ink(other)).toBe(rgba(skin.kind[kind]));
+      expect(nodeStyle(sigma, "labelColor")(attributesOf(sigma, other))).toBe(skin.label.color);
     });
 
     it("doesn't project the global graph again when the selection or the hover changes", async () => {
@@ -298,14 +307,18 @@ describe("GraphView", () => {
       expect(projections.global).toBe(before);
     });
 
-    it("restyles on a new skin by installing its declaration, without starting sigma again", async () => {
+    it("repaints on a new skin without installing styles or starting sigma again", async () => {
       const { rerender } = setup();
       const sigma = await drawn();
+      const attributes = attributesOf(sigma, CENTRE);
+      const code = nodeStyle(sigma, "color")(attributes);
       const next = skins[2] as SigmaSkin;
       const install = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
       rerender({ skin: next });
-      await waitFor(() => expect(nodeStyle(sigma, "labelColor")({})).toBe(next.label.color));
-      expect(install).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(inkOf(sigma.primitives, code)).toBe(rgba(next.node.selected)));
+      expect(nodeStyle(sigma, "color")(attributes)).toBe(code);
+      expect(nodeStyle(sigma, "labelColor")(attributes)).toBe(next.label.color);
+      expect(install).not.toHaveBeenCalled();
       expect(sigmas).toHaveLength(1);
       expect(sigma.killed).toBe(false);
     });
@@ -332,11 +345,12 @@ describe("GraphView", () => {
       expect(touching).toBeDefined();
       const attributes = graph.getEdgeAttributes(touching as string);
       const look = edgeLook(sigma.styles, attributes, sigma.edgeStates.get(touching as string));
-      expect(look.color).toBe(skin.edge.active);
+      expect(inkOf(sigma.primitives, look.color)).toBe(rgba(skin.edge.active));
+      expect(look.gapFill).toBe(attributes.tier === "observed" ? 1 : 0);
       expect(look.size).toBe(1.5);
       const rest = edgeLook(sigma.styles, { ...attributes, tier: "derived" });
-      expect(rest).toMatchObject({ color: skin.tier.derived, opacity: 0.55, dash: 5, gap: 4 });
-      expect(rest.gapColor).toBe("rgba(0, 0, 0, 0)");
+      expect(rest).toMatchObject({ opacity: 0.55, dash: 5, gap: 4, gapFill: 0 });
+      expect(inkOf(sigma.primitives, rest.color)).toBe(rgba(skin.tier.derived));
     });
 
     it("tells sigma only about the items a hover changes once something is lit", async () => {
@@ -459,10 +473,10 @@ describe("GraphView", () => {
       const { store } = setup();
       const sigma = await drawn();
       const nodes = (sigma.graph as unknown as { nodes(): string[] }).nodes();
+      const ink = (id: string) =>
+        inkOf(sigma.primitives, nodeStyle(sigma, "color")(attributesOf(sigma, id)));
       act(() => store.getState().hover(CENTRE));
-      await waitFor(() =>
-        expect(nodeStyle(sigma, "color")(attributesOf(sigma, CENTRE))).toBe(skin.node.hovered),
-      );
+      await waitFor(() => expect(ink(CENTRE)).toBe(rgba(skin.node.hovered)));
       const far = nodes.find(
         (id) =>
           id !== CENTRE &&
@@ -471,7 +485,7 @@ describe("GraphView", () => {
             CENTRE,
           ),
       );
-      if (far) expect(nodeStyle(sigma, "color")(attributesOf(sigma, far))).toBe(skin.edge.rest);
+      if (far) expect(ink(far)).toBe(rgba(skin.edge.rest));
     });
 
     it("arrow keys move a cursor between nodes, Enter selects it, Escape clears", async () => {

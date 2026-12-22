@@ -1,5 +1,7 @@
 export type { ScreenPoint } from "./keyboard";
 export { nearestInDirection, nextNode, selectMode } from "./keyboard";
+export type { Palette } from "./palette";
+export { createPalette } from "./palette";
 export type {
   SigmaPrimitives,
   SigmaStage,

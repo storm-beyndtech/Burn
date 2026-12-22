@@ -12,6 +12,8 @@ const { analyzeStyleDeclaration, evaluateEdgeStyle, evaluateNodeStyle } = await 
   "sigma/types"
 );
 
+const { colorToArray } = await import("sigma/utils");
+
 type Groups = { nodes?: unknown; edges?: unknown };
 type Flags = Record<string, boolean> | undefined;
 export type Look = Record<string, unknown>;
@@ -42,3 +44,22 @@ export const edgeLook = (styles: unknown, attributes: Record<string, unknown>, f
  */
 export const dependencyOf = (styles: unknown, group: "nodes" | "edges") =>
   analyzeStyleDeclaration((styles as Groups)[group] as never).dependency;
+
+/**
+ * The colour a palette code is drawn in, read as the shader reads it: from the uniforms of the
+ * node layer the view gave sigma (BW-06-29). `rgba` puts a skin's colour in the same form.
+ */
+export function inkOf(primitives: unknown, code: unknown): string {
+  const [layer] = (
+    primitives as { nodes: { layers: { uniforms: { value: ArrayLike<number> }[] }[] } }
+  ).nodes.layers;
+  const at = colorToArray(String(code))[0];
+  const block = layer?.uniforms[at >> 2]?.value ?? [];
+  return bytes(
+    Array.from(block)
+      .slice((at % 4) * 4, (at % 4) * 4 + 4)
+      .map((share) => share * 255),
+  );
+}
+export const rgba = (colour: string) => bytes(colorToArray(colour));
+const bytes = (channels: readonly number[]) => channels.map(Math.round).join(" ");

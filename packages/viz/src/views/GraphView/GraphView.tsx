@@ -19,10 +19,17 @@ import {
   VisuallyHidden,
 } from "@burn/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { layerDashed, pathLine, pathLoop } from "sigma/rendering";
+import { pathLine, pathLoop, sdfCircle } from "sigma/rendering";
 import { createLayoutClient, type LayoutClient, type Positions } from "../../layout/layout";
 import { CameraControls } from "../../parts/Camera";
-import { type SigmaStyles, useSigmaStage, whenFlag } from "../../parts/SigmaStage";
+import {
+  createPalette,
+  type Palette,
+  type SigmaPrimitives,
+  type SigmaStyles,
+  useSigmaStage,
+  whenFlag,
+} from "../../parts/SigmaStage";
 import { VizTooltip } from "../../parts/VizTooltip";
 import {
   type GraphProjection,
@@ -161,8 +168,10 @@ type NodeAttributes = {
   /** As drawn: shortened past LABEL_CHARS. */
   label: string;
   kind: NodeKind;
-  /** Its colour's key: its colour group's (`g1`…) or else its kind. */
+  /** Its colour's name in the palette: its colour group's (`g1`…) or else its kind. */
   paint: string;
+  /** Its label's colour's name in the palette. */
+  ink: "label";
   size: number;
   /** Its size while selected. */
   sizeSelected: number;
@@ -172,7 +181,6 @@ type EdgeAttributes = { id: string; tier: Tier; from: string; to: string };
 /** A node's size by its links; a selected node is a little larger. */
 const nodeSize = (degree: number) => 2 + 0.6 * Math.log2(1 + degree);
 const SELECTED_GROWTH = 1.5;
-const CLEAR = "rgba(0, 0, 0, 0)";
 
 /**
  * The node flags the styles read (BW-06-25): `hot` the hovered node, `lit` it and its neighbours,
@@ -187,15 +195,39 @@ const [ACTIVE, EDGE_QUIET] = [1, 2];
 const byTier = <T,>(value: (tier: Tier) => T) =>
   Object.fromEntries(Tier.options.map((tier) => [tier, value(tier)])) as Record<Tier, T>;
 
+/** Every colour the canvas draws in, by its name in the palette. */
+function coloursFor(skin: SigmaSkin): Record<string, string> {
+  return {
+    ...skin.kind,
+    ...Object.fromEntries(skin.groups.map((colour, index) => [`g${index + 1}`, colour])),
+    ...skin.tier,
+    // A tier and a node kind are both called hypothesis.
+    "tier-hypothesis": skin.tier.hypothesis,
+    hypothesis: skin.kind.hypothesis,
+    selected: skin.node.selected,
+    hovered: skin.node.hovered,
+    quiet: skin.edge.rest,
+    active: skin.edge.active,
+    label: skin.label.color,
+  };
+}
+const tierName = (tier: Tier) => (tier === "hypothesis" ? "tier-hypothesis" : tier);
+
 /**
- * What sigma draws with, from the skin alone: bindings to each item's attributes, and rules on
- * its flags. No value is a function, so a pan, a zoom or a hover redoes no item it doesn't touch.
+ * What sigma draws with: bindings to each item's attributes, and rules on its flags. No value is a
+ * function, so a pan, a zoom or a hover redoes no item it doesn't touch; and a colour is a code the
+ * palette's shaders look up, so a theme switch redoes none either (BW-06-29).
  */
-function stylesFor(skin: SigmaSkin) {
-  const paint: Record<string, string> = { ...skin.kind };
-  skin.groups.forEach((colour, index) => {
-    paint[`g${index + 1}`] = colour;
-  });
+function stylesFor(
+  { code, labels }: Palette,
+  label: Pick<SigmaSkin["label"], "font" | "size">,
+  groups: number,
+) {
+  const paint: Record<string, string> = Object.fromEntries(
+    [...NodeKinds.options, ...Array.from({ length: groups }, (_, index) => `g${index + 1}`)].map(
+      (name) => [name, code(name)],
+    ),
+  );
   const nodes = [
     {
       x: { attribute: "x" },
@@ -205,68 +237,56 @@ function stylesFor(skin: SigmaSkin) {
       color: { attribute: "paint", dict: paint },
       zIndex: 0,
       depth: "nodes",
-      labelColor: skin.label.color,
-      labelFont: skin.label.font,
-      labelSize: skin.label.size,
+      labelColor: { attribute: "ink", dict: labels },
+      labelFont: label.font,
+      labelSize: label.size,
       labelVisibility: "auto",
       backdropVisibility: "hidden",
       visibility: "visible",
     },
     whenFlag("lit", { zIndex: 1, labelVisibility: "visible" }),
-    whenFlag("quiet", { color: skin.edge.rest, labelVisibility: "hidden" }),
+    whenFlag("quiet", { color: code("quiet"), labelVisibility: "hidden" }),
     whenFlag("selected", {
-      color: skin.node.selected,
+      color: code("selected"),
       size: { attribute: "sizeSelected" },
       zIndex: 2,
       depth: "topNodes",
       labelVisibility: "visible",
     }),
-    whenFlag("hot", { color: skin.node.hovered, zIndex: 3, depth: "topNodes" }),
+    whenFlag("hot", { color: code("hovered"), zIndex: 3, depth: "topNodes" }),
   ];
-  // A solid tier fills its gaps with its line's colour; the others leave them empty.
-  const gaps = (colour: (tier: Tier) => string) =>
-    byTier((tier) => (TIER_DASH[tier].solid ? colour(tier) : CLEAR));
   const edges = [
     {
       size: 1,
-      color: { attribute: "tier", dict: skin.tier },
+      color: { attribute: "tier", dict: byTier((tier) => code(tierName(tier))) },
       // Quiet at rest, as the replay's map edges are; the selection's and the hovered node's links light up.
       opacity: 0.55,
       depth: "edges",
       dash: { attribute: "tier", dict: byTier((tier) => TIER_DASH[tier].dash) },
       gap: { attribute: "tier", dict: byTier((tier) => TIER_DASH[tier].gap) },
-      gapColor: { attribute: "tier", dict: gaps((tier) => skin.tier[tier]) },
+      // A solid tier fills its gaps with its line's colour; the others leave them empty.
+      gapFill: { attribute: "tier", dict: byTier((tier) => (TIER_DASH[tier].solid ? 1 : 0)) },
       visibility: "visible",
     },
     whenFlag("quiet", { opacity: 0.2 }),
-    whenFlag("active", {
-      size: 1.5,
-      color: skin.edge.active,
-      opacity: 1,
-      depth: "topEdges",
-      gapColor: { attribute: "tier", dict: gaps(() => skin.edge.active) },
-    }),
+    whenFlag("active", { size: 1.5, color: code("active"), opacity: 1, depth: "topEdges" }),
   ];
   return { nodes, edges } as unknown as SigmaStyles;
 }
 
-const primitives = {
-  edges: {
-    paths: [pathLine(), pathLoop()],
-    variables: {
-      dash: { type: "number", default: 4 },
-      gap: { type: "number", default: 3 },
-      gapColor: { type: "color", default: "rgba(0, 0, 0, 0)" },
+const primitivesFor = ({ nodeLayer, edgeLayer }: Palette) =>
+  ({
+    nodes: { shapes: [sdfCircle()], layers: [nodeLayer] },
+    edges: {
+      paths: [pathLine(), pathLoop()],
+      variables: {
+        dash: { type: "number", default: 4 },
+        gap: { type: "number", default: 3 },
+        gapFill: { type: "number", default: 0 },
+      },
+      layers: [edgeLayer],
     },
-    layers: [
-      layerDashed({
-        dashSize: { attribute: "dash", default: 4 },
-        gapSize: { attribute: "gap", default: 3 },
-        gapColor: { attribute: "gapColor" },
-      }),
-    ],
-  },
-} as const;
+  }) as unknown as SigmaPrimitives;
 
 /** Turns a FilterPanel edit into the view's next filters and groups. */
 function applyChange(
@@ -469,6 +489,7 @@ export function GraphView({
             label: shortLabel(node.label),
             kind: node.kind,
             paint: group ? `g${group}` : node.kind,
+            ink: "label",
             size,
             sizeSelected: size + SELECTED_GROWTH,
           };
@@ -516,12 +537,23 @@ export function GraphView({
     }),
     [hoveredId, selectedSet, lit],
   );
-  const sigmaStyles = useMemo(() => stylesFor(skin), [skin]);
+  // One palette for the view's life; a new skin repaints it.
+  const colours = useMemo(() => coloursFor(skin), [skin]);
+  const [palette] = useState(() => createPalette(colours));
+  const { font, size: labelSize } = skin.label;
+  const groupCount = skin.groups.length;
+  const sigmaStyles = useMemo(
+    () => stylesFor(palette, { font, size: labelSize }, groupCount),
+    [palette, font, labelSize, groupCount],
+  );
+  const primitives = useMemo(() => primitivesFor(palette), [palette]);
 
   // sigma, the pointer, the camera and the keyboard cursor: the shared stage (BW-06-21).
   const { container, tip, camera, spoken, onKey } = useSigmaStage<NodeAttributes, EdgeAttributes>({
     scene,
     styles: sigmaStyles,
+    palette,
+    colours,
     nodeFlags,
     edgeFlags,
     primitives,

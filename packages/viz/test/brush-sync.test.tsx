@@ -46,6 +46,10 @@ vi.mock("sigma", () => ({
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
+    getNodeDisplayedLabels() {
+      return new Set<string>();
+    }
+    refresh() {}
     setStyles(styles: unknown) {
       this.styles = styles;
     }
@@ -66,6 +70,7 @@ vi.mock("sigma", () => ({
 vi.mock("sigma/rendering", () => ({
   extremityArrow: () => ({}),
   layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
+  sdfCircle: () => ({ name: "circle" }),
   pathLine: () => ({}),
   pathLoop: () => ({}),
 }));

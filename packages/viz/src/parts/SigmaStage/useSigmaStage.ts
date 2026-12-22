@@ -13,6 +13,7 @@ import Sigma from "sigma";
 import type { SelectionStore } from "../../store/selection";
 import { type CameraActions, cameraActions, cameraKey } from "../Camera";
 import { nextNode, type ScreenPoint, selectMode } from "./keyboard";
+import type { Palette } from "./palette";
 
 type SigmaOptions = NonNullable<ConstructorParameters<typeof Sigma>[2]>;
 /** The node and edge styles a view gives sigma, built from its look. */
@@ -59,10 +60,16 @@ export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
   /**
    * What sigma draws each item with: attribute bindings, plain values and rules on the items' own
    * data (`whenData`, `matchData`) and on their flags (`whenState`), never a function, which sigma
-   * would have to re-run for every item at each pan, zoom or hover. Built from the skin: a new one
-   * is installed when it changes (a theme switch).
+   * would have to re-run for every item at each pan, zoom or hover. A new one is installed whole,
+   * which redoes every item, so colours belong in the palette.
    */
   styles: SigmaStyles;
+  /**
+   * The palette the styles and primitives take their colours from, and its colours: new ones (a
+   * theme switch) repaint in place (BW-06-29).
+   */
+  palette?: Palette;
+  colours?: Readonly<Record<string, string>>;
   /** The node flags `styles` reads; a new value re-reads every node's and passes on what changed. */
   nodeFlags?: StageFlags<N>;
   /** The edge flags `styles` reads, likewise. */
@@ -218,6 +225,37 @@ export function markItems<T>(
     set(ids, Object.fromEntries(flags.names.map((name, bit) => [name, (code & (1 << bit)) !== 0])));
 }
 
+/** This many nodes a frame have their labels' colour read again after a theme switch. */
+export const REPAINT_SLICE = 2_000;
+
+/**
+ * Draws with the palette's new colours at once: the shaders look nodes and links up in it, so only
+ * labels, whose colour sigma keeps, are read again. Those on screen go first, in the same frame;
+ * the rest follow a slice a frame, then `done`. Returns what stops the rest.
+ */
+export function repaint(sigma: Sigma, graph: Graph, done: () => void): () => void {
+  const read = (nodes: string[]) =>
+    sigma.refresh({ partialGraph: { nodes }, skipIndexation: true, schedule: true });
+  const shown = sigma.getNodeDisplayedLabels();
+  read([...shown].filter((id) => graph.hasNode(id)));
+  const rest = graph.nodes().filter((id) => !shown.has(id));
+  let frame = 0;
+  let at = 0;
+  const next = () => {
+    if (at >= rest.length) {
+      done();
+      return;
+    }
+    frame = requestAnimationFrame(() => {
+      read(rest.slice(at, at + REPAINT_SLICE).filter((id) => graph.hasNode(id)));
+      at += REPAINT_SLICE;
+      next();
+    });
+  };
+  next();
+  return () => cancelAnimationFrame(frame);
+}
+
 /** Whether the label font has loaded; true at once where the page can't tell. */
 function useFontReady(font: string, size: number) {
   const [ready, setReady] = useState(false);
@@ -242,7 +280,7 @@ function useFontReady(font: string, size: number) {
 }
 
 /**
- * The sigma plumbing GraphView and OperationMap share (BW-06-21): sigma starts once the scene has
+ * GraphView's sigma plumbing (BW-06-21; OperationMap draws its own canvas since BW-06-28): sigma starts once the scene has
  * nodes and the label font has loaded, the graph follows the scene in place, a new look restyles
  * in place, the pointer reads and writes the shared selection, the arrows move a keyboard cursor
  * between nodes, and the camera actions wait for sigma. The view keeps only what it draws.
@@ -250,6 +288,8 @@ function useFontReady(font: string, size: number) {
 export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   scene,
   styles,
+  palette,
+  colours,
   nodeFlags,
   edgeFlags,
   primitives,
@@ -318,7 +358,26 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     [],
   );
 
-  // New styles (a theme switch) are installed whole. While paused, nothing is told; the styles in
+  // New colours (a theme switch): the palette, then the labels. A scene change part way through
+  // starts the labels again, since what it brought isn't in sigma's buffers yet.
+  const painted = useRef(colours);
+  const owed = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts and when the graph changes
+  useEffect(() => {
+    if (!palette || !colours || paused) return;
+    if (painted.current !== colours) {
+      painted.current = colours;
+      palette.paint(colours);
+      owed.current = true;
+    }
+    const sigma = renderer.current;
+    if (!sigma || !owed.current) return;
+    return repaint(sigma, graph as never, () => {
+      owed.current = false;
+    });
+  }, [palette, colours, ready, paused, drawn]);
+
+  // New styles are installed whole. While paused, nothing is told; the styles in
   // force when it unpauses are.
   // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to give it the current styles
   useEffect(() => {

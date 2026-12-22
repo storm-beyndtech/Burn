@@ -8,7 +8,7 @@ import type { ReactElement } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient } from "../src/layout/layout";
 import { computeLayout } from "../src/layout/layout.worker";
-import { nodeLook } from "../src/parts/SigmaStage/looks";
+import { inkOf, nodeLook, rgba } from "../src/parts/SigmaStage/looks";
 import { createSelectionStore, type SelectionStore } from "../src/store/selection";
 import { defaultGraphViewState, GraphView } from "../src/views/GraphView";
 import { defaultOperationMapState, OperationMap } from "../src/views/OperationMap";
@@ -41,6 +41,7 @@ type Handler = (payload: unknown) => void;
 interface FakeSigma {
   graph: { nodes(): string[]; getNodeAttributes(id: string): Record<string, unknown> };
   styles: unknown;
+  primitives: unknown;
   nodeStates: Map<string, Record<string, boolean>>;
   handlers: Map<string, Handler>;
 }
@@ -49,13 +50,23 @@ vi.mock("sigma", () => ({
   default: class {
     graph: unknown;
     styles: unknown;
+    primitives: unknown;
     handlers = new Map<string, Handler>();
-    constructor(graph: unknown, _container: HTMLElement, options: { styles: unknown }) {
+    constructor(
+      graph: unknown,
+      _container: HTMLElement,
+      options: { styles: unknown; primitives: unknown },
+    ) {
       this.graph = graph;
       this.styles = options.styles;
+      this.primitives = options.primitives;
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
+    getNodeDisplayedLabels() {
+      return new Set<string>();
+    }
+    refresh() {}
     setStyles(styles: unknown) {
       this.styles = styles;
     }
@@ -80,6 +91,7 @@ vi.mock("sigma", () => ({
 vi.mock("sigma/rendering", () => ({
   extremityArrow: () => ({}),
   layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
+  sdfCircle: () => ({ name: "circle" }),
   pathLine: () => ({}),
   pathLoop: () => ({}),
 }));
@@ -143,8 +155,11 @@ function drawnView(name: string, view: (store: SelectionStore) => ReactElement):
           .nodes()
           .filter(
             (id) =>
-              nodeLook(sigma.styles, sigma.graph.getNodeAttributes(id), sigma.nodeStates.get(id))
-                .color === colour,
+              inkOf(
+                sigma.primitives,
+                nodeLook(sigma.styles, sigma.graph.getNodeAttributes(id), sigma.nodeStates.get(id))
+                  .color,
+              ) === rgba(colour),
           );
       };
       return {
