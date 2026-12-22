@@ -63,6 +63,8 @@ test("a wallet selected on the map is selected in the graph and the timeline", a
 
   // Escape on the graph clears it everywhere.
   await page.locator(".dv-tab", { hasText: "graph" }).click();
+  // The panel shows a frame after its tab is clicked, and focus on a hidden element does nothing.
+  await expect(page.getByTestId("graph-stage")).toBeVisible();
   await page.getByTestId("graph-stage").focus();
   await page.keyboard.press("Escape");
   await expect(focusSelection(map(page))).toBeDisabled();
