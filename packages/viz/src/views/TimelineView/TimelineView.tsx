@@ -25,6 +25,7 @@ import {
   selection as sessionSelection,
   useSelection,
 } from "../../store/selection";
+import { release as letGo, onPlot, type Press, pressSpan } from "./brush";
 import styles from "./TimelineView.module.css";
 
 export type TimelineViewProps = {
@@ -53,8 +54,6 @@ const AXIS = 24;
 const DENSITY_OPACITY = 0.18;
 /** One density bar per this many px. */
 const BIN_PX = 4;
-/** A press that moves less than this is a click on the clock, not a brush. */
-const BRUSH_MIN_PX = 4;
 /** The width the chart assumes until it has measured itself. */
 const FALLBACK_WIDTH = 640;
 /** The replay's markers are 9px across (`.ws-clock button`); the CSS grows an active one by half. */
@@ -225,13 +224,12 @@ export function TimelineView({
   const seek = (time: number) => store.getState().setCursor(clamp(time));
 
   // A press on the chart: let go where it started and the clock moves there; drag and the span
-  // between becomes the time window.
-  const [brush, setBrush] = useState<{ from: number; to: number } | null>(null);
+  // between becomes the time window (the rules are brush.ts's, BW-06-17).
+  const [brush, setBrush] = useState<Press | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const xOf = (clientX: number) => {
     const box = svg.current?.getBoundingClientRect();
-    const left = (box?.left ?? 0) + LABELS;
-    return Math.min(plotWidth, Math.max(0, clientX - left));
+    return onPlot(clientX - ((box?.left ?? 0) + LABELS), plotWidth);
   };
   const press = (event: PointerEvent<SVGRectElement>) => {
     if (!domain || event.button !== 0) return;
@@ -246,13 +244,10 @@ export function TimelineView({
   };
   const release = () => {
     if (!brush) return;
-    const [a, b] = brush.from < brush.to ? [brush.from, brush.to] : [brush.to, brush.from];
     setBrush(null);
-    if (b - a < BRUSH_MIN_PX) {
-      seek(scale.invert(brush.from).getTime());
-      return;
-    }
-    store.getState().setTimeWindow([scale.invert(a).getTime(), scale.invert(b).getTime()]);
+    const outcome = letGo(brush, plotWidth, (x) => scale.invert(x).getTime());
+    if (outcome.kind === "seek") seek(outcome.time);
+    else store.getState().setTimeWindow(outcome.window);
   };
 
   // Hover over the strip: how many transfers fall under the pointer's bar.
@@ -360,7 +355,7 @@ export function TimelineView({
 
   const selected = new Set(selectedIds);
   const windowX = timeWindow && domain ? [scale(timeWindow[0]), scale(timeWindow[1])] : null;
-  const brushX = brush ? [Math.min(brush.from, brush.to), Math.max(brush.from, brush.to)] : null;
+  const brushSpan = brush ? pressSpan(brush) : null;
   const headX = scale(at);
   const undated = timeline?.undated.length ?? 0;
 
@@ -517,12 +512,12 @@ export function TimelineView({
                 onPointerCancel={() => setBrush(null)}
                 onPointerLeave={() => !brush && setTip(null)}
               />
-              {brushX && (
+              {brushSpan && (
                 <rect
                   className={styles.brush}
                   data-testid="timeline-brushing"
-                  x={brushX[0]}
-                  width={Math.max(1, (brushX[1] ?? 0) - (brushX[0] ?? 0))}
+                  x={brushSpan.x}
+                  width={Math.max(1, brushSpan.width)}
                   y={0}
                   height={plotHeight}
                 />
