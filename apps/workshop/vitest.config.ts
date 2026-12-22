@@ -11,7 +11,7 @@ const fromRepoRoot = (testFileDirectory: string) => {
 
 // A view's first story builds the launch desk, and its play waits up to 20s for the canvas: on a
 // busy machine the browser's default of 15s failed stories that were only slow.
-const testTimeout = 45_000;
+const testTimeout = 90_000;
 
 export default defineConfig({
   test: {
@@ -40,6 +40,8 @@ export default defineConfig({
             ],
             expect: {
               toMatchScreenshot: {
+                // How long a busy machine may take to draw the same frame twice; the comparison is as strict.
+                timeout: 20_000,
                 // 13-contributing: a diff over 0.1% of the story's pixels fails.
                 comparatorName: "pixelmatch",
                 comparatorOptions: { allowedMismatchedPixelRatio: 0.001 },
