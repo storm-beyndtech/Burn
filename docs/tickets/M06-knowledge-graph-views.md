@@ -176,10 +176,10 @@ BW-06-17 to BW-06-19 were amended on 2026-12-22, when M6's last tickets started:
 
 ### BW-06-19 · Views in the Workspace
 
-- **Goal:** The web app opens a case and shows GraphView, OperationMap and TimelineView in the default arrangement's graph, map and timeline slots, registered through the views registry and reading one index and one selection store. Until a folder can be opened (Explorer in M7, FolderSource in M16), the app opens a sample case: the launch desk's own wallets, every note of the desk and the transfers between the wallets they name (about 18,000 of its 99,000 transfers; the whole desk is the perf harnesses', BW-06-14 and BW-06-16). A worker generates and indexes it and sends the main thread a snapshot of the index, so the page never blocks while the case loads.
+- **Goal:** The web app opens a case and shows GraphView, OperationMap and TimelineView in the default arrangement's graph, map and timeline slots, registered through the views registry and reading one index and one selection store. Until a folder can be opened (Explorer in M7, FolderSource in M16), the app opens a sample case: the launch desk's own wallets, every note of the desk and the transfers between the wallets they name (about 20,000 of its 99,000 transfers; the whole desk is the perf harnesses', BW-06-14 and BW-06-16). A worker generates and indexes it and sends the main thread a snapshot of the index, so the page never blocks while the case loads.
 - **Files touched:** `apps/web/src/{App.tsx,App.test.tsx,main.tsx,case.ts,case.worker.ts,views.tsx}`, `apps/web/{package.json,vite.config.ts,tsconfig.json}`, `apps/web/e2e/{views,frame,mobile,theme-picker,workspace}.spec.ts`, `apps/web/e2e/{frame,theme-picker}.spec.ts-snapshots/**`, `packages/shell/src/{Frame.tsx,index.ts}`, `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx`, `packages/case-model/src/graph/snapshot.ts`, `packages/case-model/test/snapshot.test.ts`, `packages/case-model/src/index.ts` (its export line)
 - **Depends on:** BW-06-01, BW-06-02, BW-06-05, GraphView (BW-06-C14), OperationMap (BW-06-C16), TimelineView (BW-06-C18)
-- **Acceptance:** The app opens with the three views showing the sample case; selecting a wallet in one highlights it in the other two (e2e); the graph, map and timeline placeholders are gone, and the other placeholders stay until their milestones; the e2e specs that used the map placeholder use the WAL-001.md one, and the frame and theme-picker screenshots mask the three views, whose looks are the workshop's. Plus the Definition of Done.
+- **Acceptance:** The app opens with the three views showing the sample case; selecting a wallet in one highlights it in the other two (e2e); the graph, map and timeline placeholders are gone, and the other placeholders stay until their milestones; the e2e specs that used the map placeholder use the Explorer placeholder or the map itself, and the frame and theme-picker screenshots mask the three views, whose looks are the workshop's. Plus the Definition of Done.
 - **Out of scope:** Opening a folder (M7, M16); the Inspector (M9)
 - **Estimate:** M
 
@@ -210,6 +210,17 @@ BW-06-20 to BW-06-22 come from Storm's review of OperationMap on 2026-12-22: one
 - **Depends on:** BW-06-07, OperationMap (BW-06-C16)
 - **Acceptance:** Every built-in theme sets the three role tokens to 04's values and passes 04's contrast rule for them; in every theme the role colours differ by at least 20 (CIEDE2000) from each other, the tier colours, the ember and the map's node and edge colours (test); the map's role links and legend use them; theme coverage passes. Plus the Definition of Done.
 - **Out of scope:** Other new tokens; role colours in GraphView
+- **Estimate:** S
+
+BW-06-23 comes from opening the three views in the app on 2026-12-22, when every key press on the map took seconds.
+
+### BW-06-23 · Restyle in place
+
+- **Goal:** A new look costs the canvases only a re-evaluation of their items, never a rebuild. With the three views in the app (BW-06-19), every hover, selection and theme switch restyled both canvases through sigma's `setStyles`, which re-indexes the whole graph, and every selection re-projected the global graph: on the sample case's global graph (6,752 nodes, 27,289 links) a key press took 2s in software WebGL and 300 to 600ms on a laptop GPU, and a theme switch up to 2.4s. The stage installs one live styles declaration and restyles through sigma's graph state; `syncGraph` leaves unchanged items alone; the global graph no longer depends on the selection; and a view behind its tab, which the Workspace now tells it (`visible` in ViewProps), holds its restyles until it is shown.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/{useSigmaStage.ts,SigmaStage.test.tsx,README.md}`, `packages/viz/src/views/GraphView/{GraphView.tsx,GraphView.test.tsx,README.md}`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`, `packages/viz/test/brush-sync.test.tsx`, `packages/shell/src/registries/views.ts`, `packages/shell/src/chrome/Workspace/index.tsx`, `packages/shell/test/views-registry.test.ts`, `apps/web/src/{views.tsx,App.test.tsx}`
+- **Depends on:** BW-06-19, BW-06-21
+- **Acceptance:** A new look calls `setStyles` only when its keys or bindings change, and otherwise re-evaluates the items in place (test); a scene whose attributes didn't change leaves the graph untouched (test); selecting in the global graph doesn't re-project it (test); a hidden view restyles when it is shown, not before (test); ViewProps carries `visible`, true while the view's tab is in front; a theme switch on the app stays under 100ms with the map in front (the frame e2e). Plus the Definition of Done.
+- **Out of scope:** Re-evaluating only the items a hover or a selection changes (per-item dirty tracking), which the GraphView perf harness measures first (BW-06-14)
 - **Estimate:** S
 
 ## Component tickets
