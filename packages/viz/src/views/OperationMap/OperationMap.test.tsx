@@ -289,20 +289,40 @@ describe("OperationMap", () => {
   });
 
   describe("skin", () => {
-    it("draws wallets, funds by tier and roles in the skin's colours", async () => {
+    it("draws wallets, funds by tier and each role in its own colour", async () => {
+      setup();
+      const sigma = await drawn();
+      for (const id of sigma.graph.nodes()) {
+        expect(nodeStyle(sigma, "color")(node(sigma, id))).toBe(skin.node.rest);
+      }
+      const colour = edgeStyle(sigma, "color");
+      const all = edges(sigma);
+      expect(all.some((edge) => edge.layer === "payer")).toBe(true);
+      for (const edge of all) {
+        const layer = edge.layer as "funds" | "payer" | "signer" | "cosigner";
+        expect(colour(edge)).toBe(layer === "funds" ? skin.tier.observed : skin.role[layer]);
+      }
+    });
+
+    it("draws the selection, and every link touching it, in the active colours", async () => {
       setup({}, [HUB_ID]);
       const sigma = await drawn();
-      const colour = nodeStyle(sigma, "color");
-      expect(colour(node(sigma, HUB_ID))).toBe(skin.node.selected);
-      const other = sigma.graph.nodes().find((id) => id !== HUB_ID) as string;
-      expect(colour(node(sigma, other))).toBe(skin.node.rest);
-      const away = edges(sigma).filter((edge) => edge.from !== HUB_ID && edge.to !== HUB_ID);
-      const funds = away.find((edge) => edge.layer === "funds");
-      const role = away.find((edge) => edge.layer === "payer");
-      if (funds) expect(edgeStyle(sigma, "color")(funds)).toBe(skin.tier.observed);
-      if (role) expect(edgeStyle(sigma, "color")(role)).toBe(skin.edge.rest);
-      const touching = edges(sigma).find((edge) => edge.from === HUB_ID) as Record<string, unknown>;
-      expect(edgeStyle(sigma, "color")(touching)).toBe(skin.edge.active);
+      expect(nodeStyle(sigma, "color")(node(sigma, HUB_ID))).toBe(skin.node.selected);
+      const colour = edgeStyle(sigma, "color");
+      for (const edge of edges(sigma)) {
+        if (edge.from === HUB_ID || edge.to === HUB_ID) expect(colour(edge)).toBe(skin.edge.active);
+      }
+    });
+
+    it("names each role in the legend in its colour", async () => {
+      setup();
+      await drawn();
+      const item = screen.getByText("Paid the fee").closest("li") as HTMLElement;
+      expect(item.querySelector('[data-testid="swatch"]')).toHaveAttribute(
+        "data-token",
+        "rolePayer",
+      );
+      expect(screen.queryByText("Signed")).not.toBeInTheDocument();
     });
 
     it("recolours in place on a new skin, without starting sigma again", async () => {

@@ -4,7 +4,7 @@
 
 ## Purpose
 
-The operation map, ported from the replay's map (09-visualization). It shows the case's wallets, the value that moved between them (**Funds**), and the roles wallets played for each other (**Fee payers**, **Signers**, **Co-signers**). The replay's clock runs along the bottom. A funds link sums every flow between two wallets in one asset, and its arrow points the way the value went. Its line follows its surest flow's tier: solid observed, dashed derived, dotted hypothesis. A role is a quieter line with no arrow, because it moves nothing (ADR-031).
+The operation map, ported from the replay's map (09-visualization). It shows the case's wallets, the value that moved between them (**Funds**), and the roles wallets played for each other (**Fee payers**, **Signers**, **Co-signers**). The replay's clock runs along the bottom. A funds link sums every flow between two wallets in one asset, and its arrow points the way the value went. Its line follows its surest flow's tier: solid observed, dashed derived, dotted hypothesis. A role is a quieter, thinner line with no arrow, because it moves nothing (ADR-031), in its own colour: fee payer `--role-payer`, signer `--role-signer`, co-signer `--role-cosigner`, set clear of each other, the tiers, the ember and the map's node and edge colours (BW-06-22).
 
 It is drawn by sigma.js (ADR-009) from the operation projection (BW-06-03), and it reads and writes the shared selection (BW-06-05). A wallet picked here is picked in the graph, the timeline and the Inspector. The replay's map (rugburn-client `map-renderer.ts` and `case-workstation.tsx` at `33d4a49`) is the reference for the layer toggles and their keys, the ghosts of what hasn't happened yet, the comets and their timing, and the dock.
 
@@ -50,7 +50,7 @@ The root is a group named `Operation map`. The canvas is an `application` with t
 
 ## Tokens used
 
-`--surface-0`, `--border`, `--border-width`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--numeric`, `--hover-bg`, `--radius-control`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--sidebar-max`, `--z-sticky`, `--focus-width`, `--focus-ring`, `--focus-offset`. The canvas takes its colours from the skin: `--map-node`, `--map-node-selected`, `--map-edge`, `--map-edge-active` (the comets too), `--map-label`, `--ember` and `--evidence-*`.
+`--surface-0`, `--border`, `--border-width`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--numeric`, `--hover-bg`, `--radius-control`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--sidebar-max`, `--z-sticky`, `--focus-width`, `--focus-ring`, `--focus-offset`. The canvas takes its colours from the skin: `--map-node`, `--map-node-selected`, `--map-edge`, `--map-edge-active` (the comets too), `--map-label`, `--ember`, `--evidence-*`, and `--role-payer`, `--role-signer` and `--role-cosigner` for the roles.
 
 ## Do / don't
 

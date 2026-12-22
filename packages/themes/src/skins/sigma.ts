@@ -26,6 +26,11 @@ export interface SigmaSkin {
   };
   /** Edge colour by tier, drawn with the line style 09-visualization gives each tier. */
   tier: { observed: string; derived: string; hypothesis: string };
+  /**
+   * A colour per role a wallet plays for another (ADR-031), for OperationMap's role links: the role
+   * tokens, set clear of each other, the tiers, the ember and the map's own colours (BW-06-22).
+   */
+  role: { payer: string; signer: string; cosigner: string };
   label: {
     color: string;
     /** Behind a label that sits over edges. */
@@ -78,6 +83,11 @@ export function sigmaSkin(theme: Theme): SigmaSkin {
       observed: token("evidence-observed"),
       derived: token("evidence-derived"),
       hypothesis: token("evidence-hypothesis"),
+    },
+    role: {
+      payer: token("role-payer"),
+      signer: token("role-signer"),
+      cosigner: token("role-cosigner"),
     },
     label: {
       color: token("map-label"),

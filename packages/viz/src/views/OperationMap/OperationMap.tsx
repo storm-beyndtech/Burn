@@ -76,11 +76,18 @@ const LAYER_LABEL: Record<OperationLayer, string> = {
   signer: "Signers",
   cosigner: "Co-signers",
 };
+type Role = Exclude<OperationLayer, "funds">;
 /** The legend names a role's line by what the wallet did. */
-const LAYER_LINK: Record<Exclude<OperationLayer, "funds">, string> = {
+const LAYER_LINK: Record<Role, string> = {
   payer: "Paid the fee",
   signer: "Signed",
   cosigner: "Co-signed",
+};
+/** Each role's colour token, as the skin reads it (BW-06-22). */
+const ROLE_TOKEN: Record<Role, ColorToken> = {
+  payer: "rolePayer",
+  signer: "roleSigner",
+  cosigner: "roleCosigner",
 };
 const TIER_LINK: Record<Tier, string> = {
   observed: "Observed funds",
@@ -321,7 +328,11 @@ function edgeStyles(look: Look) {
     (hovered !== null && (edge.from === hovered || edge.to === hovered));
   const active = (edge: EdgeAttributes) => touches(edge) || trail.has(edge.id);
   const colour = (edge: EdgeAttributes) =>
-    active(edge) ? skin.edge.active : edge.tier ? skin.tier[edge.tier] : skin.edge.rest;
+    active(edge)
+      ? skin.edge.active
+      : edge.layer === "funds"
+        ? skin.tier[edge.tier ?? "observed"]
+        : skin.role[edge.layer];
   const dash = (edge: EdgeAttributes) => TIER_DASH[edge.tier ?? "observed"];
   return {
     size: (edge: EdgeAttributes) => (active(edge) ? 1.5 : edge.layer === "funds" ? 1 : 0.75),
@@ -944,7 +955,7 @@ export function OperationMap({
         .filter((layer) => state.layers[layer] && census[layer] > 0)
         .map((layer) => ({
           label: LAYER_LINK[layer],
-          token: "mapEdge" as ColorToken,
+          token: ROLE_TOKEN[layer],
           shape: "line" as const,
         })),
     ];
