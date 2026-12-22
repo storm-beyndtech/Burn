@@ -237,10 +237,48 @@ BW-06-24 and BW-06-25 come from the perf harnesses' first runs on 2026-12-22: bo
 ### BW-06-25 · Styles from attributes and item state
 
 - **Goal:** A pan, a zoom, a hover, a selection or a clock tick redoes only the items it touches. Both views style sigma with functions, which sigma has to treat as reading its graph state; the start and end of each pan or zoom, a hover and a clock tick all change that state, so sigma re-evaluates every node and edge: some 80,000 at the budgets' sizes, 230 to 380ms a frame on a laptop GPU (BW-06-14, BW-06-16). Each item's look moves into its attributes and sigma's item state, declared with attribute bindings and state rules, so the styles stop depending on the graph's state and a change marks only its own items.
-- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/GraphView/{GraphView.tsx,GraphView.test.tsx,README.md}`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`, `packages/viz/test/**`
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/GraphView/{GraphView.tsx,GraphView.test.tsx,README.md}`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`, `packages/viz/test/**`, `apps/web/src/perf/main.tsx` and `apps/web/e2e/perf/**` (the theme-switch measurement)
 - **Depends on:** BW-06-14, BW-06-16, BW-06-23, BW-06-24
-- **Acceptance:** With `PERF_BUDGETS=1` on a GPU, GraphView at 20k nodes / 60k edges and OperationMap on the whole launch desk meet 08-guardrails' pan and zoom, replay, filter, local-view and map-open budgets; a theme switch stays under 100ms with either view in front; the views' workshop screenshots don't change. Plus the Definition of Done.
-- **Out of scope:** Another renderer; layout
+- **Acceptance:** With `PERF_BUDGETS=1` on a GPU, both views meet 08-guardrails' pan and zoom budget at the sizes the harnesses use, and GraphView opens the local view within 100ms; the harnesses time a theme switch with each view in front, and their README records every number, met or not; the views' workshop screenshots don't change. Plus the Definition of Done.
+- **Out of scope:** Another renderer; layout; the map's open, replay and theme-switch budgets (BW-06-28, whose canvas replaces this one); the graph's filter and theme switch at 20k nodes / 60k edges (BW-06-29)
+- **Estimate:** M
+
+BW-06-26 to BW-06-28 port the replay's map (ADR-044), after Storm rejected the force-layout map on 2026-12-22. BW-06-29 holds what BW-06-25 measured and didn't fix.
+
+### BW-06-26 · One elastic clock
+
+- **Goal:** The replay's elastic clock: each step between two distinct moments of the case gets room by the log of its length, so a burst of seconds opens up and a wait of days folds into a marked break. The case clock, the timeline and Play all run on it. Today's clock is linear, so on a case with a three-day wait nearly every flow lands in a sliver of it.
+- **Files touched:** `packages/viz/src/projections/clock.ts`, `packages/viz/test/clock.test.ts`, `packages/viz/src/index.ts` (its export line), `packages/viz/src/parts/Scrubber/**`, `packages/viz/src/parts/VizAxis/**`, `packages/viz/src/views/TimelineView/**`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`, `packages/viz/test/**`, `docs/intake/replay-case-map.md`
+- **Depends on:** BW-06-04, BW-06-17, BW-06-20
+- **Acceptance:** Time to place and back is monotonic, and exact at every moment of the case (test); a wait over 30 minutes is a break, labelled with its length and drawn on the clock and the timeline; equal times and a case with one moment work (test); Play crosses a break in the time its place takes, not the wait's; brushing across a break gives the real times at its ends (test). Plus the Definition of Done.
+- **Out of scope:** Posts and other off-chain events on the axis (they need an evidence kind)
+- **Estimate:** M
+
+### BW-06-27 · The case map's columns and jobs
+
+- **Goal:** The layout of ADR-044 as pure functions: a wallet's column is the steps its first dated funds took from money already in the case, its row comes from the replay's barycentre sweeps and swaps, crowds group into capsules and their links into ribbons, and each wallet gets a job from its links with the rule that gave it.
+- **Files touched:** `packages/viz/src/views/OperationMap/{columns.ts,columns.test.ts,scene.ts,scene.test.ts,jobs.ts,jobs.test.ts}`, `packages/viz/bench/**`
+- **Depends on:** BW-06-03, BW-06-26
+- **Acceptance:** The same case gives the same layout, whatever order its files load in (test); a wallet never stands left of the wallet that first funded it (test); cycles, undated funds and wallets with no funds are placed, and none is dropped (test); kept positions stay where they are when wallets are added (test); every job carries its rule in words and `unknown` is used when no rule fits (test); the launch desk lays out within 200ms on the main thread (bench). Plus the Definition of Done.
+- **Out of scope:** Drawing; an analyst's override of a job
+- **Estimate:** M
+
+### BW-06-28 · The case map on the replay's canvas
+
+- **Goal:** OperationMap draws BW-06-27's scene with the renderer ported from the replay: single wallets and links close up, capsules and ribbons further out, cross-faded by zoom; ghosts, comets, rings and labels as the replay has them. It keeps the shared selection, the clock, the layers, the camera controls and the keyboard, and it is the tab a case opens on.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `packages/viz/src/parts/Camera/**`, `packages/viz/test/**`, `packages/themes/src/skins/sigma.ts`, `packages/themes/test/sigma-skin.test.ts`, `apps/web/src/{views.tsx,App.test.tsx}`, `apps/web/src/perf/**`, `apps/web/e2e/**`
+- **Depends on:** BW-06-27, BW-06-25
+- **Acceptance:** With `PERF_BUDGETS=1` on a GPU the whole launch desk meets 08-guardrails' map budgets: open, pan and zoom, replay, idle and theme switch; the clock, a layer and a filter move nothing (BW-06-18's test still passes); a wallet's tooltip gives its job and rule; reduced motion shows order without particles; a capsule opens by zooming to it, by pointer and by keyboard; the workshop screenshots are new and Storm approves them; read by eye on the launch desk and on the pinned replay's KYLIE case, locally only. Plus the Definition of Done.
+- **Out of scope:** Pinning wallets; the campaign and proof views; a drainer case, which has no fixture yet
+- **Estimate:** L
+
+### BW-06-29 · The graph's filter and theme switch at full size
+
+- **Goal:** At 20k nodes / 60k edges a filter change takes 106 to 255ms and a theme switch 476ms, against 100ms each: sigma drops and adds items one at a time, and re-evaluates every item when colours change (BW-06-25).
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/GraphView/**`, `packages/viz/test/**`, `apps/web/e2e/perf/**`
+- **Depends on:** BW-06-25
+- **Acceptance:** With `PERF_BUDGETS=1` on a GPU both stay under 100ms at that size, or a smaller size is agreed and written into 08-guardrails; the workshop screenshots don't change. Plus the Definition of Done.
+- **Out of scope:** Another renderer; what the graph shows
 - **Estimate:** M
 
 ## Component tickets
@@ -382,7 +420,7 @@ BW-06-24 and BW-06-25 come from the perf harnesses' first runs on 2026-12-22: bo
 
 ### BW-06-C16 · OperationMap (viz)
 
-- **Goal:** sigma.js map of entities, funds edges and payer, signer and cosigner roles from the knowledge graph, with replay and the shared camera controls.
+- **Goal:** The case map on a 2D canvas: wallets in columns by the steps money took to reach them, funds and payer, signer and cosigner roles, crowds as capsules, with replay and the shared camera controls.
 - **Files touched:** `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.module.css,OperationMap.test.tsx,OperationMap.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** Toolbar (BW-06-C07), Legend (BW-06-C08), Scrubber (BW-06-C15); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.

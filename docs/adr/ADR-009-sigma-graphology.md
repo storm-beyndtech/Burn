@@ -1,6 +1,6 @@
 # ADR-009: sigma.js + graphology for the map
 
-- **Status:** accepted
+- **Status:** accepted; the map moved to its own canvas (ADR-044), sigma.js stays for GraphView
 - **Date:** 2026-11-27
 - **Deciders:** Storm (Victor Nwachukwu)
 

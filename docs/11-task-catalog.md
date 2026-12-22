@@ -91,7 +91,7 @@ M1 is plumbing with no UI, no ticket-scope check yet and no remote, so it uses t
 | 3 | Themes and reference intake | 5 | 10 | [tickets/M03-themes-and-reference-intake.md](tickets/M03-themes-and-reference-intake.md) |
 | 4 | Case model and knowledge graph | 0 | 17 | [tickets/M04-case-model-and-knowledge-graph.md](tickets/M04-case-model-and-knowledge-graph.md) |
 | 5 | Rust core and burn verify | 0 | 9 | [tickets/M05-rust-core-and-burn-verify.md](tickets/M05-rust-core-and-burn-verify.md) |
-| 6 | Knowledge-graph views | 18 | 25 | [tickets/M06-knowledge-graph-views.md](tickets/M06-knowledge-graph-views.md) |
+| 6 | Knowledge-graph views | 18 | 29 | [tickets/M06-knowledge-graph-views.md](tickets/M06-knowledge-graph-views.md) |
 | 7 | Commands, Explorer and fluid layout | 24 | 20 | [tickets/M07-commands-explorer-and-fluid-layout.md](tickets/M07-commands-explorer-and-fluid-layout.md) |
 | 8 | Desktop | 4 | 5 | [tickets/M08-desktop.md](tickets/M08-desktop.md) |
 | 9 | Inspector, claims and viewers | 26 | 6 | [tickets/M09-inspector-claims-and-viewers.md](tickets/M09-inspector-claims-and-viewers.md) |

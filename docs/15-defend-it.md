@@ -26,7 +26,7 @@
 | [006](adr/ADR-006-icons.md) | Lucide + Material file icons behind our registry, Burn Icons later |
 | [007](adr/ADR-007-tokens.md) | Our own token build over Style Dictionary |
 | [008](adr/ADR-008-storybook-workshop.md) | Storybook 10 as workshop with local visual regression |
-| [009](adr/ADR-009-sigma-graphology.md) | sigma.js + graphology for the map |
+| [009](adr/ADR-009-sigma-graphology.md) | sigma.js + graphology for the graph (the map until ADR-044) |
 | [010](adr/ADR-010-visx-d3.md) | visx + d3 for charts, ECharts as fallback |
 | [011](adr/ADR-011-zustand-selection.md) | zustand for the shared selection store |
 | [012](adr/ADR-012-tauri.md) | Tauri 2 over Electron for desktop |
@@ -50,6 +50,7 @@
 | [030](adr/ADR-030-outside-code-is-studied-not-copied.md) | Outside code is studied, not copied; only Storm's own code, dependencies and unchanged licensed assets come in |
 | [031](adr/ADR-031-case-folder-conventions-and-graph-semantics.md) | What the knowledge graph reads in a case folder (Burn's and real vaults' conventions), how names resolve and what edges mean |
 | [043](adr/ADR-043-unlicense-allowed.md) | The Unlicense joins the allowed licences (visx needs it through `robust-predicates`) |
+| [044](adr/ADR-044-the-case-map.md) | The case map draws on the replay's own canvas, and a case opens on it |
 
 ## Questions you'll get, and short answers
 
