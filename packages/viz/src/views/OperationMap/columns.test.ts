@@ -53,6 +53,22 @@ describe("layoutCase", () => {
     expect(crowds.flatMap((block) => block.members)).not.toContain(name("COLLECTOR"));
   });
 
+  it("makes one crowd by job when a column of small crowds would stand too tall", () => {
+    // 18 collectors, each paid by 15 wallets of its own: 18 crowds in the first column.
+    const links = Array.from({ length: 18 }, (_, hub) =>
+      Array.from({ length: 15 }, (_, payer) =>
+        link(`p${hub}-${payer}`, `hub${hub}`, hub * 100 + payer),
+      ),
+    ).flat();
+    const ids = [...new Set(links.flatMap(({ from, to }) => [from, to]))];
+    const layout = lay(ids, links);
+    const start = layout.blocks.filter(({ column }) => column === 0);
+    expect(start.map(({ members }) => members.length)).toEqual([270]);
+    const all = Object.values(layout.places);
+    const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+    expect(span(all.map(({ y }) => y))).toBeLessThan(1_400);
+  });
+
   it("gives the same layout whatever order the case loads in", () => {
     const { ids, links } = promoter();
     const one = lay(ids, links);

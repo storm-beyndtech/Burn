@@ -10,7 +10,7 @@ import type { Job, JobKind } from "./jobs";
  *   stands at the start, or beside the wallets it paid when they stand further on, so a crowd that
  *   joins late is drawn where it joins.
  * - **A block is a wallet, or a crowd.** Wallets in one column with one job and one first funder are
- *   a crowd from CROWD of them up. A column too busy to read makes crowds by job alone.
+ *   a crowd from CROWD of them up. A column too tall to read makes crowds by job alone.
  * - **Rows cross little.** Blocks are ordered by the replay's barycentre sweeps and swaps, then each
  *   stands as level with the blocks it deals with as its neighbours allow.
  *
@@ -46,8 +46,8 @@ export interface CaseLayout {
 
 /** This many alike make a crowd. */
 export const CROWD = 6;
-/** A column with more blocks than this groups its wallets by job alone. */
-const BUSY_COLUMN = 28;
+/** A column taller than this, in world units, groups its wallets by job alone. */
+const TALL_COLUMN = 1_400;
 /** World units between a lone wallet and the next: room for a label. */
 const ROW = 50;
 /** World units between a crowd's wallets, and between blocks. */
@@ -57,7 +57,7 @@ const BLOCK_GAP = 46;
 const CROWD_ROWS = 12;
 /** The space between columns, stretched toward a panel's shape within these. */
 const COLUMN_LEAST = 190;
-const COLUMN_MOST = 460;
+const COLUMN_MOST = 760;
 const ASPECT = 1.9;
 const SWEEPS = 6;
 const SWAP_PASSES = 12;
@@ -159,10 +159,14 @@ function blocksOf(
       }
       return [...groups.values()];
     };
-    const count = (groups: string[][]) =>
-      groups.reduce((sum, group) => sum + (group.length < CROWD ? group.length : 1), 0);
+    const tall = (groups: string[][]) =>
+      groups.reduce(
+        (sum, { length }) =>
+          sum + (length < CROWD ? length * ROW : (crowdShape(length).rows - 1) * PITCH + BLOCK_GAP),
+        0,
+      );
     let groups = at === null ? [members] : group((id) => `${jobAt(id)} ${kin(id)}`);
-    if (at !== null && count(groups) > BUSY_COLUMN) groups = group(jobAt);
+    if (at !== null && tall(groups) > TALL_COLUMN) groups = group(jobAt);
     for (const list of groups) {
       const crowd = list.length >= CROWD;
       for (const each of crowd ? [list] : list.map((id) => [id])) {

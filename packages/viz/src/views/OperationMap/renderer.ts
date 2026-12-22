@@ -143,6 +143,13 @@ function along(a: Point, b: Point, s: number): Point {
 /** A wallet's radius in world units, never under about 2px on screen. */
 const radiusOf = (node: SceneNode, ink: number) => Math.max(node.r, 1.8 * ink);
 
+/**
+ * Where a wallet is drawn: a crowd's slide out of their capsule as it opens, so no line starts from
+ * a wallet that isn't there yet.
+ */
+export const standsAt = (node: SceneNode, mix: number): Point =>
+  mix > 0 && node.group.crowd ? { x: node.x + (node.group.x - node.x) * mix, y: node.y } : node;
+
 /** What is under a point of the screen: a wallet, or a capsule when crowds are drawn as one. */
 export function hitTest(
   scene: Scene,
@@ -152,13 +159,15 @@ export function hitTest(
 ): { node: SceneNode | null; group: SceneGroup | null } {
   const x = (sx - camera.x) / camera.k;
   const y = (sy - camera.y) / camera.k;
-  const bundled = bundleMix(camera.k) > 0.5;
+  const mix = bundleMix(camera.k);
+  const bundled = mix > 0.5;
   let best: SceneNode | null = null;
   let least = Number.POSITIVE_INFINITY;
   for (const node of scene.nodes) {
     if (bundled && node.group.crowd) continue;
     const reach = Math.max(node.r, 2 / camera.k) + 6 / camera.k;
-    const distance = (node.x - x) ** 2 + (node.y - y) ** 2;
+    const at = standsAt(node, mix);
+    const distance = (at.x - x) ** 2 + (at.y - y) ** 2;
     if (distance <= reach * reach && distance < least) {
       best = node;
       least = distance;
@@ -366,9 +375,10 @@ export function drawMap(
 
   // ── Single links ─────────────────────────────────────────────────────
   const link = (set: ReturnType<typeof looks>, edge: MapEdge, lit: boolean) => {
-    const a = scene.node.get(edge.from);
-    const b = scene.node.get(edge.to);
-    if (!a || !b || !visible(a, b) || !inWindow(edge.id)) return;
+    const from = scene.node.get(edge.from);
+    const to = scene.node.get(edge.to);
+    if (!from || !to || !visible(from, to) || !inWindow(edge.id)) return;
+    const [a, b] = [standsAt(from, mix), standsAt(to, mix)];
     const late = ahead(edge.first, cursor);
     const colour = lit && !late ? skin.edge.active : colourOf(edge.layer, edge.tier);
     const alpha = (late ? FUTURE_LINK : lit ? 0.85 : focus ? 0.14 : 1) * (lit ? 1 : detail);
@@ -378,16 +388,16 @@ export function drawMap(
       lit && !late ? 1.5 : 1,
       dashes ? TIER_DASH[edge.tier ?? "observed"] : [],
     );
-    if (a === b) {
+    if (from === to) {
       // A wallet that paid itself: a loop above it.
-      const r = radiusOf(a, ink);
+      const r = radiusOf(from, ink);
       path.moveTo(a.x + r * 0.9, a.y - r * 1.7);
       path.arc(a.x, a.y - r * 1.7, r * 0.9, 0, Math.PI * 2);
       return;
     }
     trace(path, a, b);
     if (edge.layer === "funds" && !late && (lit || (b.x - a.x <= 30 && !focus))) {
-      head(a, b, radiusOf(b, ink) + 2 * ink, colour, alpha);
+      head(a, b, radiusOf(to, ink) + 2 * ink, colour, alpha);
     }
   };
   if (single && layers.funds && detail > 0.01) {
@@ -502,6 +512,7 @@ export function drawMap(
   }
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   for (const { node, fill, alpha } of crowds) {
+    const at = standsAt(node, mix);
     const r = Math.max(node.r * camera.k, 1.8);
     if (!crowdDots.dots.has(fill)) crowdDots.dots.set(fill, dotSprite(r, 1, fill, ratio));
     const sprite = crowdDots.dots.get(fill);
@@ -510,8 +521,8 @@ export function drawMap(
     context.globalAlpha = alpha;
     context.drawImage(
       sprite,
-      node.x * camera.k + camera.x - side / 2,
-      node.y * camera.k + camera.y - side / 2,
+      at.x * camera.k + camera.x - side / 2,
+      at.y * camera.k + camera.y - side / 2,
       side,
       side,
     );
@@ -539,11 +550,12 @@ export function drawMap(
   for (const [id, colour] of ringed) {
     const node = scene.node.get(id);
     if (!node || !visible(node, node)) continue;
+    const at = standsAt(node, mix);
     context.globalAlpha = 1;
     context.strokeStyle = colour;
     context.lineWidth = 2 * ink;
     context.beginPath();
-    context.arc(node.x, node.y, radiusOf(node, ink) + 3.5 * ink, 0, Math.PI * 2);
+    context.arc(at.x, at.y, radiusOf(node, ink) + 3.5 * ink, 0, Math.PI * 2);
     context.stroke();
   }
 
@@ -556,7 +568,7 @@ export function drawMap(
     }
     const a = scene.node.get(edge.from);
     const b = scene.node.get(edge.to);
-    return a && b && a !== b ? [a, b] : null;
+    return a && b && a !== b ? [standsAt(a, mix), standsAt(b, mix)] : null;
   };
   if (state.flow.length > 0) {
     // Dots on the path say "this is picked out", not "this is happening": small, sparse, no trail.
@@ -631,7 +643,7 @@ export function drawMap(
         taken.add(ride);
       }
       const s = age / RING_MS;
-      const at = capsule ? node.group : node;
+      const at = capsule ? node.group : standsAt(node, mix);
       const r = (capsule ? 3 * ink : radiusOf(node, ink)) + 14 * s * ink;
       const path = rings[Math.min(3, Math.floor(s * 4))] as Path2D;
       path.moveTo(at.x + r, at.y);

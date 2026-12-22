@@ -6,7 +6,7 @@ import { type PromoterName, promoterCase } from "../../../test/promoter-case";
 import { projectOperation } from "../../projections/operation";
 import { layoutCase } from "./columns";
 import { jobsOf } from "./jobs";
-import { bundleMix, drawMap, hitTest, type MapState } from "./renderer";
+import { bundleMix, drawMap, hitTest, type MapState, standsAt } from "./renderer";
 import { buildScene, type MapEdge } from "./scene";
 import { trailOf } from "./trace";
 
@@ -247,6 +247,18 @@ describe("hitTest", () => {
   it("finds the wallet under the pointer, close up", () => {
     for (const node of scene.nodes) expect(at(near, node.x, node.y).node?.id).toBe(node.id);
     expect(at(near, -9_000, 0)).toEqual({ node: null, group: null });
+  });
+
+  it("slides a crowd's wallets out of their capsule, and finds them where they are drawn", () => {
+    const node = scene.nodes.find(
+      (each) => each.group.crowd && Math.abs(each.x - each.group.x) > 1,
+    ) as (typeof scene.nodes)[number];
+    expect(standsAt(node, 1).x).toBe(node.group.x);
+    expect(standsAt(node, 0).x).toBe(node.x);
+    const k = 0.32;
+    const { x, y } = standsAt(node, bundleMix(k));
+    expect(Math.abs(x - node.group.x)).toBeLessThan(Math.abs(node.x - node.group.x));
+    expect(hitTest(scene, { x: 0, y: 0, k }, x * k, y * k).node).toBe(node);
   });
 
   it("finds a capsule further out, and still each lone wallet", () => {
