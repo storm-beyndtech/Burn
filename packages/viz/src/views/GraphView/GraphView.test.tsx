@@ -1,0 +1,498 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { buildIndex, type CaseIndex } from "@burn/case-model";
+import { generateLaunchDesk } from "@burn/fixtures";
+import { builtinThemes, type SigmaSkin, sigmaSkin } from "@burn/themes";
+import { TooltipProvider } from "@burn/ui";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { type ReactNode, useState } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
+import { createSelectionStore } from "../../store/selection";
+import { defaultGraphViewState, GraphView, type GraphViewState } from "./GraphView";
+
+// jsdom has no WebGL: a stand-in records what GraphView hands sigma.
+type Handler = (payload: unknown) => void;
+type StyleFn = (attributes: Record<string, unknown>) => unknown;
+const sigmas = vi.hoisted(() => [] as FakeSigma[]);
+interface FakeSigma {
+  graph: {
+    order: number;
+    hasNode(id: string): boolean;
+    getNodeAttributes(id: string): Record<string, unknown>;
+  };
+  styles: { nodes: Record<string, StyleFn | unknown>; edges: Record<string, StyleFn | unknown> };
+  handlers: Map<string, Handler>;
+  camera: {
+    getState(): { x: number; y: number; ratio: number; angle: number };
+    animate: ReturnType<typeof vi.fn>;
+  };
+  killed: boolean;
+  settings: Record<string, unknown>;
+}
+vi.mock("sigma", () => ({
+  default: class {
+    graph: unknown;
+    styles: unknown;
+    handlers = new Map<string, Handler>();
+    killed = false;
+    camera = {
+      getState: () => ({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }),
+      animate: vi.fn(async () => {}),
+      getBoundedRatio: (ratio: number) => ratio,
+    };
+    settings: unknown;
+    constructor(
+      graph: unknown,
+      _container: HTMLElement,
+      options: { styles: unknown; settings: unknown },
+    ) {
+      this.graph = graph;
+      this.styles = options.styles;
+      this.settings = options.settings;
+      sigmas.push(this as unknown as FakeSigma);
+    }
+    setStyles(styles: unknown) {
+      this.styles = styles;
+    }
+    on(event: string, handler: Handler) {
+      this.handlers.set(event, handler);
+    }
+    off(event: string) {
+      this.handlers.delete(event);
+    }
+    kill() {
+      this.killed = true;
+    }
+    getCamera() {
+      return this.camera;
+    }
+    graphToFramedGraph(point: { x: number; y: number }) {
+      return point;
+    }
+    graphToViewport(point: { x: number; y: number }) {
+      return { x: point.x * 10, y: point.y * 10 };
+    }
+    getDimensions() {
+      return { width: 400, height: 300 };
+    }
+  },
+}));
+vi.mock("sigma/rendering", () => ({
+  layerDashed: () => ({ name: "dashed" }),
+  pathLine: () => ({ name: "line" }),
+  pathLoop: () => ({ name: "loop" }),
+}));
+
+const CENTRE = "hypothesis:HYP-001";
+
+/**
+ * The worst-case fixture, loaded at run time: its module imports with `.ts` extensions, which the
+ * viz package's type check doesn't allow, so the specifier stays out of the program.
+ */
+type WorstCase = {
+  generateWorstCase(seed: number): Promise<{ files: Parameters<typeof buildIndex>[0] }>;
+  LONG_NOTE_NAME: string;
+};
+const worstCase = () => {
+  const specifier = "@burn/fixtures/worst-case";
+  return import(/* @vite-ignore */ specifier) as Promise<WorstCase>;
+};
+let index: CaseIndex;
+const skins = builtinThemes.map(sigmaSkin);
+const skin = skins[0] as SigmaSkin;
+
+beforeAll(async () => {
+  index = buildIndex(await generateLaunchDesk(1));
+  // The filter panel's slider measures itself; jsdom has no ResizeObserver.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  sigmas.length = 0;
+});
+
+/** Places every node it's asked about on a row; records each request. */
+function fakeLayout() {
+  const calls: { input: LayoutInput; kept: Positions }[] = [];
+  const layout: LayoutClient = {
+    async place(input, kept) {
+      calls.push({ input, kept });
+      const placed: Record<string, { x: number; y: number }> = {};
+      input.nodes.forEach((id, at) => {
+        placed[id] = kept[id] ?? { x: at, y: at % 3 };
+      });
+      return placed;
+    },
+    async relayout(input, current) {
+      const positions: Record<string, { x: number; y: number }> = {};
+      input.nodes.forEach((id, at) => {
+        positions[id] = { x: -at, y: 0 };
+      });
+      return { name: "Re-layout", positions, undo: current };
+    },
+    dispose: vi.fn(),
+  };
+  return { layout, calls };
+}
+
+const local: GraphViewState = { ...defaultGraphViewState, mode: "local", depth: 1 };
+
+type Props = Parameters<typeof GraphView>[0];
+/** `harness` keeps the state as an owner would; `fixed` never changes it; `own` gives none. */
+type Holder = "harness" | "fixed" | "own";
+
+type HarnessProps = {
+  base: Omit<Props, "state" | "onStateChange">;
+  given: GraphViewState | undefined;
+  onStateChange: Props["onStateChange"];
+  holder: Holder;
+};
+
+function Harness({ base, given, onStateChange, holder }: HarnessProps) {
+  const [state, setState] = useState<GraphViewState>(given ?? local);
+  let view: ReactNode;
+  if (holder === "own") view = <GraphView {...base} />;
+  else if (holder === "fixed")
+    view = <GraphView {...base} state={given ?? local} {...(onStateChange && { onStateChange })} />;
+  else
+    view = (
+      <GraphView
+        {...base}
+        state={state}
+        onStateChange={(next) => {
+          setState(next);
+          onStateChange?.(next);
+        }}
+      />
+    );
+  return <TooltipProvider>{view}</TooltipProvider>;
+}
+
+function setup(props: Partial<Props> = {}, selected = [CENTRE], holder: Holder = "harness") {
+  const store = createSelectionStore();
+  store.getState().select(selected);
+  const { layout, calls } = fakeLayout();
+  const element = (extra: Partial<Props>) => {
+    const { state: given, onStateChange, ...rest } = { ...props, ...extra };
+    return (
+      <Harness
+        base={{ index, skin, store, layout, ...rest }}
+        given={given}
+        onStateChange={onStateChange}
+        holder={holder}
+      />
+    );
+  };
+  const rendered = render(element({}));
+  const rerender = (next: Partial<Props>) => rendered.rerender(element(next));
+  return { store, calls, layout, rerender };
+}
+
+/** The last state a spy was given. */
+function lastState(spy: ReturnType<typeof vi.fn>): GraphViewState {
+  const state = spy.mock.lastCall?.[0];
+  if (!state) throw new Error("no state reported");
+  return state as GraphViewState;
+}
+
+const drawn = async () => {
+  await waitFor(() => expect(sigmas).toHaveLength(1));
+  const sigma = sigmas[0] as FakeSigma;
+  // The view listens once sigma has started, a render later.
+  await waitFor(() => expect(sigma.handlers.has("enterNode")).toBe(true));
+  return sigma;
+};
+const nodeStyle = (sigma: FakeSigma, key: string) => sigma.styles.nodes[key] as StyleFn;
+const attributesOf = (sigma: FakeSigma, id: string) => sigma.graph.getNodeAttributes(id);
+
+describe("GraphView", () => {
+  describe("index", () => {
+    it("shows the loading state while the case loads", () => {
+      setup({ index: null });
+      const view = screen.getByTestId("graph-view");
+      expect(view).toHaveAttribute("data-state", "loading");
+      expect(view).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByText("Loading the case…")).toBeInTheDocument();
+    });
+
+    it("draws the selection's neighbourhood from the graph projection", async () => {
+      setup();
+      const sigma = await drawn();
+      expect(sigma.graph.hasNode(CENTRE)).toBe(true);
+      expect(screen.getByTestId("graph-view")).toHaveAttribute("data-state", "default");
+      expect(screen.getByRole("application")).toHaveAccessibleName(
+        expect.stringMatching(/^Knowledge graph: \d+ nodes, \d+ links\./),
+      );
+    });
+  });
+
+  describe("error", () => {
+    it("shows why the case couldn't be read, instead of the graph", () => {
+      setup({ error: "bad front matter" });
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The case couldn't be read: bad front matter",
+      );
+      expect(screen.getByTestId("graph-view")).toHaveAttribute("data-state", "error");
+      expect(screen.getByTestId("graph-stage")).not.toBeVisible();
+    });
+  });
+
+  describe("skin", () => {
+    it("colours nodes by kind from the skin, and the selection with its own colour", async () => {
+      setup();
+      const sigma = await drawn();
+      const colour = nodeStyle(sigma, "color");
+      expect(colour(attributesOf(sigma, CENTRE))).toBe(skin.node.selected);
+      const other = (sigma.graph as unknown as { nodes(): string[] })
+        .nodes()
+        .find((id) => id !== CENTRE) as string;
+      const kind = attributesOf(sigma, other).kind as keyof SigmaSkin["kind"];
+      expect(colour(attributesOf(sigma, other))).toBe(skin.kind[kind]);
+      expect(sigma.styles.nodes.labelColor).toBe(skin.label.color);
+    });
+
+    it("recolours in place on a new skin, without starting sigma again", async () => {
+      const { rerender } = setup();
+      const sigma = await drawn();
+      const next = skins[2] as SigmaSkin;
+      rerender({ skin: next });
+      await waitFor(() => expect(sigma.styles.nodes.labelColor).toBe(next.label.color));
+      expect(sigmas).toHaveLength(1);
+      expect(sigma.killed).toBe(false);
+    });
+  });
+
+  describe("state and onStateChange", () => {
+    it("reports a mode change and follows the state it's given", () => {
+      const onStateChange = vi.fn();
+      const { rerender } = setup({ onStateChange }, [CENTRE], "fixed");
+      fireEvent.click(screen.getByRole("button", { name: "Global" }));
+      expect(onStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ mode: "global" }));
+      // Controlled: nothing changes until the owner passes the new state.
+      expect(screen.getByRole("button", { name: "Local" })).toHaveAttribute("aria-pressed", "true");
+      rerender({ onStateChange, state: { ...local, mode: "global" } });
+      expect(screen.getByRole("button", { name: "Global" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(screen.queryByRole("button", { name: "Depth 1" })).not.toBeInTheDocument();
+    });
+
+    it("keeps its own state when none is given", () => {
+      setup({}, [CENTRE], "own");
+      expect(screen.getByRole("button", { name: "Global" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Local" }));
+      expect(screen.getByRole("button", { name: "Local" })).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Depth 3" }));
+      expect(screen.getByRole("button", { name: "Depth 3" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+
+    it("opens the filter panel, and a filter change lands in the state", () => {
+      const onStateChange = vi.fn();
+      setup({ onStateChange, state: { ...local, panelOpen: true } });
+      expect(screen.getByRole("button", { name: "Filters" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.click(screen.getByRole("checkbox", { name: /^Wallet/ }));
+      const next = lastState(onStateChange);
+      expect(next.filters.nodeKinds).not.toContain("wallet");
+      expect(next.filters.nodeKinds).toContain("note");
+    });
+
+    it("counts filters on the Filters button", () => {
+      setup({ state: { ...local, filters: { ...local.filters, tiers: ["observed"] } } });
+      expect(screen.getByRole("button", { name: "Filters (1 on)" })).toBeInTheDocument();
+    });
+
+    it("shows the empty state in local mode with nothing selected, and offers the whole graph", () => {
+      const onStateChange = vi.fn();
+      setup({ onStateChange }, []);
+      expect(screen.getByTestId("graph-view")).toHaveAttribute("data-state", "empty");
+      fireEvent.click(screen.getByRole("button", { name: "Show the whole graph" }));
+      expect(onStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ mode: "global" }));
+    });
+
+    it("shows the empty state when nothing passes the filters", () => {
+      setup({ state: { ...local, filters: { ...local.filters, nodeKinds: [], edgeKinds: [] } } }, [
+        "wallet:none",
+      ]);
+      expect(screen.getByTestId("graph-view")).toHaveAttribute("data-state", "empty");
+    });
+  });
+
+  describe("store", () => {
+    it("a click selects; Shift adds; the empty canvas clears", async () => {
+      const { store } = setup();
+      const sigma = await drawn();
+      const other = (sigma.graph as unknown as { nodes(): string[] })
+        .nodes()
+        .find((id) => id !== CENTRE) as string;
+      const click = sigma.handlers.get("clickNode") as Handler;
+      act(() => click({ node: other, event: { original: new MouseEvent("click") } }));
+      expect(store.getState().selectedIds).toEqual([other]);
+      act(() =>
+        click({ node: CENTRE, event: { original: new MouseEvent("click", { shiftKey: true }) } }),
+      );
+      expect(store.getState().selectedIds).toEqual([other, CENTRE]);
+      act(() => (sigma.handlers.get("clickStage") as Handler)({}));
+      expect(store.getState().selectedIds).toEqual([]);
+    });
+
+    it("hover goes to the store and shows the tooltip; leaving clears both", async () => {
+      const { store } = setup();
+      const sigma = await drawn();
+      act(() =>
+        (sigma.handlers.get("enterNode") as Handler)({ node: CENTRE, event: { x: 40, y: 50 } }),
+      );
+      expect(store.getState().hoveredId).toBe(CENTRE);
+      expect(screen.getByTestId("viz-tooltip")).toHaveTextContent("Common control of the desk");
+      act(() => (sigma.handlers.get("leaveNode") as Handler)({}));
+      expect(store.getState().hoveredId).toBeNull();
+      expect(screen.queryByTestId("viz-tooltip")).not.toBeInTheDocument();
+    });
+
+    it("a hover from another view lights the node and quiets the rest", async () => {
+      const { store } = setup();
+      const sigma = await drawn();
+      const nodes = (sigma.graph as unknown as { nodes(): string[] }).nodes();
+      act(() => store.getState().hover(CENTRE));
+      await waitFor(() =>
+        expect(nodeStyle(sigma, "color")(attributesOf(sigma, CENTRE))).toBe(skin.node.hovered),
+      );
+      const far = nodes.find(
+        (id) =>
+          id !== CENTRE &&
+          !(sigma.graph as unknown as { areNeighbors(a: string, b: string): boolean }).areNeighbors(
+            id,
+            CENTRE,
+          ),
+      );
+      if (far) expect(nodeStyle(sigma, "color")(attributesOf(sigma, far))).toBe(skin.edge.rest);
+    });
+
+    it("arrow keys move a cursor between nodes, Enter selects it, Escape clears", async () => {
+      const { store } = setup();
+      await drawn();
+      const stage = screen.getByRole("application");
+      fireEvent.keyDown(stage, { key: "ArrowRight" });
+      const cursor = store.getState().hoveredId;
+      expect(cursor).not.toBeNull();
+      fireEvent.keyDown(stage, { key: "Enter" });
+      expect(store.getState().selectedIds).toEqual([cursor]);
+      fireEvent.keyDown(stage, { key: "Escape" });
+      expect(store.getState().selectedIds).toEqual([]);
+    });
+
+    it("camera keys reach the camera: F fits", async () => {
+      setup();
+      const sigma = await drawn();
+      fireEvent.keyDown(screen.getByRole("application"), { key: "f" });
+      expect(sigma.camera.animate).toHaveBeenCalled();
+    });
+  });
+
+  describe("layout", () => {
+    it("places only the nodes without a position, and keeps the rest", async () => {
+      const kept = { [CENTRE]: { x: 7, y: 7 } };
+      const onStateChange = vi.fn();
+      const { calls } = setup({ onStateChange, state: { ...local, positions: kept } });
+      await waitFor(() => expect(calls).toHaveLength(1));
+      expect(calls[0]?.kept).toEqual(kept);
+      await waitFor(() => expect(onStateChange).toHaveBeenCalled());
+      const next = lastState(onStateChange);
+      expect(next.positions[CENTRE]).toEqual({ x: 7, y: 7 });
+      expect(calls[0]?.input.nodes.length).toBeGreaterThan(1);
+    });
+
+    it("asks nothing of the layout when every node has a position", async () => {
+      const { calls } = setup();
+      await drawn();
+      fireEvent.click(screen.getByRole("button", { name: "Depth 2" }));
+      await waitFor(() => expect(calls).toHaveLength(2));
+      await waitFor(() =>
+        expect(screen.getByTestId("graph-view")).toHaveAttribute("aria-busy", "false"),
+      );
+      // Depth 1 is inside depth 2, so every node it shows already has a place.
+      fireEvent.click(screen.getByRole("button", { name: "Depth 1" }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(calls).toHaveLength(2);
+    });
+
+    it("Re-layout is the one action that moves kept nodes", async () => {
+      const onStateChange = vi.fn();
+      setup({ onStateChange });
+      await drawn();
+      const before = lastState(onStateChange).positions[CENTRE];
+      fireEvent.click(screen.getByRole("button", { name: "Re-layout" }));
+      await waitFor(() => expect(lastState(onStateChange).positions[CENTRE]).not.toEqual(before));
+    });
+
+    it("shows a layout failure as an error", async () => {
+      const layout: LayoutClient = {
+        place: () => Promise.reject(new Error("worker died")),
+        relayout: () => Promise.reject(new Error("worker died")),
+        dispose: () => {},
+      };
+      setup({ layout });
+      expect(await screen.findByRole("alert")).toHaveTextContent("worker died");
+    });
+  });
+
+  describe("className", () => {
+    it("lands on the root", () => {
+      setup({ className: "panel-fill" });
+      expect(screen.getByTestId("graph-view")).toHaveClass("panel-fill");
+    });
+  });
+
+  it("keeps sigma's own zoom and glide still under reduced motion", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") }));
+    try {
+      setup();
+      const sigma = await drawn();
+      expect(sigma.settings).toMatchObject({
+        zoomDuration: 0,
+        inertiaDuration: 0,
+        doubleClickZoomingDuration: 0,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("draws the worst-case fixture, its 120-character note name cut short on the canvas", async () => {
+    const { generateWorstCase, LONG_NOTE_NAME } = await worstCase();
+    const worst = buildIndex((await generateWorstCase(1)).files);
+    setup({ index: worst, state: { ...defaultGraphViewState } }, []);
+    const sigma = await drawn();
+    const long = (sigma.graph as unknown as { nodes(): string[] })
+      .nodes()
+      .find((id) => attributesOf(sigma, id).label === LONG_NOTE_NAME) as string;
+    expect(long).toBeDefined();
+    const label = nodeStyle(sigma, "label")(attributesOf(sigma, long)) as string;
+    expect(label.length).toBeLessThan(LONG_NOTE_NAME.length);
+    expect(label.endsWith("…")).toBe(true);
+    act(() => (sigma.handlers.get("enterNode") as Handler)({ node: long, event: { x: 1, y: 1 } }));
+    expect(screen.getByTestId("viz-tooltip")).toHaveTextContent(LONG_NOTE_NAME);
+  });
+
+  it("stops sigma when it unmounts", async () => {
+    setup();
+    const sigma = await drawn();
+    cleanup();
+    expect(sigma.killed).toBe(true);
+  });
+});

@@ -293,6 +293,9 @@ importers:
       '@burn/case-model':
         specifier: workspace:*
         version: link:../case-model
+      '@burn/themes':
+        specifier: workspace:*
+        version: link:../themes
       '@burn/ui':
         specifier: workspace:*
         version: link:../ui

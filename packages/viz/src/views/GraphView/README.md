@@ -1,0 +1,55 @@
+# GraphView
+
+**Layer:** viz · **Ticket:** BW-06-C14 · **Milestone:** M6
+
+## Purpose
+
+The knowledge graph, Obsidian-style (09-visualization): the whole index (**Global**), or the neighbourhood of the selection 1 to 3 rings deep (**Local**). It has filters by node kind, link kind, tier and minimum confidence, colour groups, a legend and the shared camera. Links are drawn by tier: solid observed, dashed derived, dotted hypothesis.
+
+It is drawn by sigma.js (ADR-009) from the graph projection (BW-06-10), and it reads and writes the shared selection (BW-06-05). A wallet picked here is picked in the map, the timeline and the Inspector. The replay's map (rugburn-client `map-renderer.ts` and `case-workstation.tsx` at `33d4a49`) is the reference for the toolbar, the Fit key, the quiet edges and the keyboard cursor.
+
+Positions are per-view state. Only nodes without a position are placed (the layout worker, BW-06-08), and only **Re-layout** moves the rest. Nothing recentres on a selection; **Focus** does that when asked (09-visualization, Spatial continuity). Positions are presentation, never evidence: they are not written to the case.
+
+## Props
+
+| Prop            | Type                | Default             | Notes                                                        |
+| --------------- | ------------------- | ------------------- | ------------------------------------------------------------ |
+| `index`         | `CaseIndex \| null` | required            | The case's index; `null` while it loads                      |
+| `error`         | `string \| null`    | `null`              | Why the case couldn't be read; shown instead of the graph    |
+| `skin`          | `SigmaSkin`         | required            | `sigmaSkin(theme)` (BW-06-07); a new skin recolours in place |
+| `state`         | `GraphViewState`    | the view's own      | Mode, depth, filters, colour groups, positions, panel open   |
+| `onStateChange` | `(next) => void`    | –                   | Every change, for the view state store (BW-06-02) to keep    |
+| `store`         | `SelectionStore`    | the session's store | The shared selection, hover and time window                  |
+| `layout`        | `LayoutClient`      | a worker client     | Places new nodes; Re-layout runs through it                  |
+| `className`     | `string`            | –                   | On the root                                                  |
+
+The shared time window (brushed on the timeline) filters the links when the view has no window of its own.
+
+## States
+
+| State   | Looks like                                                                                                        | Story     |
+| ------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
+| default | The graph, toolbar top right, legend and counts bottom left, camera bottom right                                  | `Default` |
+| loading | "Loading the case…", busy                                                                                         | `Loading` |
+| empty   | Local with nothing selected: a prompt and "Show the whole graph". Filters that match nothing: "Clear the filters" | `Empty`   |
+| error   | Why the case couldn't be read, or why the layout failed                                                           | `Error`   |
+
+`Filters` shows the panel open with a colour group; `AllStates` shows the four side by side.
+
+## Keyboard
+
+The canvas is one Tab stop, as the replay's map is. The arrow keys move a cursor to the nearest node in that direction, and it shows as the hover in every view; Enter selects it (Shift adds, Ctrl or Cmd toggles); Escape clears the selection. `+` and `-` zoom, `F` fits, `.` focuses the selection. The toolbar and the camera are one Tab stop each, with the arrow keys inside.
+
+## Accessibility
+
+The root is a group named `Graph`. The canvas is an `application` with the role description `graph`, and its name gives the node and link counts and the keys. The node under the cursor is announced politely: its label, kind and link count. Pointer hover shows a VizTooltip with the kind, label, links and depth.
+
+## Tokens used
+
+`--surface-0`, `--surface-1`, `--border`, `--border-width`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--ember`, `--hover-bg`, `--radius-control`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--sidebar-min`, `--z-sticky`, `--focus-width`, `--focus-ring`, `--focus-offset`, `--motion-panel`, `--ease`. The canvas takes its colours from the skin: `--map-node`, `--map-node-selected`, `--map-edge`, `--map-edge-active`, `--map-label`, `--ember`, `--kind-*`, `--evidence-*` and `--viz-group-*`.
+
+## Do / don't
+
+- Do: keep `state` in the view state store, so positions, filters and groups survive a hide, a move or a popout.
+- Don't: re-layout on a filter, depth or time change. New nodes get a place; the rest stay put.
+- Don't: read closeness on the canvas as a relationship. Only links backed by receipts say that.

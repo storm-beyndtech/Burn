@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@burn/case-model": "workspace:*",
+    "@burn/themes": "workspace:*",
     "@burn/ui": "workspace:*",
     "d3-scale": "4.0.3",
     "graphology": "0.26.0",
