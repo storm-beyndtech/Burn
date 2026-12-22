@@ -58,6 +58,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # A benchmark over the limit is measured again on both sides (bench/gate.ts).
+          if [ -d "$RUNNER_TEMP/base" ]; then export BENCH_BASE_CHECKOUT="$RUNNER_TEMP/base"; fi
           status=0
           for package in case-model viz; do
             BENCH_BASELINE=test-results/bench-base pnpm --filter "@burn/$package" bench || status=1

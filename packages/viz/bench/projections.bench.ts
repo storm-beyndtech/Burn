@@ -9,8 +9,8 @@
  *
  * Each result is written to test-results/bench/<name>.json. With BENCH_BASELINE naming a folder of
  * results from another run (CI's perf workflow runs the base branch first), each benchmark is
- * compared with its baseline and fails when its median is more than 10% slower, the gate the index
- * benchmarks use (packages/case-model/bench). See README.md.
+ * compared with its baseline and fails when its median is more than 10% slower, by the gate the
+ * index benchmarks use (packages/case-model/bench/gate.ts). See README.md.
  */
 import {
   AgentRun,
@@ -21,82 +21,18 @@ import {
   createQueryApi,
 } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
-import { type BaselineData, type Bench, beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
+import { measure } from "../../case-model/bench/gate";
 import { projectGlobal, projectLocal } from "../src/projections/graph";
 import { projectOperation } from "../src/projections/operation";
 import { projectTimeline } from "../src/projections/timeline";
 import { type FundsLink, layoutCase } from "../src/views/OperationMap/columns";
 import { jobsOf } from "../src/views/OperationMap/jobs";
 
-/** The most a run may slow down before it fails: the median, against the baseline's. */
-const TOLERANCE = 1.1;
-const RESULTS = "test-results/bench";
 /** 08-guardrails: GraphView local depth 2 opens in under 100ms. */
 const LOCAL_OPEN_MS = 100;
 /** BW-06-27: the case map's jobs and columns, on the main thread. */
 const CASE_LAYOUT_MS = 200;
-
-interface Platform {
-  process: {
-    env: Record<string, string | undefined>;
-    getBuiltinModule(id: "node:fs"): {
-      existsSync(path: string): boolean;
-      readFileSync(path: string, encoding: "utf8"): string;
-    };
-  };
-}
-const { process } = globalThis as unknown as Platform;
-const fs = process.getBuiltinModule("node:fs");
-const baselineFolder = process.env.BENCH_BASELINE;
-
-/** The baseline's result for one benchmark, or nothing when there is none to compare with. */
-function baseline(name: string): BaselineData | undefined {
-  if (!baselineFolder) return undefined;
-  const file = `${baselineFolder}/${name}.json`;
-  return fs.existsSync(file)
-    ? (JSON.parse(fs.readFileSync(file, "utf8")) as BaselineData)
-    : undefined;
-}
-
-/** Slow work (whole projections) runs a fixed number of times; quick work runs for a second. */
-const SLOW = { iterations: 8, time: 0, warmupIterations: 2, warmupTime: 0 };
-const QUICK = { iterations: 64, time: 1_000 };
-/** A benchmark over the limit is measured again, up to this many times, before it fails. */
-const ATTEMPTS = 3;
-
-/**
- * Runs one benchmark, writes its result, and holds it to the baseline when there is one, as the
- * index benchmarks do. A failure is soft: the benchmarks after it still run and write their numbers.
- */
-async function measure(
-  bench: Bench,
-  name: string,
-  fn: () => void,
-  options: { slow?: boolean; afterEach?: () => void } = {},
-): Promise<number> {
-  const { slow, ...hooks } = options;
-  const run = slow ? SLOW : QUICK;
-  const head = () => bench(name, { writeResult: `${RESULTS}/${name}.json`, ...hooks }, fn);
-  const base = baseline(name);
-  if (!base) {
-    const result = await head().run(run);
-    return result.latency.p50;
-  }
-  const limit = base.latency.p50 * TOLERANCE;
-  let median = Number.POSITIVE_INFINITY;
-  for (let attempt = 0; attempt < ATTEMPTS && median > limit; attempt++) {
-    const results = await bench.compare(
-      bench.from(`${name} (base)`, () => base),
-      head(),
-      run,
-    );
-    median = Math.min(median, results.get(name).latency.p50);
-  }
-  expect
-    .soft(median, `${name}: median ${median.toFixed(3)}ms against ${base.latency.p50.toFixed(3)}ms`)
-    .toBeLessThanOrEqual(limit);
-  return median;
-}
 
 /** The node with the most edges: the desk wallet, which pays every other wallet's fees. */
 function hubOf(index: CaseIndex): string {
