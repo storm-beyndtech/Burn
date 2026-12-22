@@ -22,7 +22,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { layerDashed, pathLine, pathLoop } from "sigma/rendering";
 import { createLayoutClient, type LayoutClient, type Positions } from "../../layout/layout";
 import { CameraControls } from "../../parts/Camera";
-import { type SigmaStyles, useSigmaStage } from "../../parts/SigmaStage";
+import { type SigmaStyles, useSigmaStage, whenFlag } from "../../parts/SigmaStage";
 import { VizTooltip } from "../../parts/VizTooltip";
 import {
   type GraphProjection,
@@ -154,93 +154,100 @@ const LABEL_CHARS = 28;
 const shortLabel = (label: string) =>
   label.length > LABEL_CHARS ? `${label.slice(0, LABEL_CHARS - 1).trimEnd()}…` : label;
 
-/** The look the canvas draws with: rebuilt when the skin, selection, hover or groups change. */
-interface Look {
-  skin: SigmaSkin;
-  selected: ReadonlySet<string>;
-  hovered: string | null;
-  /** The hovered node and its neighbours; everything else is quiet while something is hovered. */
-  lit: ReadonlySet<string> | null;
-  groupColour: ReadonlyMap<string, number>;
-}
-
 type NodeAttributes = {
   id: string;
   x: number;
   y: number;
+  /** As drawn: shortened past LABEL_CHARS. */
   label: string;
   kind: NodeKind;
-  degree: number;
+  /** Its colour's key: its colour group's (`g1`…) or else its kind. */
+  paint: string;
+  size: number;
+  /** Its size while selected. */
+  sizeSelected: number;
 };
 type EdgeAttributes = { id: string; tier: Tier; from: string; to: string };
 
-function nodeStyles(look: Look) {
-  const { skin, selected, hovered, lit, groupColour } = look;
-  const colourOf = (id: string, kind: NodeKind) => {
-    if (id === hovered) return skin.node.hovered;
-    if (selected.has(id)) return skin.node.selected;
-    if (lit && !lit.has(id)) return skin.edge.rest;
-    const group = groupColour.get(id);
-    return (group && skin.groups[group - 1]) || skin.kind[kind];
-  };
-  const id = (attributes: NodeAttributes) => attributes.id;
-  return {
-    x: { attribute: "x" },
-    y: { attribute: "y" },
-    label: (attributes: NodeAttributes) => shortLabel(attributes.label),
-    size: (attributes: NodeAttributes) =>
-      2 + 0.6 * Math.log2(1 + attributes.degree) + (selected.has(id(attributes)) ? 1.5 : 0),
-    color: (attributes: NodeAttributes) => colourOf(id(attributes), attributes.kind),
-    zIndex: (attributes: NodeAttributes) =>
-      id(attributes) === hovered
-        ? 3
-        : selected.has(id(attributes))
-          ? 2
-          : lit?.has(id(attributes))
-            ? 1
-            : 0,
-    depth: (attributes: NodeAttributes) =>
-      id(attributes) === hovered || selected.has(id(attributes)) ? "topNodes" : "nodes",
-    labelColor: skin.label.color,
-    labelFont: skin.label.font,
-    labelSize: skin.label.size,
-    labelVisibility: (attributes: NodeAttributes) =>
-      selected.has(id(attributes)) || lit?.has(id(attributes))
-        ? "visible"
-        : lit
-          ? "hidden"
-          : "auto",
-    backdropVisibility: "hidden",
-    visibility: "visible",
-  } as const;
-}
+/** A node's size by its links; a selected node is a little larger. */
+const nodeSize = (degree: number) => 2 + 0.6 * Math.log2(1 + degree);
+const SELECTED_GROWTH = 1.5;
+const CLEAR = "rgba(0, 0, 0, 0)";
 
-function edgeStyles(look: Look) {
-  const { skin, selected, lit, hovered } = look;
-  const touches = (attributes: EdgeAttributes, set: ReadonlySet<string>) =>
-    set.has(attributes.from) || set.has(attributes.to);
-  const hoveredEdge = (attributes: EdgeAttributes) =>
-    hovered !== null && (attributes.from === hovered || attributes.to === hovered);
-  const colour = (attributes: EdgeAttributes) =>
-    touches(attributes, selected) || hoveredEdge(attributes)
-      ? skin.edge.active
-      : skin.tier[attributes.tier];
-  return {
-    size: (attributes: EdgeAttributes) =>
-      touches(attributes, selected) || hoveredEdge(attributes) ? 1.5 : 1,
-    color: colour,
-    // Quiet at rest, as the replay's map edges are; the selection's and the hovered node's links light up.
-    opacity: (attributes: EdgeAttributes) =>
-      touches(attributes, selected) || hoveredEdge(attributes) ? 1 : lit ? 0.2 : 0.55,
-    depth: (attributes: EdgeAttributes) =>
-      touches(attributes, selected) || hoveredEdge(attributes) ? "topEdges" : "edges",
-    dash: (attributes: EdgeAttributes) => TIER_DASH[attributes.tier].dash,
-    gap: (attributes: EdgeAttributes) => TIER_DASH[attributes.tier].gap,
-    // A solid tier fills its gaps with its own colour; the others leave them empty.
-    gapColor: (attributes: EdgeAttributes) =>
-      TIER_DASH[attributes.tier].solid ? colour(attributes) : "rgba(0, 0, 0, 0)",
-    visibility: "visible",
-  } as const;
+/**
+ * The node flags the styles read (BW-06-25): `hot` the hovered node, `lit` it and its neighbours,
+ * `quiet` everything else while something is hovered.
+ */
+const NODE_FLAGS = ["hot", "selected", "lit", "quiet"] as const;
+const [HOT, SELECTED, LIT, QUIET] = [1, 2, 4, 8];
+/** `active` a link of the selection or the hovered node, `quiet` the rest while one is hovered. */
+const EDGE_FLAGS = ["active", "quiet"] as const;
+const [ACTIVE, EDGE_QUIET] = [1, 2];
+
+const byTier = <T,>(value: (tier: Tier) => T) =>
+  Object.fromEntries(Tier.options.map((tier) => [tier, value(tier)])) as Record<Tier, T>;
+
+/**
+ * What sigma draws with, from the skin alone: bindings to each item's attributes, and rules on
+ * its flags. No value is a function, so a pan, a zoom or a hover redoes no item it doesn't touch.
+ */
+function stylesFor(skin: SigmaSkin) {
+  const paint: Record<string, string> = { ...skin.kind };
+  skin.groups.forEach((colour, index) => {
+    paint[`g${index + 1}`] = colour;
+  });
+  const nodes = [
+    {
+      x: { attribute: "x" },
+      y: { attribute: "y" },
+      label: { attribute: "label" },
+      size: { attribute: "size" },
+      color: { attribute: "paint", dict: paint },
+      zIndex: 0,
+      depth: "nodes",
+      labelColor: skin.label.color,
+      labelFont: skin.label.font,
+      labelSize: skin.label.size,
+      labelVisibility: "auto",
+      backdropVisibility: "hidden",
+      visibility: "visible",
+    },
+    whenFlag("lit", { zIndex: 1, labelVisibility: "visible" }),
+    whenFlag("quiet", { color: skin.edge.rest, labelVisibility: "hidden" }),
+    whenFlag("selected", {
+      color: skin.node.selected,
+      size: { attribute: "sizeSelected" },
+      zIndex: 2,
+      depth: "topNodes",
+      labelVisibility: "visible",
+    }),
+    whenFlag("hot", { color: skin.node.hovered, zIndex: 3, depth: "topNodes" }),
+  ];
+  // A solid tier fills its gaps with its line's colour; the others leave them empty.
+  const gaps = (colour: (tier: Tier) => string) =>
+    byTier((tier) => (TIER_DASH[tier].solid ? colour(tier) : CLEAR));
+  const edges = [
+    {
+      size: 1,
+      color: { attribute: "tier", dict: skin.tier },
+      // Quiet at rest, as the replay's map edges are; the selection's and the hovered node's links light up.
+      opacity: 0.55,
+      depth: "edges",
+      dash: { attribute: "tier", dict: byTier((tier) => TIER_DASH[tier].dash) },
+      gap: { attribute: "tier", dict: byTier((tier) => TIER_DASH[tier].gap) },
+      gapColor: { attribute: "tier", dict: gaps((tier) => skin.tier[tier]) },
+      visibility: "visible",
+    },
+    whenFlag("quiet", { opacity: 0.2 }),
+    whenFlag("active", {
+      size: 1.5,
+      color: skin.edge.active,
+      opacity: 1,
+      depth: "topEdges",
+      gapColor: { attribute: "tier", dict: gaps(() => skin.edge.active) },
+    }),
+  ];
+  return { nodes, edges } as unknown as SigmaStyles;
 }
 
 const primitives = {
@@ -260,9 +267,6 @@ const primitives = {
     ],
   },
 } as const;
-
-const stylesFor = (look: Look) =>
-  ({ nodes: nodeStyles(look), edges: edgeStyles(look) }) as unknown as SigmaStyles;
 
 /** Turns a FilterPanel edit into the view's next filters and groups. */
 function applyChange(
@@ -444,19 +448,29 @@ export function GraphView({
     return { nodes: placed, edges, degree };
   }, [projection, state.positions]);
 
-  // What sigma draws: the placed nodes and the links between them, kept in step in place.
+  // Each node's colour group, from the groups' queries.
+  const groupColour = useMemo(
+    () => colourNodes(state.groups, projection?.nodes ?? []),
+    [state.groups, projection],
+  );
+  // What sigma draws: the placed nodes and the links between them, kept in step in place. A node's
+  // look is in its attributes; a group edit changes only the nodes it recolours.
   const scene = useMemo(
     () =>
       drawable && {
-        nodes: drawable.nodes.map((node) => {
+        nodes: drawable.nodes.map((node): NodeAttributes => {
           const point = state.positions[node.id] as { x: number; y: number };
+          const size = nodeSize(drawable.degree.get(node.id) ?? 0);
+          const group = groupColour.get(node.id);
           return {
             id: node.id,
             x: point.x,
             y: point.y,
-            label: node.label,
+            label: shortLabel(node.label),
             kind: node.kind,
-            degree: drawable.degree.get(node.id) ?? 0,
+            paint: group ? `g${group}` : node.kind,
+            size,
+            sizeSelected: size + SELECTED_GROWTH,
           };
         }),
         edges: drawable.edges.map((edge) => ({
@@ -466,15 +480,11 @@ export function GraphView({
           to: edge.to,
         })),
       },
-    [drawable, state.positions],
+    [drawable, state.positions, groupColour],
   );
 
-  // The look: recoloured in place on every change, never rebuilt.
+  // The flags: a hover or a selection marks only the items whose flags it changes.
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const groupColour = useMemo(
-    () => colourNodes(state.groups, projection?.nodes ?? []),
-    [state.groups, projection],
-  );
   const lit = useMemo(() => {
     if (!hoveredId || !drawable?.degree.has(hoveredId)) return null;
     const near = new Set([hoveredId]);
@@ -484,16 +494,36 @@ export function GraphView({
     }
     return near;
   }, [hoveredId, drawable]);
-  const look: Look = useMemo(
-    () => ({ skin, selected: selectedSet, hovered: hoveredId, lit, groupColour }),
-    [skin, selectedSet, hoveredId, lit, groupColour],
+  const nodeFlags = useMemo(
+    () => ({
+      names: NODE_FLAGS,
+      of: ({ id }: NodeAttributes) =>
+        (id === hoveredId ? HOT : 0) |
+        (selectedSet.has(id) ? SELECTED : 0) |
+        (lit ? (lit.has(id) ? LIT : QUIET) : 0),
+    }),
+    [hoveredId, selectedSet, lit],
   );
-  const sigmaStyles = useMemo(() => stylesFor(look), [look]);
+  const edgeFlags = useMemo(
+    () => ({
+      names: EDGE_FLAGS,
+      of: ({ from, to }: EdgeAttributes) =>
+        selectedSet.has(from) || selectedSet.has(to) || from === hoveredId || to === hoveredId
+          ? ACTIVE
+          : lit
+            ? EDGE_QUIET
+            : 0,
+    }),
+    [hoveredId, selectedSet, lit],
+  );
+  const sigmaStyles = useMemo(() => stylesFor(skin), [skin]);
 
   // sigma, the pointer, the camera and the keyboard cursor: the shared stage (BW-06-21).
   const { container, tip, camera, spoken, onKey } = useSigmaStage<NodeAttributes, EdgeAttributes>({
     scene,
     styles: sigmaStyles,
+    nodeFlags,
+    edgeFlags,
     primitives,
     skin,
     store,

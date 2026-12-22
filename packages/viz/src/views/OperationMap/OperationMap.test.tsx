@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
+import { dependencyOf, edgeLook, nodeLook } from "../../parts/SigmaStage/looks";
 import { createSelectionStore } from "../../store/selection";
 import {
   defaultOperationMapState,
@@ -18,7 +19,6 @@ import {
 
 // jsdom has no WebGL: a stand-in records what OperationMap hands sigma.
 type Handler = (payload: unknown) => void;
-type StyleFn = (attributes: Record<string, unknown>) => unknown;
 const sigmas = vi.hoisted(() => [] as FakeSigma[]);
 interface FakeSigma {
   graph: {
@@ -29,8 +29,16 @@ interface FakeSigma {
     getNodeAttributes(id: string): Record<string, unknown>;
     getEdgeAttributes(id: string): Record<string, unknown>;
   };
-  styles: { nodes: Record<string, StyleFn | unknown>; edges: Record<string, StyleFn | unknown> };
-  primitives: { edges: { extremities: unknown[] } };
+  styles: unknown;
+  nodeStates: Map<string, Record<string, boolean>>;
+  edgeStates: Map<string, Record<string, boolean>>;
+  primitives: {
+    edges: {
+      extremities: unknown[];
+      layers: { name: string; glsl: string; uniforms: { name: string; value: number }[] }[];
+    };
+  };
+  scheduleRender: ReturnType<typeof vi.fn>;
   handlers: Map<string, Handler>;
   camera: { animate: ReturnType<typeof vi.fn> };
   killed: boolean;
@@ -63,8 +71,16 @@ vi.mock("sigma", () => ({
     setStyles(styles: unknown) {
       this.styles = styles;
     }
-    // A new look of the same shape: sigma re-evaluates its items in place (BW-06-23).
-    setGraphState() {}
+    scheduleRender = vi.fn();
+    // Item flags, as sigma keeps them (BW-06-25).
+    nodeStates = new Map<string, Record<string, boolean>>();
+    edgeStates = new Map<string, Record<string, boolean>>();
+    setNodesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.nodeStates.set(id, { ...this.nodeStates.get(id), ...state });
+    }
+    setEdgesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.edgeStates.set(id, { ...this.edgeStates.get(id), ...state });
+    }
     on(event: string, handler: Handler) {
       this.handlers.set(event, handler);
     }
@@ -90,7 +106,7 @@ vi.mock("sigma", () => ({
 }));
 vi.mock("sigma/rendering", () => ({
   extremityArrow: () => ({ name: "arrow" }),
-  layerDashed: () => ({ name: "dashed" }),
+  layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   pathLine: () => ({ name: "line" }),
   pathLoop: () => ({ name: "loop" }),
 }));
@@ -235,13 +251,24 @@ const drawn = async () => {
   await waitFor(() => expect(sigma.handlers.has("enterNode")).toBe(true));
   return sigma;
 };
+/** An item's display value for `key`, as sigma would draw it with the flags the view gave it. */
 const nodeStyle = (sigma: FakeSigma, key: string) => (attributes: Record<string, unknown>) =>
-  (sigma.styles.nodes[key] as StyleFn)(attributes);
+  nodeLook(sigma.styles, attributes, sigma.nodeStates.get(attributes.id as string))[key];
 const edgeStyle = (sigma: FakeSigma, key: string) => (attributes: Record<string, unknown>) =>
-  (sigma.styles.edges[key] as StyleFn)(attributes);
+  edgeLook(sigma.styles, attributes, sigma.edgeStates.get(attributes.id as string))[key];
 const node = (sigma: FakeSigma, id: string) => sigma.graph.getNodeAttributes(id);
 const edges = (sigma: FakeSigma) =>
   sigma.graph.edges().map((id) => sigma.graph.getEdgeAttributes(id));
+/** The links' layer that reads the clock (BW-06-25). */
+const clockLayer = (sigma: FakeSigma) => {
+  const layer = sigma.primitives.edges.layers.find((each) => each.name === "clocked");
+  if (!layer) throw new Error("the map draws no clocked links");
+  return layer;
+};
+/** Whether the links' shader quiets a link: its reveal step is past the clock's, as the glsl reads. */
+const notReached = (sigma: FakeSigma, attributes: Record<string, unknown>) =>
+  (edgeLook(sigma.styles, attributes).reveal as number) >
+  (clockLayer(sigma).uniforms.find((uniform) => uniform.name === "u_cursor")?.value as number);
 
 describe("OperationMap", () => {
   describe("index", () => {
@@ -332,19 +359,24 @@ describe("OperationMap", () => {
       expect(screen.queryByText("Signed")).not.toBeInTheDocument();
     });
 
-    it("recolours in place on a new skin, without starting sigma again", async () => {
+    it("restyles on a new skin by installing its declaration, without starting sigma again", async () => {
       const { rerender } = setup();
       const sigma = await drawn();
       const next = skins[2] as SigmaSkin;
       const install = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
-      const restyle = vi.spyOn(sigma as unknown as { setGraphState: () => void }, "setGraphState");
       rerender({ skin: next });
       await waitFor(() => expect(nodeStyle(sigma, "labelColor")({})).toBe(next.label.color));
-      // The same declaration re-evaluated through sigma's graph state, not installed again.
-      expect(restyle).toHaveBeenCalled();
-      expect(install).not.toHaveBeenCalled();
+      expect(install).toHaveBeenCalledTimes(1);
       expect(sigmas).toHaveLength(1);
       expect(sigma.killed).toBe(false);
+    });
+
+    // BW-06-25: a pan, a zoom, a hover or a clock tick redoes only the items it touches.
+    it("never reads sigma's graph state, only each item's attributes and flags", async () => {
+      setup();
+      const sigma = await drawn();
+      expect(dependencyOf(sigma.styles, "nodes")).not.toBe("graph-state");
+      expect(dependencyOf(sigma.styles, "edges")).not.toBe("graph-state");
     });
   });
 
@@ -400,11 +432,12 @@ describe("OperationMap", () => {
     it("waits as ghosts what the cursor hasn't reached, in their places", async () => {
       setup({}, [], "harness", MIDWAY);
       const sigma = await drawn();
-      const opacity = edgeStyle(sigma, "opacity");
       const later = edges(sigma).find((edge) => (edge.first as number) > MIDWAY);
       const earlier = edges(sigma).find((edge) => (edge.first as number) <= MIDWAY);
-      expect(later && opacity(later)).toBeLessThan(0.1);
-      expect(earlier && opacity(earlier)).toBeGreaterThan(0.3);
+      // The links' shader quiets those whose first flow is past its clock.
+      expect(later && notReached(sigma, later)).toBe(true);
+      expect(earlier && notReached(sigma, earlier)).toBe(false);
+      expect(clockLayer(sigma).glsl).toContain("v_reveal > u_cursor");
       const waiting = sigma.graph.nodes().find((id) => (node(sigma, id).first as number) > MIDWAY);
       expect(waiting && nodeStyle(sigma, "opacity")(node(sigma, waiting))).toBeLessThan(0.1);
       expect(screen.getByText(/of 60 flows by the cursor/)).toBeInTheDocument();
@@ -422,14 +455,13 @@ describe("OperationMap", () => {
     it("follows the shared clock when another view moves it", async () => {
       const { store } = setup();
       const sigma = await drawn();
-      const opacity = edgeStyle(sigma, "opacity");
       const later = edges(sigma).find((edge) => (edge.first as number) > MIDWAY) as Record<
         string,
         unknown
       >;
-      expect(opacity(later)).toBeGreaterThan(0.3);
+      expect(notReached(sigma, later)).toBe(false);
       act(() => store.getState().setCursor(MIDWAY));
-      await waitFor(() => expect(edgeStyle(sigma, "opacity")(later)).toBeLessThan(0.1));
+      await waitFor(() => expect(notReached(sigma, later)).toBe(true));
       expect(screen.getByRole("slider", { name: "Case clock" })).toHaveAttribute(
         "aria-valuenow",
         String(MIDWAY),
@@ -454,13 +486,30 @@ describe("OperationMap", () => {
       }
       const [start, end] = [sorted[at] as number, sorted[at + 1] as number];
       act(() => store.getState().setCursor(start));
-      const restyle = vi.spyOn(sigma as unknown as { setGraphState: () => void }, "setGraphState");
+      const told = () => nodesTold.mock.calls.length + edgesTold.mock.calls.length;
+      sigma.scheduleRender.mockClear();
+      const nodesTold = vi.spyOn(
+        sigma as unknown as { setNodesState: () => void },
+        "setNodesState",
+      );
+      const edgesTold = vi.spyOn(
+        sigma as unknown as { setEdgesState: () => void },
+        "setEdgesState",
+      );
       for (const share of [0.2, 0.4, 0.6, 0.8]) {
         act(() => store.getState().setCursor(start + (end - start) * share));
       }
-      expect(restyle).not.toHaveBeenCalled();
+      expect(told()).toBe(0);
+      expect(sigma.scheduleRender).not.toHaveBeenCalled();
+      const clock = clockLayer(sigma).uniforms.at(-1)?.value;
       act(() => store.getState().setCursor(end));
-      expect(restyle).toHaveBeenCalledTimes(1);
+      // A step moves the links' clock and asks for one frame: no link is sent to sigma again.
+      expect(clockLayer(sigma).uniforms.at(-1)?.value).toBeGreaterThan(clock as number);
+      expect(sigma.scheduleRender).toHaveBeenCalledTimes(1);
+      expect(edgesTold).not.toHaveBeenCalled();
+      // Only the wallets the clock reached: far fewer than the map holds.
+      const wallets = nodesTold.mock.calls.flatMap((call) => (call as unknown as [string[]])[0]);
+      expect(wallets.length).toBeLessThan(sigma.graph.nodes().length);
     });
 
     it("snaps the cursor to the last reveal at or before it", () => {
@@ -474,11 +523,14 @@ describe("OperationMap", () => {
 
     it("a forward move from another view sends comets; a move back sends none", async () => {
       const arc = vi.fn();
+      const drawImage = vi.fn();
       const context = {
+        drawImage,
         setTransform: vi.fn(),
         clearRect: vi.fn(),
         beginPath: vi.fn(),
         fill: vi.fn(),
+        moveTo: vi.fn(),
         arc,
         fillStyle: "",
         globalAlpha: 1,
@@ -490,10 +542,13 @@ describe("OperationMap", () => {
         await drawn();
         act(() => store.getState().setCursor(MIDWAY - 3_600_000));
         await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(arc).not.toHaveBeenCalled();
+        expect(drawImage).not.toHaveBeenCalled();
         act(() => store.getState().setCursor(MIDWAY + 3_600_000));
-        await waitFor(() => expect(arc).toHaveBeenCalled());
+        await waitFor(() => expect(drawImage).toHaveBeenCalled());
         expect(context.fillStyle).toBe(skin.edge.active);
+        // Each kind of dot is drawn once and stamped: the arcs don't grow with the comets.
+        expect(arc.mock.calls.length).toBeLessThanOrEqual(6);
+        expect(drawImage.mock.calls.length).toBeGreaterThan(arc.mock.calls.length);
       } finally {
         HTMLCanvasElement.prototype.getContext = original;
       }

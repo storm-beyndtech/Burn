@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, Positions } from "../src/layout/layout";
 import { computeLayout } from "../src/layout/layout.worker";
+import { edgeLook } from "../src/parts/SigmaStage/looks";
 import { createSelectionStore } from "../src/store/selection";
 import { defaultGraphViewState, GraphView } from "../src/views/GraphView";
 import { defaultOperationMapState, OperationMap } from "../src/views/OperationMap";
@@ -19,14 +20,14 @@ import { TimelineView } from "../src/views/TimelineView";
  */
 
 // jsdom has no WebGL: a stand-in keeps what each view hands sigma, so the test reads what it draws.
-type StyleFn = (attributes: Record<string, unknown>) => unknown;
 interface FakeSigma {
   graph: {
     order: number;
     edges(): string[];
     getEdgeAttributes(id: string): Record<string, unknown>;
   };
-  styles: { edges: Record<string, unknown> };
+  styles: unknown;
+  edgeStates: Map<string, Record<string, boolean>>;
 }
 const sigmas = vi.hoisted(() => [] as FakeSigma[]);
 vi.mock("sigma", () => ({
@@ -38,11 +39,19 @@ vi.mock("sigma", () => ({
       this.styles = options.styles;
       sigmas.push(this as unknown as FakeSigma);
     }
+    scheduleRender() {}
     setStyles(styles: unknown) {
       this.styles = styles;
     }
-    // A new look of the same shape: sigma re-evaluates its items in place (BW-06-23).
-    setGraphState() {}
+    // Item flags, as sigma keeps them (BW-06-25).
+    nodeStates = new Map<string, Record<string, boolean>>();
+    edgeStates = new Map<string, Record<string, boolean>>();
+    setNodesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.nodeStates.set(id, { ...this.nodeStates.get(id), ...state });
+    }
+    setEdgesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.edgeStates.set(id, { ...this.edgeStates.get(id), ...state });
+    }
     on() {}
     off() {}
     kill() {}
@@ -50,7 +59,7 @@ vi.mock("sigma", () => ({
 }));
 vi.mock("sigma/rendering", () => ({
   extremityArrow: () => ({}),
-  layerDashed: () => ({}),
+  layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   pathLine: () => ({}),
   pathLoop: () => ({}),
 }));
@@ -90,13 +99,15 @@ const idle: LayoutClient = {
   dispose: () => {},
 };
 
-/** The map's links its look shows, by its own visibility style. */
-const shownLinks = (sigma: FakeSigma) => {
-  const visibility = sigma.styles.edges.visibility as StyleFn;
-  return sigma.graph
+/** The map's links its look shows, as sigma reads its styles with each link's flags. */
+const shownLinks = (sigma: FakeSigma) =>
+  sigma.graph
     .edges()
-    .filter((id) => visibility(sigma.graph.getEdgeAttributes(id)) === "visible").length;
-};
+    .filter(
+      (id) =>
+        edgeLook(sigma.styles, sigma.graph.getEdgeAttributes(id), sigma.edgeStates.get(id))
+          .visibility === "visible",
+    ).length;
 
 describe("brushing the timeline", () => {
   it("filters the map and the graph live, and clearing gives everything back", async () => {

@@ -34,6 +34,10 @@ test("OperationMap: the whole launch desk opened, idle, panned and zoomed, and p
   await results.measureFrames("panZoom", () => record(page, () => panAndZoom(page, stage)));
   await still(page);
 
+  await results.measure("theme", () =>
+    toFirstPaint(page, () => page.evaluate(() => window.burnPerf.page?.theme() ?? 0)),
+  );
+
   // Play runs one pass of the case (REPLAY_MS) from the clock; it's over when the button offers
   // Play again.
   const map = page.getByTestId("operation-map");
@@ -54,6 +58,7 @@ test("OperationMap: the whole launch desk opened, idle, panned and zoomed, and p
   });
 
   results.write();
+  results.budget("theme", 100);
   results.budget("open", 1_000);
   results.budget("panZoomFrameP95", 16.7);
   results.budget("replayFrameP95", 33);

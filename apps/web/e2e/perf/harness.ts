@@ -35,6 +35,8 @@ export const budgets = process.env.PERF_BUDGETS === "1";
  * so only the main thread's work per frame is held to the baseline; on a GPU the frame is too.
  */
 const gpu = Boolean(process.env.PERF_GPU);
+/** Chromium rounds a frame's time to 0.1ms, so a frame on the display's beat reads 16.7 or 16.8. */
+const CLOCK_STEP_MS = 0.1;
 /** Fewer pan and zoom steps, for runners that draw in software, where each frame takes seconds. */
 const quick = process.env.PERF_QUICK === "1";
 
@@ -186,7 +188,7 @@ export class Results {
     if (!budgets || value === undefined) return;
     expect
       .soft(value, `${this.view} ${name}: ${value.toFixed(1)}ms, budget ${most}ms`)
-      .toBeLessThanOrEqual(most);
+      .toBeLessThan(most + CLOCK_STEP_MS + 0.01);
   }
 
   write() {

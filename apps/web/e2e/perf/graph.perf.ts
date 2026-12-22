@@ -11,7 +11,8 @@ import {
 
 // BW-06-14: GraphView against 08-guardrails, on the launch desk cut to 20,000 nodes and 60,000
 // edges. The global view: open with its layout from cache, pan and zoom, idle. The local view two
-// rings out, and a filter change, each timed to its first paint.
+// rings out, a theme switch and a filter change, each timed to its first paint. The filter is
+// recorded and held to the base branch, not to a budget: BW-06-25 says why.
 
 test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter change", async ({
   page,
@@ -28,6 +29,10 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
 
   await results.measureFrames("panZoom", () => record(page, () => panAndZoom(page, stage)));
   await still(page);
+
+  await results.measure("theme", () =>
+    toFirstPaint(page, () => page.evaluate(() => window.burnPerf.page?.theme() ?? 0)),
+  );
 
   await results.measure("filter", async () => {
     const ms = await toFirstPaint(page, () =>
@@ -48,5 +53,5 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
   results.write();
   results.budget("panZoomFrameP95", 16.7);
   results.budget("localDepth2", 100);
-  results.budget("filter", 100);
+  results.budget("theme", 100);
 });

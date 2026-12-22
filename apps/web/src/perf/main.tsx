@@ -37,6 +37,8 @@ export interface PerfPage {
   global(): number;
   /** The graph without its transactions (a filter change), or with them again. */
   filter(on: boolean): number;
+  /** The next theme on screen: the view recolours in place. */
+  theme(): number;
   /** The clock before the case's first moment, so Play runs the whole case. */
   rewind(): number;
   /** Where the clock is: null for the whole case. */
@@ -59,7 +61,13 @@ function Harness() {
   const [mapState, setMapState] = useState<OperationMapState>(defaultOperationMapState);
   const [mount, setMount] = useState(0);
   const store = useMemo(() => createSelectionStore(), []);
-  const { theme } = useTheme();
+  const { theme, themes, setTheme } = useTheme();
+  const nextTheme = useRef(() => {});
+  nextTheme.current = () => {
+    const at = themes.findIndex(({ id }) => id === theme.id);
+    const next = themes[(at + 1) % themes.length];
+    if (next) setTheme(next.id);
+  };
   const skin = useMemo(() => sigmaSkin(theme), [theme]);
   const placed = useRef(0);
   placed.current = Object.keys(view === "graph" ? graphState.positions : mapState.positions).length;
@@ -99,6 +107,11 @@ function Harness() {
         const at = performance.now();
         store.getState().clearSelection();
         setGraphState((previous) => ({ ...previous, mode: "global" }));
+        return at;
+      },
+      theme() {
+        const at = performance.now();
+        nextTheme.current();
         return at;
       },
       cursor: () => store.getState().cursor,

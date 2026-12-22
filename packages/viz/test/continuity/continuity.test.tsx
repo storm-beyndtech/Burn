@@ -52,10 +52,19 @@ vi.mock("sigma", () => ({
       this.styles = options.styles;
       sigmas.push(this as unknown as FakeSigma);
     }
+    scheduleRender() {}
     setStyles(styles: unknown) {
       this.styles = styles;
     }
-    setGraphState() {}
+    // Item flags, as sigma keeps them (BW-06-25).
+    nodeStates = new Map<string, Record<string, boolean>>();
+    edgeStates = new Map<string, Record<string, boolean>>();
+    setNodesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.nodeStates.set(id, { ...this.nodeStates.get(id), ...state });
+    }
+    setEdgesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.edgeStates.set(id, { ...this.edgeStates.get(id), ...state });
+    }
     // A big scene change lets go of the graph and takes it back (BW-06-24).
     bbox: unknown = null;
     getBBox() {
@@ -67,7 +76,12 @@ vi.mock("sigma", () => ({
     setCustomBBox(bbox: unknown) {
       this.bbox = bbox;
     }
-    setGraph(graph: unknown) {
+    // As sigma does, the state of items the new graph lacks goes with the old one.
+    setGraph(graph: { hasNode(id: string): boolean; hasEdge(id: string): boolean }) {
+      for (const id of [...this.nodeStates.keys()])
+        if (!graph.hasNode(id)) this.nodeStates.delete(id);
+      for (const id of [...this.edgeStates.keys()])
+        if (!graph.hasEdge(id)) this.edgeStates.delete(id);
       this.graph = graph;
     }
     on(event: string, handler: Handler) {
@@ -90,7 +104,7 @@ vi.mock("sigma", () => ({
 }));
 vi.mock("sigma/rendering", () => ({
   extremityArrow: () => ({}),
-  layerDashed: () => ({}),
+  layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   pathLine: () => ({}),
   pathLoop: () => ({}),
 }));

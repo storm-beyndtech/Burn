@@ -12,7 +12,7 @@ It is drawn by sigma.js (ADR-009) from the operation projection (BW-06-03), and 
 
 **The clock never moves a wallet.** A wallet or link the cursor hasn't reached waits as a faint ghost in its place. Play runs one pass of the case in 16 seconds (`REPLAY_MS`), as the replay does. Each flow the cursor crosses sends a comet along its link (the replay engine, BW-06-15). A step, a scrub or a click on the timeline sends one calm dot instead of a streak. Under reduced motion there are no particles: the links whose flows the cursor has just crossed light up instead, so the order still shows.
 
-**Restyled only when something appears.** The comets move every frame, but the canvas's look changes only when the clock reaches a wallet or a link: the look takes the cursor snapped back to the last such moment (`revealStep`), so a whole case plays without restyling sigma between reveals. Under reduced motion the lit trail does the same, changing only when a link joins or leaves it.
+**The clock runs in the shader.** Each link carries the moment it appears and the shader compares it with the clock (BW-06-25), so a tick redraws the canvas without redoing a link. A wallet's flag changes only when the clock reaches it. The comets are stamped from dots drawn once, and at most 480 fly at a time.
 
 Positions are per-view state. Every wallet and link takes part in the layout, whatever the clock or the layers show, so neither the clock nor a layer toggle moves anything. Only wallets without a position are placed (BW-06-08), and only **Re-layout** moves the rest (09-visualization, Spatial continuity). Positions are presentation, never evidence: they are not written to the case.
 
@@ -27,7 +27,7 @@ Positions are per-view state. Every wallet and link takes part in the layout, wh
 | `onStateChange` | `(next) => void`    | –                   | Every change, for the view state store (BW-06-02) to keep    |
 | `store`         | `SelectionStore`    | the session's store | The shared selection, hover, time window and replay clock    |
 | `layout`        | `LayoutClient`      | a worker client     | Places new wallets; Re-layout runs through it                |
-| `hidden`        | `boolean`           | `false`             | Behind another tab: restyles wait until it shows             |
+| `hidden`        | `boolean`           | `false`             | Behind another tab: new looks wait until it shows            |
 | `className`     | `string`            | –                   | On the root                                                  |
 
 The store's `cursor` is `null` until something moves the clock, and the map then shows the whole case. A cursor outside this case's span is drawn at the nearer end. The shared time window (brushed on the timeline, BW-06-17) hides the links with no flow inside it. The wallets stay.

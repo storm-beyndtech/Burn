@@ -8,6 +8,7 @@ import type { ReactElement } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient } from "../src/layout/layout";
 import { computeLayout } from "../src/layout/layout.worker";
+import { nodeLook } from "../src/parts/SigmaStage/looks";
 import { createSelectionStore, type SelectionStore } from "../src/store/selection";
 import { defaultGraphViewState, GraphView } from "../src/views/GraphView";
 import { defaultOperationMapState, OperationMap } from "../src/views/OperationMap";
@@ -21,10 +22,10 @@ import { type ContractView, selectionContract } from "./contract";
 
 // jsdom has no WebGL: a stand-in keeps what each view hands sigma, so the test reads what it draws.
 type Handler = (payload: unknown) => void;
-type StyleFn = (attributes: Record<string, unknown>) => unknown;
 interface FakeSigma {
   graph: { nodes(): string[]; getNodeAttributes(id: string): Record<string, unknown> };
-  styles: { nodes: Record<string, unknown> };
+  styles: unknown;
+  nodeStates: Map<string, Record<string, boolean>>;
   handlers: Map<string, Handler>;
 }
 const sigmas = vi.hoisted(() => [] as FakeSigma[]);
@@ -38,11 +39,19 @@ vi.mock("sigma", () => ({
       this.styles = options.styles;
       sigmas.push(this as unknown as FakeSigma);
     }
+    scheduleRender() {}
     setStyles(styles: unknown) {
       this.styles = styles;
     }
-    // A new look of the same shape: sigma re-evaluates its items in place (BW-06-23).
-    setGraphState() {}
+    // Item flags, as sigma keeps them (BW-06-25).
+    nodeStates = new Map<string, Record<string, boolean>>();
+    edgeStates = new Map<string, Record<string, boolean>>();
+    setNodesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.nodeStates.set(id, { ...this.nodeStates.get(id), ...state });
+    }
+    setEdgesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.edgeStates.set(id, { ...this.edgeStates.get(id), ...state });
+    }
     on(event: string, handler: Handler) {
       this.handlers.set(event, handler);
     }
@@ -54,7 +63,7 @@ vi.mock("sigma", () => ({
 }));
 vi.mock("sigma/rendering", () => ({
   extremityArrow: () => ({}),
-  layerDashed: () => ({}),
+  layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   pathLine: () => ({}),
   pathLoop: () => ({}),
 }));
@@ -111,10 +120,13 @@ function drawnView(name: string, view: (store: SelectionStore) => ReactElement):
       };
       // What the canvas shows: the nodes drawn in the selection's or the hover's colour.
       const drawnIn = (colour: string) => {
-        const paint = sigma.styles.nodes.color as StyleFn;
         return sigma.graph
           .nodes()
-          .filter((id) => paint(sigma.graph.getNodeAttributes(id)) === colour);
+          .filter(
+            (id) =>
+              nodeLook(sigma.styles, sigma.graph.getNodeAttributes(id), sigma.nodeStates.get(id))
+                .color === colour,
+          );
       };
       return {
         select: (id) =>

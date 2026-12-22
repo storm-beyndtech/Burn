@@ -17,11 +17,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { extremityArrow, layerDashed, pathLine, pathLoop } from "sigma/rendering";
+import { type EdgeLayer, extremityArrow, layerDashed, pathLine, pathLoop } from "sigma/rendering";
 import { createLayoutClient, type LayoutClient, type Positions } from "../../layout/layout";
 import { CameraControls } from "../../parts/Camera";
 import { Scrubber } from "../../parts/Scrubber";
-import { prefersReducedMotion, type SigmaStyles, useSigmaStage } from "../../parts/SigmaStage";
+import {
+  prefersReducedMotion,
+  type SigmaStyles,
+  useSigmaStage,
+  whenFlag,
+} from "../../parts/SigmaStage";
 import { VizTooltip } from "../../parts/VizTooltip";
 import { type OperationProjection, projectOperation } from "../../projections/operation";
 import {
@@ -116,6 +121,40 @@ const SPARK_MS = 650;
 const QUIET_MS = 1100;
 /** At most this many comets start on one move; a jump across the case shows a sample. */
 const SPARKS_PER_MOVE = 160;
+/**
+ * At most this many comets in flight: a play starts up to SPARKS_PER_MOVE a frame, and drawing
+ * every one of them (6,400 at once, five dots each) took the replay to 50ms a frame (BW-06-25).
+ * The oldest give way to the new.
+ */
+const SPARKS_LIVE = 480;
+/** A comet's dots, head first: how far behind the head, how big, how faint. */
+const COMET_DOTS = [0, 1, 2, 3, 4].map((dot) => ({
+  lag: dot * 0.035,
+  radius: 2.2 - dot * 0.35,
+  alpha: 1 - dot * 0.18,
+}));
+const QUIET_DOT = { lag: 0, radius: 1.5, alpha: 1 };
+type Dot = typeof QUIET_DOT;
+
+/**
+ * One dot drawn once, in the comets' colour at `ratio` device pixels a pixel, to be stamped where
+ * each comet is: the canvas batches stamps of one picture, where hundreds of arcs in a path took
+ * the GPU 100ms a frame to fill (BW-06-25). Null where the page can't draw off screen.
+ */
+function dotSprite(dot: Dot, colour: string, ratio: number): HTMLCanvasElement | null {
+  const sprite = document.createElement("canvas");
+  const side = Math.ceil((dot.radius * 2 + 2) * ratio);
+  sprite.width = side;
+  sprite.height = side;
+  const context = sprite.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = colour;
+  context.globalAlpha = dot.alpha;
+  context.beginPath();
+  context.arc(side / 2, side / 2, dot.radius * ratio, 0, Math.PI * 2);
+  context.fill();
+  return sprite;
+}
 /** Under reduced motion, links whose flows the cursor crossed in this share of the case stay lit. */
 const TRAIL_SHARE = QUIET_MS / REPLAY_MS;
 
@@ -242,33 +281,41 @@ function inWindow(edge: MapEdge, window: readonly [number, number] | null) {
   return low < edge.times.length && (edge.times[low] as number) <= to;
 }
 
-/** The look the canvas draws with: rebuilt when the skin, selection, hover, time or layers change. */
-interface Look {
-  skin: SigmaSkin;
-  selected: ReadonlySet<string>;
-  hovered: string | null;
-  /** The hovered wallet and its neighbours; everything else is quiet while something is hovered. */
-  lit: ReadonlySet<string> | null;
-  /**
-   * The time of the last reveal at or before the cursor (see `revealStep`), so the look changes
-   * only when a wallet or link is reached, not on every frame of the clock; null shows everything.
-   */
-  cursor: number | null;
-  layers: Record<OperationLayer, boolean>;
-  window: readonly [number, number] | null;
-  /** Links the cursor just crossed, lit in place of comets under reduced motion. */
-  trail: ReadonlySet<string>;
-}
-
 type NodeAttributes = {
   id: string;
   x: number;
   y: number;
+  /** As drawn: shortened past LABEL_CHARS. */
   label: string;
-  degree: number;
+  size: number;
+  /** Its size while selected. */
+  sizeSelected: number;
   first: number | null;
 };
-type EdgeAttributes = MapEdge;
+/**
+ * A link as drawn: its colour's key is its tier for funds and its role otherwise, and `reveal` the
+ * place of its first flow among the clock's reveal times (-1 when none is dated).
+ */
+type EdgeAttributes = MapEdge & { paint: string; reveal: number };
+
+/** A wallet's size by its links; a selected wallet is a little larger. */
+const nodeSize = (degree: number) => 2 + 0.6 * Math.log2(1 + degree);
+const SELECTED_GROWTH = 1.5;
+const CLEAR = "rgba(0, 0, 0, 0)";
+
+/**
+ * The wallet flags the styles read (BW-06-25): `hot` the hovered wallet, `lit` it and its
+ * neighbours, `quiet` everything else while one is hovered, `ahead` not reached by the clock yet.
+ */
+const NODE_FLAGS = ["hot", "selected", "lit", "quiet", "ahead"] as const;
+const [HOT, SELECTED, LIT, QUIET, AHEAD] = [1, 2, 4, 8, 16];
+/**
+ * The link flags: `active` a link of the selection or the hovered wallet (or, under reduced motion,
+ * just crossed by the clock), `quiet` the rest while one is hovered, `hidden` on a layer that's off
+ * or outside the shared time window. Whether the clock has reached a link is the clocked layer's.
+ */
+const EDGE_FLAGS = ["active", "quiet", "hidden"] as const;
+const [ACTIVE, EDGE_QUIET, HIDDEN] = [1, 2, 4];
 
 const ahead = (first: number | null, cursor: number | null) =>
   cursor !== null && first !== null && first > cursor;
@@ -290,110 +337,147 @@ export function revealStep(times: readonly number[], cursor: number | null): num
   return low === 0 ? Number.NEGATIVE_INFINITY : (times[low - 1] as number);
 }
 
-function nodeStyles(look: Look) {
-  const { skin, selected, hovered, lit, cursor } = look;
-  const id = (attributes: NodeAttributes) => attributes.id;
-  const colourOf = (attributes: NodeAttributes) => {
-    if (id(attributes) === hovered) return skin.node.hovered;
-    if (selected.has(id(attributes))) return skin.node.selected;
-    if (lit && !lit.has(id(attributes))) return skin.edge.rest;
-    return skin.node.rest;
-  };
-  return {
-    x: { attribute: "x" },
-    y: { attribute: "y" },
-    label: (attributes: NodeAttributes) => shortLabel(attributes.label),
-    size: (attributes: NodeAttributes) =>
-      2 + 0.6 * Math.log2(1 + attributes.degree) + (selected.has(id(attributes)) ? 1.5 : 0),
-    color: colourOf,
+const LAYERS = ["funds", "payer", "signer", "cosigner"] as const;
+const byLayer = <T,>(value: (layer: OperationLayer) => T) =>
+  Object.fromEntries(LAYERS.map((layer) => [layer, value(layer)])) as Record<OperationLayer, T>;
+/** The dash of a link by its colour's key: a funds tier's own, solid for a role. */
+const dashOf = (paint: string) => TIER_DASH[(paint in TIER_DASH ? paint : "observed") as Tier];
+
+/**
+ * What sigma draws with, from the skin alone: bindings to each item's attributes, and rules on
+ * its flags. No value is a function, so a pan, a zoom, a hover or a clock tick redoes no item it
+ * doesn't touch.
+ */
+function stylesFor(skin: SigmaSkin) {
+  const nodes = [
+    {
+      x: { attribute: "x" },
+      y: { attribute: "y" },
+      label: { attribute: "label" },
+      size: { attribute: "size" },
+      color: skin.node.rest,
+      opacity: 1,
+      zIndex: 0,
+      depth: "nodes",
+      labelColor: skin.label.color,
+      labelFont: skin.label.font,
+      labelSize: skin.label.size,
+      labelVisibility: "auto",
+      backdropVisibility: "hidden",
+      visibility: "visible",
+    },
+    whenFlag("quiet", { color: skin.edge.rest, labelVisibility: "hidden" }),
     // A wallet the replay hasn't reached is a ghost in its place, so nothing moves as time runs.
-    opacity: (attributes: NodeAttributes) =>
-      selected.has(id(attributes)) || id(attributes) === hovered
-        ? 1
-        : ahead(attributes.first, cursor)
-          ? FUTURE_NODE
-          : 1,
-    zIndex: (attributes: NodeAttributes) =>
-      id(attributes) === hovered
-        ? 3
-        : selected.has(id(attributes))
-          ? 2
-          : lit?.has(id(attributes))
-            ? 1
-            : 0,
-    depth: (attributes: NodeAttributes) =>
-      id(attributes) === hovered || selected.has(id(attributes)) ? "topNodes" : "nodes",
-    labelColor: skin.label.color,
-    labelFont: skin.label.font,
-    labelSize: skin.label.size,
-    labelVisibility: (attributes: NodeAttributes) =>
-      selected.has(id(attributes)) || lit?.has(id(attributes))
-        ? "visible"
-        : lit || ahead(attributes.first, cursor)
-          ? "hidden"
-          : "auto",
-    backdropVisibility: "hidden",
-    visibility: "visible",
-  } as const;
-}
-
-function edgeStyles(look: Look) {
-  const { skin, selected, lit, hovered, cursor, layers, window, trail } = look;
-  const touches = (edge: EdgeAttributes) =>
-    selected.has(edge.from) ||
-    selected.has(edge.to) ||
-    (hovered !== null && (edge.from === hovered || edge.to === hovered));
-  const active = (edge: EdgeAttributes) => touches(edge) || trail.has(edge.id);
-  const colour = (edge: EdgeAttributes) =>
-    active(edge)
-      ? skin.edge.active
-      : edge.layer === "funds"
-        ? skin.tier[edge.tier ?? "observed"]
-        : skin.role[edge.layer];
-  const dash = (edge: EdgeAttributes) => TIER_DASH[edge.tier ?? "observed"];
-  return {
-    size: (edge: EdgeAttributes) => (active(edge) ? 1.5 : edge.layer === "funds" ? 1 : 0.75),
-    color: colour,
-    opacity: (edge: EdgeAttributes) => {
-      if (ahead(edge.first, cursor)) return FUTURE_EDGE;
-      if (active(edge)) return 1;
-      if (lit) return 0.2;
+    whenFlag("ahead", { opacity: FUTURE_NODE, labelVisibility: "hidden" }),
+    whenFlag("lit", { zIndex: 1, labelVisibility: "visible" }),
+    whenFlag("selected", {
+      color: skin.node.selected,
+      size: { attribute: "sizeSelected" },
+      opacity: 1,
+      zIndex: 2,
+      depth: "topNodes",
+      labelVisibility: "visible",
+    }),
+    whenFlag("hot", { color: skin.node.hovered, opacity: 1, zIndex: 3, depth: "topNodes" }),
+  ];
+  const paint: Record<string, string> = { ...skin.tier, ...skin.role };
+  // A solid line fills its gaps with its own colour; the others leave them empty.
+  const gaps = (colour: (key: string) => string) =>
+    Object.fromEntries(
+      Object.keys(paint).map((key) => [key, dashOf(key).solid ? colour(key) : CLEAR]),
+    );
+  const edges = [
+    {
       // Funds carry the story; roles are context, as the replay's quiet layers are.
-      return edge.layer === "funds" ? 0.55 : 0.35;
+      size: { attribute: "layer", dict: byLayer((layer) => (layer === "funds" ? 1 : 0.75)) },
+      color: { attribute: "paint", dict: paint },
+      opacity: { attribute: "layer", dict: byLayer((layer) => (layer === "funds" ? 0.55 : 0.35)) },
+      depth: "edges",
+      // Funds point the way the value went; a role is a relation, not a movement.
+      head: {
+        attribute: "layer",
+        dict: byLayer((layer) => (layer === "funds" ? "arrow" : "none")),
+      },
+      dash: {
+        attribute: "paint",
+        dict: Object.fromEntries(Object.keys(paint).map((key) => [key, dashOf(key).dash])),
+      },
+      gap: {
+        attribute: "paint",
+        dict: Object.fromEntries(Object.keys(paint).map((key) => [key, dashOf(key).gap])),
+      },
+      gapColor: { attribute: "paint", dict: gaps((key) => paint[key] as string) },
+      reveal: { attribute: "reveal" },
+      visibility: "visible",
     },
-    depth: (edge: EdgeAttributes) => (active(edge) ? "topEdges" : "edges"),
-    // Funds point the way the value went; a role is a relation, not a movement.
-    head: (edge: EdgeAttributes) => (edge.layer === "funds" ? "arrow" : "none"),
-    dash: (edge: EdgeAttributes) => dash(edge).dash,
-    gap: (edge: EdgeAttributes) => dash(edge).gap,
-    // A solid tier fills its gaps with its own colour; the others leave them empty.
-    gapColor: (edge: EdgeAttributes) => (dash(edge).solid ? colour(edge) : "rgba(0, 0, 0, 0)"),
-    visibility: (edge: EdgeAttributes) =>
-      layers[edge.layer] && inWindow(edge, window) ? "visible" : "hidden",
-  } as const;
+    whenFlag("quiet", { opacity: 0.2 }),
+    whenFlag("active", {
+      size: 1.5,
+      color: skin.edge.active,
+      opacity: 1,
+      depth: "topEdges",
+      gapColor: { attribute: "paint", dict: gaps(() => skin.edge.active) },
+    }),
+    whenFlag("hidden", { visibility: "hidden" }),
+  ];
+  return { nodes, edges } as unknown as SigmaStyles;
 }
 
-const primitives = {
-  edges: {
-    paths: [pathLine(), pathLoop()],
-    extremities: [extremityArrow({ lengthRatio: 4, widthRatio: 3.5 })],
-    variables: {
-      dash: { type: "number", default: 4 },
-      gap: { type: "number", default: 3 },
-      gapColor: { type: "color", default: "rgba(0, 0, 0, 0)" },
-    },
-    layers: [
-      layerDashed({
-        dashSize: { attribute: "dash", default: 4 },
-        gapSize: { attribute: "gap", default: 3 },
-        gapColor: { attribute: "gapColor" },
-      }),
-    ],
-  },
-} as const;
+/** The clock as the links' shader reads it: the place of the last reveal step it has reached. */
+type ClockUniform = { name: "u_cursor"; type: "float"; value: number };
+/** The clock at the end of the case: every link reached. */
+const WHOLE_CASE = 1e9;
+/** WebGL's FLOAT, spelled out: the module loads where WebGL isn't (tests, the worker build). */
+const GL_FLOAT = 5126;
 
-const stylesFor = (look: Look) =>
-  ({ nodes: nodeStyles(look), edges: edgeStyles(look) }) as unknown as SigmaStyles;
+/**
+ * The links' look as drawn by `base`, quieted to FUTURE_EDGE where the clock hasn't reached them
+ * (BW-06-25). The clock is a uniform each frame reads, so a step of the replay redraws the links
+ * without sending any of them to the GPU again, which on the whole desk took 50 to 100ms a step.
+ */
+function clockedLayer(base: EdgeLayer, clock: ClockUniform): EdgeLayer {
+  return {
+    name: "clocked",
+    glsl: `${base.glsl}
+vec4 layer_clocked(EdgeContext ctx) {
+  vec4 color = layer_${base.name}(ctx);
+  if (v_reveal > u_cursor) color.a = min(color.a, ${FUTURE_EDGE.toFixed(3)});
+  return color;
+}
+`,
+    uniforms: [...base.uniforms, clock],
+    attributes: [
+      ...base.attributes,
+      { name: "a_reveal", size: 1, type: GL_FLOAT, source: "reveal" },
+    ],
+    ...(base.needsNodeColors !== undefined && { needsNodeColors: base.needsNodeColors }),
+  };
+}
+
+function primitivesFor(clock: ClockUniform) {
+  return {
+    edges: {
+      paths: [pathLine(), pathLoop()],
+      extremities: [extremityArrow({ lengthRatio: 4, widthRatio: 3.5 })],
+      variables: {
+        dash: { type: "number", default: 4 },
+        gap: { type: "number", default: 3 },
+        gapColor: { type: "color", default: CLEAR },
+        reveal: { type: "number", default: -1 },
+      },
+      layers: [
+        clockedLayer(
+          layerDashed({
+            dashSize: { attribute: "dash", default: 4 },
+            gapSize: { attribute: "gap", default: 3 },
+            gapColor: { attribute: "gapColor" },
+          }),
+          clock,
+        ),
+      ],
+    },
+  } as const;
+}
 
 /** A comet along one funds link, drawn on the overlay canvas above sigma's. */
 interface Spark {
@@ -529,24 +613,42 @@ export function OperationMap({
     return { wallets: placed, edges, degree };
   }, [data, state.positions]);
 
+  // Every time a wallet or link appears, in order: the clock changes the canvas only on these.
+  const reveals = useMemo(() => {
+    const times = new Set<number>();
+    for (const wallet of drawable?.wallets ?? [])
+      if (wallet.first !== null) times.add(wallet.first);
+    for (const edge of drawable?.edges ?? []) if (edge.first !== null) times.add(edge.first);
+    return [...times].sort((a, b) => a - b);
+  }, [drawable]);
+  const revealIndex = useMemo(() => new Map(reveals.map((time, at) => [time, at])), [reveals]);
+
   // What sigma draws: the placed wallets and the links between them, kept in step in place.
   const scene = useMemo(
     () =>
       drawable && {
-        nodes: drawable.wallets.map((wallet) => {
+        nodes: drawable.wallets.map((wallet): NodeAttributes => {
           const point = state.positions[wallet.id] as { x: number; y: number };
+          const size = nodeSize(drawable.degree.get(wallet.id) ?? 0);
           return {
             id: wallet.id,
             x: point.x,
             y: point.y,
-            label: wallet.label,
-            degree: drawable.degree.get(wallet.id) ?? 0,
+            label: shortLabel(wallet.label),
+            size,
+            sizeSelected: size + SELECTED_GROWTH,
             first: wallet.first,
           };
         }),
-        edges: drawable.edges,
+        edges: drawable.edges.map(
+          (edge): EdgeAttributes => ({
+            ...edge,
+            paint: edge.layer === "funds" ? (edge.tier ?? "observed") : edge.layer,
+            reveal: edge.first === null ? -1 : (revealIndex.get(edge.first) ?? -1),
+          }),
+        ),
       },
-    [drawable, state.positions],
+    [drawable, state.positions, revealIndex],
   );
 
   // The clock is the store's, shared with the timeline (BW-06-20); null is the end of the case.
@@ -572,17 +674,9 @@ export function OperationMap({
   }, [reduced, cursor, domain, data, flowReplay]);
   const trail = useMemo(() => new Set(trailKey === "" ? [] : trailKey.split("\n")), [trailKey]);
 
-  // Every time a wallet or link appears, in order: the clock restyles the canvas only on these.
-  const reveals = useMemo(() => {
-    const times = new Set<number>();
-    for (const wallet of drawable?.wallets ?? [])
-      if (wallet.first !== null) times.add(wallet.first);
-    for (const edge of drawable?.edges ?? []) if (edge.first !== null) times.add(edge.first);
-    return [...times].sort((a, b) => a - b);
-  }, [drawable]);
   const step = revealStep(reveals, cursor);
 
-  // The look: recoloured in place on every change, never rebuilt.
+  // The flags: a hover, a selection, a clock step or a layer marks only the items it changes.
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const lit = useMemo(() => {
     if (!hoveredId || !drawable?.degree.has(hoveredId)) return null;
@@ -594,25 +688,52 @@ export function OperationMap({
     }
     return near;
   }, [hoveredId, drawable, state.layers]);
-  const look: Look = useMemo(
+  const nodeFlags = useMemo(
     () => ({
-      skin,
-      selected: selectedSet,
-      hovered: hoveredId,
-      lit,
-      cursor: step,
-      layers: state.layers,
-      window: sharedWindow,
-      trail,
+      names: NODE_FLAGS,
+      of: ({ id, first }: NodeAttributes) =>
+        (id === hoveredId ? HOT : 0) |
+        (selectedSet.has(id) ? SELECTED : 0) |
+        (lit ? (lit.has(id) ? LIT : QUIET) : 0) |
+        (ahead(first, step) ? AHEAD : 0),
     }),
-    [skin, selectedSet, hoveredId, lit, step, state.layers, sharedWindow, trail],
+    [hoveredId, selectedSet, lit, step],
   );
-  const sigmaStyles = useMemo(() => stylesFor(look), [look]);
+  const { layers } = state;
+  const edgeFlags = useMemo(
+    () => ({
+      names: EDGE_FLAGS,
+      of: (edge: EdgeAttributes) => {
+        const active =
+          selectedSet.has(edge.from) ||
+          selectedSet.has(edge.to) ||
+          (hoveredId !== null && (edge.from === hoveredId || edge.to === hoveredId)) ||
+          trail.has(edge.id);
+        return (
+          (active ? ACTIVE : lit ? EDGE_QUIET : 0) |
+          (layers[edge.layer] && inWindow(edge, sharedWindow) ? 0 : HIDDEN)
+        );
+      },
+    }),
+    [hoveredId, selectedSet, lit, layers, sharedWindow, trail],
+  );
+  const sigmaStyles = useMemo(() => stylesFor(skin), [skin]);
+  // The links' clock: read by their shader each frame, so a step costs a redraw and nothing more.
+  const clock = useRef<ClockUniform>({ name: "u_cursor", type: "float", value: WHOLE_CASE });
+  const primitives = useMemo(() => primitivesFor(clock.current), []);
+  const clockAt =
+    step === null
+      ? WHOLE_CASE
+      : step === Number.NEGATIVE_INFINITY
+        ? -1
+        : (revealIndex.get(step) ?? -1);
 
   // sigma, the pointer, the camera and the keyboard cursor: the shared stage (BW-06-21).
   const stage = useSigmaStage<NodeAttributes, EdgeAttributes>({
     scene,
     styles: sigmaStyles,
+    nodeFlags,
+    edgeFlags,
     primitives,
     skin,
     store,
@@ -625,6 +746,11 @@ export function OperationMap({
     },
   });
   const { graph, renderer, container, tip, camera, spoken } = stage;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to draw the clock it starts with
+  useEffect(() => {
+    clock.current.value = clockAt;
+    if (!hidden) renderer.current?.scheduleRender();
+  }, [clockAt, hidden, stage.ready, renderer]);
 
   // Comets: each flow the cursor crosses going forward sends one along its link.
   const overlay = useRef<HTMLCanvasElement>(null);
@@ -632,6 +758,11 @@ export function OperationMap({
   const sparkFrame = useRef(0);
   const skinRef = useRef(skin);
   skinRef.current = skin;
+  // The dots' pictures, drawn again only for a new colour or pixel ratio.
+  const sprites = useRef<{ key: string; dots: Map<Dot, HTMLCanvasElement | null> }>({
+    key: "",
+    dots: new Map(),
+  });
   const drawSparks = useCallback(() => {
     sparkFrame.current = 0;
     const canvas = overlay.current;
@@ -656,10 +787,20 @@ export function OperationMap({
     context.clearRect(0, 0, width, height);
     const now = performance.now();
     context.fillStyle = skinRef.current.edge.active;
+    // Each wallet's place on screen, once a frame however many comets leave or reach it.
+    const placed = new Map<string, { x: number; y: number } | null>();
     const point = (id: string) => {
-      const attributes = graph.hasNode(id) ? graph.getNodeAttributes(id) : null;
-      return attributes ? sigma.graphToViewport({ x: attributes.x, y: attributes.y }) : null;
+      let at = placed.get(id);
+      if (at === undefined) {
+        const attributes = graph.hasNode(id) ? graph.getNodeAttributes(id) : null;
+        at = attributes ? sigma.graphToViewport({ x: attributes.x, y: attributes.y }) : null;
+        placed.set(id, at);
+      }
+      return at;
     };
+    // Where each live comet is along its link, eased: a burn slows as it lands, a quiet dot glides.
+    const flying: { a: { x: number; y: number }; b: { x: number; y: number }; s: number }[] = [];
+    const resting: typeof flying = [];
     sparks.current = sparks.current.filter((spark) => {
       const life = spark.flame ? SPARK_MS : QUIET_MS;
       const age = Math.max(0, now - spark.start);
@@ -669,24 +810,37 @@ export function OperationMap({
       if (!a || !b) return false;
       const progress = age / life;
       const s = spark.flame ? 1 - (1 - progress) ** 2 : progress * progress * (3 - 2 * progress);
-      // A comet is five dots, each smaller and fainter; at this speed the eye reads a streak.
-      const tail = spark.flame ? 5 : 1;
-      for (let dot = 0; dot < tail; dot++) {
-        const t = Math.max(0, s - dot * 0.035);
-        context.globalAlpha = 1 - dot * 0.18;
-        context.beginPath();
-        context.arc(
-          a.x + (b.x - a.x) * t,
-          a.y + (b.y - a.y) * t,
-          spark.flame ? 2.2 - dot * 0.35 : 1.5,
-          0,
-          Math.PI * 2,
-        );
-        context.fill();
-      }
+      (spark.flame ? flying : resting).push({ a, b, s });
       return true;
     });
-    context.globalAlpha = 1;
+    // A comet is five dots, each smaller and fainter; at this speed the eye reads a streak. Each
+    // dot is a picture drawn once and stamped, so a frame costs the same whatever its comets.
+    const colour = skinRef.current.edge.active;
+    const key = `${colour} ${ratio}`;
+    if (sprites.current.key !== key) sprites.current = { key, dots: new Map() };
+    const { dots } = sprites.current;
+    const stamp = (each: typeof flying, dot: Dot) => {
+      if (each.length === 0) return;
+      if (!dots.has(dot)) dots.set(dot, dotSprite(dot, colour, ratio));
+      const sprite = dots.get(dot);
+      for (const { a, b, s } of each) {
+        const t = Math.max(0, s - dot.lag);
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t;
+        if (sprite) {
+          const half = sprite.width / ratio / 2;
+          context.drawImage(sprite, x - half, y - half, half * 2, half * 2);
+        } else {
+          context.globalAlpha = dot.alpha;
+          context.beginPath();
+          context.arc(x, y, dot.radius, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+      context.globalAlpha = 1;
+    };
+    for (const dot of COMET_DOTS) stamp(flying, dot);
+    stamp(resting, QUIET_DOT);
     if (sparks.current.length > 0) sparkFrame.current = requestAnimationFrame(drawSparks);
   }, [graph, renderer]);
   useEffect(() => () => cancelAnimationFrame(sparkFrame.current), []);
@@ -709,6 +863,8 @@ export function OperationMap({
         sparks.current.push({ from: flow.from, to: flow.to, start, flame: playingRef.current });
         if (seen.size >= SPARKS_PER_MOVE) break;
       }
+      if (sparks.current.length > SPARKS_LIVE)
+        sparks.current.splice(0, sparks.current.length - SPARKS_LIVE);
       if (seen.size > 0 && !sparkFrame.current) {
         sparkFrame.current = requestAnimationFrame(drawSparks);
       }

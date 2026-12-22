@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
+import { dependencyOf, edgeLook, nodeLook } from "../../parts/SigmaStage/looks";
 import { createSelectionStore } from "../../store/selection";
 import { defaultGraphViewState, GraphView, type GraphViewState } from "./GraphView";
 
@@ -34,7 +35,9 @@ interface FakeSigma {
     hasNode(id: string): boolean;
     getNodeAttributes(id: string): Record<string, unknown>;
   };
-  styles: { nodes: Record<string, StyleFn | unknown>; edges: Record<string, StyleFn | unknown> };
+  styles: unknown;
+  nodeStates: Map<string, Record<string, boolean>>;
+  edgeStates: Map<string, Record<string, boolean>>;
   handlers: Map<string, Handler>;
   camera: {
     getState(): { x: number; y: number; ratio: number; angle: number };
@@ -65,11 +68,19 @@ vi.mock("sigma", () => ({
       this.settings = options.settings;
       sigmas.push(this as unknown as FakeSigma);
     }
+    scheduleRender() {}
     setStyles(styles: unknown) {
       this.styles = styles;
     }
-    // A new look of the same shape: sigma re-evaluates its items in place (BW-06-23).
-    setGraphState() {}
+    // Item flags, as sigma keeps them (BW-06-25).
+    nodeStates = new Map<string, Record<string, boolean>>();
+    edgeStates = new Map<string, Record<string, boolean>>();
+    setNodesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.nodeStates.set(id, { ...this.nodeStates.get(id), ...state });
+    }
+    setEdgesState(ids: string[], state: Record<string, boolean>) {
+      for (const id of ids) this.edgeStates.set(id, { ...this.edgeStates.get(id), ...state });
+    }
     on(event: string, handler: Handler) {
       this.handlers.set(event, handler);
     }
@@ -94,7 +105,7 @@ vi.mock("sigma", () => ({
   },
 }));
 vi.mock("sigma/rendering", () => ({
-  layerDashed: () => ({ name: "dashed" }),
+  layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   pathLine: () => ({ name: "line" }),
   pathLoop: () => ({ name: "loop" }),
 }));
@@ -223,7 +234,11 @@ const drawn = async () => {
   await waitFor(() => expect(sigma.handlers.has("enterNode")).toBe(true));
   return sigma;
 };
-const nodeStyle = (sigma: FakeSigma, key: string) => sigma.styles.nodes[key] as StyleFn;
+/** A node's display value for `key`, as sigma would draw it with the flags the view gave it. */
+const nodeStyle =
+  (sigma: FakeSigma, key: string): StyleFn =>
+  (attributes) =>
+    nodeLook(sigma.styles, attributes, sigma.nodeStates.get(attributes.id as string))[key];
 const attributesOf = (sigma: FakeSigma, id: string) => sigma.graph.getNodeAttributes(id);
 
 describe("GraphView", () => {
@@ -283,19 +298,64 @@ describe("GraphView", () => {
       expect(projections.global).toBe(before);
     });
 
-    it("recolours in place on a new skin, without starting sigma again", async () => {
+    it("restyles on a new skin by installing its declaration, without starting sigma again", async () => {
       const { rerender } = setup();
       const sigma = await drawn();
       const next = skins[2] as SigmaSkin;
       const install = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
-      const restyle = vi.spyOn(sigma as unknown as { setGraphState: () => void }, "setGraphState");
       rerender({ skin: next });
       await waitFor(() => expect(nodeStyle(sigma, "labelColor")({})).toBe(next.label.color));
-      // The same declaration re-evaluated through sigma's graph state, not installed again.
-      expect(restyle).toHaveBeenCalled();
-      expect(install).not.toHaveBeenCalled();
+      expect(install).toHaveBeenCalledTimes(1);
       expect(sigmas).toHaveLength(1);
       expect(sigma.killed).toBe(false);
+    });
+  });
+
+  // BW-06-25: a pan, a zoom or a hover redoes only the items it touches.
+  describe("styles and flags", () => {
+    it("never reads sigma's graph state, only each item's attributes and flags", async () => {
+      setup();
+      const sigma = await drawn();
+      expect(dependencyOf(sigma.styles, "nodes")).not.toBe("graph-state");
+      expect(dependencyOf(sigma.styles, "edges")).not.toBe("graph-state");
+    });
+
+    it("lights a selected node's links and draws each tier's dash", async () => {
+      setup();
+      const sigma = await drawn();
+      const graph = sigma.graph as unknown as {
+        edges(): string[];
+        getEdgeAttributes(id: string): Record<string, unknown>;
+        extremities(id: string): string[];
+      };
+      const touching = graph.edges().find((id) => graph.extremities(id).includes(CENTRE));
+      expect(touching).toBeDefined();
+      const attributes = graph.getEdgeAttributes(touching as string);
+      const look = edgeLook(sigma.styles, attributes, sigma.edgeStates.get(touching as string));
+      expect(look.color).toBe(skin.edge.active);
+      expect(look.size).toBe(1.5);
+      const rest = edgeLook(sigma.styles, { ...attributes, tier: "derived" });
+      expect(rest).toMatchObject({ color: skin.tier.derived, opacity: 0.55, dash: 5, gap: 4 });
+      expect(rest.gapColor).toBe("rgba(0, 0, 0, 0)");
+    });
+
+    it("tells sigma only about the items a hover changes once something is lit", async () => {
+      const { store } = setup();
+      const sigma = await drawn();
+      const graph = sigma.graph as unknown as {
+        nodes(): string[];
+        neighbors(id: string): string[];
+      };
+      const [first, second] = graph.neighbors(CENTRE);
+      act(() => store.getState().hover(first as string));
+      await waitFor(() => expect(sigma.nodeStates.get(first as string)?.hot).toBe(true));
+      const marked = vi.spyOn(sigma as unknown as { setNodesState: () => void }, "setNodesState");
+      act(() => store.getState().hover(second as string));
+      await waitFor(() => expect(sigma.nodeStates.get(second as string)?.hot).toBe(true));
+      const told = marked.mock.calls.flatMap((call) => (call as unknown as [string[]])[0]);
+      expect(told.length).toBeGreaterThan(0);
+      expect(told.length).toBeLessThan(graph.nodes().length);
+      expect(sigma.nodeStates.get(first as string)?.hot).toBe(false);
     });
   });
 
@@ -511,7 +571,7 @@ describe("GraphView", () => {
     const sigma = await drawn();
     const long = (sigma.graph as unknown as { nodes(): string[] })
       .nodes()
-      .find((id) => attributesOf(sigma, id).label === LONG_NOTE_NAME) as string;
+      .find((id) => worst.graph.getNodeAttribute(id, "label") === LONG_NOTE_NAME) as string;
     expect(long).toBeDefined();
     const label = nodeStyle(sigma, "label")(attributesOf(sigma, long)) as string;
     expect(label.length).toBeLessThan(LONG_NOTE_NAME.length);

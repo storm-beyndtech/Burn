@@ -8,14 +8,15 @@ import { createSelectionStore, type SelectionStore } from "../../store/selection
 import { nearestInDirection, nextNode, selectMode } from "./keyboard";
 import {
   inOnePass,
-  liveStyles,
+  markItems,
   ONE_PASS_CHANGES,
   type SigmaStage,
   type SigmaStyles,
+  type StageFlags,
   type StageScene,
-  sameShape,
   syncGraph,
   useSigmaStage,
+  whenFlag,
 } from "./useSigmaStage";
 
 // jsdom has no WebGL: a stand-in records what the stage hands sigma.
@@ -30,8 +31,10 @@ interface FakeSigma {
   killed: boolean;
   camera: { animate: ReturnType<typeof vi.fn> };
   setStyles: ReturnType<typeof vi.fn>;
-  setGraphState: ReturnType<typeof vi.fn>;
-  graphState: Record<string, unknown>;
+  setNodesState: ReturnType<typeof vi.fn>;
+  setEdgesState: ReturnType<typeof vi.fn>;
+  nodeStates: Map<string, Record<string, boolean>>;
+  edgeStates: Map<string, Record<string, boolean>>;
 }
 vi.mock("sigma", () => ({
   default: class {
@@ -49,23 +52,21 @@ vi.mock("sigma", () => ({
     setStyles = vi.fn((styles: unknown) => {
       this.styles = styles;
     });
-    graphState: Record<string, unknown>;
-    setGraphState = vi.fn((state: Record<string, unknown>) => {
-      this.graphState = { ...this.graphState, ...state };
+    nodeStates = new Map<string, Record<string, boolean>>();
+    edgeStates = new Map<string, Record<string, boolean>>();
+    setNodesState = vi.fn((ids: string[], state: Record<string, boolean>) => {
+      for (const id of ids) this.nodeStates.set(id, { ...this.nodeStates.get(id), ...state });
+    });
+    setEdgesState = vi.fn((ids: string[], state: Record<string, boolean>) => {
+      for (const id of ids) this.edgeStates.set(id, { ...this.edgeStates.get(id), ...state });
     });
     constructor(
       graph: unknown,
       _container: HTMLElement,
-      options: {
-        styles: unknown;
-        settings: unknown;
-        primitives: unknown;
-        customGraphState: Record<string, unknown>;
-      },
+      options: { styles: unknown; settings: unknown; primitives: unknown },
     ) {
       this.graph = graph;
       this.styles = options.styles;
-      this.graphState = options.customGraphState;
       this.settings = options.settings;
       this.primitives = options.primitives;
       sigmas.push(this as unknown as FakeSigma);
@@ -112,23 +113,27 @@ const scene: StageScene<Node, Edge> = {
   ],
 };
 const styles = { nodes: { color: "#fff" }, edges: { color: "#888" } } as unknown as SigmaStyles;
-/** A style value as sigma reads it: a function is called, a plain value or a binding is itself. */
-const styleValue = (declaration: unknown, group: "nodes" | "edges", key: string) => {
-  const value = (declaration as Record<string, Record<string, unknown>>)[group]?.[key];
-  return typeof value === "function" ? value({}) : value;
-};
+const styleValue = (declaration: unknown, group: "nodes" | "edges", key: string) =>
+  (declaration as Record<string, Record<string, unknown>>)[group]?.[key];
+/** Flags by bit: "far" for nodes right of `edge`, "heavy" for edges heavier than `weight`. */
+const flagsFrom = (edge: number, weight: number) => ({
+  nodes: { names: ["far"], of: (attributes: Node) => (attributes.x > edge ? 1 : 0) },
+  edges: { names: ["heavy"], of: (attributes: Edge) => (attributes.weight > weight ? 1 : 0) },
+});
 
 interface StageProps {
   scene: StageScene<Node, Edge> | null;
   styles?: SigmaStyles;
+  flags?: { nodes: StageFlags<Node>; edges: StageFlags<Edge> };
   paused?: boolean;
   store: SelectionStore;
   holder: { stage?: SigmaStage<Node, Edge> };
 }
-function Stage({ scene: drawn, styles: look = styles, paused, store, holder }: StageProps) {
+function Stage({ scene: drawn, styles: look = styles, flags, paused, store, holder }: StageProps) {
   const stage = useSigmaStage<Node, Edge>({
     scene: drawn,
     styles: look,
+    ...(flags && { nodeFlags: flags.nodes, edgeFlags: flags.edges }),
     ...(paused !== undefined && { paused }),
     primitives: { edges: { paths: [] } } as never,
     skin,
@@ -163,6 +168,7 @@ function setup(drawn: StageScene<Node, Edge> | null = scene) {
       <Stage
         scene={next.scene === undefined ? drawn : next.scene}
         styles={next.styles ?? styles}
+        {...(next.flags && { flags: next.flags })}
         {...(next.paused !== undefined && { paused: next.paused })}
         store={store}
         holder={holder}
@@ -277,7 +283,8 @@ describe("SigmaStage", () => {
         ],
       });
       expect(graph.size).toBe(2);
-      syncGraph(graph, { nodes: [node("a", 0, 0)], edges: [] });
+      const synced = syncGraph(graph, { nodes: [node("a", 0, 0)], edges: [] });
+      expect(synced).toEqual({ goneNodes: ["b"], goneEdges: ["one", "two"], onePass: false });
       expect(graph.order).toBe(1);
       expect(graph.size).toBe(0);
     });
@@ -298,8 +305,10 @@ describe("SigmaStage", () => {
       syncGraph(graph, chain(ONE_PASS_CHANGES));
       const onePass = vi.fn((apply: () => void) => apply());
       const local = chain(10);
-      syncGraph(graph, local, onePass);
+      const synced = syncGraph(graph, local, onePass);
       expect(onePass).toHaveBeenCalledTimes(1);
+      expect(synced.onePass).toBe(true);
+      expect(synced.goneNodes).toHaveLength(ONE_PASS_CHANGES - 10);
       expect(graph.nodes()).toEqual(local.nodes.map((item) => item.id));
       expect(graph.edges()).toEqual(local.edges.map((item) => item.id));
     });
@@ -351,65 +360,130 @@ describe("SigmaStage", () => {
   describe("restyling", () => {
     const darker = { nodes: { color: "#000" }, edges: { color: "#444" } } as unknown as SigmaStyles;
 
-    it("restyles a new look of the same shape in place, through sigma's graph state", async () => {
+    it("installs new styles whole, once, and keeps sigma", async () => {
       const { rerender } = setup();
       const sigma = await started();
       sigma.setStyles.mockClear();
-      sigma.setGraphState.mockClear();
       rerender({ styles });
-      expect(sigma.setGraphState).not.toHaveBeenCalled();
-      rerender({ styles: darker });
-      expect(sigma.setGraphState).toHaveBeenCalledTimes(1);
       expect(sigma.setStyles).not.toHaveBeenCalled();
-      // The declaration sigma holds reads the new look.
+      rerender({ styles: darker });
+      expect(sigma.setStyles).toHaveBeenCalledTimes(1);
       expect(styleValue(sigma.styles, "nodes", "color")).toBe("#000");
-      expect(styleValue(sigma.styles, "edges", "color")).toBe("#444");
       expect(sigmas).toHaveLength(1);
     });
 
-    it("installs a new declaration only for a look of another shape", async () => {
+    it("holds new styles while paused, and installs the latest when it shows", async () => {
       const { rerender } = setup();
       const sigma = await started();
       sigma.setStyles.mockClear();
-      const sized = { nodes: { color: "#000", size: 3 }, edges: { color: "#444" } };
-      rerender({ styles: sized as unknown as SigmaStyles });
-      expect(sigma.setStyles).toHaveBeenCalledTimes(1);
-      expect(styleValue(sigma.styles, "nodes", "size")).toBe(3);
-    });
-
-    it("holds new looks while paused, and applies the latest when it shows", async () => {
-      const { rerender } = setup();
-      const sigma = await started();
-      sigma.setGraphState.mockClear();
       rerender({ styles: darker, paused: true });
       rerender({ styles: { ...darker } as SigmaStyles, paused: true });
-      expect(sigma.setGraphState).not.toHaveBeenCalled();
-      rerender({ styles: { ...darker } as SigmaStyles, paused: false });
-      expect(sigma.setGraphState).toHaveBeenCalledTimes(1);
+      expect(sigma.setStyles).not.toHaveBeenCalled();
+      const latest = { ...darker } as SigmaStyles;
+      rerender({ styles: latest, paused: false });
+      expect(sigma.setStyles).toHaveBeenCalledTimes(1);
+      expect(sigma.styles).toBe(latest);
     });
 
-    it("compares shapes by keys and bindings, not by values", () => {
-      const x = { attribute: "x" };
-      const one = { nodes: { x, color: "#fff", size: () => 1 } } as unknown as SigmaStyles;
-      const same = { nodes: { x: { attribute: "x" }, color: "#000", size: () => 2 } };
-      const moved = { nodes: { x: { attribute: "left" }, color: "#000", size: () => 2 } };
-      const more = { nodes: { x, color: "#000", size: () => 2, zIndex: 1 } };
-      expect(sameShape(one, same as unknown as SigmaStyles)).toBe(true);
-      expect(sameShape(one, moved as unknown as SigmaStyles)).toBe(false);
-      expect(sameShape(one, more as unknown as SigmaStyles)).toBe(false);
-      expect(sameShape(one, { ...one, edges: {} } as SigmaStyles)).toBe(false);
+    it("writes a state rule as sigma reads it", () => {
+      const rule = whenFlag("hot", { size: 3 }) as Record<string, unknown>;
+      expect(rule.whenState).toBe("hot");
+      expect(rule.then).toEqual({ size: 3 });
+    });
+  });
+
+  // BW-06-25: a hover, a selection or a clock tick tells sigma only about the items it changes.
+  describe("flags", () => {
+    it("gives sigma each item's flags once it starts, leaving items with none alone", async () => {
+      const { rerender } = setup();
+      rerender({ flags: flagsFrom(10, 1) });
+      const sigma = await started();
+      await waitFor(() => expect(sigma.nodeStates.size).toBeGreaterThan(0));
+      // a, b and c are right of 10; d isn't. Only ac is heavier than 1.
+      expect([...sigma.nodeStates.keys()].sort()).toEqual(["a", "b", "c"]);
+      expect(sigma.nodeStates.get("a")).toEqual({ far: true });
+      expect([...sigma.edgeStates.keys()]).toEqual(["ac"]);
     });
 
-    it("keeps bindings and makes every value read the current look", () => {
-      const x = { attribute: "x" };
-      const current = { current: { nodes: { x, color: "#fff" } } as unknown as SigmaStyles };
-      const live = liveStyles(current, current.current) as unknown as {
-        nodes: { x: unknown; color: () => string };
+    it("tells sigma only about the items whose flags changed", async () => {
+      const { rerender } = setup();
+      rerender({ flags: flagsFrom(10, 1) });
+      const sigma = await started();
+      await waitFor(() => expect(sigma.nodeStates.size).toBe(3));
+      sigma.setNodesState.mockClear();
+      sigma.setEdgesState.mockClear();
+      // Now b alone is right of 25, and both edges are lighter than 5.
+      rerender({ flags: flagsFrom(25, 5) });
+      await waitFor(() => expect(sigma.setNodesState).toHaveBeenCalled());
+      expect(sigma.setNodesState).toHaveBeenCalledWith(["a", "c"], { far: false });
+      expect(sigma.setNodesState).toHaveBeenCalledTimes(1);
+      expect(sigma.setEdgesState).toHaveBeenCalledWith(["ac"], { heavy: false });
+      sigma.setNodesState.mockClear();
+      rerender({ flags: flagsFrom(25, 5) });
+      await act(async () => {});
+      expect(sigma.setNodesState).not.toHaveBeenCalled();
+    });
+
+    it("holds flags while paused, and gives the latest when it shows", async () => {
+      const { rerender } = setup();
+      const sigma = await started();
+      rerender({ flags: flagsFrom(10, 1), paused: true });
+      await act(async () => {});
+      expect(sigma.setNodesState).not.toHaveBeenCalled();
+      rerender({ flags: flagsFrom(10, 1), paused: false });
+      await waitFor(() => expect(sigma.nodeStates.size).toBe(3));
+    });
+
+    it("reads the flags of what comes, and forgets what left", async () => {
+      const flags = flagsFrom(10, 1);
+      const { rerender } = setup();
+      rerender({ flags });
+      const sigma = await started();
+      await waitFor(() => expect(sigma.nodeStates.size).toBe(3));
+      // b leaves (sigma drops its state with it), then comes back still far: it is told again.
+      const without = {
+        nodes: scene.nodes.filter((one) => one.id !== "b"),
+        edges: [scene.edges[1] as Edge],
       };
-      expect(live.nodes.x).toBe(x);
-      expect(live.nodes.color()).toBe("#fff");
-      current.current = { nodes: { x, color: (_: unknown) => "#123" } } as unknown as SigmaStyles;
-      expect(live.nodes.color()).toBe("#123");
+      rerender({ scene: without, flags });
+      await waitFor(() => expect(sigma.graph.hasNode("b")).toBe(false));
+      sigma.nodeStates.delete("b");
+      sigma.setNodesState.mockClear();
+      rerender({ scene, flags });
+      await waitFor(() => expect(sigma.setNodesState).toHaveBeenCalledWith(["b"], { far: true }));
+    });
+
+    it("groups the items that take the same flags into one call", () => {
+      const known = new Map<string, number>([["x", 1]]);
+      const items: [string, number][] = [
+        ["x", 1],
+        ["y", 3],
+        ["z", 3],
+        ["w", 0],
+      ];
+      const calls: [string[], Record<string, boolean>][] = [];
+      markItems<number>(
+        (callback) => {
+          for (const [id, value] of items) callback(id, value);
+        },
+        { names: ["one", "two"], of: (value) => value },
+        known,
+        (ids, state) => calls.push([ids, state]),
+      );
+      expect(calls).toEqual([[["y", "z"], { one: true, two: true }]]);
+      expect([...known]).toEqual([
+        ["x", 1],
+        ["y", 3],
+        ["z", 3],
+      ]);
+      markItems<number>(
+        (callback) => callback("y", 0),
+        { names: ["one", "two"], of: (value) => value },
+        known,
+        (ids, state) => calls.push([ids, state]),
+      );
+      expect(calls.at(-1)).toEqual([["y"], { one: false, two: false }]);
+      expect(known.has("y")).toBe(false);
     });
   });
 

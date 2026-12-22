@@ -38,10 +38,35 @@ export interface StageScene<N extends StageNode, E extends StageEdge> {
   edges: readonly E[];
 }
 
+/**
+ * The flags a view's state rules read (`whenState`), and each item's: bit i of what `of` returns
+ * is `names[i]`. The stage gives sigma an item's flags only when they change, so a hover, a
+ * selection or a clock tick redoes only the items it touches.
+ */
+export interface StageFlags<T> {
+  names: readonly string[];
+  of: (attributes: T) => number;
+}
+
+/** sigma's state rule: while an item has `flag`, `values` override what the rules before it set. */
+export function whenFlag(flag: string, values: Record<string, unknown>) {
+  // biome-ignore lint/suspicious/noThenProperty: sigma's rule names its branch `then`
+  return { whenState: flag, then: values };
+}
+
 export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
   scene: StageScene<N, E> | null;
-  /** Rebuilt by the view when its look changes; the stage hands each new one to sigma in place. */
+  /**
+   * What sigma draws each item with: attribute bindings, plain values and rules on the items' own
+   * data (`whenData`, `matchData`) and on their flags (`whenState`), never a function, which sigma
+   * would have to re-run for every item at each pan, zoom or hover. Built from the skin: a new one
+   * is installed when it changes (a theme switch).
+   */
   styles: SigmaStyles;
+  /** The node flags `styles` reads; a new value re-reads every node's and passes on what changed. */
+  nodeFlags?: StageFlags<N>;
+  /** The edge flags `styles` reads, likewise. */
+  edgeFlags?: StageFlags<E>;
   /** Read once, when sigma starts. */
   primitives: SigmaPrimitives;
   /** For the label font, which sigma waits for (it rasterises labels the first time it draws). */
@@ -50,8 +75,9 @@ export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
   /** What the screen reader hears when the keyboard cursor lands on a node, or null for nothing. */
   describe: (id: string) => string | null;
   /**
-   * The view is out of sight, behind another tab: new looks wait, and the latest is applied when
-   * it shows again, so a hidden canvas does no work for a hover or a selection elsewhere.
+   * The view is out of sight, behind another tab: new styles and flags wait, and the latest are
+   * applied when it shows again, so a hidden canvas does no work for a hover or a selection
+   * elsewhere.
    */
   paused?: boolean;
 }
@@ -99,63 +125,6 @@ const settings = () => ({
   }),
 });
 
-type StyleGroup = Record<string, unknown>;
-type StyleGroups = Partial<Record<"nodes" | "edges" | "stage", StyleGroup>>;
-const GROUPS = ["nodes", "edges", "stage"] as const;
-
-/** A value the live declaration reads afresh from each look: a function or a plain value. */
-const followed = (value: unknown) => typeof value === "function" || typeof value !== "object";
-
-/**
- * Whether one live declaration serves both looks: the same groups and keys, and the same bindings
- * (such as `x: { attribute: "x" }`) where a look gives an object rather than a value.
- */
-export function sameShape(a: SigmaStyles, b: SigmaStyles): boolean {
-  const left = (a ?? {}) as StyleGroups;
-  const right = (b ?? {}) as StyleGroups;
-  return GROUPS.every((name) => {
-    const one = left[name];
-    const other = right[name];
-    if (!one || !other) return one === other;
-    const keys = Object.keys(one);
-    if (keys.length !== Object.keys(other).length) return false;
-    return keys.every((key) => {
-      if (!(key in other)) return false;
-      const [x, y] = [one[key], other[key]];
-      if (followed(x) && followed(y)) return true;
-      return JSON.stringify(x) === JSON.stringify(y);
-    });
-  });
-}
-
-/**
- * The declaration sigma installs once: every function or plain value in it reads the current
- * look's (`current`), and bindings stay as `template` gives them. sigma counts a function as
- * reading the graph's state, so a change to that state re-evaluates every node and edge in
- * place, which costs far less than `setStyles`: that re-indexes the whole graph.
- */
-export function liveStyles(current: { readonly current: SigmaStyles }, template: SigmaStyles) {
-  const live: StyleGroups = {};
-  const groups = (template ?? {}) as StyleGroups;
-  for (const name of GROUPS) {
-    const group = groups[name];
-    if (!group) continue;
-    live[name] = Object.fromEntries(
-      Object.entries(group).map(([key, value]) => {
-        if (!followed(value)) return [key, value];
-        return [
-          key,
-          (...args: unknown[]) => {
-            const now = ((current.current ?? {}) as StyleGroups)[name]?.[key];
-            return typeof now === "function" ? now(...args) : now;
-          },
-        ];
-      }),
-    );
-  }
-  return live as SigmaStyles;
-}
-
 /** The same attributes, value for value: replacing them would only make sigma redo the item. */
 function sameAttributes(a: object, b: object) {
   const left = a as Record<string, unknown>;
@@ -176,13 +145,13 @@ export const ONE_PASS_CHANGES = 2_000;
  * Brings `graph` in step with `scene` in place: drops what left, replaces the attributes of what
  * changed, adds what came. sigma, drawing `graph`, follows without starting over, and redoes only
  * the items whose attributes changed. A change past ONE_PASS_CHANGES goes through `onePass` when
- * one is given.
+ * one is given. Says what left, and whether the change went in one pass.
  */
 export function syncGraph<N extends StageNode, E extends StageEdge>(
   graph: Graph<N, E>,
   scene: StageScene<N, E>,
   onePass?: (apply: () => void) => void,
-) {
+): { goneNodes: string[]; goneEdges: string[]; onePass: boolean } {
   const nodeIds = new Set(scene.nodes.map((node) => node.id));
   const edgeIds = new Set(scene.edges.map((edge) => edge.id));
   const goneNodes = graph.filterNodes((id) => !nodeIds.has(id));
@@ -206,20 +175,47 @@ export function syncGraph<N extends StageNode, E extends StageEdge>(
         graph.replaceEdgeAttributes(edge.id, edge);
     }
   };
-  if (onePass && changes >= ONE_PASS_CHANGES && changes > kept) onePass(apply);
+  const whole = onePass !== undefined && changes >= ONE_PASS_CHANGES && changes > kept;
+  if (whole) onePass(apply);
   else apply();
+  return { goneNodes, goneEdges, onePass: whole };
 }
 
 /**
  * Applies a change to the graph sigma draws in one pass: sigma lets go of the graph, the change
  * reaches no listener, and sigma takes the graph back and draws it once. The extent sigma framed
- * the graph with is pinned first, so every node stays where it was on screen.
+ * the graph with is pinned first, so every node stays where it was on screen. sigma lets go of
+ * every item's state with the graph: the stage gives the flags again after.
  */
 export function inOnePass(sigma: Sigma, graph: Graph, apply: () => void) {
   sigma.setCustomBBox(sigma.getCustomBBox() ?? sigma.getBBox());
   sigma.setGraph(new Graph({ multi: true }) as never);
   apply();
   sigma.setGraph(graph as never);
+}
+
+/**
+ * Gives sigma the flags of every item whose flags changed since `known` (by id, absent for none),
+ * and records them there. Items with the same new flags go in one call to `set`.
+ */
+export function markItems<T>(
+  each: (callback: (id: string, attributes: T) => void) => void,
+  flags: StageFlags<T>,
+  known: Map<string, number>,
+  set: (ids: string[], state: Record<string, boolean>) => void,
+) {
+  const changed = new Map<number, string[]>();
+  each((id, attributes) => {
+    const code = flags.of(attributes);
+    if ((known.get(id) ?? 0) === code) return;
+    if (code === 0) known.delete(id);
+    else known.set(id, code);
+    const ids = changed.get(code);
+    if (ids) ids.push(id);
+    else changed.set(code, [id]);
+  });
+  for (const [code, ids] of changed)
+    set(ids, Object.fromEntries(flags.names.map((name, bit) => [name, (code & (1 << bit)) !== 0])));
 }
 
 /** Whether the label font has loaded; true at once where the page can't tell. */
@@ -254,6 +250,8 @@ function useFontReady(font: string, size: number) {
 export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   scene,
   styles,
+  nodeFlags,
+  edgeFlags,
   primitives,
   skin,
   store,
@@ -267,30 +265,44 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   const fontReady = useFontReady(skin.label.font, skin.label.size);
   const stylesRef = useRef(styles);
   stylesRef.current = styles;
-  // The look sigma's live declaration was built from, the last look sigma was told about, and the
-  // graph-state stamp that tells it a new look is in.
+  // The declaration sigma holds, and the flags it was last given, by item.
   const installed = useRef<SigmaStyles>(undefined);
-  const applied = useRef<SigmaStyles>(undefined);
-  const stamp = useRef(0);
+  const known = useRef({ nodes: new Map<string, number>(), edges: new Map<string, number>() });
+  // Bumped when the graph changes, so the flags are read again for what came.
+  const [drawn, setDrawn] = useState(0);
   const primitivesRef = useRef(primitives);
   primitivesRef.current = primitives;
 
   useEffect(() => {
     if (!scene) {
       graph.clear();
+      known.current.nodes.clear();
+      known.current.edges.clear();
       return;
     }
     const sigma = renderer.current;
-    syncGraph(graph, scene, sigma ? (apply) => inOnePass(sigma, graph, apply) : undefined);
+    const synced = syncGraph(
+      graph,
+      scene,
+      sigma ? (apply) => inOnePass(sigma, graph, apply) : undefined,
+    );
+    // sigma forgets the state of what left, and of everything when it let go of the graph.
+    const { nodes, edges } = known.current;
+    if (synced.onePass) {
+      nodes.clear();
+      edges.clear();
+    } else {
+      for (const id of synced.goneNodes) nodes.delete(id);
+      for (const id of synced.goneEdges) edges.delete(id);
+    }
+    setDrawn((count) => count + 1);
     // sigma starts once there is something to frame, so its first fit holds every node, and once
     // the label font has loaded, since sigma rasterises labels when it first draws them.
     if (!renderer.current && container.current && graph.order > 0 && fontReady) {
       installed.current = stylesRef.current;
-      applied.current = stylesRef.current;
       const options = {
         primitives: primitivesRef.current,
-        styles: liveStyles(stylesRef, stylesRef.current),
-        customGraphState: { look: stamp.current },
+        styles: stylesRef.current,
         settings: settings(),
       };
       renderer.current = new Sigma(graph as never, container.current, options as never);
@@ -306,23 +318,39 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     [],
   );
 
-  // A new look restyles in place: the live declaration already reads it, and a new stamp in the
-  // graph's state has sigma re-evaluate every item at its next frame. Only a look of another
-  // shape (new keys or bindings) installs a new declaration. While paused, nothing is told; the
-  // look in force when it unpauses is.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to give it the current look
+  // New styles (a theme switch) are installed whole. While paused, nothing is told; the styles in
+  // force when it unpauses are.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to give it the current styles
   useEffect(() => {
     const sigma = renderer.current;
-    if (!sigma || paused || applied.current === styles) return;
-    applied.current = styles;
-    if (installed.current !== undefined && sameShape(installed.current, styles)) {
-      stamp.current += 1;
-      sigma.setGraphState({ look: stamp.current } as never);
-      return;
-    }
+    if (!sigma || paused || installed.current === styles) return;
     installed.current = styles;
-    sigma.setStyles(liveStyles(stylesRef, styles) as never);
+    sigma.setStyles(styles as never);
   }, [styles, ready, paused]);
+
+  // Flags: every item is read, and sigma hears only of those whose flags changed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts and when the graph changes
+  useEffect(() => {
+    const sigma = renderer.current;
+    if (!sigma || paused || !nodeFlags) return;
+    markItems<N>(
+      (callback) => graph.forEachNode(callback),
+      nodeFlags,
+      known.current.nodes,
+      (ids, state) => sigma.setNodesState(ids, state as never),
+    );
+  }, [nodeFlags, ready, paused, drawn]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts and when the graph changes
+  useEffect(() => {
+    const sigma = renderer.current;
+    if (!sigma || paused || !edgeFlags) return;
+    markItems<E>(
+      (callback) => graph.forEachEdge((id, attributes) => callback(id, attributes)),
+      edgeFlags,
+      known.current.edges,
+      (ids, state) => sigma.setEdgesState(ids, state as never),
+    );
+  }, [edgeFlags, ready, paused, drawn]);
 
   // Pointer: a click selects (Shift adds, Ctrl or Cmd toggles), the empty canvas clears, hover
   // shows the tooltip and lights the node in every view.

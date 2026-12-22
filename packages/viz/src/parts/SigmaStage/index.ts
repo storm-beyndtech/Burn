@@ -6,13 +6,16 @@ export type {
   SigmaStageOptions,
   SigmaStyles,
   StageEdge,
+  StageFlags,
   StageNode,
   StageScene,
 } from "./useSigmaStage";
 export {
   inOnePass,
+  markItems,
   ONE_PASS_CHANGES,
   prefersReducedMotion,
   syncGraph,
   useSigmaStage,
+  whenFlag,
 } from "./useSigmaStage";
