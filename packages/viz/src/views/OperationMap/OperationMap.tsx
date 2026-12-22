@@ -8,7 +8,6 @@ import {
   ToolbarGroup,
   VisuallyHidden,
 } from "@burn/ui";
-import Graph from "graphology";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -18,11 +17,11 @@ import {
   useRef,
   useState,
 } from "react";
-import Sigma from "sigma";
 import { extremityArrow, layerDashed, pathLine, pathLoop } from "sigma/rendering";
 import { createLayoutClient, type LayoutClient, type Positions } from "../../layout/layout";
-import { CameraControls, cameraActions, cameraKey } from "../../parts/Camera";
+import { CameraControls } from "../../parts/Camera";
 import { Scrubber } from "../../parts/Scrubber";
+import { prefersReducedMotion, type SigmaStyles, useSigmaStage } from "../../parts/SigmaStage";
 import { VizTooltip } from "../../parts/VizTooltip";
 import { type OperationProjection, projectOperation } from "../../projections/operation";
 import {
@@ -121,10 +120,6 @@ const TRAIL_SHARE = QUIET_MS / REPLAY_MS;
 /** How quiet a wallet or link still to come is: the replay's map values. */
 const FUTURE_NODE = 0.07;
 const FUTURE_EDGE = 0.035;
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /** Labels longer than this end in an ellipsis on the canvas; the tooltip has the rest. */
 const LABEL_CHARS = 20;
@@ -396,35 +391,7 @@ const primitives = {
 } as const;
 
 const stylesFor = (look: Look) =>
-  ({ nodes: nodeStyles(look), edges: edgeStyles(look) }) as unknown as NonNullable<
-    ConstructorParameters<typeof Sigma>[2]
-  >["styles"];
-
-/** The wallet nearest the cursor's screen point in an arrow key's direction, or null. */
-function nearestInDirection(
-  from: { x: number; y: number },
-  points: Iterable<[string, { x: number; y: number }]>,
-  key: string,
-): string | null {
-  const direction = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[
-    key
-  ];
-  if (!direction) return null;
-  const [dx, dy] = direction as [number, number];
-  let best: string | null = null;
-  let bestScore = Number.POSITIVE_INFINITY;
-  for (const [id, point] of points) {
-    const along = (point.x - from.x) * dx + (point.y - from.y) * dy;
-    if (along <= 0) continue;
-    const across = Math.abs((point.x - from.x) * dy - (point.y - from.y) * dx);
-    const score = along + 2 * across;
-    if (score < bestScore) {
-      bestScore = score;
-      best = id;
-    }
-  }
-  return best;
-}
+  ({ nodes: nodeStyles(look), edges: edgeStyles(look) }) as unknown as SigmaStyles;
 
 /** A comet along one funds link, drawn on the overlay canvas above sigma's. */
 interface Spark {
@@ -542,8 +509,6 @@ export function OperationMap({
       .finally(() => setPlacing(false));
   };
 
-  // The drawn graph: one graphology instance, updated in place so sigma never starts over.
-  const graph = useMemo(() => new Graph<NodeAttributes, EdgeAttributes>({ multi: true }), []);
   const walletsById = useMemo(
     () => new Map((data?.wallets ?? []).map((wallet) => [wallet.id, wallet])),
     [data],
@@ -561,93 +526,24 @@ export function OperationMap({
     return { wallets: placed, edges, degree };
   }, [data, state.positions]);
 
-  const [fontReady, setFontReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const fonts = typeof document === "undefined" ? undefined : document.fonts;
-    if (!fonts?.load) {
-      setFontReady(true);
-      return;
-    }
-    fonts
-      .load(`${skin.label.size}px ${skin.label.font}`)
-      .catch(() => [])
-      .then(() => {
-        if (live) setFontReady(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [skin.label.font, skin.label.size]);
-
-  const container = useRef<HTMLDivElement>(null);
-  const renderer = useRef<Sigma | null>(null);
-  const [rendererReady, setRendererReady] = useState(false);
-
-  useEffect(() => {
-    if (!drawable) {
-      graph.clear();
-      return;
-    }
-    const keep = new Set(drawable.wallets.map((wallet) => wallet.id));
-    graph.forEachNode((id) => {
-      if (!keep.has(id)) graph.dropNode(id);
-    });
-    for (const wallet of drawable.wallets) {
-      const point = state.positions[wallet.id] as { x: number; y: number };
-      const attributes = {
-        id: wallet.id,
-        x: point.x,
-        y: point.y,
-        label: wallet.label,
-        degree: drawable.degree.get(wallet.id) ?? 0,
-        first: wallet.first,
-      };
-      if (graph.hasNode(wallet.id)) graph.replaceNodeAttributes(wallet.id, attributes);
-      else graph.addNode(wallet.id, attributes);
-    }
-    const edgeIds = new Set(drawable.edges.map((edge) => edge.id));
-    graph.forEachEdge((id) => {
-      if (!edgeIds.has(id)) graph.dropEdge(id);
-    });
-    for (const edge of drawable.edges) {
-      if (graph.hasEdge(edge.id)) graph.replaceEdgeAttributes(edge.id, edge);
-      else graph.addEdgeWithKey(edge.id, edge.from, edge.to, edge);
-    }
-    // sigma starts once there is something to frame, so its first fit holds every wallet, and
-    // once the label font has loaded, since sigma rasterises labels when it first draws them.
-    if (!renderer.current && container.current && graph.order > 0 && fontReady) {
-      const options = {
-        primitives,
-        styles: stylesFor(lookRef.current),
-        settings: {
-          autoRescale: "once",
-          renderEdgeLabels: false,
-          labelRenderedSizeThreshold: 6,
-          labelDensity: 0.6,
-          stagePadding: 32,
-          minCameraRatio: 0.02,
-          maxCameraRatio: 8,
-          gestureTarget: "graph",
-          // Under reduced motion the wheel, a double click and a drag's glide move at once.
-          ...(prefersReducedMotion() && {
-            zoomDuration: 0,
-            inertiaDuration: 0,
-            doubleClickZoomingDuration: 0,
-          }),
-        },
-      };
-      renderer.current = new Sigma(graph as never, container.current, options as never);
-      setRendererReady(true);
-    }
-  }, [drawable, graph, state.positions, fontReady]);
-
-  useEffect(
-    () => () => {
-      renderer.current?.kill();
-      renderer.current = null;
-    },
-    [],
+  // What sigma draws: the placed wallets and the links between them, kept in step in place.
+  const scene = useMemo(
+    () =>
+      drawable && {
+        nodes: drawable.wallets.map((wallet) => {
+          const point = state.positions[wallet.id] as { x: number; y: number };
+          return {
+            id: wallet.id,
+            x: point.x,
+            y: point.y,
+            label: wallet.label,
+            degree: drawable.degree.get(wallet.id) ?? 0,
+            first: wallet.first,
+          };
+        }),
+        edges: drawable.edges,
+      },
+    [drawable, state.positions],
   );
 
   // The clock is the store's, shared with the timeline (BW-06-20); null is the end of the case.
@@ -657,125 +553,6 @@ export function OperationMap({
   const reduced = useMemo(prefersReducedMotion, []);
   const cursor = useSelection((s) => s.cursor, store);
   const at = Math.min(domain?.[1] ?? 0, Math.max(domain?.[0] ?? 0, cursor ?? domain?.[1] ?? 0));
-
-  // Comets: each flow the cursor crosses going forward sends one along its link.
-  const overlay = useRef<HTMLCanvasElement>(null);
-  const sparks = useRef<Spark[]>([]);
-  const sparkFrame = useRef(0);
-  const drawSparks = useCallback(() => {
-    sparkFrame.current = 0;
-    const canvas = overlay.current;
-    const sigma = renderer.current;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !sigma || !context) {
-      sparks.current = [];
-      return;
-    }
-    const ratio = window.devicePixelRatio || 1;
-    const { width, height } = sigma.getDimensions();
-    if (
-      canvas.width !== Math.round(width * ratio) ||
-      canvas.height !== Math.round(height * ratio)
-    ) {
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-    }
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, width, height);
-    const now = performance.now();
-    context.fillStyle = lookRef.current.skin.edge.active;
-    const point = (id: string) => {
-      const attributes = graph.hasNode(id) ? graph.getNodeAttributes(id) : null;
-      return attributes ? sigma.graphToViewport({ x: attributes.x, y: attributes.y }) : null;
-    };
-    sparks.current = sparks.current.filter((spark) => {
-      const life = spark.flame ? SPARK_MS : QUIET_MS;
-      const age = Math.max(0, now - spark.start);
-      if (age > life) return false;
-      const a = point(spark.from);
-      const b = point(spark.to);
-      if (!a || !b) return false;
-      const progress = age / life;
-      const s = spark.flame ? 1 - (1 - progress) ** 2 : progress * progress * (3 - 2 * progress);
-      // A comet is five dots, each smaller and fainter; at this speed the eye reads a streak.
-      const tail = spark.flame ? 5 : 1;
-      for (let dot = 0; dot < tail; dot++) {
-        const t = Math.max(0, s - dot * 0.035);
-        context.globalAlpha = 1 - dot * 0.18;
-        context.beginPath();
-        context.arc(
-          a.x + (b.x - a.x) * t,
-          a.y + (b.y - a.y) * t,
-          spark.flame ? 2.2 - dot * 0.35 : 1.5,
-          0,
-          Math.PI * 2,
-        );
-        context.fill();
-      }
-      return true;
-    });
-    context.globalAlpha = 1;
-    if (sparks.current.length > 0) sparkFrame.current = requestAnimationFrame(drawSparks);
-  }, [graph]);
-  useEffect(() => () => cancelAnimationFrame(sparkFrame.current), []);
-
-  // Every forward move of the clock sends comets, whoever moved it: this map's Play or step, or a
-  // click on the timeline. Playing burns; a step or a click moves one calm dot.
-  useEffect(() => {
-    if (!domain || !data || reduced) return;
-    return store.subscribe((now, before) => {
-      if (now.cursor === before.cursor) return;
-      const from = before.cursor ?? domain[1];
-      const to = now.cursor ?? domain[1];
-      if (!(to > from) || !stateRef.current.layers.funds || !renderer.current) return;
-      const start = performance.now();
-      const seen = new Set<string>();
-      for (const flow of flowReplay.crossed(from, to)) {
-        const edge = data.edgeOfFlow.get(flow.id);
-        if (!edge || seen.has(edge)) continue;
-        seen.add(edge);
-        sparks.current.push({ from: flow.from, to: flow.to, start, flame: playingRef.current });
-        if (seen.size >= SPARKS_PER_MOVE) break;
-      }
-      if (seen.size > 0 && !sparkFrame.current) {
-        sparkFrame.current = requestAnimationFrame(drawSparks);
-      }
-    });
-  }, [store, domain, data, reduced, flowReplay, drawSparks]);
-
-  const seek = useCallback(
-    (target: number) => {
-      if (!domain) return;
-      store.getState().setCursor(Math.min(domain[1], Math.max(domain[0], target)));
-    },
-    [domain, store],
-  );
-
-  // Playing runs one pass of the case in REPLAY_MS, measuring each frame on one clock. It reads
-  // the cursor from the store, so a move from elsewhere carries on from where it lands.
-  useEffect(() => {
-    if (!playing || !domain) return;
-    let frame = 0;
-    let last = performance.now();
-    const span = domain[1] - domain[0];
-    const tick = () => {
-      const now = performance.now();
-      const current = store.getState().cursor;
-      const from = current === null ? domain[1] : Math.min(domain[1], Math.max(domain[0], current));
-      const next = from + (Math.max(0, now - last) / REPLAY_MS) * span;
-      last = now;
-      seek(next);
-      if (next >= domain[1]) {
-        setPlaying(false);
-        return;
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, domain, store, seek]);
 
   // Under reduced motion, the links whose flows the cursor just crossed stay lit for a moment of
   // the case's time, in order, in place of comets. Keyed by its links, so the look changes only
@@ -827,69 +604,144 @@ export function OperationMap({
     }),
     [skin, selectedSet, hoveredId, lit, step, state.layers, sharedWindow, trail],
   );
-  const lookRef = useRef(look);
-  lookRef.current = look;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to give it the current look
-  useEffect(() => {
-    renderer.current?.setStyles(stylesFor(look) as never);
-  }, [look, rendererReady]);
+  const sigmaStyles = useMemo(() => stylesFor(look), [look]);
 
-  // Pointer: click selects (Shift adds, Ctrl or Cmd toggles), the empty canvas clears, hover
-  // shows the tooltip and lights the wallet's neighbours in every view.
-  const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to listen to it
-  useEffect(() => {
+  // sigma, the pointer, the camera and the keyboard cursor: the shared stage (BW-06-21).
+  const stage = useSigmaStage<NodeAttributes, EdgeAttributes>({
+    scene,
+    styles: sigmaStyles,
+    primitives,
+    skin,
+    store,
+    describe: (id) => {
+      const wallet = walletsById.get(id);
+      return wallet
+        ? `${wallet.label}, wallet, ${plural(drawable?.degree.get(id) ?? 0, "link")}`
+        : null;
+    },
+  });
+  const { graph, renderer, container, tip, camera, spoken } = stage;
+
+  // Comets: each flow the cursor crosses going forward sends one along its link.
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const sparks = useRef<Spark[]>([]);
+  const sparkFrame = useRef(0);
+  const skinRef = useRef(skin);
+  skinRef.current = skin;
+  const drawSparks = useCallback(() => {
+    sparkFrame.current = 0;
+    const canvas = overlay.current;
     const sigma = renderer.current;
-    if (!sigma) return;
-    const modeOf = (event: MouseEvent | TouchEvent) =>
-      event.shiftKey ? "add" : event.ctrlKey || event.metaKey ? "toggle" : "replace";
-    const click = ({
-      node,
-      event,
-    }: {
-      node: string;
-      event: { original: MouseEvent | TouchEvent };
-    }) => store.getState().select([node], modeOf(event.original));
-    const clear = () => store.getState().clearSelection();
-    const enter = ({ node, event }: { node: string; event: { x: number; y: number } }) => {
-      store.getState().hover(node);
-      setTip({ id: node, x: event.x, y: event.y });
+    const context = canvas?.getContext("2d");
+    if (!canvas || !sigma || !context) {
+      sparks.current = [];
+      return;
+    }
+    const ratio = window.devicePixelRatio || 1;
+    const { width, height } = sigma.getDimensions();
+    if (
+      canvas.width !== Math.round(width * ratio) ||
+      canvas.height !== Math.round(height * ratio)
+    ) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    const now = performance.now();
+    context.fillStyle = skinRef.current.edge.active;
+    const point = (id: string) => {
+      const attributes = graph.hasNode(id) ? graph.getNodeAttributes(id) : null;
+      return attributes ? sigma.graphToViewport({ x: attributes.x, y: attributes.y }) : null;
     };
-    const leave = () => {
-      store.getState().hover(null);
-      setTip(null);
-    };
-    sigma.on("clickNode", click as never);
-    sigma.on("clickStage", clear);
-    sigma.on("enterNode", enter as never);
-    sigma.on("leaveNode", leave);
-    return () => {
-      sigma.off("clickNode", click as never);
-      sigma.off("clickStage", clear);
-      sigma.off("enterNode", enter as never);
-      sigma.off("leaveNode", leave);
-    };
-  }, [rendererReady, store]);
+    sparks.current = sparks.current.filter((spark) => {
+      const life = spark.flame ? SPARK_MS : QUIET_MS;
+      const age = Math.max(0, now - spark.start);
+      if (age > life) return false;
+      const a = point(spark.from);
+      const b = point(spark.to);
+      if (!a || !b) return false;
+      const progress = age / life;
+      const s = spark.flame ? 1 - (1 - progress) ** 2 : progress * progress * (3 - 2 * progress);
+      // A comet is five dots, each smaller and fainter; at this speed the eye reads a streak.
+      const tail = spark.flame ? 5 : 1;
+      for (let dot = 0; dot < tail; dot++) {
+        const t = Math.max(0, s - dot * 0.035);
+        context.globalAlpha = 1 - dot * 0.18;
+        context.beginPath();
+        context.arc(
+          a.x + (b.x - a.x) * t,
+          a.y + (b.y - a.y) * t,
+          spark.flame ? 2.2 - dot * 0.35 : 1.5,
+          0,
+          Math.PI * 2,
+        );
+        context.fill();
+      }
+      return true;
+    });
+    context.globalAlpha = 1;
+    if (sparks.current.length > 0) sparkFrame.current = requestAnimationFrame(drawSparks);
+  }, [graph, renderer]);
+  useEffect(() => () => cancelAnimationFrame(sparkFrame.current), []);
 
-  const actions = useMemo(
-    () =>
-      cameraActions({
-        getCamera: () => (renderer.current as Sigma).getCamera(),
-        getGraph: () => graph as never,
-        graphToFramedGraph: (point) =>
-          renderer.current ? renderer.current.graphToFramedGraph(point) : point,
-      }),
-    [graph],
+  // Every forward move of the clock sends comets, whoever moved it: this map's Play or step, or a
+  // click on the timeline. Playing burns; a step or a click moves one calm dot.
+  useEffect(() => {
+    if (!domain || !data || reduced) return;
+    return store.subscribe((now, before) => {
+      if (now.cursor === before.cursor) return;
+      const from = before.cursor ?? domain[1];
+      const to = now.cursor ?? domain[1];
+      if (!(to > from) || !stateRef.current.layers.funds || !renderer.current) return;
+      const start = performance.now();
+      const seen = new Set<string>();
+      for (const flow of flowReplay.crossed(from, to)) {
+        const edge = data.edgeOfFlow.get(flow.id);
+        if (!edge || seen.has(edge)) continue;
+        seen.add(edge);
+        sparks.current.push({ from: flow.from, to: flow.to, start, flame: playingRef.current });
+        if (seen.size >= SPARKS_PER_MOVE) break;
+      }
+      if (seen.size > 0 && !sparkFrame.current) {
+        sparkFrame.current = requestAnimationFrame(drawSparks);
+      }
+    });
+  }, [store, domain, data, reduced, flowReplay, drawSparks, renderer]);
+
+  const seek = useCallback(
+    (target: number) => {
+      if (!domain) return;
+      store.getState().setCursor(Math.min(domain[1], Math.max(domain[0], target)));
+    },
+    [domain, store],
   );
-  const safeActions = useMemo(
-    () => ({
-      zoomIn: () => renderer.current && actions.zoomIn(),
-      zoomOut: () => renderer.current && actions.zoomOut(),
-      fit: () => renderer.current && actions.fit(),
-      focus: (ids: readonly string[]) => renderer.current && actions.focus(ids),
-    }),
-    [actions],
-  );
+
+  // Playing runs one pass of the case in REPLAY_MS, measuring each frame on one clock. It reads
+  // the cursor from the store, so a move from elsewhere carries on from where it lands.
+  useEffect(() => {
+    if (!playing || !domain) return;
+    let frame = 0;
+    let last = performance.now();
+    const span = domain[1] - domain[0];
+    const tick = () => {
+      const now = performance.now();
+      const current = store.getState().cursor;
+      const from = current === null ? domain[1] : Math.min(domain[1], Math.max(domain[0], current));
+      const next = from + (Math.max(0, now - last) / REPLAY_MS) * span;
+      last = now;
+      seek(next);
+      if (next >= domain[1]) {
+        setPlaying(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, domain, store, seek]);
 
   const toggleLayer = (layer: OperationLayer) =>
     setState((previous) => ({
@@ -897,75 +749,16 @@ export function OperationMap({
       layers: { ...previous.layers, [layer]: !previous.layers[layer] },
     }));
 
-  // Keyboard, as the replay's map has it: arrows move a cursor between wallets, Enter selects it,
-  // 1 to 4 toggle the layers.
-  const spoken = useRef<HTMLSpanElement>(null);
-  const announce = (id: string) => {
-    const wallet = walletsById.get(id);
-    if (!wallet || !spoken.current) return;
-    spoken.current.textContent = `${wallet.label}, wallet, ${plural(drawable?.degree.get(id) ?? 0, "link")}`;
-  };
+  // Keyboard, as the replay's map has it: 1 to 4 toggle the layers; the stage has the camera's
+  // keys, the arrows between wallets, Enter and Escape.
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (cameraKey(event.nativeEvent, safeActions, selectedIds)) {
-      event.preventDefault();
-      return;
-    }
     const layer = operationLayers[Number(event.key) - 1];
     if (layer && !event.ctrlKey && !event.metaKey && !event.altKey && census[layer] > 0) {
       event.preventDefault();
       toggleLayer(layer);
       return;
     }
-    const sigma = renderer.current;
-    const current = hoveredId && graph.hasNode(hoveredId) ? hoveredId : null;
-    if (event.key === "Enter" && current) {
-      event.preventDefault();
-      store
-        .getState()
-        .select(
-          [current],
-          event.shiftKey ? "add" : event.ctrlKey || event.metaKey ? "toggle" : "replace",
-        );
-      return;
-    }
-    if (event.key === "Escape") {
-      if (selectedIds.length > 0) {
-        event.preventDefault();
-        store.getState().clearSelection();
-      }
-      return;
-    }
-    if (!event.key.startsWith("Arrow") || !sigma || graph.order === 0) return;
-    event.preventDefault();
-    const screen = (id: string) => {
-      const attributes = graph.getNodeAttributes(id);
-      return sigma.graphToViewport({ x: attributes.x, y: attributes.y });
-    };
-    const start = current ?? selectedIds.find((id) => graph.hasNode(id)) ?? null;
-    let next: string | null;
-    if (!start) {
-      const { width, height } = sigma.getDimensions();
-      next = null;
-      let best = Number.POSITIVE_INFINITY;
-      graph.forEachNode((id) => {
-        const point = screen(id);
-        const distance = Math.hypot(point.x - width / 2, point.y - height / 2);
-        if (distance < best) {
-          best = distance;
-          next = id;
-        }
-      });
-    } else {
-      const points: [string, { x: number; y: number }][] = [];
-      graph.forEachNode((id) => {
-        if (id !== start) points.push([id, screen(id)]);
-      });
-      next = nearestInDirection(screen(start), points, event.key) ?? start;
-    }
-    if (next) {
-      store.getState().hover(next);
-      announce(next);
-    }
+    stage.onKey(event);
   };
 
   const legend: LegendItem[] = useMemo(() => {
@@ -1094,7 +887,7 @@ export function OperationMap({
               ` · ${flowsShown} of ${plural(data?.flowCount ?? 0, "flow")} by the cursor`}
           </p>
           <CameraControls
-            actions={safeActions}
+            actions={camera}
             selection={selectedIds}
             className={styles.camera ?? ""}
           />

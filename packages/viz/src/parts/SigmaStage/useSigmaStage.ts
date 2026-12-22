@@ -1,0 +1,299 @@
+import type { SigmaSkin } from "@burn/themes";
+import Graph from "graphology";
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Sigma from "sigma";
+import type { SelectionStore } from "../../store/selection";
+import { type CameraActions, cameraActions, cameraKey } from "../Camera";
+import { nextNode, type ScreenPoint, selectMode } from "./keyboard";
+
+type SigmaOptions = NonNullable<ConstructorParameters<typeof Sigma>[2]>;
+/** The node and edge styles a view gives sigma, built from its look. */
+export type SigmaStyles = SigmaOptions["styles"];
+/** The view's sigma primitives: its edge paths, extremities and layers. */
+export type SigmaPrimitives = SigmaOptions["primitives"];
+
+/** A node as the stage takes it: an id and a place, plus whatever the view's styles read. */
+export interface StageNode {
+  id: string;
+  x: number;
+  y: number;
+}
+/** An edge as the stage takes it: an id and its two ends, plus whatever the view's styles read. */
+export interface StageEdge {
+  id: string;
+  from: string;
+  to: string;
+}
+/** What the stage draws; null draws nothing. Every edge's ends are among the nodes. */
+export interface StageScene<N extends StageNode, E extends StageEdge> {
+  nodes: readonly N[];
+  edges: readonly E[];
+}
+
+export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
+  scene: StageScene<N, E> | null;
+  /** Rebuilt by the view when its look changes; the stage hands each new one to sigma in place. */
+  styles: SigmaStyles;
+  /** Read once, when sigma starts. */
+  primitives: SigmaPrimitives;
+  /** For the label font, which sigma waits for (it rasterises labels the first time it draws). */
+  skin: SigmaSkin;
+  store: SelectionStore;
+  /** What the screen reader hears when the keyboard cursor lands on a node, or null for nothing. */
+  describe: (id: string) => string | null;
+}
+
+export interface SigmaStage<N extends StageNode, E extends StageEdge> {
+  /** The drawn graph: one graphology instance for the view's life, kept in step in place. */
+  graph: Graph<N, E>;
+  /** For the element sigma draws into. */
+  container: RefObject<HTMLDivElement | null>;
+  /** sigma, once it has started; null before and after. */
+  renderer: RefObject<Sigma | null>;
+  /** sigma has started: effects that listen to it rerun on this. */
+  ready: boolean;
+  /** The node under the pointer and where, for the view's tooltip. */
+  tip: { id: string; x: number; y: number } | null;
+  /** Zoom, fit and focus; each does nothing before sigma starts. */
+  camera: CameraActions;
+  /** For the polite live region that speaks the keyboard cursor. */
+  spoken: RefObject<HTMLSpanElement | null>;
+  /**
+   * The stage's keys: the camera's, Enter to select the keyboard cursor, Escape to clear the
+   * selection, the arrows to move the cursor. Returns whether it handled the key.
+   */
+  onKey: (event: KeyboardEvent<HTMLElement>) => boolean;
+}
+
+export const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+/** sigma's settings for both views; under reduced motion the wheel and a drag's glide move at once. */
+const settings = () => ({
+  autoRescale: "once",
+  renderEdgeLabels: false,
+  labelRenderedSizeThreshold: 6,
+  labelDensity: 0.6,
+  stagePadding: 32,
+  minCameraRatio: 0.02,
+  maxCameraRatio: 8,
+  gestureTarget: "graph",
+  ...(prefersReducedMotion() && {
+    zoomDuration: 0,
+    inertiaDuration: 0,
+    doubleClickZoomingDuration: 0,
+  }),
+});
+
+/**
+ * Brings `graph` in step with `scene` in place: drops what left, replaces the attributes of what
+ * stayed, adds what came. sigma, drawing `graph`, follows without starting over.
+ */
+export function syncGraph<N extends StageNode, E extends StageEdge>(
+  graph: Graph<N, E>,
+  scene: StageScene<N, E>,
+) {
+  const nodeIds = new Set(scene.nodes.map((node) => node.id));
+  graph.forEachNode((id) => {
+    if (!nodeIds.has(id)) graph.dropNode(id);
+  });
+  for (const node of scene.nodes) {
+    if (graph.hasNode(node.id)) graph.replaceNodeAttributes(node.id, node);
+    else graph.addNode(node.id, node);
+  }
+  const edgeIds = new Set(scene.edges.map((edge) => edge.id));
+  graph.forEachEdge((id) => {
+    if (!edgeIds.has(id)) graph.dropEdge(id);
+  });
+  for (const edge of scene.edges) {
+    if (graph.hasEdge(edge.id)) graph.replaceEdgeAttributes(edge.id, edge);
+    else graph.addEdgeWithKey(edge.id, edge.from, edge.to, edge);
+  }
+}
+
+/** Whether the label font has loaded; true at once where the page can't tell. */
+function useFontReady(font: string, size: number) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (!fonts?.load) {
+      setReady(true);
+      return;
+    }
+    fonts
+      .load(`${size}px ${font}`)
+      .catch(() => [])
+      .then(() => {
+        if (live) setReady(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [font, size]);
+  return ready;
+}
+
+/**
+ * The sigma plumbing GraphView and OperationMap share (BW-06-21): sigma starts once the scene has
+ * nodes and the label font has loaded, the graph follows the scene in place, a new look restyles
+ * in place, the pointer reads and writes the shared selection, the arrows move a keyboard cursor
+ * between nodes, and the camera actions wait for sigma. The view keeps only what it draws.
+ */
+export function useSigmaStage<N extends StageNode, E extends StageEdge>({
+  scene,
+  styles,
+  primitives,
+  skin,
+  store,
+  describe,
+}: SigmaStageOptions<N, E>): SigmaStage<N, E> {
+  const graph = useMemo(() => new Graph<N, E>({ multi: true }), []);
+  const container = useRef<HTMLDivElement>(null);
+  const renderer = useRef<Sigma | null>(null);
+  const [ready, setReady] = useState(false);
+  const fontReady = useFontReady(skin.label.font, skin.label.size);
+  const stylesRef = useRef(styles);
+  stylesRef.current = styles;
+  const primitivesRef = useRef(primitives);
+  primitivesRef.current = primitives;
+
+  useEffect(() => {
+    if (!scene) {
+      graph.clear();
+      return;
+    }
+    syncGraph(graph, scene);
+    // sigma starts once there is something to frame, so its first fit holds every node, and once
+    // the label font has loaded, since sigma rasterises labels when it first draws them.
+    if (!renderer.current && container.current && graph.order > 0 && fontReady) {
+      const options = {
+        primitives: primitivesRef.current,
+        styles: stylesRef.current,
+        settings: settings(),
+      };
+      renderer.current = new Sigma(graph as never, container.current, options as never);
+      setReady(true);
+    }
+  }, [scene, graph, fontReady]);
+
+  useEffect(
+    () => () => {
+      renderer.current?.kill();
+      renderer.current = null;
+    },
+    [],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to give it the current look
+  useEffect(() => {
+    renderer.current?.setStyles(styles as never);
+  }, [styles, ready]);
+
+  // Pointer: a click selects (Shift adds, Ctrl or Cmd toggles), the empty canvas clears, hover
+  // shows the tooltip and lights the node in every view.
+  const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to listen to it
+  useEffect(() => {
+    const sigma = renderer.current;
+    if (!sigma) return;
+    const click = ({
+      node,
+      event,
+    }: {
+      node: string;
+      event: { original: MouseEvent | TouchEvent };
+    }) => store.getState().select([node], selectMode(event.original));
+    const clear = () => store.getState().clearSelection();
+    const enter = ({ node, event }: { node: string; event: { x: number; y: number } }) => {
+      store.getState().hover(node);
+      setTip({ id: node, x: event.x, y: event.y });
+    };
+    const leave = () => {
+      store.getState().hover(null);
+      setTip(null);
+    };
+    sigma.on("clickNode", click as never);
+    sigma.on("clickStage", clear);
+    sigma.on("enterNode", enter as never);
+    sigma.on("leaveNode", leave);
+    return () => {
+      sigma.off("clickNode", click as never);
+      sigma.off("clickStage", clear);
+      sigma.off("enterNode", enter as never);
+      sigma.off("leaveNode", leave);
+    };
+  }, [ready, store]);
+
+  const camera = useMemo(() => {
+    const actions = cameraActions({
+      getCamera: () => (renderer.current as Sigma).getCamera(),
+      getGraph: () => graph as never,
+      graphToFramedGraph: (point) =>
+        renderer.current ? renderer.current.graphToFramedGraph(point) : point,
+    });
+    const started = (act: () => void) => () => {
+      if (renderer.current) act();
+    };
+    const safe: CameraActions = {
+      zoomIn: started(actions.zoomIn),
+      zoomOut: started(actions.zoomOut),
+      fit: started(actions.fit),
+      focus: (ids) => started(() => actions.focus(ids))(),
+    };
+    return safe;
+  }, [graph]);
+
+  const spoken = useRef<HTMLSpanElement>(null);
+  const describeRef = useRef(describe);
+  describeRef.current = describe;
+  const onKey = useCallback(
+    (event: KeyboardEvent<HTMLElement>) => {
+      const { selectedIds, hoveredId } = store.getState();
+      if (cameraKey(event.nativeEvent, camera, selectedIds)) {
+        event.preventDefault();
+        return true;
+      }
+      const current = hoveredId && graph.hasNode(hoveredId) ? hoveredId : null;
+      if (event.key === "Enter" && current) {
+        event.preventDefault();
+        store.getState().select([current], selectMode(event));
+        return true;
+      }
+      if (event.key === "Escape") {
+        if (selectedIds.length === 0) return false;
+        event.preventDefault();
+        store.getState().clearSelection();
+        return true;
+      }
+      const sigma = renderer.current;
+      if (!event.key.startsWith("Arrow") || !sigma || graph.order === 0) return false;
+      event.preventDefault();
+      const points = new Map<string, ScreenPoint>();
+      graph.forEachNode((id, attributes) => {
+        points.set(id, sigma.graphToViewport({ x: attributes.x, y: attributes.y }));
+      });
+      const start = current ?? selectedIds.find((id) => graph.hasNode(id)) ?? null;
+      const { width, height } = sigma.getDimensions();
+      const next = nextNode(points, start, event.key, { x: width / 2, y: height / 2 });
+      if (next) {
+        store.getState().hover(next);
+        const words = describeRef.current(next);
+        if (words !== null && spoken.current) spoken.current.textContent = words;
+      }
+      return true;
+    },
+    [store, camera, graph],
+  );
+
+  return { graph, container, renderer, ready, tip, camera, spoken, onKey };
+}

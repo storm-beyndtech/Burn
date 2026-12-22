@@ -18,20 +18,11 @@ import {
   ToolbarGroup,
   VisuallyHidden,
 } from "@burn/ui";
-import Graph from "graphology";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import Sigma from "sigma";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { layerDashed, pathLine, pathLoop } from "sigma/rendering";
 import { createLayoutClient, type LayoutClient, type Positions } from "../../layout/layout";
-import { CameraControls, cameraActions, cameraKey } from "../../parts/Camera";
+import { CameraControls } from "../../parts/Camera";
+import { type SigmaStyles, useSigmaStage } from "../../parts/SigmaStage";
 import { VizTooltip } from "../../parts/VizTooltip";
 import {
   type GraphProjection,
@@ -156,10 +147,6 @@ const edgeKindLabel = (kind: EdgeKind) =>
   kind[0]?.toUpperCase() + kind.slice(1).replaceAll("-", " ");
 const groupTokenName = (colour: number) => `vizGroup${colour}` as ColorToken;
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-
 /** Labels longer than this end in an ellipsis on the canvas; the tooltip has the rest. */
 const LABEL_CHARS = 28;
 const shortLabel = (label: string) =>
@@ -183,7 +170,7 @@ type NodeAttributes = {
   kind: NodeKind;
   degree: number;
 };
-type EdgeAttributes = { tier: Tier; from: string; to: string };
+type EdgeAttributes = { id: string; tier: Tier; from: string; to: string };
 
 function nodeStyles(look: Look) {
   const { skin, selected, hovered, lit, groupColour } = look;
@@ -273,9 +260,7 @@ const primitives = {
 } as const;
 
 const stylesFor = (look: Look) =>
-  ({ nodes: nodeStyles(look), edges: edgeStyles(look) }) as unknown as NonNullable<
-    ConstructorParameters<typeof Sigma>[2]
-  >["styles"];
+  ({ nodes: nodeStyles(look), edges: edgeStyles(look) }) as unknown as SigmaStyles;
 
 /** Turns a FilterPanel edit into the view's next filters and groups. */
 function applyChange(
@@ -311,35 +296,6 @@ function applyChange(
     case "reset":
       return { ...state, filters: defaultGraphFilters, groups: [] };
   }
-}
-
-/** The node nearest the cursor's screen point in an arrow key's direction, or null. */
-function nearestInDirection(
-  from: { x: number; y: number },
-  points: Iterable<[string, { x: number; y: number }]>,
-  key: string,
-): string | null {
-  const direction = {
-    ArrowRight: [1, 0],
-    ArrowLeft: [-1, 0],
-    ArrowDown: [0, 1],
-    ArrowUp: [0, -1],
-  }[key];
-  if (!direction) return null;
-  const [dx, dy] = direction as [number, number];
-  let best: string | null = null;
-  let bestScore = Number.POSITIVE_INFINITY;
-  for (const [id, point] of points) {
-    const along = (point.x - from.x) * dx + (point.y - from.y) * dy;
-    if (along <= 0) continue;
-    const across = Math.abs((point.x - from.x) * dy - (point.y - from.y) * dx);
-    const score = along + 2 * across;
-    if (score < bestScore) {
-      bestScore = score;
-      best = id;
-    }
-  }
-  return best;
 }
 
 /**
@@ -463,8 +419,6 @@ export function GraphView({
       .finally(() => setPlacing(false));
   };
 
-  // The drawn graph: one graphology instance, updated in place so sigma never starts over.
-  const graph = useMemo(() => new Graph<NodeAttributes, EdgeAttributes>({ multi: true }), []);
   const nodesById = useMemo(
     () => new Map((projection?.nodes ?? []).map((node) => [node.id, node])),
     [projection],
@@ -482,98 +436,29 @@ export function GraphView({
     return { nodes: placed, edges, degree };
   }, [projection, state.positions]);
 
-  const [fontReady, setFontReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const fonts = typeof document === "undefined" ? undefined : document.fonts;
-    if (!fonts?.load) {
-      setFontReady(true);
-      return;
-    }
-    fonts
-      .load(`${skin.label.size}px ${skin.label.font}`)
-      .catch(() => [])
-      .then(() => {
-        if (live) setFontReady(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [skin.label.font, skin.label.size]);
-
-  const container = useRef<HTMLDivElement>(null);
-  const renderer = useRef<Sigma | null>(null);
-  const [rendererReady, setRendererReady] = useState(false);
-
-  useEffect(() => {
-    if (!drawable) {
-      graph.clear();
-      return;
-    }
-    const keep = new Set(drawable.nodes.map((node) => node.id));
-    graph.forEachNode((id) => {
-      if (!keep.has(id)) graph.dropNode(id);
-    });
-    for (const node of drawable.nodes) {
-      const point = state.positions[node.id] as { x: number; y: number };
-      const attributes = {
-        id: node.id,
-        x: point.x,
-        y: point.y,
-        label: node.label,
-        kind: node.kind,
-        degree: drawable.degree.get(node.id) ?? 0,
-      };
-      if (graph.hasNode(node.id)) graph.replaceNodeAttributes(node.id, attributes);
-      else graph.addNode(node.id, attributes);
-    }
-    const edgeIds = new Set(drawable.edges.map((edge) => edge.id));
-    graph.forEachEdge((id) => {
-      if (!edgeIds.has(id)) graph.dropEdge(id);
-    });
-    for (const edge of drawable.edges) {
-      if (!graph.hasEdge(edge.id)) {
-        graph.addEdgeWithKey(edge.id, edge.from, edge.to, {
+  // What sigma draws: the placed nodes and the links between them, kept in step in place.
+  const scene = useMemo(
+    () =>
+      drawable && {
+        nodes: drawable.nodes.map((node) => {
+          const point = state.positions[node.id] as { x: number; y: number };
+          return {
+            id: node.id,
+            x: point.x,
+            y: point.y,
+            label: node.label,
+            kind: node.kind,
+            degree: drawable.degree.get(node.id) ?? 0,
+          };
+        }),
+        edges: drawable.edges.map((edge) => ({
+          id: edge.id,
           tier: edge.tier,
           from: edge.from,
           to: edge.to,
-        });
-      }
-    }
-    // sigma starts once there is something to frame, so its first fit holds every node, and
-    // once the label font has loaded, since sigma rasterises labels when it first draws them.
-    if (!renderer.current && container.current && graph.order > 0 && fontReady) {
-      const options = {
-        primitives,
-        styles: stylesFor(lookRef.current),
-        settings: {
-          autoRescale: "once",
-          renderEdgeLabels: false,
-          labelRenderedSizeThreshold: 6,
-          labelDensity: 0.6,
-          stagePadding: 32,
-          minCameraRatio: 0.02,
-          maxCameraRatio: 8,
-          gestureTarget: "graph",
-          // Under reduced motion the wheel, a double click and a drag's glide move at once.
-          ...(prefersReducedMotion() && {
-            zoomDuration: 0,
-            inertiaDuration: 0,
-            doubleClickZoomingDuration: 0,
-          }),
-        },
-      };
-      renderer.current = new Sigma(graph as never, container.current, options as never);
-      setRendererReady(true);
-    }
-  }, [drawable, graph, state.positions, fontReady]);
-
-  useEffect(
-    () => () => {
-      renderer.current?.kill();
-      renderer.current = null;
-    },
-    [],
+        })),
+      },
+    [drawable, state.positions],
   );
 
   // The look: recoloured in place on every change, never rebuilt.
@@ -595,135 +480,22 @@ export function GraphView({
     () => ({ skin, selected: selectedSet, hovered: hoveredId, lit, groupColour }),
     [skin, selectedSet, hoveredId, lit, groupColour],
   );
-  const lookRef = useRef(look);
-  lookRef.current = look;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to give it the current look
-  useEffect(() => {
-    renderer.current?.setStyles(stylesFor(look) as never);
-  }, [look, rendererReady]);
+  const sigmaStyles = useMemo(() => stylesFor(look), [look]);
 
-  // Pointer: click selects (Shift adds, Ctrl or Cmd toggles), the empty canvas clears, hover
-  // shows the tooltip and lights the node's neighbours in every view.
-  const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to listen to it
-  useEffect(() => {
-    const sigma = renderer.current;
-    if (!sigma) return;
-    const modeOf = (event: MouseEvent | TouchEvent) =>
-      event.shiftKey ? "add" : event.ctrlKey || event.metaKey ? "toggle" : "replace";
-    const click = ({
-      node,
-      event,
-    }: {
-      node: string;
-      event: { original: MouseEvent | TouchEvent };
-    }) => store.getState().select([node], modeOf(event.original));
-    const clear = () => store.getState().clearSelection();
-    const enter = ({ node, event }: { node: string; event: { x: number; y: number } }) => {
-      store.getState().hover(node);
-      setTip({ id: node, x: event.x, y: event.y });
-    };
-    const leave = () => {
-      store.getState().hover(null);
-      setTip(null);
-    };
-    sigma.on("clickNode", click as never);
-    sigma.on("clickStage", clear);
-    sigma.on("enterNode", enter as never);
-    sigma.on("leaveNode", leave);
-    return () => {
-      sigma.off("clickNode", click as never);
-      sigma.off("clickStage", clear);
-      sigma.off("enterNode", enter as never);
-      sigma.off("leaveNode", leave);
-    };
-  }, [rendererReady, store]);
-
-  const actions = useMemo(
-    () =>
-      cameraActions({
-        getCamera: () => (renderer.current as Sigma).getCamera(),
-        getGraph: () => graph as never,
-        graphToFramedGraph: (point) =>
-          renderer.current ? renderer.current.graphToFramedGraph(point) : point,
-      }),
-    [graph],
-  );
-  const safeActions = useMemo(
-    () => ({
-      zoomIn: () => renderer.current && actions.zoomIn(),
-      zoomOut: () => renderer.current && actions.zoomOut(),
-      fit: () => renderer.current && actions.fit(),
-      focus: (ids: readonly string[]) => renderer.current && actions.focus(ids),
-    }),
-    [actions],
-  );
-
-  // Keyboard, as the replay's map has it: arrows move a cursor between nodes, Enter selects it.
-  const spoken = useRef<HTMLSpanElement>(null);
-  const announce = (id: string) => {
-    const node = nodesById.get(id);
-    if (!node || !spoken.current) return;
-    const links = drawable?.degree.get(id) ?? 0;
-    spoken.current.textContent = `${node.label}, ${KIND_LABEL[node.kind]}, ${links} ${links === 1 ? "link" : "links"}`;
-  };
-  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (cameraKey(event.nativeEvent, safeActions, selectedIds)) {
-      event.preventDefault();
-      return;
-    }
-    const sigma = renderer.current;
-    const cursor = hoveredId && graph.hasNode(hoveredId) ? hoveredId : null;
-    if (event.key === "Enter" && cursor) {
-      event.preventDefault();
-      store
-        .getState()
-        .select(
-          [cursor],
-          event.shiftKey ? "add" : event.ctrlKey || event.metaKey ? "toggle" : "replace",
-        );
-      return;
-    }
-    if (event.key === "Escape") {
-      if (selectedIds.length > 0) {
-        event.preventDefault();
-        store.getState().clearSelection();
-      }
-      return;
-    }
-    if (!event.key.startsWith("Arrow") || !sigma || graph.order === 0) return;
-    event.preventDefault();
-    const screen = (id: string) => {
-      const attributes = graph.getNodeAttributes(id);
-      return sigma.graphToViewport({ x: attributes.x, y: attributes.y });
-    };
-    const start = cursor ?? selectedIds.find((id) => graph.hasNode(id)) ?? null;
-    let next: string | null;
-    if (!start) {
-      const { width, height } = sigma.getDimensions();
-      const centre = { x: width / 2, y: height / 2 };
-      next = null;
-      let best = Number.POSITIVE_INFINITY;
-      graph.forEachNode((id) => {
-        const point = screen(id);
-        const distance = Math.hypot(point.x - centre.x, point.y - centre.y);
-        if (distance < best) {
-          best = distance;
-          next = id;
-        }
-      });
-    } else {
-      const points: [string, { x: number; y: number }][] = [];
-      graph.forEachNode((id) => {
-        if (id !== start) points.push([id, screen(id)]);
-      });
-      next = nearestInDirection(screen(start), points, event.key) ?? start;
-    }
-    if (next) {
-      store.getState().hover(next);
-      announce(next);
-    }
-  };
+  // sigma, the pointer, the camera and the keyboard cursor: the shared stage (BW-06-21).
+  const { container, tip, camera, spoken, onKey } = useSigmaStage<NodeAttributes, EdgeAttributes>({
+    scene,
+    styles: sigmaStyles,
+    primitives,
+    skin,
+    store,
+    describe: (id) => {
+      const node = nodesById.get(id);
+      if (!node) return null;
+      const links = drawable?.degree.get(id) ?? 0;
+      return `${node.label}, ${KIND_LABEL[node.kind]}, ${links} ${links === 1 ? "link" : "links"}`;
+    },
+  });
 
   const update = (change: Partial<GraphViewState>) =>
     setState((previous) => ({ ...previous, ...change }));
@@ -971,7 +743,7 @@ export function GraphView({
             {hidden > 0 && ` · ${hidden} hidden: no confidence or no date`}
             {projection?.truncated && " · more beyond the limit"}
           </p>
-          <CameraControls actions={safeActions} selection={selectedIds} />
+          <CameraControls actions={camera} selection={selectedIds} />
         </>
       )}
 
