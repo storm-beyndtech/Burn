@@ -9,7 +9,12 @@ import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
 import { createSelectionStore } from "../../store/selection";
-import { defaultOperationMapState, OperationMap, type OperationMapState } from "./OperationMap";
+import {
+  defaultOperationMapState,
+  OperationMap,
+  type OperationMapState,
+  revealStep,
+} from "./OperationMap";
 
 // jsdom has no WebGL: a stand-in records what OperationMap hands sigma.
 type Handler = (payload: unknown) => void;
@@ -422,6 +427,42 @@ describe("OperationMap", () => {
         "aria-valuenow",
         String(MIDWAY),
       );
+    });
+
+    it("restyles only when the clock reaches a wallet or a link, not on every move", async () => {
+      const { store } = setup();
+      const sigma = await drawn();
+      const times = new Set<number>();
+      for (const edge of edges(sigma)) if (edge.first !== null) times.add(edge.first as number);
+      for (const id of sigma.graph.nodes()) {
+        const { first } = node(sigma, id);
+        if (first !== null) times.add(first as number);
+      }
+      const sorted = [...times].sort((a, b) => a - b);
+      // The widest gap between two reveals, so the moves inside it reach nothing.
+      let at = 0;
+      for (let index = 1; index < sorted.length - 1; index++) {
+        const gap = (sorted[index + 1] as number) - (sorted[index] as number);
+        if (gap > (sorted[at + 1] as number) - (sorted[at] as number)) at = index;
+      }
+      const [start, end] = [sorted[at] as number, sorted[at + 1] as number];
+      act(() => store.getState().setCursor(start));
+      const restyle = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
+      for (const share of [0.2, 0.4, 0.6, 0.8]) {
+        act(() => store.getState().setCursor(start + (end - start) * share));
+      }
+      expect(restyle).not.toHaveBeenCalled();
+      act(() => store.getState().setCursor(end));
+      expect(restyle).toHaveBeenCalledTimes(1);
+    });
+
+    it("snaps the cursor to the last reveal at or before it", () => {
+      expect(revealStep([10, 20, 30], null)).toBeNull();
+      expect(revealStep([10, 20, 30], 5)).toBe(Number.NEGATIVE_INFINITY);
+      expect(revealStep([10, 20, 30], 10)).toBe(10);
+      expect(revealStep([10, 20, 30], 29.9)).toBe(20);
+      expect(revealStep([10, 20, 30], 99)).toBe(30);
+      expect(revealStep([], 5)).toBe(Number.NEGATIVE_INFINITY);
     });
 
     it("a forward move from another view sends comets; a move back sends none", async () => {

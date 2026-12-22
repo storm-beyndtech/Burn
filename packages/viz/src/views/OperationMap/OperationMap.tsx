@@ -252,7 +252,10 @@ interface Look {
   hovered: string | null;
   /** The hovered wallet and its neighbours; everything else is quiet while something is hovered. */
   lit: ReadonlySet<string> | null;
-  /** The cursor; null shows everything. */
+  /**
+   * The time of the last reveal at or before the cursor (see `revealStep`), so the look changes
+   * only when a wallet or link is reached, not on every frame of the clock; null shows everything.
+   */
   cursor: number | null;
   layers: Record<OperationLayer, boolean>;
   window: readonly [number, number] | null;
@@ -272,6 +275,23 @@ type EdgeAttributes = MapEdge;
 
 const ahead = (first: number | null, cursor: number | null) =>
   cursor !== null && first !== null && first > cursor;
+
+/**
+ * The cursor snapped back to the last of `times` at or before it, or below them all when it is
+ * before the first. `ahead` gives the same answer for every one of `times` either way, so a look
+ * built on the snapped value changes only when the clock reaches one of them.
+ */
+export function revealStep(times: readonly number[], cursor: number | null): number | null {
+  if (cursor === null) return null;
+  let low = 0;
+  let high = times.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((times[middle] as number) <= cursor) low = middle + 1;
+    else high = middle;
+  }
+  return low === 0 ? Number.NEGATIVE_INFINITY : (times[low - 1] as number);
+}
 
 function nodeStyles(look: Look) {
   const { skin, selected, hovered, lit, cursor } = look;
@@ -758,17 +778,29 @@ export function OperationMap({
   }, [playing, domain, store, seek]);
 
   // Under reduced motion, the links whose flows the cursor just crossed stay lit for a moment of
-  // the case's time, in order, in place of comets.
-  const trail = useMemo(() => {
+  // the case's time, in order, in place of comets. Keyed by its links, so the look changes only
+  // when a link joins or leaves the trail.
+  const trailKey = useMemo(() => {
+    if (!reduced || cursor === null || !domain || !data) return "";
     const lit = new Set<string>();
-    if (!reduced || cursor === null || !domain || !data) return lit;
     const back = (domain[1] - domain[0]) * TRAIL_SHARE;
     for (const flow of flowReplay.crossed(cursor - back, cursor)) {
       const edge = data.edgeOfFlow.get(flow.id);
       if (edge) lit.add(edge);
     }
-    return lit;
+    return [...lit].sort().join("\n");
   }, [reduced, cursor, domain, data, flowReplay]);
+  const trail = useMemo(() => new Set(trailKey === "" ? [] : trailKey.split("\n")), [trailKey]);
+
+  // Every time a wallet or link appears, in order: the clock restyles the canvas only on these.
+  const reveals = useMemo(() => {
+    const times = new Set<number>();
+    for (const wallet of drawable?.wallets ?? [])
+      if (wallet.first !== null) times.add(wallet.first);
+    for (const edge of drawable?.edges ?? []) if (edge.first !== null) times.add(edge.first);
+    return [...times].sort((a, b) => a - b);
+  }, [drawable]);
+  const step = revealStep(reveals, cursor);
 
   // The look: recoloured in place on every change, never rebuilt.
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -788,12 +820,12 @@ export function OperationMap({
       selected: selectedSet,
       hovered: hoveredId,
       lit,
-      cursor,
+      cursor: step,
       layers: state.layers,
       window: sharedWindow,
       trail,
     }),
-    [skin, selectedSet, hoveredId, lit, cursor, state.layers, sharedWindow, trail],
+    [skin, selectedSet, hoveredId, lit, step, state.layers, sharedWindow, trail],
   );
   const lookRef = useRef(look);
   lookRef.current = look;
