@@ -295,9 +295,9 @@ BW-06-30, BW-06-C19 and BW-06-31 add the proof view, the next of the five sketch
 ### BW-06-31 · The proof view in the app
 
 - **Goal:** ProofView opens as a tab beside the map and the graph, on the open case's index and the shared selection.
-- **Files touched:** `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx` (its tab icon), `packages/shell/test/**`, `apps/web/src/{views.tsx,App.test.tsx}`, `apps/web/e2e/**`
+- **Files touched:** `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/{index.tsx,Workspace.module.css}` (its tab icon, and the box a view fills), `packages/shell/test/**`, `apps/web/src/{views.tsx,case.ts,App.test.tsx}`, `apps/web/e2e/**`, `packages/viz/README.md` (its list of views)
 - **Depends on:** ProofView (BW-06-C19), BW-06-19
-- **Acceptance:** The app shows a proof tab; a claim picked there is the shared selection, and picking evidence highlights it in the other views (e2e); the map stays the tab a case opens on. Plus the Definition of Done.
+- **Acceptance:** The app shows a proof tab; a claim picked there is the shared selection, and picking evidence highlights it in the other views (e2e); the map stays the tab a case opens on; no view covers the tabs of its group, as the timeline did (e2e); the sample case keeps every transfer its notes cite, so its proofs show the gaps of the whole desk and no others (test). Plus the Definition of Done.
 - **Out of scope:** Opening a note from the proof (M9)
 - **Estimate:** S
 
