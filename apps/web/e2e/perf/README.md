@@ -1,0 +1,59 @@
+# Perf harnesses
+
+BW-06-14 (GraphView) and BW-06-16 (OperationMap): the views in a real browser, measured against
+the budgets in [08-guardrails](../../../../docs/08-guardrails.md). The projections' own speed is
+benchmarked in [packages/viz/bench](../../../../packages/viz/bench/README.md).
+
+```sh
+pnpm --filter @burn/web build:perf       # the perf page, into dist/perf
+pnpm --filter @burn/web perf             # both harnesses
+PERF_GPU=d3d11 PERF_BUDGETS=1 pnpm --filter @burn/web perf   # on the GPU, budgets held
+```
+
+## What runs
+
+`perf.html` (`src/perf`) mounts one view on a case a worker builds from the fixtures generator:
+
+| View                         | Case                                                                                                            | Measured                                                                                                                           |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| GraphView (`graph.perf.ts`)  | The launch desk cut to 20,000 nodes and 60,000 edges: its best-connected nodes and the first edges between them | Open with the layout from cache; 2s idle; pan and zoom; a filter change; the local view two rings out from the best-connected node |
+| OperationMap (`map.perf.ts`) | The whole launch desk (about 1,800 wallets and 76,000 links)                                                    | Open with the layout from cache; 2s idle; pan and zoom; Play across the whole case                                                 |
+
+`src/perf/probe.ts` counts every WebGL draw call (draws in one task make one paint) and times each
+animation frame. Each spec writes `test-results/perf/<view>.json`:
+
+- `open`, `filter`, `localDepth2`: milliseconds from the action to its first paint.
+- `…FrameP95`: the 95th percentile of how long each painting frame lasted, to the next frame.
+  Frames that drew nothing are left out.
+- `…WorkP95`: the 95th percentile of each frame's animation-frame work on the main thread.
+
+Idle must paint nothing, on any machine: that check always holds.
+
+## The gates
+
+- **Regressions.** With `PERF_BASELINE` naming a folder of results from the base branch (CI's perf
+  workflow runs it first, on the same runner), a metric fails when it's more than 10% slower than
+  the base's, and by more than 1ms. A metric over its limit is measured again, up to three times,
+  and the best counts.
+- **Budgets.** With `PERF_BUDGETS=1` the specs also hold each metric to its 08-guardrails budget.
+  Run that on a machine that draws on its GPU (`PERF_GPU` names the ANGLE backend: `d3d11`,
+  `metal` or `vulkan`). CI's runners draw in software, where no frame budget can hold, so CI gates
+  regressions only and posts the numbers.
+
+## Where the views stand
+
+Measured on 2026-12-22 on an Intel Iris Xe (`PERF_GPU=d3d11`):
+
+| Metric                               |  Measured | Budget |
+| ------------------------------------ | --------: | -----: |
+| GraphView pan and zoom, p95 frame    | 233–333ms | 16.7ms |
+| GraphView local depth 2              |     191ms |  100ms |
+| GraphView filter change              | 304–380ms |  100ms |
+| OperationMap open                    |      2.2s |     1s |
+| OperationMap pan and zoom, p95 frame |     267ms | 16.7ms |
+| OperationMap replay, p95 frame       |     383ms |   33ms |
+
+Both views style sigma with functions, which sigma has to treat as reading its graph state. A pan,
+a zoom, a hover or a clock tick changes that state, and sigma then re-evaluates every node and edge:
+some 80,000 items at these sizes. BW-06-25 moves the styles to attributes and item state, so a
+change redoes only the items it touches.
