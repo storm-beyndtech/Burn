@@ -10,12 +10,12 @@ The controls move only the camera. Node positions stay where the layout put them
 
 ## Parts
 
-| Export | What it is |
-| --- | --- |
-| `CameraControls` | The Toolbar: Zoom in, Zoom out, Fit to view, Focus the selection. Props `actions`, `selection`, `className`. |
-| `cameraActions(renderer)` | The actions for a sigma renderer: `zoomIn`, `zoomOut`, `fit`, `focus(ids)`. |
-| `cameraKey(event, actions, selection)` | The view's keys: `+` or `=`, `-`, `F`, `.`. Returns whether it handled the key. |
-| `frame(points, minRatio?)` | The camera that frames points in sigma's framed-graph space. |
+| Export                                 | What it is                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `CameraControls`                       | The Toolbar: Zoom in, Zoom out, Fit to view, Focus the selection. Props `actions`, `selection`, `className`. |
+| `cameraActions(renderer)`              | The actions for a sigma renderer: `zoomIn`, `zoomOut`, `fit`, `focus(ids)`.                                  |
+| `cameraKey(event, actions, selection)` | The view's keys: `+` or `=`, `-`, `F`, `.`. Returns whether it handled the key.                              |
+| `frame(points, minRatio?)`             | The camera that frames points in sigma's framed-graph space.                                                 |
 
 ## Keyboard
 
