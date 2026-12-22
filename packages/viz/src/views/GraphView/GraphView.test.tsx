@@ -11,6 +11,19 @@ import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
 import { createSelectionStore } from "../../store/selection";
 import { defaultGraphViewState, GraphView, type GraphViewState } from "./GraphView";
 
+// Counts the global projections, so a test can tell that selecting doesn't redo one (BW-06-23).
+const projections = vi.hoisted(() => ({ global: 0 }));
+vi.mock("../../projections/graph", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../projections/graph")>();
+  return {
+    ...original,
+    projectGlobal: (...args: Parameters<typeof original.projectGlobal>) => {
+      projections.global += 1;
+      return original.projectGlobal(...args);
+    },
+  };
+});
+
 // jsdom has no WebGL: a stand-in records what GraphView hands sigma.
 type Handler = (payload: unknown) => void;
 type StyleFn = (attributes: Record<string, unknown>) => unknown;
@@ -55,6 +68,8 @@ vi.mock("sigma", () => ({
     setStyles(styles: unknown) {
       this.styles = styles;
     }
+    // A new look of the same shape: sigma re-evaluates its items in place (BW-06-23).
+    setGraphState() {}
     on(event: string, handler: Handler) {
       this.handlers.set(event, handler);
     }
@@ -254,15 +269,31 @@ describe("GraphView", () => {
         .find((id) => id !== CENTRE) as string;
       const kind = attributesOf(sigma, other).kind as keyof SigmaSkin["kind"];
       expect(colour(attributesOf(sigma, other))).toBe(skin.kind[kind]);
-      expect(sigma.styles.nodes.labelColor).toBe(skin.label.color);
+      expect(nodeStyle(sigma, "labelColor")({})).toBe(skin.label.color);
+    });
+
+    it("doesn't project the global graph again when the selection or the hover changes", async () => {
+      const { store } = setup({ state: { ...defaultGraphViewState, mode: "global" } });
+      await drawn();
+      const before = projections.global;
+      expect(before).toBeGreaterThan(0);
+      act(() => store.getState().select([]));
+      act(() => store.getState().hover(CENTRE));
+      act(() => store.getState().select([CENTRE]));
+      expect(projections.global).toBe(before);
     });
 
     it("recolours in place on a new skin, without starting sigma again", async () => {
       const { rerender } = setup();
       const sigma = await drawn();
       const next = skins[2] as SigmaSkin;
+      const install = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
+      const restyle = vi.spyOn(sigma as unknown as { setGraphState: () => void }, "setGraphState");
       rerender({ skin: next });
-      await waitFor(() => expect(sigma.styles.nodes.labelColor).toBe(next.label.color));
+      await waitFor(() => expect(nodeStyle(sigma, "labelColor")({})).toBe(next.label.color));
+      // The same declaration re-evaluated through sigma's graph state, not installed again.
+      expect(restyle).toHaveBeenCalled();
+      expect(install).not.toHaveBeenCalled();
       expect(sigmas).toHaveLength(1);
       expect(sigma.killed).toBe(false);
     });

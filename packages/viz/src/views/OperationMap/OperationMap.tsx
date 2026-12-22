@@ -66,6 +66,8 @@ export type OperationMapProps = {
   store?: SelectionStore;
   /** Places wallets off the main thread; a worker-backed client by default. */
   layout?: LayoutClient;
+  /** Behind another tab: the canvas holds its restyles until it shows (BW-06-23). */
+  hidden?: boolean;
   className?: string;
 };
 
@@ -420,6 +422,7 @@ export function OperationMap({
   onStateChange,
   store = sessionSelection,
   layout: givenLayout,
+  hidden = false,
   className,
 }: OperationMapProps) {
   const [own, setOwn] = useState(defaultOperationMapState);
@@ -613,6 +616,7 @@ export function OperationMap({
     primitives,
     skin,
     store,
+    paused: hidden,
     describe: (id) => {
       const wallet = walletsById.get(id);
       return wallet

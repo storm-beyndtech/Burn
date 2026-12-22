@@ -21,6 +21,7 @@ Positions are per-view state. Only nodes without a position are placed (the layo
 | `onStateChange` | `(next) => void`    | –                   | Every change, for the view state store (BW-06-02) to keep    |
 | `store`         | `SelectionStore`    | the session's store | The shared selection, hover and time window                  |
 | `layout`        | `LayoutClient`      | a worker client     | Places new nodes; Re-layout runs through it                  |
+| `hidden`        | `boolean`           | `false`             | Behind another tab: restyles wait until it shows             |
 | `className`     | `string`            | –                   | On the root                                                  |
 
 The shared time window (brushed on the timeline) filters the links when the view has no window of its own.

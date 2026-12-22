@@ -94,6 +94,8 @@ export type GraphViewProps = {
   store?: SelectionStore;
   /** Places nodes off the main thread; a worker-backed client by default. */
   layout?: LayoutClient;
+  /** Behind another tab: the canvas holds its restyles until it shows (BW-06-23). */
+  hidden?: boolean;
   className?: string;
 };
 
@@ -315,6 +317,7 @@ export function GraphView({
   onStateChange,
   store = sessionSelection,
   layout: givenLayout,
+  hidden: offscreen = false,
   className,
 }: GraphViewProps) {
   const [own, setOwn] = useState(defaultGraphViewState);
@@ -340,13 +343,18 @@ export function GraphView({
     () => toGraphFilter(state.filters, sharedWindow),
     [state.filters, sharedWindow],
   );
-  const projection: GraphProjection | null = useMemo(() => {
-    // Nothing to project while the case is loading or couldn't be read.
-    if (!index || !api || error) return null;
-    if (state.mode === "global") return projectGlobal(index, filter);
-    if (selectedIds.length === 0) return null;
+  // The global graph doesn't depend on the selection, so selecting never re-projects it.
+  const global = state.mode === "global";
+  const globalProjection = useMemo(
+    () => (index && !error && global ? projectGlobal(index, filter) : null),
+    [index, error, global, filter],
+  );
+  const localProjection = useMemo(() => {
+    if (!index || !api || error || global || selectedIds.length === 0) return null;
     return projectLocal(api, index, selectedIds, state.depth, filter);
-  }, [index, api, error, state.mode, state.depth, filter, selectedIds]);
+  }, [index, api, error, global, state.depth, filter, selectedIds]);
+  // Nothing to project while the case is loading or couldn't be read.
+  const projection: GraphProjection | null = global ? globalProjection : localProjection;
 
   // What the case holds, for the filter panel's options and counts.
   const census = useMemo(() => {
@@ -489,6 +497,7 @@ export function GraphView({
     primitives,
     skin,
     store,
+    paused: offscreen,
     describe: (id) => {
       const node = nodesById.get(id);
       if (!node) return null;

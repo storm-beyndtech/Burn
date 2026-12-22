@@ -7,9 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSelectionStore, type SelectionStore } from "../../store/selection";
 import { nearestInDirection, nextNode, selectMode } from "./keyboard";
 import {
+  liveStyles,
   type SigmaStage,
   type SigmaStyles,
   type StageScene,
+  sameShape,
   syncGraph,
   useSigmaStage,
 } from "./useSigmaStage";
@@ -26,6 +28,8 @@ interface FakeSigma {
   killed: boolean;
   camera: { animate: ReturnType<typeof vi.fn> };
   setStyles: ReturnType<typeof vi.fn>;
+  setGraphState: ReturnType<typeof vi.fn>;
+  graphState: Record<string, unknown>;
 }
 vi.mock("sigma", () => ({
   default: class {
@@ -43,13 +47,23 @@ vi.mock("sigma", () => ({
     setStyles = vi.fn((styles: unknown) => {
       this.styles = styles;
     });
+    graphState: Record<string, unknown>;
+    setGraphState = vi.fn((state: Record<string, unknown>) => {
+      this.graphState = { ...this.graphState, ...state };
+    });
     constructor(
       graph: unknown,
       _container: HTMLElement,
-      options: { styles: unknown; settings: unknown; primitives: unknown },
+      options: {
+        styles: unknown;
+        settings: unknown;
+        primitives: unknown;
+        customGraphState: Record<string, unknown>;
+      },
     ) {
       this.graph = graph;
       this.styles = options.styles;
+      this.graphState = options.customGraphState;
       this.settings = options.settings;
       this.primitives = options.primitives;
       sigmas.push(this as unknown as FakeSigma);
@@ -96,17 +110,24 @@ const scene: StageScene<Node, Edge> = {
   ],
 };
 const styles = { nodes: { color: "#fff" }, edges: { color: "#888" } } as unknown as SigmaStyles;
+/** A style value as sigma reads it: a function is called, a plain value or a binding is itself. */
+const styleValue = (declaration: unknown, group: "nodes" | "edges", key: string) => {
+  const value = (declaration as Record<string, Record<string, unknown>>)[group]?.[key];
+  return typeof value === "function" ? value({}) : value;
+};
 
 interface StageProps {
   scene: StageScene<Node, Edge> | null;
   styles?: SigmaStyles;
+  paused?: boolean;
   store: SelectionStore;
   holder: { stage?: SigmaStage<Node, Edge> };
 }
-function Stage({ scene: drawn, styles: look = styles, store, holder }: StageProps) {
+function Stage({ scene: drawn, styles: look = styles, paused, store, holder }: StageProps) {
   const stage = useSigmaStage<Node, Edge>({
     scene: drawn,
     styles: look,
+    ...(paused !== undefined && { paused }),
     primitives: { edges: { paths: [] } } as never,
     skin,
     store,
@@ -140,6 +161,7 @@ function setup(drawn: StageScene<Node, Edge> | null = scene) {
       <Stage
         scene={next.scene === undefined ? drawn : next.scene}
         styles={next.styles ?? styles}
+        {...(next.paused !== undefined && { paused: next.paused })}
         store={store}
         holder={holder}
       />,
@@ -178,7 +200,8 @@ describe("SigmaStage", () => {
       expect(sigmas).toHaveLength(0);
       rerender({ scene });
       const sigma = await started();
-      expect(sigma.styles).toBe(styles);
+      expect(styleValue(sigma.styles, "nodes", "color")).toBe("#fff");
+      expect(styleValue(sigma.styles, "edges", "color")).toBe("#888");
       expect(sigma.primitives).toEqual({ edges: { paths: [] } });
       expect(sigma.settings).toMatchObject({ autoRescale: "once", gestureTarget: "graph" });
       rerender({ scene: { ...scene, nodes: [...scene.nodes, node("e", 1, 1)] } });
@@ -224,6 +247,24 @@ describe("SigmaStage", () => {
       expect(sigma.killed).toBe(false);
     });
 
+    it("leaves a node or an edge whose attributes didn't change alone", () => {
+      const graph = new Graph<Node, Edge>({ multi: true });
+      const drawn = () => ({
+        nodes: [node("a", 0, 0), node("b", 1, 1)],
+        edges: [{ id: "ab", from: "a", to: "b", weight: 1 }],
+      });
+      syncGraph(graph, drawn());
+      const updates: string[] = [];
+      graph.on("nodeAttributesUpdated", ({ key }) => updates.push(key));
+      graph.on("edgeAttributesUpdated", ({ key }) => updates.push(key));
+      syncGraph(graph, drawn());
+      expect(updates).toEqual([]);
+      const moved = drawn();
+      moved.nodes[1] = node("b", 2, 2);
+      syncGraph(graph, moved);
+      expect(updates).toEqual(["b"]);
+    });
+
     it("syncs a multigraph by edge id, so two links between one pair stay two", () => {
       const graph = new Graph<Node, Edge>({ multi: true });
       syncGraph(graph, {
@@ -241,16 +282,67 @@ describe("SigmaStage", () => {
   });
 
   describe("restyling", () => {
-    it("hands a new look to sigma in place, and only a new one", async () => {
+    const darker = { nodes: { color: "#000" }, edges: { color: "#444" } } as unknown as SigmaStyles;
+
+    it("restyles a new look of the same shape in place, through sigma's graph state", async () => {
       const { rerender } = setup();
       const sigma = await started();
       sigma.setStyles.mockClear();
+      sigma.setGraphState.mockClear();
       rerender({ styles });
+      expect(sigma.setGraphState).not.toHaveBeenCalled();
+      rerender({ styles: darker });
+      expect(sigma.setGraphState).toHaveBeenCalledTimes(1);
       expect(sigma.setStyles).not.toHaveBeenCalled();
-      const next = { nodes: { color: "#000" }, edges: {} } as unknown as SigmaStyles;
-      rerender({ styles: next });
-      expect(sigma.setStyles).toHaveBeenCalledWith(next);
+      // The declaration sigma holds reads the new look.
+      expect(styleValue(sigma.styles, "nodes", "color")).toBe("#000");
+      expect(styleValue(sigma.styles, "edges", "color")).toBe("#444");
       expect(sigmas).toHaveLength(1);
+    });
+
+    it("installs a new declaration only for a look of another shape", async () => {
+      const { rerender } = setup();
+      const sigma = await started();
+      sigma.setStyles.mockClear();
+      const sized = { nodes: { color: "#000", size: 3 }, edges: { color: "#444" } };
+      rerender({ styles: sized as unknown as SigmaStyles });
+      expect(sigma.setStyles).toHaveBeenCalledTimes(1);
+      expect(styleValue(sigma.styles, "nodes", "size")).toBe(3);
+    });
+
+    it("holds new looks while paused, and applies the latest when it shows", async () => {
+      const { rerender } = setup();
+      const sigma = await started();
+      sigma.setGraphState.mockClear();
+      rerender({ styles: darker, paused: true });
+      rerender({ styles: { ...darker } as SigmaStyles, paused: true });
+      expect(sigma.setGraphState).not.toHaveBeenCalled();
+      rerender({ styles: { ...darker } as SigmaStyles, paused: false });
+      expect(sigma.setGraphState).toHaveBeenCalledTimes(1);
+    });
+
+    it("compares shapes by keys and bindings, not by values", () => {
+      const x = { attribute: "x" };
+      const one = { nodes: { x, color: "#fff", size: () => 1 } } as unknown as SigmaStyles;
+      const same = { nodes: { x: { attribute: "x" }, color: "#000", size: () => 2 } };
+      const moved = { nodes: { x: { attribute: "left" }, color: "#000", size: () => 2 } };
+      const more = { nodes: { x, color: "#000", size: () => 2, zIndex: 1 } };
+      expect(sameShape(one, same as unknown as SigmaStyles)).toBe(true);
+      expect(sameShape(one, moved as unknown as SigmaStyles)).toBe(false);
+      expect(sameShape(one, more as unknown as SigmaStyles)).toBe(false);
+      expect(sameShape(one, { ...one, edges: {} } as SigmaStyles)).toBe(false);
+    });
+
+    it("keeps bindings and makes every value read the current look", () => {
+      const x = { attribute: "x" };
+      const current = { current: { nodes: { x, color: "#fff" } } as unknown as SigmaStyles };
+      const live = liveStyles(current, current.current) as unknown as {
+        nodes: { x: unknown; color: () => string };
+      };
+      expect(live.nodes.x).toBe(x);
+      expect(live.nodes.color()).toBe("#fff");
+      current.current = { nodes: { x, color: (_: unknown) => "#123" } } as unknown as SigmaStyles;
+      expect(live.nodes.color()).toBe("#123");
     });
   });
 

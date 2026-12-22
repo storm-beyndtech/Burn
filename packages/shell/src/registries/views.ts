@@ -10,6 +10,11 @@ export interface ViewProps {
   panelId: string;
   /** The key the view's UI state is kept under (BW-06-02). */
   stateKey: string;
+  /**
+   * The view's tab is in front of its group and the group is showing. A view kept mounted behind
+   * its tab (`renderer: "always"`) can rest while this is false (BW-06-23).
+   */
+  visible: boolean;
 }
 
 /** One view, as 02-architecture's registry table gives it. */

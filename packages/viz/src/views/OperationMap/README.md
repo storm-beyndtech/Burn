@@ -27,6 +27,7 @@ Positions are per-view state. Every wallet and link takes part in the layout, wh
 | `onStateChange` | `(next) => void`    | –                   | Every change, for the view state store (BW-06-02) to keep    |
 | `store`         | `SelectionStore`    | the session's store | The shared selection, hover, time window and replay clock    |
 | `layout`        | `LayoutClient`      | a worker client     | Places new wallets; Re-layout runs through it                |
+| `hidden`        | `boolean`           | `false`             | Behind another tab: restyles wait until it shows             |
 | `className`     | `string`            | –                   | On the root                                                  |
 
 The store's `cursor` is `null` until something moves the clock, and the map then shows the whole case. A cursor outside this case's span is drawn at the nearer end. The shared time window (brushed on the timeline, BW-06-17) hides the links with no flow inside it. The wallets stay.

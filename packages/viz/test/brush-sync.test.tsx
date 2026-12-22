@@ -41,6 +41,8 @@ vi.mock("sigma", () => ({
     setStyles(styles: unknown) {
       this.styles = styles;
     }
+    // A new look of the same shape: sigma re-evaluates its items in place (BW-06-23).
+    setGraphState() {}
     on() {}
     off() {}
     kill() {}

@@ -63,6 +63,8 @@ vi.mock("sigma", () => ({
     setStyles(styles: unknown) {
       this.styles = styles;
     }
+    // A new look of the same shape: sigma re-evaluates its items in place (BW-06-23).
+    setGraphState() {}
     on(event: string, handler: Handler) {
       this.handlers.set(event, handler);
     }
@@ -334,8 +336,13 @@ describe("OperationMap", () => {
       const { rerender } = setup();
       const sigma = await drawn();
       const next = skins[2] as SigmaSkin;
+      const install = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
+      const restyle = vi.spyOn(sigma as unknown as { setGraphState: () => void }, "setGraphState");
       rerender({ skin: next });
-      await waitFor(() => expect(sigma.styles.nodes.labelColor).toBe(next.label.color));
+      await waitFor(() => expect(nodeStyle(sigma, "labelColor")({})).toBe(next.label.color));
+      // The same declaration re-evaluated through sigma's graph state, not installed again.
+      expect(restyle).toHaveBeenCalled();
+      expect(install).not.toHaveBeenCalled();
       expect(sigmas).toHaveLength(1);
       expect(sigma.killed).toBe(false);
     });
@@ -447,7 +454,7 @@ describe("OperationMap", () => {
       }
       const [start, end] = [sorted[at] as number, sorted[at + 1] as number];
       act(() => store.getState().setCursor(start));
-      const restyle = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
+      const restyle = vi.spyOn(sigma as unknown as { setGraphState: () => void }, "setGraphState");
       for (const share of [0.2, 0.4, 0.6, 0.8]) {
         act(() => store.getState().setCursor(start + (end - start) * share));
       }

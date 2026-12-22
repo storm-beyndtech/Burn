@@ -12,11 +12,13 @@ import {
   type SerializedDockview,
 } from "dockview-react";
 import {
+  type ComponentType,
   type FunctionComponent,
   type RefObject,
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import {
@@ -31,6 +33,7 @@ import {
   createViewsRegistry,
   type ViewEntry,
   type ViewPlacement,
+  type ViewProps,
   type ViewsRegistry,
 } from "../../registries/views";
 import styles from "./Workspace.module.css";
@@ -73,11 +76,30 @@ export function placeholderViews(arrangement: Arrangement): ViewEntry[] {
   );
 }
 
+/** One view in its dockview panel, told whether its tab is in front. */
+function Panel({
+  api,
+  view: View,
+  stateKey,
+}: {
+  api: IDockviewPanelProps["api"];
+  view: ComponentType<ViewProps>;
+  stateKey: string;
+}) {
+  const [visible, setVisible] = useState(api.isVisible);
+  useEffect(() => {
+    setVisible(api.isVisible);
+    const listener = api.onDidVisibilityChange(({ isVisible }) => setVisible(isVisible));
+    return () => listener.dispose();
+  }, [api]);
+  return <View panelId={api.id} stateKey={stateKey} visible={visible} />;
+}
+
 /** The dockview component table: one renderer per registered view, keyed by view id. */
 function componentsFor(views: readonly ViewEntry[]) {
   const table: Record<string, FunctionComponent<IDockviewPanelProps>> = {};
-  for (const { id, component: View, stateKey } of views) {
-    table[id] = ({ api }) => <View panelId={api.id} stateKey={stateKey} />;
+  for (const { id, component, stateKey } of views) {
+    table[id] = ({ api }) => <Panel api={api} view={component} stateKey={stateKey} />;
   }
   return table;
 }

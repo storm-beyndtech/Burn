@@ -1,5 +1,7 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
-import { placeholderViews } from "../src/chrome/Workspace";
+import { cleanup, render, waitFor } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
+import { placeholderViews, Workspace } from "../src/chrome/Workspace";
 import { defaultArrangement } from "../src/layout/default-arrangement";
 import { createViewsRegistry, type ViewEntry, type ViewProps } from "../src/registries/views";
 
@@ -79,5 +81,35 @@ describe("views registry", () => {
     // @ts-expect-error: an entry needs every field of 02-architecture's table
     const partial: ViewEntry = { id: "x", title: "x" };
     expect(partial).toBeDefined();
+  });
+});
+
+/** What each view was last told about its tab, by panel id. */
+const seen = new Map<string, boolean>();
+const Recorder = ({ panelId, visible }: ViewProps) => {
+  seen.set(panelId, visible);
+  return null;
+};
+
+describe("views in the Workspace (BW-06-23)", () => {
+  beforeAll(() => {
+    // jsdom has no ResizeObserver; dockview only needs it to exist.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  });
+  afterEach(cleanup);
+
+  it("tells each view whether its tab is in front", async () => {
+    // The centre group stacks map, then graph: map's tab is in front, graph's behind it.
+    const views = createViewsRegistry([
+      entry("map", { component: Recorder }),
+      entry("graph", { component: Recorder }),
+    ]);
+    render(createElement(Workspace, { views }));
+    await waitFor(() => expect(seen.get("map")).toBe(true));
+    expect(seen.get("graph")).toBe(false);
   });
 });

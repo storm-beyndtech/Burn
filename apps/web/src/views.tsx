@@ -42,7 +42,7 @@ function useSkin() {
   return useMemo(() => sigmaSkin(theme), [theme]);
 }
 
-function GraphPanel({ stateKey }: ViewProps) {
+function GraphPanel({ stateKey, visible }: ViewProps) {
   const { index, error } = useCase();
   const [state, setState] = useViewState(stateKey, defaultGraphViewState);
   return (
@@ -52,11 +52,12 @@ function GraphPanel({ stateKey }: ViewProps) {
       skin={useSkin()}
       state={state}
       onStateChange={setState}
+      hidden={!visible}
     />
   );
 }
 
-function MapPanel({ stateKey }: ViewProps) {
+function MapPanel({ stateKey, visible }: ViewProps) {
   const { index, error } = useCase();
   const [state, setState] = useViewState(stateKey, defaultOperationMapState);
   return (
@@ -66,6 +67,7 @@ function MapPanel({ stateKey }: ViewProps) {
       skin={useSkin()}
       state={state}
       onStateChange={setState}
+      hidden={!visible}
     />
   );
 }
@@ -84,7 +86,7 @@ const real: Record<string, ComponentType<ViewProps>> = {
 
 /**
  * The app's views: the graph, the map and the timeline in their slots, and a placeholder for each
- * view still to come. The two canvases stay mounted while their tab is hidden.
+ * view still to come. The two canvases stay mounted while their tab is hidden, and rest there.
  */
 export function caseViews(): ViewsRegistry {
   return createViewsRegistry(

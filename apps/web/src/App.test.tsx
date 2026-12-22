@@ -69,7 +69,7 @@ describe("the app's views (BW-06-19)", () => {
       expect(title).toBe(placeholders.find((entry) => entry.id === id)?.title);
       render(
         <ThemeProvider>
-          <View panelId={id} stateKey={stateKey} />
+          <View panelId={id} stateKey={stateKey} visible />
         </ThemeProvider>,
       );
       const placeholder = screen.queryByTestId("placeholder-view") !== null;
