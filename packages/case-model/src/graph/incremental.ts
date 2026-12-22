@@ -424,6 +424,11 @@ class Engine {
     id: string,
     changed: Set<string>,
   ) {
+    if (before === after) {
+      // It stays in the table under the same key; only its position may have moved.
+      if (after !== undefined) changed.add(after);
+      return;
+    }
     if (before !== undefined) {
       removeFrom(table, before, id);
       changed.add(before);
@@ -522,7 +527,8 @@ class Engine {
       const first = this.edgeOcc.get(id)?.[0];
       if (!first) {
         this.edges.delete(id);
-        dirty.final.add(id);
+        // An edge that wasn't kept (another file's copy of a transfer) isn't in the graph to drop.
+        if (before?.kept) dirty.final.add(id);
         continue;
       }
       const raw = first.item;
