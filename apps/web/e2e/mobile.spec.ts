@@ -7,6 +7,7 @@ const group = (page: Page, tab: string) =>
   page.locator(".dv-groupview").filter({ has: page.locator(".dv-tab", { hasText: tab }) });
 const counter = (page: Page, view: string) =>
   page.locator(`[data-view-id="${view}"]`).getByTestId("placeholder-counter");
+const map = (page: Page) => page.getByTestId("operation-map");
 const tabs = (page: Page) =>
   page
     .locator(".dv-groupview:visible .dv-tab")
@@ -56,12 +57,12 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
       "timeline",
     ].sort(),
   );
-  await expect(page.locator('[data-view-id="map"]')).toBeVisible();
+  await expect(map(page)).toBeVisible();
 
   // The group's own tab strip switches views until ActivityBarItem lands.
   await page.locator(".dv-tab", { hasText: "Inspector" }).click();
   await expect(page.locator('[data-view-id="inspector"]')).toBeVisible();
-  await expect(page.locator('[data-view-id="map"]')).toBeHidden();
+  await expect(map(page)).toBeHidden();
 });
 
 test("widening back to 1440px restores the arrangement without remounting a view", async ({
@@ -72,28 +73,29 @@ test("widening back to 1440px restores the arrangement without remounting a view
   await expect(group(page, "Explorer")).toBeVisible();
   const before = await arrangement(page);
 
-  await counter(page, "map").click();
-  await counter(page, "map").click();
+  await counter(page, "explorer").click();
   await counter(page, "explorer").click();
   // A remount would build new elements, so a mark on the old ones tells.
-  await counter(page, "map").evaluate((element) => element.setAttribute("data-mark", "kept"));
+  await counter(page, "explorer").evaluate((element) => element.setAttribute("data-mark", "kept"));
+  await map(page).evaluate((element) => element.setAttribute("data-mark", "kept"));
 
   await page.setViewportSize(phone);
   await expect(page.getByTestId("frame")).toHaveAttribute("data-layout", "mobile");
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(1);
   // The view clicked last stays in front; dockview leaves the other tabs' content out of the page.
   await expect(page.locator('[data-view-id="explorer"]')).toBeVisible();
+  await expect(counter(page, "explorer")).toHaveText("Count: 2");
+  await expect(counter(page, "explorer")).toHaveAttribute("data-mark", "kept");
   await page.locator(".dv-tab", { hasText: "map" }).click();
-  await expect(counter(page, "map")).toHaveText("Count: 2");
-  await expect(counter(page, "map")).toHaveAttribute("data-mark", "kept");
+  await expect(map(page)).toHaveAttribute("data-mark", "kept");
 
   await page.setViewportSize(desktop);
   await expect(page.getByTestId("frame")).not.toHaveAttribute("data-layout");
   await expect(page.getByTestId("statusbar")).toBeVisible();
   await expect.poll(() => arrangement(page)).toEqual(before);
-  await expect(counter(page, "map")).toHaveText("Count: 2");
-  await expect(counter(page, "map")).toHaveAttribute("data-mark", "kept");
-  await expect(counter(page, "explorer")).toHaveText("Count: 1");
+  await expect(counter(page, "explorer")).toHaveText("Count: 2");
+  await expect(counter(page, "explorer")).toHaveAttribute("data-mark", "kept");
+  await expect(map(page)).toHaveAttribute("data-mark", "kept");
   // Every view comes back once: none lost, none rebuilt beside the original.
   expect(new Set(await tabs(page)).size).toBe(9);
   await expect(page.locator(".dv-tab")).toHaveCount(9);

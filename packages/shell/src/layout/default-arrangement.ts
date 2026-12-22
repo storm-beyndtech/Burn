@@ -1,6 +1,6 @@
 import { sizes } from "@burn/tokens";
 
-/** A view the default arrangement opens. Real views replace these placeholders in later milestones. */
+/** A view the default arrangement opens. The views registry says what renders in its slot. */
 export interface ArrangedView {
   id: string;
   title: string;

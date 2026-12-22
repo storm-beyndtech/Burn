@@ -65,7 +65,7 @@ test("draws the bars as the replay chrome", async ({ page }) => {
   );
 });
 
-test("drags a placeholder tab into another group", async ({ page }) => {
+test("drags a view's tab into another group", async ({ page }) => {
   await page.goto("/");
   const timeline = group(page, "timeline");
   await expect(timeline.locator(".dv-tab")).toHaveText(["timeline"]);
@@ -75,5 +75,5 @@ test("drags a placeholder tab into another group", async ({ page }) => {
 
   await expect(timeline.locator(".dv-tab")).toHaveText(["timeline", "map"]);
   await expect(group(page, "WAL-001.md").locator(".dv-tab")).toHaveText(["WAL-001.md", "graph"]);
-  await expect(page.locator('[data-view-id="map"]')).toBeVisible();
+  await expect(page.getByTestId("operation-map")).toBeVisible();
 });

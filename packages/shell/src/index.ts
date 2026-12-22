@@ -1,4 +1,10 @@
-export { Frame } from "./Frame";
+export { placeholderViews } from "./chrome/Workspace";
+export { Frame, type FrameProps } from "./Frame";
+export {
+  type ArrangedView,
+  type Arrangement,
+  defaultArrangement,
+} from "./layout/default-arrangement";
 export {
   createViewStateStore,
   type ScrollPosition,

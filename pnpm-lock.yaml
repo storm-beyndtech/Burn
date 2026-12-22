@@ -56,6 +56,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@burn/case-model':
+        specifier: workspace:*
+        version: link:../../packages/case-model
+      '@burn/fixtures':
+        specifier: workspace:*
+        version: link:../../packages/fixtures
       '@burn/shell':
         specifier: workspace:*
         version: link:../../packages/shell
@@ -65,6 +71,12 @@ importers:
       '@burn/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
+      '@burn/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@burn/viz':
+        specifier: workspace:*
+        version: link:../../packages/viz
       react:
         specifier: 19.3.1
         version: 19.3.1

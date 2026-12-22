@@ -12,9 +12,13 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@burn/case-model": "workspace:*",
+    "@burn/fixtures": "workspace:*",
     "@burn/shell": "workspace:*",
     "@burn/themes": "workspace:*",
     "@burn/tokens": "workspace:*",
+    "@burn/ui": "workspace:*",
+    "@burn/viz": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

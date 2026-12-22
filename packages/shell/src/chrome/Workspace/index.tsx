@@ -48,8 +48,9 @@ const placeholderIcons: Record<string, IconName> = {
 };
 
 /**
- * A placeholder entry for every view an arrangement opens, until real views replace them. Each
- * registers like any other view, so the Workspace renders nothing outside the registry.
+ * A placeholder entry for every view an arrangement opens. The app swaps in the real views it has
+ * (BW-06-19); the rest stay placeholders until their milestones. Each registers like any other
+ * view, so the Workspace renders nothing outside the registry.
  */
 export function placeholderViews(arrangement: Arrangement): ViewEntry[] {
   const placed: [ViewPlacement, readonly ArrangedView[]][] = [
