@@ -129,11 +129,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-06-14 · Graph View perf harness
 
-- **Goal:** Measure global view at 20k nodes / 60k edges and local view open time in CI.
-- **Files touched:** `apps/web/e2e/perf/graph.perf.ts`, `apps/web/src/perf/**` (the page that mounts a view on a synthetic graph), `apps/web/{perf.html,vite.config.ts,playwright.perf.config.ts,package.json}`, `.github/workflows/perf.yml`
+- **Goal:** Measure GraphView in a browser in CI: the global view at 20k nodes / 60k edges (open, pan and zoom, idle), the local view's open time two rings out, and a filter change.
+- **Files touched:** `apps/web/e2e/perf/**` (the graph spec, what the harnesses share, and their README), `apps/web/src/perf/**` (the page that mounts a view on a case cut from the launch desk), `apps/web/{perf.html,vite.config.ts,playwright.perf.config.ts,package.json,tsconfig.json}`, `.github/workflows/perf.yml`
 - **Depends on:** GraphView (BW-06-C14), BW-04-16
-- **Acceptance:** Budgets from 08-guardrails; > 10% regression fails. Plus the Definition of Done.
-- **Out of scope:** anything not named above
+- **Acceptance:** The numbers are posted as an artifact and in the run's summary; a pull request measures its base branch first, on the same runner, and a metric more than 10% (and 1ms) slower fails; idle paints nothing. The 08-guardrails budgets are held with `PERF_BUDGETS=1` on a machine that draws on its GPU: CI's runners draw in software, where no frame budget can hold, so CI gates regressions and the README records where the view stands against each budget. Plus the Definition of Done.
+- **Out of scope:** Bringing the view within its budgets (BW-06-24, BW-06-25)
 - **Estimate:** S
 
 ### BW-06-15 · Replay engine
@@ -147,11 +147,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-06-16 · Map perf harness
 
-- **Goal:** CI job measuring p95 frame time, idle paints and open time on the 5k/20k fixture, and benchmarks of the viz projections' budgets (operation and timeline build and update, local graph open) under the same 10% gate as the index benchmarks. Unit tests check what the projections hold; the benchmarks check how fast.
-- **Files touched:** `apps/web/e2e/perf/map.perf.ts`, `apps/web/src/perf/**`, `.github/workflows/perf.yml`, `packages/viz/bench/**`, `packages/viz/package.json` (its bench script)
-- **Depends on:** OperationMap (BW-06-C16)
-- **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails; the frame-time run includes the map playing its clock across the whole launch desk. Plus the Definition of Done.
-- **Out of scope:** anything not named above
+- **Goal:** CI job measuring p95 frame time, idle paints and open time on the whole launch desk (about 1,800 wallets and 76,000 links, past the 5,000 / 20,000 the budgets name), and benchmarks of the viz projections' budgets (operation and timeline build and update, local graph open) under the same 10% gate as the index benchmarks. Unit tests check what the projections hold; the benchmarks check how fast.
+- **Files touched:** `apps/web/e2e/perf/**` (the map spec and the README), `apps/web/src/perf/**`, `.github/workflows/perf.yml`, `packages/viz/bench/**`, `packages/viz/package.json` (its bench script)
+- **Depends on:** OperationMap (BW-06-C16), BW-06-14
+- **Acceptance:** Numbers posted as a PR comment-free artifact; > 10% regression fails; the frame-time run includes the map playing its clock across the whole launch desk; budgets are held as in BW-06-14. Plus the Definition of Done.
+- **Out of scope:** Bringing the view within its budgets (BW-06-25)
 - **Estimate:** M
 
 BW-06-17 to BW-06-19 were amended on 2026-12-22, when M6's last tickets started: there is no Sankey until M21, no KYLIE fixture until Storm approves the public subset (BW-05-09) and no Inspector until M9; the map's layers are its own four; and the whole launch desk (24,500 nodes, 122,000 edges) is past GraphView's budget, so the app opens the desk's own wallets and the perf harnesses take the whole desk.
@@ -222,6 +222,26 @@ BW-06-23 comes from opening the three views in the app on 2026-12-22, when every
 - **Acceptance:** A new look calls `setStyles` only when its keys or bindings change, and otherwise re-evaluates the items in place (test); a scene whose attributes didn't change leaves the graph untouched (test); selecting in the global graph doesn't re-project it (test); a hidden view restyles when it is shown, not before (test); ViewProps carries `visible`, true while the view's tab is in front; a theme switch on the app stays under 100ms with the map in front (the frame e2e). Plus the Definition of Done.
 - **Out of scope:** Re-evaluating only the items a hover or a selection changes (per-item dirty tracking), which the GraphView perf harness measures first (BW-06-14)
 - **Estimate:** S
+
+BW-06-24 and BW-06-25 come from the perf harnesses' first runs on 2026-12-22: both views miss their 08-guardrails budgets at the sizes the budgets name, by far.
+
+### BW-06-24 · One pass for a big scene change
+
+- **Goal:** A scene change that replaces most of what a view draws (the global graph giving way to a local one) reaches sigma in one pass instead of item by item. sigma redoes each added or dropped item as it happens, and re-adds a dropped edge's siblings: on the GraphView perf harness the local view two rings out took 3s to open. The stage pins the extent sigma framed the graph with, lets go of the graph while the change is applied, and takes it back, so sigma draws the result once and nothing moves on screen.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/{useSigmaStage.ts,index.ts,SigmaStage.test.tsx,README.md}`
+- **Depends on:** BW-06-14, BW-06-21
+- **Acceptance:** A change of at least 2,000 items that is larger than what stays goes in one pass, and smaller ones stay item by item (test); the extent is pinned before sigma lets go of the graph and the same graph comes back (test); the local view two rings out opens over ten times faster on the GraphView perf harness. Plus the Definition of Done.
+- **Out of scope:** The styles (BW-06-25)
+- **Estimate:** S
+
+### BW-06-25 · Styles from attributes and item state
+
+- **Goal:** A pan, a zoom, a hover, a selection or a clock tick redoes only the items it touches. Both views style sigma with functions, which sigma has to treat as reading its graph state; the start and end of each pan or zoom, a hover and a clock tick all change that state, so sigma re-evaluates every node and edge: some 80,000 at the budgets' sizes, 230 to 380ms a frame on a laptop GPU (BW-06-14, BW-06-16). Each item's look moves into its attributes and sigma's item state, declared with attribute bindings and state rules, so the styles stop depending on the graph's state and a change marks only its own items.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/GraphView/{GraphView.tsx,GraphView.test.tsx,README.md}`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`, `packages/viz/test/**`
+- **Depends on:** BW-06-14, BW-06-16, BW-06-23, BW-06-24
+- **Acceptance:** With `PERF_BUDGETS=1` on a GPU, GraphView at 20k nodes / 60k edges and OperationMap on the whole launch desk meet 08-guardrails' pan and zoom, replay, filter, local-view and map-open budgets; a theme switch stays under 100ms with either view in front; the views' workshop screenshots don't change. Plus the Definition of Done.
+- **Out of scope:** Another renderer; layout
+- **Estimate:** M
 
 ## Component tickets
 
