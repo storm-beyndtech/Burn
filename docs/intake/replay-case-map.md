@@ -23,3 +23,9 @@
 | A wait over 30 minutes is a break | Also over 12 median steps | The same case marked every gap as a break |
 | A 0.6 lead before the first move and after the last | None | The clock's ends are the case's first and last moments, which the Scrubber and the time window name |
 | `BREAK_SPEED` 7, `REPLAY_MS` 16,000 | The same | |
+| Columns come from KYLIE's lanes, written by hand for each wallet | A wallet's column is its first funder's plus one, by the case's dates; undated funds spread along the links | The map has to read a case nobody has laid out yet |
+| Money that joins late starts at its lane | It stands one column left of the wallet it paid | The public buying into a pool belongs beside the pool, not at the head of the trail |
+| Node kinds (origin, exit hub, terminus) | A job from the wallet's counts in and out, with the rule in words; `unknown` when none fits | Same reason, and a label with no rule behind it isn't evidence |
+| Groups are runs of a column under 60 units apart | Six or more wallets with the same job and first funder, drawn as a grid | The same idea without KYLIE's rows |
+| Rows as listed | Ordered to cut crossings, then drawn level with what they deal with | Nobody ordered these rows |
+| Every wallet has funds | Wallets with none wait in a tray under the map | None may be dropped |

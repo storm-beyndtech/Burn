@@ -1,8 +1,9 @@
 /**
  * BW-06-16: the viz projections' speed, where the views wait on them. On the whole launch desk
  * (seed 1, some 24,500 nodes and 122,000 edges): the operation and timeline projections built from
- * the index and following one changed note, the global graph, and the local graph two rings out
- * from the desk wallet, which 08-guardrails gives 100ms to open.
+ * the index and following one changed note, the global graph, the local graph two rings out from
+ * the desk wallet, which 08-guardrails gives 100ms to open, and the case map's layout (BW-06-27),
+ * which has 200ms.
  *
  *   pnpm --filter @burn/viz bench
  *
@@ -24,12 +25,16 @@ import { type BaselineData, type Bench, beforeAll, describe, expect, test } from
 import { projectGlobal, projectLocal } from "../src/projections/graph";
 import { projectOperation } from "../src/projections/operation";
 import { projectTimeline } from "../src/projections/timeline";
+import { type FundsLink, layoutCase } from "../src/views/OperationMap/columns";
+import { jobsOf } from "../src/views/OperationMap/jobs";
 
 /** The most a run may slow down before it fails: the median, against the baseline's. */
 const TOLERANCE = 1.1;
 const RESULTS = "test-results/bench";
 /** 08-guardrails: GraphView local depth 2 opens in under 100ms. */
 const LOCAL_OPEN_MS = 100;
+/** BW-06-27: the case map's jobs and columns, on the main thread. */
+const CASE_LAYOUT_MS = 200;
 
 interface Platform {
   process: {
@@ -165,5 +170,27 @@ describe("launch-desk", () => {
       () => void projectLocal(api, index, [hub], 2),
     );
     expect.soft(local, `local depth 2: ${local.toFixed(1)}ms`).toBeLessThan(LOCAL_OPEN_MS);
+  }, 600_000);
+
+  test("case map layout", async ({ bench }) => {
+    const { entities, flows } = projectOperation(index).current;
+    const ids = [...entities.values()].filter(({ kind }) => kind === "wallet").map(({ id }) => id);
+    // One link a pair of wallets, dated by its first flow, as the map gives them.
+    const pairs = new Map<string, FundsLink>();
+    for (const { from, to, time } of flows.values()) {
+      const key = `${from}>${to}`;
+      const seen = pairs.get(key);
+      const first = seen?.first == null || (time !== null && time < seen.first) ? time : seen.first;
+      pairs.set(key, { from, to, first });
+    }
+    const links = [...pairs.values()];
+    expect(links.length).toBeGreaterThan(10_000);
+    const layout = await measure(
+      bench,
+      "launch-desk-case-layout",
+      () => void layoutCase(ids, links, jobsOf(ids, links)),
+      { slow: true },
+    );
+    expect.soft(layout, `case layout: ${layout.toFixed(1)}ms`).toBeLessThan(CASE_LAYOUT_MS);
   }, 600_000);
 });

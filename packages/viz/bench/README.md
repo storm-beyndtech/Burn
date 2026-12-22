@@ -9,6 +9,7 @@ How fast the viz projections are where the views wait on them (BW-06-16). `proje
 | `launch-desk-projections-change-note` | One transaction note changed: the incremental index, then both projections following it          |
 | `launch-desk-global-graph`            | GraphView's global projection of the whole index                                                 |
 | `launch-desk-local-depth2`            | GraphView's local projection two rings out from the desk wallet, which 08-guardrails gives 100ms |
+| `launch-desk-case-layout`             | OperationMap's jobs and columns (BW-06-27) for every wallet and pair, which has 200ms            |
 
 ## Running them
 
@@ -20,7 +21,7 @@ Generating and indexing the desk takes a few seconds; a full run takes about hal
 
 ## The regression gate
 
-The same as the index benchmarks' (`packages/case-model/bench/README.md`): with `BENCH_BASELINE` naming a folder of results from another run, each benchmark fails when its median is more than 10% slower than the result of the same name, after up to three attempts. `.github/workflows/perf.yml` runs both packages' benchmarks on every pull request against its base branch and posts the numbers as the `bench-<commit>` artifact. The local depth-2 projection is also held to its 100ms budget.
+The same as the index benchmarks' (`packages/case-model/bench/README.md`): with `BENCH_BASELINE` naming a folder of results from another run, each benchmark fails when its median is more than 10% slower than the result of the same name, after up to three attempts. `.github/workflows/perf.yml` runs both packages' benchmarks on every pull request against its base branch and posts the numbers as the `bench-<commit>` artifact. The local depth-2 projection is also held to its 100ms budget, and the case layout to its 200ms.
 
 ## What it doesn't check
 

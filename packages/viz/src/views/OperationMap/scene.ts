@@ -1,0 +1,199 @@
+import type { Tier } from "@burn/case-model";
+import type { Block, Places } from "./columns";
+import type { Job } from "./jobs";
+
+/**
+ * BW-06-27: what the case map draws, ported from the replay's `buildScene` (rugburn-client
+ * `map-renderer.ts` at `33d4a49`): each wallet, its block, and for each pair of blocks one ribbon
+ * per layer carrying the links between them.
+ */
+export type OperationLayer = "funds" | "payer" | "signer" | "cosigner";
+
+/** One link: a summed funds total, or a role between two wallets. */
+export interface MapEdge {
+  id: string;
+  layer: OperationLayer;
+  from: string;
+  to: string;
+  /** For funds: the surest tier among its flows. Roles have none. */
+  tier: Tier | null;
+  /** Its first flow's time; null when none is dated. */
+  first: number | null;
+  /** Every dated flow's time, sorted, for the shared time window. */
+  times: readonly number[];
+}
+
+export interface SceneNode {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  /** In world units: a lone wallet is larger, and more so with more links. */
+  r: number;
+  job: Job;
+  /** The wallets it shares funds with. */
+  partners: number;
+  first: number | null;
+  group: SceneGroup;
+}
+
+export interface SceneGroup {
+  id: string;
+  crowd: boolean;
+  job: Job["kind"];
+  nodes: SceneNode[];
+  /** The box round its wallets, and its middle. */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  x: number;
+  y: number;
+  /** When its first wallet appears; null when one has no date, so it always shows. */
+  first: number | null;
+}
+
+export interface Ribbon {
+  id: string;
+  layer: OperationLayer;
+  from: SceneGroup;
+  to: SceneGroup;
+  edges: MapEdge[];
+  first: number | null;
+  /** The surest tier it carries. */
+  tier: Tier | null;
+}
+
+export interface Scene {
+  nodes: SceneNode[];
+  node: ReadonlyMap<string, SceneNode>;
+  groups: SceneGroup[];
+  edges: readonly MapEdge[];
+  ribbons: Ribbon[];
+  ribbonOf: ReadonlyMap<string, Ribbon>;
+  /** Each wallet's links. */
+  edgesOf: ReadonlyMap<string, readonly MapEdge[]>;
+  bounds: { x0: number; y0: number; x1: number; y1: number };
+}
+
+/** The surest tier first: a link is as sure as the surest flow it carries. */
+export const TIER_RANK: Record<Tier, number> = { observed: 0, derived: 1, hypothesis: 2 };
+
+const CROWD_R = 3.4;
+const LONE_R = 6;
+const LONE_R_MOST = 11;
+
+/** The earlier of two first moments, where null has no date and so is always there. */
+const earlier = (a: number | null, b: number | null) =>
+  a === null || b === null ? null : Math.min(a, b);
+
+export function buildScene(
+  wallets: readonly { id: string; label: string; first: number | null }[],
+  edges: readonly MapEdge[],
+  blocks: readonly Block[],
+  places: Places,
+  jobs: ReadonlyMap<string, Job>,
+): Scene {
+  const byId = new Map(wallets.map((wallet) => [wallet.id, wallet]));
+  const partners = new Map<string, Set<string>>();
+  const edgesOf = new Map<string, MapEdge[]>();
+  for (const edge of edges) {
+    for (const [end, other] of [
+      [edge.from, edge.to],
+      [edge.to, edge.from],
+    ] as const) {
+      const list = edgesOf.get(end);
+      if (list) list.push(edge);
+      else edgesOf.set(end, [edge]);
+      if (edge.layer !== "funds" || end === other) continue;
+      const set = partners.get(end);
+      if (set) set.add(other);
+      else partners.set(end, new Set([other]));
+    }
+  }
+
+  const nodes: SceneNode[] = [];
+  const node = new Map<string, SceneNode>();
+  const groups: SceneGroup[] = [];
+  for (const block of blocks) {
+    const group: SceneGroup = {
+      id: block.id,
+      crowd: block.crowd,
+      job: block.job,
+      nodes: [],
+      x0: Number.POSITIVE_INFINITY,
+      y0: Number.POSITIVE_INFINITY,
+      x1: Number.NEGATIVE_INFINITY,
+      y1: Number.NEGATIVE_INFINITY,
+      x: 0,
+      y: 0,
+      first: Number.POSITIVE_INFINITY,
+    };
+    for (const id of block.members) {
+      const place = places[id];
+      const wallet = byId.get(id);
+      if (!place || !wallet) continue;
+      const count = partners.get(id)?.size ?? 0;
+      const made: SceneNode = {
+        ...wallet,
+        x: place.x,
+        y: place.y,
+        r: block.crowd ? CROWD_R : Math.min(LONE_R_MOST, LONE_R + Math.log2(1 + count)),
+        job: jobs.get(id) ?? { kind: "unknown", rule: "No funds on record" },
+        partners: count,
+        group,
+      };
+      nodes.push(made);
+      node.set(id, made);
+      group.nodes.push(made);
+      group.x0 = Math.min(group.x0, place.x);
+      group.y0 = Math.min(group.y0, place.y);
+      group.x1 = Math.max(group.x1, place.x);
+      group.y1 = Math.max(group.y1, place.y);
+      group.first = earlier(group.first, wallet.first);
+    }
+    if (group.nodes.length === 0) continue;
+    group.x = (group.x0 + group.x1) / 2;
+    group.y = (group.y0 + group.y1) / 2;
+    groups.push(group);
+  }
+
+  const ribbons = new Map<string, Ribbon>();
+  const ribbonOf = new Map<string, Ribbon>();
+  for (const edge of edges) {
+    const from = node.get(edge.from)?.group;
+    const to = node.get(edge.to)?.group;
+    if (!from || !to || from === to) continue;
+    const key = `${edge.layer} ${from.id}>${to.id}`;
+    let ribbon = ribbons.get(key);
+    if (!ribbon) {
+      const { layer, first, tier } = edge;
+      ribbon = { id: key, layer, from, to, edges: [], first, tier };
+      ribbons.set(key, ribbon);
+    }
+    ribbon.edges.push(edge);
+    ribbon.first = earlier(ribbon.first, edge.first);
+    if (edge.tier && TIER_RANK[edge.tier] < TIER_RANK[ribbon.tier ?? "hypothesis"]) {
+      ribbon.tier = edge.tier;
+    }
+    ribbonOf.set(edge.id, ribbon);
+  }
+
+  const bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  groups.forEach((group, at) => {
+    bounds.x0 = at === 0 ? group.x0 : Math.min(bounds.x0, group.x0);
+    bounds.y0 = at === 0 ? group.y0 : Math.min(bounds.y0, group.y0);
+    bounds.x1 = at === 0 ? group.x1 : Math.max(bounds.x1, group.x1);
+    bounds.y1 = at === 0 ? group.y1 : Math.max(bounds.y1, group.y1);
+  });
+  return {
+    nodes,
+    node,
+    groups,
+    edges,
+    ribbons: [...ribbons.values()],
+    ribbonOf,
+    edgesOf,
+    bounds,
+  };
+}
