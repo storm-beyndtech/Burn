@@ -247,10 +247,10 @@ BW-06-26 to BW-06-28 port the replay's map (ADR-044), after Storm rejected the f
 
 ### BW-06-26 · One elastic clock
 
-- **Goal:** The replay's elastic clock: each step between two distinct moments of the case gets room by the log of its length, so a burst of seconds opens up and a wait of days folds into a marked break. The case clock, the timeline and Play all run on it. Today's clock is linear, so on a case with a three-day wait nearly every flow lands in a sliver of it.
+- **Goal:** The replay's elastic clock: each step between two distinct moments of the case gets room by the log of its length in the case's own beat, so a burst of seconds opens up and a wait of days folds into a marked break. The case clock, the timeline and Play all run on it. Today's clock is linear, so on a case with a three-day wait nearly every flow lands in a sliver of it.
 - **Files touched:** `packages/viz/src/projections/clock.ts`, `packages/viz/test/clock.test.ts`, `packages/viz/src/index.ts` (its export line), `packages/viz/src/parts/Scrubber/**`, `packages/viz/src/parts/VizAxis/**`, `packages/viz/src/views/TimelineView/**`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`, `packages/viz/test/**`, `docs/intake/replay-case-map.md`
 - **Depends on:** BW-06-04, BW-06-17, BW-06-20
-- **Acceptance:** Time to place and back is monotonic, and exact at every moment of the case (test); a wait over 30 minutes is a break, labelled with its length and drawn on the clock and the timeline; equal times and a case with one moment work (test); Play crosses a break in the time its place takes, not the wait's; brushing across a break gives the real times at its ends (test). Plus the Definition of Done.
+- **Acceptance:** Time to place and back is monotonic, and exact at every moment of the case (test); a wait over 30 minutes that is also long for the case is a break, labelled with its length and drawn on the clock and the timeline, and a case that trades steadily has none (test); equal times and a case with one moment work (test); Play crosses a break faster than the rest of the clock; brushing across a break gives the real times at its ends (test). Plus the Definition of Done.
 - **Out of scope:** Posts and other off-chain events on the axis (they need an evidence kind)
 - **Estimate:** M
 
