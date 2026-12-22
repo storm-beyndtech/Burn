@@ -281,6 +281,26 @@ BW-06-26 to BW-06-28 port the replay's map (ADR-044), after Storm rejected the f
 - **Out of scope:** Another renderer; what the graph shows
 - **Estimate:** M
 
+BW-06-30, BW-06-C19 and BW-06-31 add the proof view, the next of the five sketches Storm compared (ADR-044), asked for on 2026-12-22. The replay has no counterpart: its hypotheses pane is a plain list.
+
+### BW-06-30 · Proof projection
+
+- **Goal:** What a hypothesis or a claim rests on, read from the index: the evidence for it and against it, once each however many files state the link, grouped by tier; the receipts under each piece of evidence; and what is missing. An observation's receipts are the ones the claims in its own notes cite. A piece of evidence is `backed` when its reading was checked and every receipt it cites is in the case, `unchecked` when the case doesn't say it was checked, and a `gap` when a receipt is missing or none is cited.
+- **Files touched:** `packages/viz/src/projections/proof.ts`, `packages/viz/test/proof.test.ts`, `packages/viz/src/index.ts` (its export line)
+- **Depends on:** BW-06-10, BW-04-15
+- **Acceptance:** On the launch desk every hypothesis and claim is listed once, and an observation linked by two files counts once (test); every citation that points at nothing shows as a gap (test); evidence for and against never share a list, and neither do tiers (test); an observation defined in two notes takes the claims of both (test); nothing is called verified: `burn verify` results aren't in the index. Plus the Definition of Done.
+- **Out of scope:** Drawing; `burn verify` results on receipts (M9)
+- **Estimate:** S
+
+### BW-06-31 · The proof view in the app
+
+- **Goal:** ProofView opens as a tab beside the map and the graph, on the open case's index and the shared selection.
+- **Files touched:** `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx` (its tab icon), `packages/shell/test/**`, `apps/web/src/{views.tsx,App.test.tsx}`, `apps/web/e2e/**`
+- **Depends on:** ProofView (BW-06-C19), BW-06-19
+- **Acceptance:** The app shows a proof tab; a claim picked there is the shared selection, and picking evidence highlights it in the other views (e2e); the map stays the tab a case opens on. Plus the Definition of Done.
+- **Out of scope:** Opening a note from the proof (M9)
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
@@ -444,3 +464,12 @@ BW-06-26 to BW-06-28 port the replay's map (ADR-044), after Storm rejected the f
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** M
+
+### BW-06-C19 · ProofView (viz)
+
+- **Goal:** One hypothesis or claim as a tree: what the case gives for it and against it, the receipts under each, and every gap. With nothing picked, every hypothesis and claim, those with gaps first.
+- **Files touched:** `packages/viz/src/views/ProofView/{ProofView.tsx,ProofView.module.css,ProofView.test.tsx,ProofView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** ScrollArea (BW-02-C05); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S

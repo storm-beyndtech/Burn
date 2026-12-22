@@ -16,11 +16,11 @@ No component depends on a component from a later milestone; the generator fails 
 | Molecules | 40 | `packages/ui/src/molecules` |
 | Organisms | 11 | `packages/ui/src/organisms` |
 | Viewers | 8 | `packages/viewers/src` |
-| Viz parts and views | 9 | `packages/viz/src/{parts,views}` |
+| Viz parts and views | 10 | `packages/viz/src/{parts,views}` |
 | Shell views | 10 | `packages/shell/src/views` |
 | Chrome | 4 | `packages/shell/src/chrome` |
 | Modes | 5 | `packages/shell/src/modes` |
-| **Total** | **117** | |
+| **Total** | **118** | |
 
 ## Atoms
 
@@ -151,6 +151,7 @@ In `packages/viz`. Parts are small chart pieces; views are dock tabs that read t
 | **OperationMap** | 6 | The case map on a 2D canvas: wallets in columns by the steps money took to reach them, funds and payer, signer and cosigner roles, crowds as capsules, with replay and the shared camera controls. | reads the operation projection and selection store | default · loading · empty · error | Toolbar (BW-06-C07), Legend (BW-06-C08), Scrubber (BW-06-C15) | BW-06-C16 |
 | **VizAxis** | 6 | Axis ticks and labels styled from tokens (visx axis). | `scale`, `orientation`, `format?` | default | – | BW-06-C17 |
 | **TimelineView** | 6 | Events on a time axis, with the replay's clock head. Brushing sets the shared time window; a click moves the shared clock. | reads the viz store | default · loading · empty · error | VizAxis (BW-06-C17), VizTooltip (BW-06-C13), FilterChip (BW-06-C11) | BW-06-C18 |
+| **ProofView** | 6 | One hypothesis or claim as a tree: what the case gives for it and against it, the receipts under each, and every gap. With nothing picked, every hypothesis and claim, those with gaps first. | reads the proof projection and selection store | default · loading · empty · error | ScrollArea (BW-02-C05) | BW-06-C19 |
 | **HeatmapView** | 17 | Activity by wallet × time bucket, or funder × cohort. | `rowsBy`, `bucket: 'hour'|'day'` | default · loading · empty · error | VizAxis (BW-06-C17), VizTooltip (BW-06-C13), Legend (BW-06-C08) | BW-17-C01 |
 | **SankeyView** | 17 | Value flow from funders through hubs to exits, with totals reconciled exactly in base units (lamports or wei). | `unit`, `minFlow?` | default · loading · empty · error | VizTooltip (BW-06-C13), Legend (BW-06-C08) | BW-17-C02 |
 | **WaterfallView** | 10 | One bar per agent or API call: start, duration, cost and result, with a totals row. | reads `agent-runs.jsonl` via the store | default · loading · empty · error | VizAxis (BW-06-C17), VizTooltip (BW-06-C13), Amount (BW-09-C02), Badge (BW-06-C01) | BW-10-C03 |

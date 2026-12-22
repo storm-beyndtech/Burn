@@ -8,6 +8,7 @@ Every chart reads a **projection** of the knowledge-graph index (02-architecture
 |---|---|---|---|
 | `projections/graph.ts` | the whole index | All node and edge kinds, filtered by kind, tier, confidence and time | GraphView |
 | `projections/operation.ts` | wallet, token, tx and program nodes, plus funds, pays-fee-for, signs and cosigns edges (a role drawn between wallets keeps its transactions; only funds move value) | Entities and flows with amounts (integer base units: lamports or wei, with chain and asset) and time | OperationMap, SankeyView, HeatmapView |
+| `projections/proof.ts` | hypotheses, claims, observations, and the cites, supports and contradicts edges | For one hypothesis or claim: evidence for and against by tier, the receipts under each, and the gaps | ProofView |
 | `projections/timeline.ts` | transfers, observations, agent runs | Time-sorted events with node ids | TimelineView, WaterfallView, replay |
 | `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow`, the replay's `cursor` | everything, including popouts |
 
@@ -33,7 +34,8 @@ A case opens on the map. Every view answers one question, and a new view needs a
 |---|---|
 | OperationMap | Who did which job, and where did the money go? |
 | TimelineView | What happened first? |
-| GraphView | What is connected to this, and what supports it? |
+| GraphView | What is connected to this? |
+| ProofView | Why do we believe this, and where is it weak? |
 
 ## Spatial continuity
 
@@ -58,6 +60,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 | GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis) | sigma.js + graphology (MIT) | M6 |
 | OperationMap | The case map: wallets in columns by how many steps the money took to reach them, each with its job and the rule behind it, crowds as capsules and ribbons, with replay over an elastic clock; ported from the replay's map | our own 2D canvas, ported from the replay (ADR-044) | M6 |
 | TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M6 |
+| ProofView | One hypothesis or claim as a tree: evidence for and against it, the receipts under each, and every gap; with nothing picked, all of them, those with gaps first. It says what the case records and never that a receipt was verified, until `burn verify` results are in the index (M9) | our own DOM and SVG | M6 |
 | HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M17 |
 | SankeyView | Value flow from funders through hubs to exits, reconciled to the base unit (lamport or wei) | d3-sankey (ISC) rendered with visx | M17 |
 | WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M10 |

@@ -9,7 +9,7 @@
 1. **Problem.** Investigators juggle wallets, receipts, notes and agent output across tools. They need an IDE for evidence.
 2. **First attempt.** I forked OpenCode, and it drifted because the framework and the product shape didn't match. I measured why (01-vision) and chose to build from scratch, keeping our data models and renderer ideas.
 3. **Architecture.** Layers, registries, a framework-free case model behind `CaseSource`, and a knowledge-graph index everything reads. A fluid layout where every view goes anywhere. Same UI for fixtures, folders, desktop and API.
-4. **Design system.** Tokens first, an inventory of 117 components with their states, a Storybook workshop with visual regression, and skins for dockview, CodeMirror, sigma and visx.
+4. **Design system.** Tokens first, an inventory of 118 components with their states, a Storybook workshop with visual regression, and skins for dockview, CodeMirror, sigma and visx.
 5. **Quality gates.** Boundary lint, tokens-only CSS, theme coverage and contrast tests, perf budgets, a ticket-scope check, and a Definition of Done.
 6. **Delivery.** Vercel previews per PR, a signed Tauri release pipeline, SBOMs, a licence check.
 7. **Working with agents.** I wrote the handbook so that coding agents get a fence and a ticket instead of a vibe. That's what made the work parallel and reviewable.
