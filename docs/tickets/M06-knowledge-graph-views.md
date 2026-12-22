@@ -203,11 +203,11 @@ BW-06-20 to BW-06-22 come from Storm's review of OperationMap on 2026-12-22: one
 
 ### BW-06-22 · Role colours
 
-- **Goal:** Each role a wallet plays for another gets its own colour in the sigma skin, from the categorical chart tokens: fee payer `--viz-cat-3`, signer `--viz-cat-7`, co-signer `--viz-cat-5`. OperationMap draws each role's links in its colour, and the legend names them.
-- **Files touched:** `packages/themes/src/skins/sigma.ts`, `packages/themes/test/sigma-skin.test.ts`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`
+- **Goal:** Each role a wallet plays for another gets its own colour: three role tokens in 04's Map and graph table (`--role-payer`, `--role-signer`, `--role-cosigner`), a `role` group in the sigma skin that reads them, and OperationMap drawing each role's links in its colour with the legend naming them. The categorical chart tokens can't serve: in Rugburn Light `--viz-cat-3` and `--viz-cat-5` sit beside the observed and derived tier colours.
+- **Files touched:** `packages/tokens/src/color.ts`, `packages/tokens/test/__snapshots__/tokens.test.ts.snap`, `packages/themes/src/themes/{burn-dark,rugburn-dark,rugburn-light}.json`, `packages/themes/src/skins/sigma.ts`, `packages/themes/test/sigma-skin.test.ts`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.test.tsx,README.md}`
 - **Depends on:** BW-06-07, OperationMap (BW-06-C16)
-- **Acceptance:** In every built-in theme the three role colours differ from each other, from the tier colours and from the ember (test); the map's role links and legend use them; theme coverage passes. Plus the Definition of Done.
-- **Out of scope:** New tokens
+- **Acceptance:** Every built-in theme sets the three role tokens to 04's values and passes 04's contrast rule for them; in every theme the role colours differ by at least 20 (CIEDE2000) from each other, the tier colours, the ember and the map's node and edge colours (test); the map's role links and legend use them; theme coverage passes. Plus the Definition of Done.
+- **Out of scope:** Other new tokens; role colours in GraphView
 - **Estimate:** S
 
 ## Component tickets
