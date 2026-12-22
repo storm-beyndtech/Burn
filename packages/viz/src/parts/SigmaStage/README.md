@@ -1,6 +1,6 @@
 # SigmaStage
 
-**Layer:** viz · **Tickets:** BW-06-21, BW-06-23 · **Milestone:** M6
+**Layer:** viz · **Tickets:** BW-06-21, BW-06-23, BW-06-24 · **Milestone:** M6
 
 ## Purpose
 
@@ -9,6 +9,7 @@ The sigma plumbing GraphView and OperationMap share, in one hook, so each view k
 - sigma starts once the scene has nodes, so its first fit holds every node, and once the label font has loaded, since sigma rasterises labels the first time it draws them. It starts once per view, and the view's unmount kills it.
 - The graphology graph follows the scene in place: what left is dropped, what changed gets its new attributes, what came is added, and what didn't change is left alone, so sigma redoes only the items that changed. sigma never starts over, so nothing jumps (09-visualization, Spatial continuity).
 - A new look restyles in place (BW-06-23). sigma installs one live declaration whose values read the current look, and a new look bumps a stamp in sigma's graph state, so sigma re-evaluates its items at the next frame without re-indexing the graph. `setStyles` re-indexes everything, which on a graph of 6,752 nodes and 27,289 links cost a key press seconds; it runs only when a look brings new keys or bindings. The view memoises its styles, so nothing happens until the look changes.
+- A change that replaces most of the scene, such as the global graph giving way to a local one, reaches sigma in one pass (BW-06-24). sigma redoes each added or dropped item as it happens, which took the local view three seconds to open on 20,000 nodes; instead the stage pins the extent sigma framed the graph with, lets go of the graph, applies the change and takes the graph back, so sigma draws once and nothing moves on screen. Smaller changes go item by item.
 - A paused stage (the view behind another tab) holds new looks and applies the one in force when it shows, so a hover or a selection in another view costs a hidden canvas nothing.
 - The pointer reads and writes the shared selection (BW-06-05): a click selects (Shift adds, Ctrl or Cmd toggles), the empty canvas clears, hover lights the node in every view and places the tooltip.
 - The keyboard cursor, as the replay's map has it: the arrows move between nodes on screen, Enter selects the cursor, Escape clears the selection, and the camera's keys (BW-06-09) zoom, fit and focus.
@@ -20,7 +21,9 @@ The sigma plumbing GraphView and OperationMap share, in one hook, so each view k
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `useSigmaStage(options)`                | The hook. Options: `scene` (nodes with `id`, `x`, `y`; edges with `id`, `from`, `to`; null draws nothing), `styles`, `primitives`, `skin`, `store`, `describe(id)`, `paused`. |
 | `SigmaStage`                            | What it returns: `graph`, `container` and `spoken` refs, `renderer`, `ready`, `tip`, `camera`, and `onKey(event)`, which returns whether it handled the key.                  |
-| `syncGraph(graph, scene)`               | Brings a graph in step with a scene in place, by node and edge id, leaving unchanged items alone.                                                                             |
+| `syncGraph(graph, scene, onePass?)`     | Brings a graph in step with a scene in place, by node and edge id, leaving unchanged items alone; a change past `ONE_PASS_CHANGES` goes through `onePass`.                    |
+| `inOnePass(sigma, graph, apply)`        | Applies a change with sigma let go of the graph and its extent pinned, so sigma draws the result once.                                                                        |
+| `ONE_PASS_CHANGES`                      | 2,000: at least this many changed items, and more than stay, and the change goes in one pass.                                                                                 |
 | `sameShape(a, b)`                       | Whether two looks have the same keys and bindings, so one live declaration serves both.                                                                                       |
 | `liveStyles(current, template)`         | The declaration sigma installs: the template's bindings, and every other value read from `current` when sigma evaluates it.                                                   |
 | `nearestInDirection(from, points, key)` | The node nearest a screen point in an arrow key's direction: distance along it plus twice the distance across.                                                                |

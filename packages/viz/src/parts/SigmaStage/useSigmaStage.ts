@@ -165,32 +165,61 @@ function sameAttributes(a: object, b: object) {
 }
 
 /**
+ * At least this many items change, and more than stay: the change is applied in one pass
+ * (`inOnePass`). sigma redoes each added or dropped item as it happens, which costs more than
+ * drawing the result once when most of the scene is new, as when the global graph gives way to a
+ * local one.
+ */
+export const ONE_PASS_CHANGES = 2_000;
+
+/**
  * Brings `graph` in step with `scene` in place: drops what left, replaces the attributes of what
  * changed, adds what came. sigma, drawing `graph`, follows without starting over, and redoes only
- * the items whose attributes changed.
+ * the items whose attributes changed. A change past ONE_PASS_CHANGES goes through `onePass` when
+ * one is given.
  */
 export function syncGraph<N extends StageNode, E extends StageEdge>(
   graph: Graph<N, E>,
   scene: StageScene<N, E>,
+  onePass?: (apply: () => void) => void,
 ) {
   const nodeIds = new Set(scene.nodes.map((node) => node.id));
-  graph.forEachNode((id) => {
-    if (!nodeIds.has(id)) graph.dropNode(id);
-  });
-  for (const node of scene.nodes) {
-    if (!graph.hasNode(node.id)) graph.addNode(node.id, node);
-    else if (!sameAttributes(graph.getNodeAttributes(node.id), node))
-      graph.replaceNodeAttributes(node.id, node);
-  }
   const edgeIds = new Set(scene.edges.map((edge) => edge.id));
-  graph.forEachEdge((id) => {
-    if (!edgeIds.has(id)) graph.dropEdge(id);
-  });
-  for (const edge of scene.edges) {
-    if (!graph.hasEdge(edge.id)) graph.addEdgeWithKey(edge.id, edge.from, edge.to, edge);
-    else if (!sameAttributes(graph.getEdgeAttributes(edge.id), edge))
-      graph.replaceEdgeAttributes(edge.id, edge);
-  }
+  const goneNodes = graph.filterNodes((id) => !nodeIds.has(id));
+  const goneEdges = graph.filterEdges((id) => !edgeIds.has(id));
+  const added =
+    scene.nodes.filter((node) => !graph.hasNode(node.id)).length +
+    scene.edges.filter((edge) => !graph.hasEdge(edge.id)).length;
+  const changes = goneNodes.length + goneEdges.length + added;
+  const kept = graph.order + graph.size - goneNodes.length - goneEdges.length;
+  const apply = () => {
+    for (const id of goneEdges) graph.dropEdge(id);
+    for (const id of goneNodes) graph.dropNode(id);
+    for (const node of scene.nodes) {
+      if (!graph.hasNode(node.id)) graph.addNode(node.id, node);
+      else if (!sameAttributes(graph.getNodeAttributes(node.id), node))
+        graph.replaceNodeAttributes(node.id, node);
+    }
+    for (const edge of scene.edges) {
+      if (!graph.hasEdge(edge.id)) graph.addEdgeWithKey(edge.id, edge.from, edge.to, edge);
+      else if (!sameAttributes(graph.getEdgeAttributes(edge.id), edge))
+        graph.replaceEdgeAttributes(edge.id, edge);
+    }
+  };
+  if (onePass && changes >= ONE_PASS_CHANGES && changes > kept) onePass(apply);
+  else apply();
+}
+
+/**
+ * Applies a change to the graph sigma draws in one pass: sigma lets go of the graph, the change
+ * reaches no listener, and sigma takes the graph back and draws it once. The extent sigma framed
+ * the graph with is pinned first, so every node stays where it was on screen.
+ */
+export function inOnePass(sigma: Sigma, graph: Graph, apply: () => void) {
+  sigma.setCustomBBox(sigma.getCustomBBox() ?? sigma.getBBox());
+  sigma.setGraph(new Graph({ multi: true }) as never);
+  apply();
+  sigma.setGraph(graph as never);
 }
 
 /** Whether the label font has loaded; true at once where the page can't tell. */
@@ -251,7 +280,8 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       graph.clear();
       return;
     }
-    syncGraph(graph, scene);
+    const sigma = renderer.current;
+    syncGraph(graph, scene, sigma ? (apply) => inOnePass(sigma, graph, apply) : undefined);
     // sigma starts once there is something to frame, so its first fit holds every node, and once
     // the label font has loaded, since sigma rasterises labels when it first draws them.
     if (!renderer.current && container.current && graph.order > 0 && fontReady) {

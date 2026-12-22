@@ -9,4 +9,10 @@ export type {
   StageNode,
   StageScene,
 } from "./useSigmaStage";
-export { prefersReducedMotion, syncGraph, useSigmaStage } from "./useSigmaStage";
+export {
+  inOnePass,
+  ONE_PASS_CHANGES,
+  prefersReducedMotion,
+  syncGraph,
+  useSigmaStage,
+} from "./useSigmaStage";

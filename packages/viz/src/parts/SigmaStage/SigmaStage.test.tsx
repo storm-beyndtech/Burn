@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSelectionStore, type SelectionStore } from "../../store/selection";
 import { nearestInDirection, nextNode, selectMode } from "./keyboard";
 import {
+  inOnePass,
   liveStyles,
+  ONE_PASS_CHANGES,
   type SigmaStage,
   type SigmaStyles,
   type StageScene,
@@ -278,6 +280,71 @@ describe("SigmaStage", () => {
       syncGraph(graph, { nodes: [node("a", 0, 0)], edges: [] });
       expect(graph.order).toBe(1);
       expect(graph.size).toBe(0);
+    });
+
+    // BW-06-24: a scene that is mostly new is drawn once, not item by item.
+    const chain = (count: number, from = 0) => ({
+      nodes: Array.from({ length: count }, (_, i) => node(`n${from + i}`, i, i)),
+      edges: Array.from({ length: count - 1 }, (_, i) => ({
+        id: `e${from + i}`,
+        from: `n${from + i}`,
+        to: `n${from + i + 1}`,
+        weight: 1,
+      })),
+    });
+
+    it("applies a change past ONE_PASS_CHANGES, when more changes than stays, in one pass", () => {
+      const graph = new Graph<Node, Edge>({ multi: true });
+      syncGraph(graph, chain(ONE_PASS_CHANGES));
+      const onePass = vi.fn((apply: () => void) => apply());
+      const local = chain(10);
+      syncGraph(graph, local, onePass);
+      expect(onePass).toHaveBeenCalledTimes(1);
+      expect(graph.nodes()).toEqual(local.nodes.map((item) => item.id));
+      expect(graph.edges()).toEqual(local.edges.map((item) => item.id));
+    });
+
+    it("keeps a small change, or one that leaves most in place, item by item", () => {
+      const graph = new Graph<Node, Edge>({ multi: true });
+      const big = chain(3 * ONE_PASS_CHANGES);
+      syncGraph(graph, big);
+      const onePass = vi.fn((apply: () => void) => apply());
+      // A thousand more: under ONE_PASS_CHANGES.
+      const more = chain(1_000, 10_000).nodes;
+      syncGraph(graph, { nodes: [...big.nodes, ...more], edges: big.edges }, onePass);
+      // Three thousand more again: past it, but far more of the graph stays.
+      const most = chain(3_000, 20_000).nodes;
+      syncGraph(graph, { nodes: [...big.nodes, ...more, ...most], edges: big.edges }, onePass);
+      expect(onePass).not.toHaveBeenCalled();
+      expect(graph.order).toBe(3 * ONE_PASS_CHANGES + 4_000);
+    });
+
+    it("draws a change in one pass with sigma let go, and the framing pinned", () => {
+      const graph = new Graph<Node, Edge>({ multi: true });
+      syncGraph(graph, chain(3));
+      const calls: string[] = [];
+      let drawing: Graph = graph;
+      let bbox: unknown = null;
+      const sigma = {
+        getBBox: () => ({ x: [0, 2], y: [0, 2] }),
+        getCustomBBox: () => bbox,
+        setCustomBBox: (next: unknown) => {
+          bbox = next;
+          calls.push("pin");
+        },
+        setGraph: (next: Graph) => {
+          drawing = next;
+          calls.push(next === graph ? "take back" : "let go");
+        },
+      };
+      inOnePass(sigma as never, graph as never, () => {
+        expect(drawing).not.toBe(graph);
+        graph.dropNode("n0");
+        calls.push("apply");
+      });
+      expect(calls).toEqual(["pin", "let go", "apply", "take back"]);
+      expect(bbox).toEqual({ x: [0, 2], y: [0, 2] });
+      expect(drawing).toBe(graph);
     });
   });
 
