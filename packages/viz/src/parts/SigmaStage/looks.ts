@@ -13,6 +13,7 @@ const { analyzeStyleDeclaration, evaluateEdgeStyle, evaluateNodeStyle } = await 
 );
 
 const { colorToArray } = await import("sigma/utils");
+const { HIDDEN } = await import("./mask");
 
 type Groups = { nodes?: unknown; edges?: unknown };
 type Flags = Record<string, boolean> | undefined;
@@ -63,3 +64,26 @@ export function inkOf(primitives: unknown, code: unknown): string {
 }
 export const rgba = (colour: string) => bytes(colorToArray(colour));
 const bytes = (channels: readonly number[]) => channels.map(Math.round).join(" ");
+
+/**
+ * Whether the masks hide an item, read as the shaders read it: from the texture the layer uploads
+ * before it draws, at the item's slot (BW-06-29).
+ */
+export function hiddenBy(primitives: unknown, group: "nodes" | "edges") {
+  type Lifecycle = (context: { gl: unknown }) => { beforeRender(): void };
+  type Layers = { layers: [{ lifecycle: Lifecycle }] };
+  const [layer] = (primitives as { nodes: Layers; edges: Layers })[group].layers;
+  let texels: ArrayLike<number> = [];
+  const gl = new Proxy(
+    {},
+    {
+      get: (_, name) => (name === "texImage2D" ? (...all: unknown[]) => upload(all.at(-1)) : noop),
+    },
+  );
+  const noop = () => ({});
+  const upload = (bytes: unknown) => {
+    texels = bytes as ArrayLike<number>;
+  };
+  layer.lifecycle({ gl }).beforeRender();
+  return (attributes: Record<string, unknown>) => texels[attributes.slot as number] === HIDDEN;
+}

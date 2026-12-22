@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, Positions } from "../src/layout/layout";
 import { computeLayout } from "../src/layout/layout.worker";
+import { hiddenBy } from "../src/parts/SigmaStage/looks";
 import { createSelectionStore } from "../src/store/selection";
 import { defaultGraphViewState, GraphView } from "../src/views/GraphView";
 import { defaultOperationMapState, OperationMap } from "../src/views/OperationMap";
@@ -33,6 +34,7 @@ interface FakeSigma {
     getEdgeAttributes(id: string): Record<string, unknown>;
   };
   styles: unknown;
+  primitives: unknown;
   edgeStates: Map<string, Record<string, boolean>>;
 }
 const sigmas = vi.hoisted(() => [] as FakeSigma[]);
@@ -40,9 +42,15 @@ vi.mock("sigma", () => ({
   default: class {
     graph: unknown;
     styles: unknown;
-    constructor(graph: unknown, _container: HTMLElement, options: { styles: unknown }) {
+    primitives: unknown;
+    constructor(
+      graph: unknown,
+      _container: HTMLElement,
+      options: { styles: unknown; primitives: unknown },
+    ) {
       this.graph = graph;
       this.styles = options.styles;
+      this.primitives = options.primitives;
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
@@ -138,7 +146,11 @@ describe("brushing the timeline", () => {
     await waitFor(() => expect(graph.graph.order).toBeGreaterThan(0));
     const links = shownLinks();
     // The graph keeps its wallets and drops the links with no flow in the window.
-    const flows = graph.graph.edges().length;
+    const drawn = () => {
+      const hidden = hiddenBy(graph.primitives, "edges");
+      return graph.graph.edges().filter((id) => !hidden(graph.graph.getEdgeAttributes(id))).length;
+    };
+    const flows = drawn();
     expect(links).toBeGreaterThan(0);
 
     // jsdom measures nothing: the plot starts 104px in and is 496px wide. Brush its first fifth.
@@ -150,13 +162,13 @@ describe("brushing the timeline", () => {
 
     await waitFor(() => expect(shownLinks()).toBeLessThan(links));
     expect(shownLinks()).toBeGreaterThan(0);
-    await waitFor(() => expect(graph.graph.edges().length).toBeLessThan(flows));
-    expect(graph.graph.edges().length).toBeGreaterThan(0);
+    await waitFor(() => expect(drawn()).toBeLessThan(flows));
+    expect(drawn()).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: /remove/i }));
     expect(store.getState().timeWindow).toBeNull();
     await waitFor(() => expect(shownLinks()).toBe(links));
-    await waitFor(() => expect(graph.graph.edges().length).toBe(flows));
+    await waitFor(() => expect(drawn()).toBe(flows));
   });
 
   it("moves no wallet when the window changes", async () => {

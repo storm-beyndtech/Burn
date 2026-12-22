@@ -6,14 +6,16 @@ import Graph from "graphology";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSelectionStore, type SelectionStore } from "../../store/selection";
 import { nearestInDirection, nextNode, selectMode } from "./keyboard";
-import { inkOf, rgba } from "./looks";
-import { createPalette } from "./palette";
+import { hiddenBy, inkOf, rgba } from "./looks";
+import { createMask, Slots } from "./mask";
+import { createPalette, type Palette } from "./palette";
 import {
   inOnePass,
   markItems,
   ONE_PASS_CHANGES,
   REPAINT_SLICE,
   repaint,
+  SETTLE_MS,
   type SigmaStage,
   type SigmaStyles,
   type StageFlags,
@@ -37,6 +39,8 @@ interface FakeSigma {
   setStyles: ReturnType<typeof vi.fn>;
   setNodesState: ReturnType<typeof vi.fn>;
   setEdgesState: ReturnType<typeof vi.fn>;
+  refresh: ReturnType<typeof vi.fn>;
+  labels: Set<string>;
   nodeStates: Map<string, Record<string, boolean>>;
   edgeStates: Map<string, Record<string, boolean>>;
 }
@@ -56,6 +60,12 @@ vi.mock("sigma", () => ({
     setStyles = vi.fn((styles: unknown) => {
       this.styles = styles;
     });
+    refresh = vi.fn();
+    scheduleRender() {}
+    labels = new Set<string>();
+    getNodeDisplayedLabels() {
+      return this.labels;
+    }
     nodeStates = new Map<string, Record<string, boolean>>();
     edgeStates = new Map<string, Record<string, boolean>>();
     setNodesState = vi.fn((ids: string[], state: Record<string, boolean>) => {
@@ -130,15 +140,25 @@ interface StageProps {
   styles?: SigmaStyles;
   flags?: { nodes: StageFlags<Node>; edges: StageFlags<Edge> };
   paused?: boolean;
+  palette?: Palette;
   store: SelectionStore;
   holder: { stage?: SigmaStage<Node, Edge> };
 }
-function Stage({ scene: drawn, styles: look = styles, flags, paused, store, holder }: StageProps) {
+function Stage({
+  scene: drawn,
+  styles: look = styles,
+  flags,
+  paused,
+  palette,
+  store,
+  holder,
+}: StageProps) {
   const stage = useSigmaStage<Node, Edge>({
     scene: drawn,
     styles: look,
     ...(flags && { nodeFlags: flags.nodes, edgeFlags: flags.edges }),
     ...(paused !== undefined && { paused }),
+    ...(palette && { palette }),
     primitives: { edges: { paths: [] } } as never,
     skin,
     store,
@@ -312,7 +332,6 @@ describe("SigmaStage", () => {
       const synced = syncGraph(graph, local, onePass);
       expect(onePass).toHaveBeenCalledTimes(1);
       expect(synced.onePass).toBe(true);
-      expect(synced.goneNodes).toHaveLength(ONE_PASS_CHANGES - 10);
       expect(graph.nodes()).toEqual(local.nodes.map((item) => item.id));
       expect(graph.edges()).toEqual(local.edges.map((item) => item.id));
     });
@@ -449,6 +468,138 @@ describe("SigmaStage", () => {
       expect(inkOf({ nodes: { layers: [palette.nodeLayer] } }, code)).toBe(rgba("#0000ff"));
       expect(() => palette.code("c")).toThrow("no c");
       expect(() => palette.paint({ a: "#000000" })).toThrow("no b");
+    });
+  });
+
+  // BW-06-29: a filter hides through the masks, and sigma keeps what it holds.
+  describe("filtering", () => {
+    const whole = {};
+    const part = (ids: string[], look: Partial<Node> = {}): StageScene<Node, Edge> => ({
+      whole,
+      nodes: scene.nodes.filter(({ id }) => ids.includes(id)).map((one) => ({ ...one, ...look })),
+      edges: scene.edges.filter(({ from, to }) => ids.includes(from) && ids.includes(to)),
+    });
+    const all = ["a", "b", "c", "d"];
+
+    async function setupFilter() {
+      const palette = createPalette({ a: "#ff0000" });
+      const store = createSelectionStore();
+      const holder: { stage?: SigmaStage<Node, Edge> } = {};
+      const stage = (drawn: StageScene<Node, Edge>) => (
+        <Stage scene={drawn} palette={palette} store={store} holder={holder} />
+      );
+      const view = render(stage(part(all)));
+      const sigma = await started();
+      const layers = {
+        nodes: { layers: [palette.nodeLayer] },
+        edges: { layers: [palette.edgeLayer] },
+      };
+      const shown = () => {
+        const [node, edge] = [hiddenBy(layers, "nodes"), hiddenBy(layers, "edges")];
+        return [
+          ...sigma.graph.filterNodes((_, attributes) => !node(attributes)),
+          ...sigma.graph.filterEdges((_, attributes) => !edge(attributes)),
+        ];
+      };
+      return {
+        sigma,
+        store,
+        holder,
+        shown,
+        show: (next: StageScene<Node, Edge>) => view.rerender(stage(next)),
+      };
+    }
+
+    it("hides what a filter leaves out and shows it again, without dropping or adding an item", async () => {
+      const { sigma, shown, show } = await setupFilter();
+      const events = vi.fn();
+      for (const event of ["nodeAdded", "nodeDropped", "edgeAdded", "edgeDropped"])
+        sigma.graph.on(event as "nodeAdded", events);
+      expect(shown()).toEqual([...all, "ab", "ac"]);
+      show(part(["a", "b"]));
+      expect(shown()).toEqual(["a", "b", "ab"]);
+      show(part(all));
+      expect(shown()).toEqual([...all, "ab", "ac"]);
+      expect(events).not.toHaveBeenCalled();
+    });
+
+    it("has sigma read only the nodes whose look the filter changed, in place", async () => {
+      const { sigma, show } = await setupFilter();
+      sigma.refresh.mockClear();
+      const next = part(all);
+      show({ ...next, nodes: next.nodes.map((n) => (n.id === "b" ? { ...n, label: "B2" } : n)) });
+      expect(sigma.refresh.mock.calls[0]?.[0]).toEqual({
+        partialGraph: { nodes: ["b"] },
+        skipIndexation: true,
+        schedule: true,
+      });
+      expect(sigma.graph.getNodeAttribute("b", "label")).toBe("B2");
+    });
+
+    it("takes the labels on screen away at once, and settles the rest once filters rest", async () => {
+      const { sigma, show } = await setupFilter();
+      sigma.labels.add("c");
+      show(part(["a", "b"]));
+      expect(sigma.setNodesState.mock.calls).toEqual([[["c"], { parked: true }]]);
+      await waitFor(() => expect(sigma.nodeStates.get("d")).toEqual({ parked: true }), {
+        timeout: 10 * SETTLE_MS,
+      });
+      // Then sigma indexes its nodes again, once.
+      await waitFor(() =>
+        expect(sigma.refresh).toHaveBeenCalledWith({
+          partialGraph: { nodes: ["a"] },
+          schedule: true,
+        }),
+      );
+      expect(sigma.nodeStates.has("a")).toBe(false);
+      show(part(all));
+      await waitFor(() => expect(sigma.nodeStates.get("d")).toEqual({ parked: false }), {
+        timeout: 10 * SETTLE_MS,
+      });
+    });
+
+    it("keeps the arrows, Enter and Fit to what is shown", async () => {
+      const { sigma, store, holder, show } = await setupFilter();
+      show(part(["a", "c"]));
+      act(() => store.getState().select(["a"]));
+      // b, to the right, is hidden.
+      fireEvent.keyDown(screen.getByTestId("stage"), { key: "ArrowRight" });
+      expect(store.getState().hoveredId).not.toBe("b");
+      act(() => store.getState().hover("b"));
+      fireEvent.keyDown(screen.getByTestId("stage"), { key: "Enter" });
+      expect(store.getState().selectedIds).toEqual(["a"]);
+      holder.stage?.camera.fit();
+      // a and c stand at x 20; d, at 5, isn't framed.
+      expect(sigma.camera.animate.mock.calls.at(-1)?.[0]).toMatchObject({ x: 20, y: 20 });
+    });
+
+    it("drops the rest when the next scene is of another whole", async () => {
+      const { sigma, shown, show } = await setupFilter();
+      show(part(["a", "b"]));
+      show({ ...part(["a", "c"]), whole: {} });
+      expect(sigma.graph.nodes()).toEqual(["a", "c"]);
+      expect(shown()).toEqual(["a", "c", "ac"]);
+    });
+
+    it("gives an item one slot for good, and uploads a mask only when it changed", () => {
+      const slots = new Slots();
+      expect([slots.of("x"), slots.of("y"), slots.of("x")]).toEqual([0, 1, 0]);
+      expect([...slots.show([{ id: "y" }])]).toEqual([255, 0]);
+      expect([slots.shows("x"), slots.shows("y"), slots.shows("z")]).toEqual([false, true, false]);
+      const mask = createMask("u_mask");
+      const texImage2D = vi.fn();
+      const gl = new Proxy(
+        {},
+        { get: (_, name) => (name === "texImage2D" ? texImage2D : () => {}) },
+      );
+      const texture = mask.lifecycle({ gl: gl as never });
+      texture.beforeRender();
+      texture.beforeRender();
+      expect(texImage2D).toHaveBeenCalledTimes(1);
+      mask.set(new Uint8Array(1025));
+      texture.beforeRender();
+      // Two rows of 1,024 for 1,025 slots.
+      expect(texImage2D.mock.calls[1]?.slice(3, 5)).toEqual([1024, 2]);
     });
   });
 

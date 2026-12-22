@@ -274,16 +274,12 @@ function stylesFor(
   return { nodes, edges } as unknown as SigmaStyles;
 }
 
-const primitivesFor = ({ nodeLayer, edgeLayer }: Palette) =>
+const primitivesFor = ({ nodeLayer, nodeVariables, edgeLayer, edgeVariables }: Palette) =>
   ({
-    nodes: { shapes: [sdfCircle()], layers: [nodeLayer] },
+    nodes: { shapes: [sdfCircle()], variables: nodeVariables, layers: [nodeLayer] },
     edges: {
       paths: [pathLine(), pathLoop()],
-      variables: {
-        dash: { type: "number", default: 4 },
-        gap: { type: "number", default: 3 },
-        gapFill: { type: "number", default: 0 },
-      },
+      variables: edgeVariables,
       layers: [edgeLayer],
     },
   }) as unknown as SigmaPrimitives;
@@ -457,15 +453,23 @@ export function GraphView({
   );
   const drawable = useMemo(() => {
     if (!projection) return null;
-    const placed = projection.nodes.filter((node) => state.positions[node.id]);
-    const ids = new Set(placed.map((node) => node.id));
-    const edges = projection.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to));
+    // Each placed node's links, counted; a link needs both its ends placed.
     const degree = new Map<string, number>();
-    for (const edge of edges) {
-      degree.set(edge.from, (degree.get(edge.from) ?? 0) + 1);
-      degree.set(edge.to, (degree.get(edge.to) ?? 0) + 1);
-    }
-    return { nodes: placed, edges, degree };
+    const nodes = projection.nodes.filter((node) => {
+      const placed = state.positions[node.id] !== undefined;
+      if (placed) degree.set(node.id, 0);
+      return placed;
+    });
+    const edges = projection.edges.filter((edge) => {
+      const from = degree.get(edge.from);
+      const to = degree.get(edge.to);
+      if (from === undefined || to === undefined) return false;
+      degree.set(edge.from, from + 1);
+      // A link from a node to itself counts at both ends.
+      degree.set(edge.to, (edge.from === edge.to ? from + 1 : to) + 1);
+      return true;
+    });
+    return { nodes, edges, degree };
   }, [projection, state.positions]);
 
   // Each node's colour group, from the groups' queries.
@@ -478,6 +482,8 @@ export function GraphView({
   const scene = useMemo(
     () =>
       drawable && {
+        // A filter shows part of the same global graph; the local graph is its own.
+        whole: global && index ? index : undefined,
         nodes: drawable.nodes.map((node): NodeAttributes => {
           const point = state.positions[node.id] as { x: number; y: number };
           const size = nodeSize(drawable.degree.get(node.id) ?? 0);
@@ -494,14 +500,9 @@ export function GraphView({
             sizeSelected: size + SELECTED_GROWTH,
           };
         }),
-        edges: drawable.edges.map((edge) => ({
-          id: edge.id,
-          tier: edge.tier,
-          from: edge.from,
-          to: edge.to,
-        })),
+        edges: drawable.edges,
       },
-    [drawable, state.positions, groupColour],
+    [drawable, state.positions, groupColour, global, index],
   );
 
   // The flags: a hover or a selection marks only the items whose flags it changes.
@@ -518,6 +519,7 @@ export function GraphView({
   const nodeFlags = useMemo(
     () => ({
       names: NODE_FLAGS,
+      none: hoveredId === null && selectedSet.size === 0,
       of: ({ id }: NodeAttributes) =>
         (id === hoveredId ? HOT : 0) |
         (selectedSet.has(id) ? SELECTED : 0) |
@@ -528,6 +530,7 @@ export function GraphView({
   const edgeFlags = useMemo(
     () => ({
       names: EDGE_FLAGS,
+      none: hoveredId === null && selectedSet.size === 0,
       of: ({ from, to }: EdgeAttributes) =>
         selectedSet.has(from) || selectedSet.has(to) || from === hoveredId || to === hoveredId
           ? ACTIVE

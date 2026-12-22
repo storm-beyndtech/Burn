@@ -26,6 +26,8 @@ Positions are per-view state. Only nodes without a position are placed (the layo
 
 The shared time window (brushed on the timeline) filters the links when the view has no window of its own.
 
+In the global graph a filter hides items rather than dropping them, and a theme switch repaints them from a palette, so both show within 100ms at 20,000 nodes and 60,000 links (BW-06-29, [SigmaStage](../../parts/SigmaStage/README.md)). Labels in the space a filter frees follow a moment later.
+
 ## States
 
 | State   | Looks like                                                                                                        | Story     |
