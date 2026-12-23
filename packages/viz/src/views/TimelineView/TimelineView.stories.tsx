@@ -112,10 +112,16 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Five months of transfers as the ember density, the placed observations, and three agent runs. */
+/** Five months of transfers as a density, the placed observations, and three agent runs. */
 export const Default: Story = {};
 
-/** The shared clock on 20 August, with the first observation picked: the head and the marker in the ember. */
+/** As it opens under the main views: a strip to move the clock by (BW-06-39). */
+export const Strip: Story = { args: { height: "5.25rem" } };
+
+/** Expanded: a lane for each of the busiest wallets, received above its line and sent below. */
+export const Expanded: Story = { args: { height: "26rem" } };
+
+/** The shared clock on 20 August, with the first observation picked: the head in the ember, the marker picked out. */
 export const Clock: Story = { args: { cursor: AUGUST, selected: [OBSERVATION] } };
 
 /** A brushed window from July to mid-September, named in the chip above the chart. */

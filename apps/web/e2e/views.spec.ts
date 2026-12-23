@@ -34,7 +34,6 @@ test("opens the sample case in the graph, map and timeline slots", async ({ page
   await expect(page.locator('[data-view-id="wal-001"]')).toBeVisible();
 
   await expect(map(page)).toContainText(/\d+ wallets · \d+ links/);
-  await expect(timeline(page)).toContainText(/\d+ transfers · \d+ observations/);
   await expect(timeline(page).getByTestId("timeline-density")).toBeVisible();
 });
 

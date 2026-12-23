@@ -4,7 +4,7 @@ import { AgentRun, buildIndex, type CaseIndex } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
 import { TooltipProvider } from "@burn/ui";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { promoterCase } from "../../../test/promoter-case";
 import { type ClockBreak, createCaseClock } from "../../projections/clock";
 import { projectTimeline, type TimelineEvent } from "../../projections/timeline";
@@ -124,6 +124,46 @@ describe("TimelineView", () => {
     it("takes a class for its panel", () => {
       setup({ className: "panel" });
       expect(screen.getByTestId("timeline-view")).toHaveClass("panel");
+    });
+  });
+
+  describe("the room it has", () => {
+    const sized = (height: number) =>
+      vi
+        .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+        .mockReturnValue({ width: 900, height, left: 0, top: 0 } as DOMRect);
+    afterEach(() => vi.restoreAllMocks());
+
+    it("is a strip in a slim panel: the density, the markers and the clock, and no names", () => {
+      sized(66);
+      setup({ runs });
+      expect(screen.getByTestId("timeline-density").getAttribute("d")).toMatch(/^M0 24L/);
+      expect(screen.getAllByTestId("timeline-marker").length).toBeGreaterThan(0);
+      expect(clock()).toBeInTheDocument();
+      expect(screen.queryByTestId("timeline-run")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("timeline-wallet")).not.toBeInTheDocument();
+      expect(
+        Number(screen.getByTestId("timeline-chart").getAttribute("height")),
+      ).toBeLessThanOrEqual(66);
+    });
+
+    it("gives the busiest wallets a lane each once there is room, busiest first", () => {
+      sized(400);
+      const store = setup();
+      const lanes = screen.getAllByTestId("timeline-wallet");
+      expect(lanes.length).toBeGreaterThan(3);
+      const counts = lanes.map((lane) =>
+        (lane.getAttribute("aria-label")?.match(/received (\d+), sent (\d+)/) ?? [])
+          .slice(1)
+          .reduce((sum, each) => sum + Number(each), 0),
+      );
+      expect(counts).toEqual([...counts].sort((a, b) => b - a));
+      fireEvent.click(lanes[0] as Element);
+      expect(store.getState().selectedIds).toHaveLength(1);
+      expect(lanes[0]).toHaveAttribute("aria-pressed", "true");
+      expect(
+        Number(screen.getByTestId("timeline-chart").getAttribute("height")),
+      ).toBeLessThanOrEqual(400 - 36);
     });
   });
 

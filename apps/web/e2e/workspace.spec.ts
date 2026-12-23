@@ -47,16 +47,14 @@ test("no view covers the tabs of its group", async ({ page }) => {
   }
 });
 
-test("the timeline opens as a slim strip that fits its lanes, and its edge drags", async ({
-  page,
-}) => {
+test("the timeline opens as a strip that fits, and its edge drags", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const view = page.getByTestId("timeline-view");
   await expect(view).toHaveAttribute("data-state", "default", { timeout: 30_000 });
   const height = async (tab: string) => (await group(page, tab).boundingBox())?.height ?? 0;
-  expect(await height("timeline")).toBeLessThanOrEqual(200);
-  expect(await height("map")).toBeGreaterThanOrEqual(900 * 0.75);
+  expect(await height("timeline")).toBeLessThanOrEqual(110);
+  expect(await height("map")).toBeGreaterThanOrEqual(900 * 0.84);
   // Every lane and the axis show: nothing in the view is cut off or scrolls.
   const cut = await view.evaluate((root) => {
     const bottom = root.getBoundingClientRect().bottom;
@@ -80,6 +78,31 @@ test("the timeline opens as a slim strip that fits its lanes, and its edge drags
   await page.mouse.move(box.x + box.width / 2, box.y - 150, { steps: 5 });
   await page.mouse.up();
   expect(await height("timeline")).toBeGreaterThan(before + 100);
+});
+
+test("the timeline expands to its lanes, fills the window, and goes back", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("timeline-view")).toHaveAttribute("data-state", "default", {
+    timeout: 30_000,
+  });
+  const own = group(page, "timeline");
+  const height = async () => (await own.boundingBox())?.height ?? 0;
+  const strip = await height();
+  await expect(page.getByTestId("timeline-wallet")).toHaveCount(0);
+
+  await own.getByRole("button", { name: "Expand" }).click();
+  await expect.poll(height).toBeGreaterThan(300);
+  await expect(page.getByTestId("timeline-wallet").first()).toBeVisible();
+
+  await own.getByRole("button", { name: "Full screen" }).click();
+  await expect.poll(height).toBe(900 - 24);
+  expect((await own.boundingBox())?.width).toBe(1440);
+  await own.getByRole("button", { name: "Exit full screen" }).click();
+  await expect(group(page, "Explorer")).toBeVisible();
+  await expect(group(page, "Inspector")).toBeVisible();
+
+  await own.getByRole("button", { name: "Shrink" }).click();
+  await expect.poll(height).toBe(strip);
 });
 
 test("draws the bars as the replay chrome", async ({ page }) => {

@@ -22,8 +22,11 @@ export interface EdgeArrangement {
 export interface Arrangement {
   left: EdgeArrangement;
   centre: readonly ArrangedView[];
-  /** Split below the centre group, `initialHeight` tall until its edge is dragged. */
-  below: { initialHeight: number; views: readonly ArrangedView[] };
+  /**
+   * Split below the centre group, `initialHeight` tall until its edge is dragged; its Expand button
+   * makes it `expandedHeight`.
+   */
+  below: { initialHeight: number; expandedHeight: number; views: readonly ArrangedView[] };
   right: EdgeArrangement;
 }
 
@@ -49,9 +52,11 @@ export const defaultArrangement: Arrangement = {
     { id: "proof", title: "proof" },
     { id: "campaign", title: "campaign" },
   ],
-  // The tab, then the timeline's lanes and axis: seven rows. The main views keep the rest.
+  // The tab, then a strip of three rows to move the clock by: the main views keep the rest. Expanded
+  // there is room for the timeline's lanes and its busiest wallets.
   below: {
-    initialHeight: px(sizes.tabHeight) + 7 * px(sizes.rowHeight),
+    initialHeight: px(sizes.tabHeight) + 3 * px(sizes.rowHeight),
+    expandedHeight: px(sizes.tabHeight) + 14 * px(sizes.rowHeight),
     views: [{ id: "timeline", title: "timeline" }],
   },
   right: {

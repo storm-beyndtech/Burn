@@ -20,3 +20,12 @@
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
+
+/* A group's own buttons, at the right end of its tab strip. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  height: var(--tab-height);
+  padding-inline: var(--space-1);
+}

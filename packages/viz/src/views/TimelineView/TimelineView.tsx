@@ -51,8 +51,17 @@ const INSET = 12;
 const PAD = 40;
 const LANE = { observations: 28, transfers: 48, runs: 24 } as const;
 const AXIS = 24;
-/** The replay fills its clock's density with the ember at 18% (`.ws-clock__density path`). */
-const DENSITY_OPACITY = 0.18;
+/**
+ * A panel shorter than this shows the strip: the density with the markers over it, and the axis.
+ * The lanes, their names and the counts come with the height (BW-06-39).
+ */
+export const STRIP_BELOW = 120;
+const STRIP = { observations: 14, transfers: 26 } as const;
+/** The counts above the chart, and one busy wallet's lane under it. */
+const HEADER = 36;
+const WALLET = 22;
+const WALLETS_MOST = 60;
+const WALLET_CHARS = 12;
 /** One density bar per this many px. */
 const BIN_PX = 4;
 /** The width the chart assumes until it has measured itself. */
@@ -98,36 +107,46 @@ export function windowLabel([from, to]: readonly [number, number]) {
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
-/** The plot's width, measured, and kept up to date as the panel resizes. */
-function useWidth() {
+/** The panel's size, measured, and kept up to date as it resizes. */
+function useSize() {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    setWidth(element.getBoundingClientRect().width);
+    const { width, height } = element.getBoundingClientRect();
+    setSize({ width, height });
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      setSize({ width, height });
     });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  return [ref, width] as const;
+  return [ref, size] as const;
 }
+
+const shorten = (label: string) =>
+  label.length > WALLET_CHARS ? `${label.slice(0, WALLET_CHARS - 1)}…` : label;
 
 type Tip = { x: number; y: number; rows: { label: string; value: string }[] };
 
 /**
  * The case's events on a time axis, ported from the replay's dock clock (09-visualization): the
- * transfers as a density strip in the ember, the observations as the replay's markers, the agent
+ * transfers as a density strip, the observations as the replay's markers, the agent
  * runs as spans, and the replay's clock head at the shared cursor (BW-06-20). A click on the chart
  * moves the clock, so the map follows; a drag brushes the shared time window, which the map, the
  * graph, the Sankey and the heatmap filter to, and the chip above names it and clears it.
  *
  * It reads and writes the shared selection: a marker picked here is picked everywhere and moves the
  * clock to it, as the replay's do, and the selected or hovered wallets' transfers are drawn as
- * ember ticks over the density.
+ * ticks over the density.
+ *
+ * What it shows follows the room it has: a slim strip to move the clock by, then the lanes with
+ * their names, then, taller still, a lane for each of the busiest wallets, received above its line
+ * and sent below.
  */
 export function TimelineView({
   index,
@@ -174,18 +193,52 @@ export function TimelineView({
   const domain = elastic?.domain ?? null;
 
   const hatch = useId();
-  const [plotRef, measured] = useWidth();
-  const width = measured > 0 ? measured : FALLBACK_WIDTH;
-  const plotWidth = Math.max(0, width - LABELS - PAD);
+  const [rootRef, measured] = useSize();
+  const width = measured.width > 0 ? measured.width : FALLBACK_WIDTH;
+  const strip = measured.height > 0 && measured.height < STRIP_BELOW;
+  const left = strip ? PAD : LABELS;
+  const lane = strip ? { ...LANE, ...STRIP } : LANE;
+  const plotWidth = Math.max(0, width - left - PAD);
   const scale = useMemo(
     () => (elastic ? clockScale(elastic, plotWidth) : null),
     [elastic, plotWidth],
   );
 
-  const showRuns = groups.agentRuns.length > 0;
-  const top = { observations: 0, transfers: LANE.observations };
-  const runsTop = LANE.observations + LANE.transfers;
-  const plotHeight = runsTop + (showRuns ? LANE.runs : 0);
+  const hasRuns = groups.agentRuns.length > 0;
+  const showRuns = hasRuns && !strip;
+  const top = { observations: 0, transfers: lane.observations };
+  const runsTop = lane.observations + lane.transfers;
+  const walletsTop = runsTop + (showRuns ? LANE.runs : 0);
+  // The busiest wallets, as many as the panel has room for.
+  const room = Math.min(
+    WALLETS_MOST,
+    Math.max(0, Math.floor((measured.height - HEADER - walletsTop - AXIS) / WALLET)),
+  );
+  const busiest = useMemo(() => {
+    if (room === 0 || !index) return [];
+    const lanes = new Map<string, { id: string; received: number[]; sent: number[] }>();
+    for (const { id, time } of groups.transfers) {
+      if (!index.graph.hasEdge(id)) continue;
+      const { from, to } = index.graph.getEdgeAttributes(id);
+      for (const [wallet, side] of [
+        [from, "sent"],
+        [to, "received"],
+      ] as const) {
+        let own = lanes.get(wallet);
+        if (!own) {
+          own = { id: wallet, received: [], sent: [] };
+          lanes.set(wallet, own);
+        }
+        own[side].push(time);
+      }
+    }
+    const count = (own: { received: number[]; sent: number[] }) =>
+      own.received.length + own.sent.length;
+    return [...lanes.values()]
+      .sort((a, b) => count(b) - count(a) || (a.id < b.id ? -1 : 1))
+      .slice(0, room);
+  }, [groups.transfers, index, room]);
+  const plotHeight = walletsTop + busiest.length * WALLET;
   const height = plotHeight + AXIS;
 
   // Density: transfers per bar, as tall as the busiest bar allows, as the replay draws its clock.
@@ -198,15 +251,15 @@ export function TimelineView({
     }
     const most = Math.max(1, ...bins);
     const step = plotWidth / bins.length;
-    const base = LANE.transfers - 2;
-    const rise = LANE.transfers - 6;
+    const base = lane.transfers - 2;
+    const rise = lane.transfers - 6;
     let path = `M0 ${base}`;
     bins.forEach((count, at) => {
       const y = base - (count / most) * rise;
       path += `L${at * step} ${y}L${(at + 1) * step} ${y}`;
     });
     return `${path}L${plotWidth} ${base}Z`;
-  }, [elastic, plotWidth, groups.transfers]);
+  }, [elastic, plotWidth, groups.transfers, lane.transfers]);
 
   // The selected or hovered wallets' transfers, as ticks over the density.
   const marked = useMemo(() => {
@@ -238,7 +291,7 @@ export function TimelineView({
   const svg = useRef<SVGSVGElement>(null);
   const xOf = (clientX: number) => {
     const box = svg.current?.getBoundingClientRect();
-    return onPlot(clientX - ((box?.left ?? 0) + LABELS), plotWidth);
+    return onPlot(clientX - ((box?.left ?? 0) + left), plotWidth);
   };
   const press = (event: PointerEvent<SVGRectElement>) => {
     if (!domain || event.button !== 0) return;
@@ -306,8 +359,8 @@ export function TimelineView({
     index?.graph.hasNode(id) ? index.graph.getNodeAttributes(id).label : id;
   const showMarkerTip = (event: TimelineEvent, x: number) =>
     setTip({
-      x: LABELS + x,
-      y: top.observations + LANE.observations,
+      x: left + x,
+      y: top.observations + lane.observations,
       rows: [
         { label: "Observation", value: labelOf(event.id) },
         { label: "Time", value: `${second(event.time)} UTC` },
@@ -396,13 +449,14 @@ export function TimelineView({
       data-state={status}
       data-testid="timeline-view"
       onKeyDown={onRootKey}
+      ref={rootRef}
     >
-      {status === "default" && (
-        <div className={styles.header}>
-          <p className={styles.counts}>
+      {status === "default" && (!strip || timeWindow) && (
+        <div className={styles.header} data-strip={strip ? "" : undefined}>
+          <p className={styles.counts} hidden={strip}>
             {plural(groups.transfers.length, "transfer")} ·{" "}
             {plural(groups.observations.length, "observation")}
-            {showRuns && ` · ${plural(groups.agentRuns.length, "agent run")}`}
+            {hasRuns && ` · ${plural(groups.agentRuns.length, "agent run")}`}
             {undated > 0 && ` · ${undated} undated`}
             {inWindow && ` · ${inWindow.transfers} and ${inWindow.observations} in the window`}
           </p>
@@ -416,7 +470,7 @@ export function TimelineView({
         </div>
       )}
 
-      <div ref={plotRef} className={styles.plot} hidden={status !== "default"}>
+      <div className={styles.plot} hidden={status !== "default"}>
         {status === "default" && domain && scale && (
           // biome-ignore lint/a11y/useSemanticElements: an SVG chart; its parts are the controls
           <svg
@@ -428,7 +482,7 @@ export function TimelineView({
             aria-label={`Events from ${minute(domain[0])} to ${minute(domain[1])} UTC`}
             data-testid="timeline-chart"
           >
-            <g className={styles.laneLabels}>
+            <g className={styles.laneLabels} display={strip ? "none" : undefined}>
               <text x={INSET} y={top.observations + LANE.observations / 2}>
                 Observations
               </text>
@@ -440,6 +494,28 @@ export function TimelineView({
                   Agent runs
                 </text>
               )}
+              {busiest.map(({ id, received, sent }, at) => (
+                // biome-ignore lint/a11y/useSemanticElements: an SVG label; SVG has no button
+                <text
+                  key={id}
+                  x={INSET}
+                  y={walletsTop + (at + 0.5) * WALLET}
+                  role="button"
+                  tabIndex={0}
+                  className={styles.wallet}
+                  aria-pressed={selected.has(id)}
+                  data-testid="timeline-wallet"
+                  aria-label={`${labelOf(id)}, received ${received.length}, sent ${sent.length}`}
+                  onClick={(click) => store.getState().select([id], selectMode(click))}
+                  onKeyDown={(key) => {
+                    if (key.key !== "Enter" && key.key !== " ") return;
+                    key.preventDefault();
+                    store.getState().select([id], selectMode(key));
+                  }}
+                >
+                  {shorten(labelOf(id))}
+                </text>
+              ))}
             </g>
 
             <defs>
@@ -454,7 +530,7 @@ export function TimelineView({
               </pattern>
             </defs>
 
-            <g transform={`translate(${LABELS},0)`}>
+            <g transform={`translate(${left},0)`}>
               {waits.map((wait) => (
                 <g key={wait.start} data-testid="timeline-break">
                   <rect
@@ -464,7 +540,7 @@ export function TimelineView({
                     height={plotHeight}
                     fill={`url(#${hatch})`}
                   />
-                  {wait.named && (
+                  {wait.named && !strip && (
                     <text className={styles.wait} x={wait.x + wait.span / 2} y={WAIT_Y}>
                       {wait.label}
                     </text>
@@ -487,15 +563,10 @@ export function TimelineView({
                   className={styles.rail}
                   x1={0}
                   x2={plotWidth}
-                  y1={LANE.transfers - 2}
-                  y2={LANE.transfers - 2}
+                  y1={lane.transfers - 2}
+                  y2={lane.transfers - 2}
                 />
-                <path
-                  className={styles.density}
-                  data-testid="timeline-density"
-                  d={density}
-                  fillOpacity={DENSITY_OPACITY}
-                />
+                <path className={styles.density} data-testid="timeline-density" d={density} />
                 {marked.map((event) => (
                   <line
                     key={event.id}
@@ -504,7 +575,7 @@ export function TimelineView({
                     x1={scale(event.time)}
                     x2={scale(event.time)}
                     y1={6}
-                    y2={LANE.transfers - 2}
+                    y2={lane.transfers - 2}
                   />
                 ))}
               </g>
@@ -528,7 +599,7 @@ export function TimelineView({
                         onPointerEnter={() =>
                           run &&
                           setTip({
-                            x: LABELS + x,
+                            x: left + x,
                             y: runsTop + LANE.runs,
                             rows: [
                               { label: "Agent", value: run.agent },
@@ -543,6 +614,21 @@ export function TimelineView({
                   })}
                 </g>
               )}
+
+              {busiest.map(({ id, received, sent }, at) => {
+                const middle = (at + 0.5) * WALLET;
+                const ticks = (times: readonly number[], to: number) => {
+                  const seen = new Set(times.map((time) => Math.round(scale(time))));
+                  return [...seen].map((x) => `M${x} ${middle}V${to}`).join("");
+                };
+                return (
+                  <g key={id} transform={`translate(0,${walletsTop})`}>
+                    <line className={styles.own} x1={0} x2={plotWidth} y1={middle} y2={middle} />
+                    <path className={styles.received} d={ticks(received, middle - 8)} />
+                    <path className={styles.sent} d={ticks(sent, middle + 8)} />
+                  </g>
+                );
+              })}
 
               {/* The clock, which takes the presses and drags across the lanes, under the markers. */}
               <rect
@@ -590,7 +676,7 @@ export function TimelineView({
               <g
                 role="toolbar"
                 aria-label="Observations"
-                transform={`translate(0,${top.observations + LANE.observations / 2})`}
+                transform={`translate(0,${top.observations + lane.observations / 2})`}
               >
                 <line className={styles.rail} x1={0} x2={plotWidth} y1={0} y2={0} />
                 {groups.observations.map((event, place) => {
@@ -639,7 +725,7 @@ export function TimelineView({
               </g>
             </g>
 
-            <g transform={`translate(${LABELS},${plotHeight})`}>
+            <g transform={`translate(${left},${plotHeight})`}>
               <VizAxis scale={scale} orientation="bottom" />
             </g>
           </svg>
