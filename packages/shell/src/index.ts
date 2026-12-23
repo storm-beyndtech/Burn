@@ -14,6 +14,19 @@ export {
   viewState,
 } from "./layout/view-state";
 export {
+  type Command,
+  type CommandsRegistry,
+  createCommandsRegistry,
+} from "./registries/commands";
+export {
+  createOpenersRegistry,
+  type ItemTabParams,
+  type OpenableItem,
+  type Opener,
+  type OpenersRegistry,
+  openItem,
+} from "./registries/openers";
+export {
   createViewsRegistry,
   type ViewEntry,
   type ViewPlacement,

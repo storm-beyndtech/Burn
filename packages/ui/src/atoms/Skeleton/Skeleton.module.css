@@ -1,0 +1,25 @@
+/* Nothing shows for the loading delay, so what loads fast never flashes (08-guardrails). */
+.root {
+  display: grid;
+  gap: var(--space-2);
+  width: var(--width);
+  animation: appear var(--motion-base) var(--ease) var(--loading-delay) backwards;
+}
+
+.line {
+  display: block;
+  height: var(--height);
+  border-radius: var(--radius-control);
+  background: var(--surface-3);
+}
+
+/* A paragraph's last line ends early. */
+.line:last-child:not(:first-child) {
+  margin-inline-end: var(--space-8);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

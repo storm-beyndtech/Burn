@@ -42,7 +42,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-07-04 · Command registry
 
 - **Goal:** `{id, title, category, icon?, when?, run}`; menus, palette and keybindings read it.
-- **Files touched:** `packages/shell/src/registries/commands.ts`
+- **Files touched:** `packages/shell/src/registries/commands.ts`, `packages/shell/src/index.ts`, `packages/shell/test/commands-registry.test.ts`
 - **Depends on:** M6
 - **Acceptance:** Duplicate id throws in dev; unit tests. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -86,10 +86,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-09 · Openers registry
 
-- **Goal:** Map item types to viewers; opening a tree item creates or focuses a tab; preview tabs on single click.
-- **Files touched:** `packages/shell/src/registries/openers.ts`
+- **Goal:** Map item types to viewers; opening a tree item creates or focuses a tab; preview tabs on single click. The tab carries `preview`; TabStrip draws it in italics (BW-07-11).
+- **Files touched:** `packages/shell/src/registries/openers.ts`, `packages/shell/src/index.ts`, `packages/shell/test/openers-registry.test.ts`, `packages/shell/src/chrome/Workspace/open-item.test.ts`, `packages/shell/vitest.config.ts`
 - **Depends on:** BW-02-08, BW-06-01
-- **Acceptance:** Single click = preview (italic), double click = pinned; reopening focuses existing tab. Plus the Definition of Done.
+- **Acceptance:** Single click = preview, which the next preview replaces; double click = pinned; reopening focuses existing tab; an item never opens in a side group. Plus the Definition of Done.
 - **Out of scope:** Viewers themselves (M9)
 - **Estimate:** S
 

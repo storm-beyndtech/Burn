@@ -1,0 +1,24 @@
+/* Replay `.ws-pane__empty`: muted words at the top of the pane, in line with its rows, and
+   `.ws-pane__action` under them. */
+.root {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--pane-pad-y) var(--pane-pad-x);
+}
+
+.words {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: var(--sidebar-max);
+}
+
+.words p {
+  margin: var(--space-0);
+}
+
+.action {
+  justify-self: start;
+  margin-block-start: var(--space-1);
+}

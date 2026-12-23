@@ -38,6 +38,15 @@
 | Scrubber | `.ws-dock` (play button, readout, clock), `.ws-readout` (8.4rem Mono), `.ws-clock__rail` (1px `line-strong` at 50%), `.ws-clock__head` (2px primary line, 8px dot) | IconButtons for play and step, the Timestamp atom's `clock` form, a `--border-width` rail in `--border-strong`, a `--space-half` ember head with a `--space-2` dot that grows 1.5x while scrubbing |
 | VizAxis | no axis in the replay; its lines and small labels | the strong line for the axis and ticks, muted Mono labels at `--text-xs`; ticks from `d3-scale` |
 
+### M7 part 1 (BW-07-C04 to C11)
+
+| Component | Replay rule | Ported as |
+|---|---|---|
+| Button | `.ws-pane__action`: `.75rem` muted text in a 1px subtle box, foreground and strong line on hover | `secondary`: `--text-sm`, `--text-muted`, `--border`, then `--text` and `--border-strong`; the control heights. The other variants are the same box with the accent or danger tokens |
+| ListRow | `.ws-link` (mark, words, small muted end, hover fill); `.ws-pane li button[data-active]` (fill and a 2px primary edge) | an Icon for the mark, `--hover-bg`, meta in Mono `--text-xs`; selected takes `--active-bg` and a `--space-half` edge in `--ember` |
+| EmptyState | `.ws-pane__empty`: muted `.8125rem` words at the pane's top, with `.ws-pane__action` under them | `--text-md` words at the pane's padding, a faint Icon, a small secondary Button |
+| Skeleton, LoadingState, ErrorState | none: the replay's case is built into its page | built from the ported parts, on `--surface-3`, `--surface-0` and `--danger` |
+
 ## Not ported, on purpose
 
 - The replay's `!important` overrides on `.ws-icon`: they fought the page's own styles, which Burn

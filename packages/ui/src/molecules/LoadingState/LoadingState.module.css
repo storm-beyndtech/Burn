@@ -1,0 +1,12 @@
+/* Rows where the pane's own rows will be, at their spacing. */
+.root {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--pane-pad-y) var(--pane-pad-x);
+}
+
+/* Holds its line before the label comes, so the rows under it never jump. */
+.label {
+  min-height: var(--icon-md);
+  margin: var(--space-0);
+}
