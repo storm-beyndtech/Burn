@@ -43,6 +43,12 @@ export interface PerfPage {
   rewind(): number;
   /** Where the clock is: null for the whole case. */
   cursor(): number | null;
+  /** Selects the case's hub, for the camera keys to find, or clears the selection. */
+  hub(on: boolean): void;
+  /** Remembers where the graph's nodes are, for `moved`. */
+  mark(): void;
+  /** How many of the graph's nodes have moved since `mark`: a pan moves none. */
+  moved(): number;
 }
 
 declare global {
@@ -70,6 +76,9 @@ function Harness() {
     if (next) setTheme(next.id);
   };
   const skin = useMemo(() => sigmaSkin(theme), [theme]);
+  const places = useRef(graphState.positions);
+  places.current = graphState.positions;
+  const marked = useRef(graphState.positions);
   const placed = useRef(0);
   placed.current = Object.keys(view === "graph" ? graphState.positions : mapState.positions).length;
 
@@ -116,6 +125,16 @@ function Harness() {
         return at;
       },
       cursor: () => store.getState().cursor,
+      hub: (on) => (on ? store.getState().select([hub]) : store.getState().clearSelection()),
+      mark() {
+        marked.current = places.current;
+      },
+      moved() {
+        const before = marked.current;
+        return Object.entries(places.current).filter(([id, { x, y }]) => {
+          return before[id]?.x !== x || before[id]?.y !== y;
+        }).length;
+      },
       rewind() {
         const at = performance.now();
         store.getState().setCursor(0);

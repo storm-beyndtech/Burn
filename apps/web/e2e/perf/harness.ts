@@ -61,11 +61,22 @@ export async function openPerfPage(page: Page, view: View, which = ""): Promise<
   return page.getByTestId(view === "graph" ? "graph-stage" : "operation-stage");
 }
 
-/** Waits until nothing has been drawn for a second. */
+/**
+ * Waits until nothing has been drawn for a second, and for three frames: in software one frame can
+ * last longer than that second, and work left for the next would count as the next action's paint.
+ */
 export async function still(page: Page) {
   await expect
     .poll(
-      () => page.evaluate(() => performance.now() - (window.burnPerf.lastPaint() ?? 0) > 1_000),
+      () =>
+        page.evaluate(async () => {
+          const from = window.burnPerf.lastPaint();
+          for (let frame = 0; frame < 3; frame += 1) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+          const last = window.burnPerf.lastPaint();
+          return last === from && performance.now() - (last ?? 0) > 1_000;
+        }),
       { timeout: 60_000 },
     )
     .toBe(true);
@@ -123,6 +134,43 @@ export async function panAndZoom(page: Page, stage: Locator, at = { x: 0.5, y: 0
   await page.mouse.move(x, y, { steps: quick ? 10 : 40 });
   await page.mouse.up();
   await page.waitForTimeout(400);
+}
+
+/** Camera steps out from a focused node to about the whole graph (FOCUS_MIN_RATIO, ZOOM_FACTOR). */
+const STEPS_OUT = 4;
+
+/**
+ * The graph's busiest hub dragged out and round, with what hangs from it. The camera keys first put
+ * it at the stage's centre, wherever the layout has it. Fails if no node moved: a drag that misses
+ * the hub pans, which costs less and reads as a pass.
+ */
+export async function dragHub(page: Page, stage: Locator): Promise<FrameReport> {
+  await page.evaluate(() => window.burnPerf.page?.hub(true));
+  await stage.focus();
+  for (const key of [".", ...Array<string>(STEPS_OUT).fill("-")]) {
+    await page.keyboard.press(key);
+    await still(page);
+  }
+  await page.evaluate(() => window.burnPerf.page?.hub(false));
+  await still(page);
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("the stage isn't on screen");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const steps = quick ? 10 : 40;
+  await page.mouse.move(x, y);
+  await still(page);
+  await page.evaluate(() => window.burnPerf.page?.mark());
+  const report = await record(page, async () => {
+    await page.mouse.down();
+    await page.mouse.move(x + 200, y, { steps });
+    await page.mouse.move(x + 200, y + 120, { steps });
+    await page.mouse.up();
+    await page.waitForTimeout(1_000);
+  });
+  const moved = await page.evaluate(() => window.burnPerf.page?.moved() ?? 0);
+  expect(moved, "the drag moved the canvas, not the hub").toBeGreaterThan(0);
+  return report;
 }
 
 /** Sweeps the pointer over the stage, corner to corner, so what it crosses lights up. */

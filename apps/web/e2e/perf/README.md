@@ -18,12 +18,14 @@ PERF_GPU=d3d11 PERF_BUDGETS=1 pnpm --filter @burn/web perf   # on the GPU, budge
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GraphView (`graph.perf.ts`)  | The launch desk cut to 20,000 nodes and 60,000 edges: its best-connected nodes and the first edges between them | Open with the layout from cache; 2s idle; pan and zoom; a theme switch; a filter put on and taken off; the local view two rings out from the best-connected node |
 | OperationMap (`map.perf.ts`) | The whole launch desk (about 1,800 wallets and 68,000 funds links)                                              | Open with the layout from cache; 2s idle; pan and zoom; a theme switch; Play across the whole case                                                               |
-| Both (`desk.perf.ts`)        | The desk as the app opens it (7,295 nodes, 28,180 links), small enough for the map to draw link by link         | The pointer swept across; pan and zoom; the same from the busiest place, which drags what is there; in the map, Play                                             |
+| Both (`desk.perf.ts`)        | The desk as the app opens it (7,295 nodes, 28,180 links), small enough for the map to draw link by link         | The pointer swept across; pan and zoom; the graph's busiest hub dragged, and the map dragged from its middle; Play                                               |
 
 `src/perf/probe.ts` counts every WebGL draw call and every clear of a 2D canvas on the page (those in one task make one paint) and times each
 animation frame. Each spec writes `test-results/perf/<view>.json`:
 
-- `open`, `filter`, `filterOff`, `theme`, `localDepth2`: milliseconds from the action to its first paint.
+- `open`, `filterHide`, `filterShow`, `theme`, `localDepth2`: milliseconds from the action to its first paint.
+- `hubPull…`: the busiest hub dragged with what hangs from it. The spec finds it with the camera keys and
+  fails if no node moved, since a drag that misses pans, which costs next to nothing.
 - `…FrameP95`: the 95th percentile of how long each painting frame lasted, to the next frame.
   Frames that drew nothing are left out.
 - `…LagP95`: the 95th percentile of how long after a painting frame began the GPU had finished it. Chromium asks
@@ -59,7 +61,7 @@ budget holds.
 | GraphView pan and zoom, p95 frame    |    16.7ms | 16.7ms |
 | GraphView pan and zoom, p95 lag      |      25ms |   50ms |
 | GraphView local depth 2              |      57ms |  100ms |
-| GraphView filter on / off            | 84 / 71ms |  100ms |
+| GraphView filter on / off            | 61 / 62ms |  100ms |
 | GraphView theme switch               |      15ms |  100ms |
 | OperationMap open                    |      0.6s |     1s |
 | OperationMap pan and zoom, p95 frame |    16.7ms | 16.7ms |
@@ -74,7 +76,7 @@ failed five of the budgets then:
 | ----------------------- | ---------: | ------: | ------------: | ---------: |
 | GraphView, hover        |      213ms |    98ms |         117ms |       67ms |
 | GraphView, pan, zoom    |      103ms |    25ms |         200ms |       17ms |
-| GraphView, hub drag     |       38ms |    25ms |         300ms |       17ms |
+| GraphView, hub drag     |      344ms |   119ms |         283ms |      117ms |
 | OperationMap, hover     |      165ms |    29ms |         133ms |       17ms |
 | OperationMap, pan, zoom |      438ms |    27ms |         133ms |       17ms |
 | OperationMap, drag      |      520ms |    27ms |         150ms |       17ms |
@@ -85,7 +87,15 @@ frame, not when the GPU had drawn it. On battery the same laptop is two to four 
 measure on mains power. Chromium rounds frame times to 0.1ms, so a frame on a 60Hz display's beat
 reads 16.7 or 16.8; the budget check allows that step.
 
-GraphView's pan starts from empty canvas, since a drag on a node moves the node; `hubDrag` is that
-drag on the busiest hub, with all that hangs from it. The filter's times are to its first paint,
+A hub drag still lags past 50ms; BW-06-47 takes that on. Until then nothing holds its lag, only its
+freeze.
+
+Three names changed because what they measured was wrong. `hubDrag` pressed the middle of the stage
+after zooming, where there was no hub, and timed a pan. `filter` and `filterOff` came out near 1ms on
+CI: there one software frame lasts longer than the second of quiet the spec waited for, so a frame
+left over from the last action was taken for the filter's. The spec now waits for three empty frames
+as well.
+
+GraphView's pan starts from empty canvas, since a drag on a node moves the node. The filter's times are to its first paint,
 which has every node and link right and no label of a hidden node; labels that take the freed space
 follow within about half a second.

@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import {
+  dragHub,
   hover,
   openPerfPage,
   panAndZoom,
@@ -29,11 +30,15 @@ for (const { view, empty } of VIEWS) {
       record(page, () => panAndZoom(page, stage, empty)),
     );
     await still(page);
-    await results.measureFrames("drag", () => record(page, () => panAndZoom(page, stage)));
+    // The map has a hub in its middle.
+    await results.measureFrames(view === "graph" ? "hubPull" : "drag", () =>
+      view === "graph" ? dragHub(page, stage) : record(page, () => panAndZoom(page, stage)),
+    );
     if (view === "map") await results.measureFrames("replay", () => replay(page));
     results.write();
     for (const name of ["panZoom", "drag"]) results.budget(`${name}LagP95`, 50);
-    for (const name of ["hover", "panZoom", "drag"]) results.budget(`${name}Freeze`, 200);
+    for (const name of ["hover", "panZoom", "drag", "hubPull"])
+      results.budget(`${name}Freeze`, 200);
     if (view === "map") results.budget("replayFrameP95", 33);
   });
 }
