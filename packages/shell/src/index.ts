@@ -19,6 +19,14 @@ export {
   createCommandsRegistry,
 } from "./registries/commands";
 export {
+  createOpenersRegistry,
+  type ItemTabParams,
+  type OpenableItem,
+  type Opener,
+  type OpenersRegistry,
+  openItem,
+} from "./registries/openers";
+export {
   createViewsRegistry,
   type ViewEntry,
   type ViewPlacement,
