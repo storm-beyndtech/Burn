@@ -49,6 +49,10 @@
 | [029](adr/ADR-029-case-format-json-schema.md) | The case-format JSON Schema is generated from zod and checked with ajv; amounts are written as decimal strings |
 | [030](adr/ADR-030-outside-code-is-studied-not-copied.md) | Outside code is studied, not copied; only Storm's own code, dependencies and unchanged licensed assets come in |
 | [031](adr/ADR-031-case-folder-conventions-and-graph-semantics.md) | What the knowledge graph reads in a case folder (Burn's and real vaults' conventions), how names resolve and what edges mean |
+| [032](adr/ADR-032-identity-and-coverage.md) | Records, transactions and transfers have durable keys, repeated transfers stay distinct or are flagged, and evidence answers state their coverage |
+| [040](adr/ADR-040-the-path-to-m10.md) | M5, M6 and M10 in full; M7, M8 and M9 ship in two parts, with the parts M10 needs before it and the rest after |
+| [041](adr/ADR-041-unicode-licence-allowed.md) | Unicode-3.0 joins MIT, ISC, Apache-2.0 and BSD as an allowed licence (ICU and `unicode-ident` need it) |
+| [042](adr/ADR-042-receipts-in-the-case-folder.md) | Receipts live in `receipts/` as a `Receipt` file and the response bytes, named by canonical digest; fetched transfers become transfer tables |
 | [043](adr/ADR-043-unlicense-allowed.md) | The Unlicense joins the allowed licences (visx needs it through `robust-predicates`) |
 | [044](adr/ADR-044-the-case-map.md) | The case map draws on the replay's own canvas, and a case opens on it |
 
@@ -75,6 +79,6 @@
 - **How do you know it's fast?**
   - Budgets in 08-guardrails, measured in CI on a 5k/20k fixture, failing on a 10% regression.
 - **Licences?**
-  - The repo is Apache-2.0. Everything runtime is MIT, ISC, Apache-2.0, BSD or the Unlicense, checked in CI.
+  - The repo is Apache-2.0. Everything runtime is MIT, ISC, Apache-2.0, BSD, Unicode-3.0 or the Unlicense, checked in CI.
   - Every file brought in from the fork or rugburn-client has an intake note recording where it came from and under which licence.
   - Copyleft projects are references only, and every bundled asset is credited in NOTICE.md.

@@ -1,6 +1,6 @@
 import { decimalToUnits, SolanaAddress, SolanaSignature } from "../../schema/chain";
 import { Timestamp } from "../../schema/primitives";
-import { type GraphEdge, nodeId } from "../types";
+import { type GraphEdgeOf, nodeId } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
 
 /**
@@ -22,6 +22,10 @@ const COLUMNS = {
   feePayer: ["fee_payer"],
   err: ["err"],
   kind: ["kind"],
+  /** Where in the transaction (ADR-032): `<outer>` or `<outer>.<inner>`. */
+  position: ["instruction", "position"],
+  leg: ["leg"],
+  network: ["network", "cluster"],
 } as const;
 type Role = keyof typeof COLUMNS;
 
@@ -296,7 +300,7 @@ export function extractTransfers(
       continue;
     }
     if (units === undefined) continue;
-    out.edges.push({
+    const funds: GraphEdgeOf<"funds"> = {
       id: `funds:${path}:${line}`,
       kind: "funds",
       from: nodeId.wallet("solana", source.value),
@@ -308,7 +312,26 @@ export function extractTransfers(
       firstSeen: seen,
       lastSeen: seen,
       source: at(path, line, source.column),
-    } satisfies GraphEdge);
+    };
+    // Where in the transaction, when the table says: what makes two identical legs two transfers.
+    const position = cell("position");
+    const leg = cell("leg");
+    if (position?.value.trim()) {
+      const written = position.value.trim();
+      const legText = leg?.value.trim() ?? "";
+      if (!/^\d+(\.\d+)?$/.test(written) || (legText && !/^\d+$/.test(legText))) {
+        out.problems.push({
+          source: at(path, line, position.column),
+          message:
+            "instruction position is not <outer> or <outer>.<inner> (and a whole-number leg)",
+        });
+      } else {
+        funds.position = legText ? `${written}#${legText}` : written;
+      }
+    }
+    const network = cell("network")?.value.trim();
+    if (network) funds.network = network;
+    out.edges.push(funds);
 
     const fee = cell("feePayer");
     if (!fee?.value) continue;

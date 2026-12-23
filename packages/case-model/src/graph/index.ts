@@ -1,6 +1,7 @@
 import { MultiDirectedGraph } from "graphology";
 import type { CaseSource } from "../sources/CaseSource";
 import { type Extraction, extractFile, extractTransfers, isTransferTable } from "./extract";
+import { type Member, type Settled, settleGroup } from "./identity";
 import {
   type EdgeKind,
   type GraphEdge,
@@ -309,37 +310,47 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
 
   const graph: CaseGraph = new MultiDirectedGraph<IndexedNode, GraphEdge>();
   const resolved: GraphEdge[] = [];
-  // The same transfer read from two files (a transaction note, a table, both sides' exports) is
-  // one edge, from the first file read. Within one file, identical rows are separate transfers.
-  const transferFile = new Map<string, string>();
-  const occurrences = new Map<string, number>();
-  const linked = new Map<string, Set<string>>();
+  // Ends first: a link to a wallet note, read from a transaction, stands for its wallet.
+  const ends: Member[] = [];
+  const groups = new Map<string, Member[]>();
   for (const edge of edges.values()) {
     if (++work % STEP === 0) yield;
     let from = endpoint(edge.from, edge.source);
     let to = endpoint(edge.to, edge.source);
+    const end: Member = { id: edge.id, edge: edge as Member["edge"], from, to };
     if (isChainEdge(edge)) {
-      // Read from a transaction: a link to a wallet note stands for its wallet.
       from = subjects.get(from) ?? from;
       to = subjects.get(to) ?? to;
-      let key = `${edge.kind}|${edge.tx}|${from}|${to}`;
-      if (edge.kind === "funds") {
-        key += `|${edge.amount.asset}|${edge.amount.units}`;
-        const inFile = `${edge.source.file}\n${key}`;
-        const count = occurrences.get(inFile) ?? 0;
-        occurrences.set(inFile, count + 1);
-        key += `|${count}`;
-      }
-      const first = transferFile.get(key);
-      if (first !== undefined && first !== edge.source.file) continue;
-      transferFile.set(key, edge.source.file);
+      end.from = from;
+      end.to = to;
+      const group = `${edge.kind}|${edge.tx ?? ""}`;
+      const list = groups.get(group);
+      if (list) list.push(end);
+      else groups.set(group, [end]);
     }
+    ends.push(end);
+  }
+  // One transfer, however many files record it; two identical legs stay two (./identity.ts).
+  const settled = new Map<string, Settled>();
+  for (const members of groups.values()) {
+    if (++work % STEP === 0) yield;
+    settleGroup(members, settled);
+  }
+  const linked = new Map<string, Set<string>>();
+  for (const { edge: end, from, to } of ends) {
+    const edge = end as GraphEdge;
+    const result = isChainEdge(edge) ? settled.get(edge.id) : undefined;
+    if (result && !result.kept) continue;
     const targets = linked.get(from) ?? new Set<string>();
     targets.add(to);
     linked.set(from, targets);
     // Most edges already point at real nodes; copy only the ones whose ends were resolved.
     resolved.push(
-      from === edge.from && to === edge.to ? edge : ({ ...edge, from, to } as GraphEdge),
+      result?.fields
+        ? ({ ...edge, from, to, ...result.fields } as GraphEdge)
+        : from === edge.from && to === edge.to
+          ? edge
+          : ({ ...edge, from, to } as GraphEdge),
     );
   }
 

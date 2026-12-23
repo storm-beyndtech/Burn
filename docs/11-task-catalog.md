@@ -5,7 +5,7 @@ Every milestone is split into tickets, each with one component or one concern. T
 - **Component tickets** (`BW-MM-Cnn`) build one component from [05-components](05-components.md). They're generated from the inventory, so they all share the same files, acceptance and out-of-scope rules.
 - **Concern tickets** (`BW-MM-nn`) cover one non-component job: a config, a registry, an indexer step, a layout action, a skin, a test harness or wiring.
 
-The generator gives concern tickets stable keys in `gen/tickets.py` and turns them into IDs, so renumbering never breaks a "Depends on" line.
+The generator gives concern tickets stable keys in `gen/tickets.py` and turns them into IDs, so renumbering never breaks a "Depends on" line. The ticket files, 05-components and this catalog's tables are generated in the handbook repo (`gen/`). Any hand edit to them must also go into `gen/tickets.py`, `gen/components.py` or `gen/amendments.py` in the same change, or the next rebuild reverts it. `gen/build.py` only lists what it would change unless run with `--write`.
 
 ## How to take a ticket
 
@@ -89,8 +89,8 @@ M1 is plumbing with no UI, no ticket-scope check yet and no remote, so it uses t
 | 1 | Repo skeleton | 0 | 6 | [tickets/M01-repo-skeleton.md](tickets/M01-repo-skeleton.md) |
 | 2 | Chrome, tokens, workshop, workspace host | 6 | 14 | [tickets/M02-chrome-tokens-workshop-workspace-host.md](tickets/M02-chrome-tokens-workshop-workspace-host.md) |
 | 3 | Themes and reference intake | 5 | 10 | [tickets/M03-themes-and-reference-intake.md](tickets/M03-themes-and-reference-intake.md) |
-| 4 | Case model and knowledge graph | 0 | 17 | [tickets/M04-case-model-and-knowledge-graph.md](tickets/M04-case-model-and-knowledge-graph.md) |
-| 5 | Rust core and burn verify | 0 | 9 | [tickets/M05-rust-core-and-burn-verify.md](tickets/M05-rust-core-and-burn-verify.md) |
+| 4 | Case model and knowledge graph | 0 | 22 | [tickets/M04-case-model-and-knowledge-graph.md](tickets/M04-case-model-and-knowledge-graph.md) |
+| 5 | Rust core and burn verify | 0 | 14 | [tickets/M05-rust-core-and-burn-verify.md](tickets/M05-rust-core-and-burn-verify.md) |
 | 6 | Knowledge-graph views | 19 | 31 | [tickets/M06-knowledge-graph-views.md](tickets/M06-knowledge-graph-views.md) |
 | 7 | Commands, Explorer and fluid layout | 24 | 20 | [tickets/M07-commands-explorer-and-fluid-layout.md](tickets/M07-commands-explorer-and-fluid-layout.md) |
 | 8 | Desktop | 4 | 5 | [tickets/M08-desktop.md](tickets/M08-desktop.md) |
@@ -106,5 +106,5 @@ M1 is plumbing with no UI, no ticket-scope check yet and no remote, so it uses t
 | 18 | VS Code theme importer | 0 | 4 | [tickets/M18-vs-code-theme-importer.md](tickets/M18-vs-code-theme-importer.md) |
 | 19 | Terminal pane (optional) | 0 | 1 | [tickets/M19-terminal-pane-optional.md](tickets/M19-terminal-pane-optional.md) |
 | 20 | Burn Icons (optional) | 0 | 8 | [tickets/M20-burn-icons-optional.md](tickets/M20-burn-icons-optional.md) |
-| | **Total** | **109** | **167** | **276 tickets** |
+| | **Total** | **109** | **181** | **290 tickets** |
 <!-- /gen:ticket-index -->

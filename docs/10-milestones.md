@@ -32,6 +32,8 @@ The order follows four rules:
 - **The second chain is Base** ([ADR-028](adr/ADR-028-second-chain-base.md)); M12 opens with a benchmark that confirms it.
 - M1 and M2 ticket IDs are unchanged apart from the two new M2 tickets at the end. Later IDs were renumbered by the generator, and every reference in the handbook was updated with them.
 
+**The path to M10 (18 December 2026, [ADR-040](adr/ADR-040-the-path-to-m10.md)).** M5, M6 and M10 are built in full. M7, M8 and M9 each ship in two parts: part 1 holds the tickets M10 needs and ships before it; part 2 ships after M10, before M11. The order of work is M5, M6, M7 part 1, M8 part 1, M9 part 1, M10, then the part 2s. Each milestone's ticket file lists its part 1.
+
 A milestone is a group of tickets, shipped from a milestone branch as **one pull request**, or as more than one when Storm asks for an early merge; a pull request never mixes two milestones. Each commit in it belongs to exactly one ticket: its subject names the ticket ID, and it touches only that ticket's files. The ticket-scope check (BW-02-12) enforces this commit by commit (see 12-agent-rules). Inside a milestone, a ticket starts once its prerequisites from the same milestone are committed and verified on the branch.
 
 A milestone is closed when:
@@ -75,9 +77,9 @@ Within a milestone, the order is setup tickets (configs, registries, schemas), t
 | M4 | The knowledge-graph index answering queries on the fixture, with benchmarks |
 | M5 | **`burn verify` re-checks every receipt in the public KYLIE subset against Solana and reports matches and gaps** |
 | M6 | **The KYLIE knowledge graph, operation map and timeline on Burn's own stack: one selection across all three, positions that stay put while time and filters change, at 60fps** |
-| M7 | Open anything with Ctrl/Cmd-K; drag, split, hide, maximise and pop out any view, reload, and get it all back |
-| M8 | A desktop app that opens a local case and verifies it |
-| M9 | Linked notes, claims with tiers kept apart, receipts with their verify status, an Inspector driven by selection |
+| M7 | Open anything with Ctrl/Cmd-K; drag, split, hide, maximise and pop out any view, reload, and get it all back (part 2; part 1 adds only the command and openers registries) |
+| M8 | A desktop app that opens a local case and verifies it (part 2; part 1 adds the receipt components) |
+| M9 | Part 1: claims with tiers kept apart, receipts with their verify status, an Inspector driven by selection. Part 2: linked notes and the file viewers |
 | M10 | An agent of your choice traces a wallet through Burn, every step budgeted, receipt-backed and reviewable, and the trace appears in the graph |
 | M11 | One-click funding backtrace, clusters and timeline reconstruction, run by an analyst or an agent, with tiers kept honest |
 | M12 | The same investigation flow, map and verify run on Base |

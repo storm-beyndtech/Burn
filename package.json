@@ -25,6 +25,7 @@
     "conformance": "node --experimental-strip-types --no-warnings tools/conformance/cli.mjs",
     "new:component": "node tools/scaffold/new-component.mjs",
     "scope": "node --test tools/ticket-scope/scope.test.mjs && node tools/ticket-scope/scope.mjs",
+    "check:rust": "cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked",
     "check": "pnpm lint && pnpm lint:boundaries && pnpm lint:styles && pnpm typecheck && pnpm test && pnpm docs:links && node --experimental-strip-types --no-warnings --test tools/conformance/conformance.test.mjs"
   },
   "devDependencies": {

@@ -23,3 +23,6 @@ Extending prepared-case v2 in place (would break the fork's published guarantees
 
 ## Consequences
 One documented path from old cases to the new model. Changing a type means changing this ADR and the schema together.
+
+## Amended by ADR-042 (2026-12-18)
+A new type, `Receipt`: one chain read (ADR-025), stored in `receipts/<digest>.json`. Its fields and the rules beside them are in ADR-042.
