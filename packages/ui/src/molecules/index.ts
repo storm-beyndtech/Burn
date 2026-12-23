@@ -6,6 +6,7 @@ export * from "./FilterChip";
 export * from "./FilterGroup";
 export * from "./Legend";
 export * from "./ListRow";
+export * from "./LoadingState";
 export * from "./SectionHeader";
 export * from "./StatusBarItem";
 export * from "./ThemeOption";
