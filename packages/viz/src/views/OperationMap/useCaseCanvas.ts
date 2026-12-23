@@ -16,6 +16,7 @@ import {
   selectMode,
 } from "../../parts/SigmaStage";
 import type { SelectionStore } from "../../store/selection";
+import { createLinkCanvas, type LinkCanvas } from "./links";
 import {
   bundleMix,
   type Camera,
@@ -51,6 +52,8 @@ export interface CaseCanvasOptions {
 export interface CaseCanvas {
   container: RefObject<HTMLDivElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
+  /** Under it, the links (`links.ts`). */
+  linkCanvas: RefObject<HTMLCanvasElement | null>;
   /** What is under the pointer and where, for the tooltip: a wallet, or a capsule. */
   tip: { id: string; group: SceneGroup | null; x: number; y: number } | null;
   camera: CameraActions;
@@ -88,6 +91,8 @@ export function useCaseCanvas({
 }: CaseCanvasOptions): CaseCanvas {
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const linkCanvas = useRef<HTMLCanvasElement>(null);
+  const links = useRef<LinkCanvas | null>(null);
   const spoken = useRef<HTMLSpanElement>(null);
   const [tip, setTip] = useState<CaseCanvas["tip"]>(null);
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
@@ -119,8 +124,11 @@ export function useCaseCanvas({
     if (element.width !== w || element.height !== h) {
       element.width = w;
       element.height = h;
-      element.style.width = `${width}px`;
-      element.style.height = `${height}px`;
+      for (const each of [element, linkCanvas.current]) {
+        if (!each) continue;
+        each.style.width = `${width}px`;
+        each.style.height = `${height}px`;
+      }
     }
     const at = camera.current;
     const to = goal.current;
@@ -145,7 +153,7 @@ export function useCaseCanvas({
       sparks: sparks.current,
       now,
     };
-    const moving = drawMap(context, ratio, scene, state, skin);
+    const moving = drawMap(context, ratio, scene, state, skin, links.current);
     sparks.current = state.sparks;
     if (moving || goal.current) frame.current = requestAnimationFrame(render);
   }, []);
@@ -161,6 +169,14 @@ export function useCaseCanvas({
     },
     [],
   );
+  useEffect(() => {
+    if (!linkCanvas.current) return;
+    links.current = createLinkCanvas(linkCanvas.current, invalidate);
+    return () => {
+      links.current?.kill();
+      links.current = null;
+    };
+  }, [invalidate]);
   // Anything the look, the skin or the scene holds that changed is one redraw.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what a frame reads through `latest`
   useEffect(invalidate, [invalidate, scene, look, skin, paused, hoveredGroup]);
@@ -514,5 +530,5 @@ export function useCaseCanvas({
     [invalidate],
   );
 
-  return { container, canvas, tip, camera: actions, spoken, spark, onKey };
+  return { container, canvas, linkCanvas, tip, camera: actions, spoken, spark, onKey };
 }

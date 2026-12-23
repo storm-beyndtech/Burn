@@ -626,6 +626,7 @@ export function OperationMap({
           if (hoveredId && !tip) store.getState().hover(null);
         }}
       >
+        <canvas ref={stage.linkCanvas} className={styles.canvas} />
         <canvas ref={stage.canvas} className={styles.canvas} />
       </div>
       <VisuallyHidden>

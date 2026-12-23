@@ -6,6 +6,7 @@ import { type PromoterName, promoterCase } from "../../../test/promoter-case";
 import { jobsOf } from "../../projections/jobs";
 import { projectOperation } from "../../projections/operation";
 import { layoutCase } from "./columns";
+import { createLinkCanvas, FLOATS_A_LINE, type LinkCanvas, type LinkRun } from "./links";
 import {
   bundleMix,
   drawMap,
@@ -148,6 +149,53 @@ beforeAll(() => {
 afterAll(() => {
   vi.unstubAllGlobals();
   HTMLCanvasElement.prototype.getContext = context2d;
+});
+
+describe("links in WebGL", () => {
+  /** A link canvas that keeps the runs it is given. */
+  const given = (ready = true) => {
+    const runs: LinkRun[] = [];
+    const links: LinkCanvas = {
+      ready,
+      draw: (each) => void runs.push(...each),
+      kill() {},
+    };
+    return { links, runs };
+  };
+  const drawWith = (links: LinkCanvas | null, more: Partial<MapState> = {}) => {
+    const sheet = paper();
+    drawMap(sheet.context, 1, scene, state(more), skin, links);
+    return sheet.marks.reduce((sum, { path }) => sum + path.curves, 0);
+  };
+  const count = (runs: readonly LinkRun[]) =>
+    runs.reduce((sum, { lines }) => sum + lines.length / FLOATS_A_LINE, 0);
+
+  it("takes every link off the 2D canvas, in the looks they had there", () => {
+    const { links, runs } = given();
+    expect(drawWith(links)).toBe(0);
+    expect(count(runs)).toBe(117);
+    const strokes = draw().marks.filter(({ path }) => path.curves > 0);
+    expect(runs.map(({ colour, alpha, width }) => [colour, alpha, width])).toEqual(
+      strokes.map(({ colour, alpha, width }) => [colour, alpha, width * near.k]),
+    );
+  });
+
+  it("is told when no link is left, so the last ones go", () => {
+    let told = 0;
+    const links: LinkCanvas = { ready: true, draw: () => void told++, kill() {} };
+    drawWith(links, { layers: { funds: false, payer: false, signer: false, cosigner: false } });
+    expect(told).toBe(1);
+  });
+
+  it("leaves them on the 2D canvas without WebGL, or once its context is lost", () => {
+    expect(drawWith(null)).toBe(117);
+    const { links, runs } = given(false);
+    expect(drawWith(links)).toBe(117);
+    expect(runs).toEqual([]);
+    const canvas = document.createElement("canvas");
+    canvas.getContext = () => null;
+    expect(createLinkCanvas(canvas, () => {}).ready).toBe(false);
+  });
 });
 
 describe("levels of detail", () => {

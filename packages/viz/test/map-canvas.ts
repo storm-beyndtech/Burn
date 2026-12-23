@@ -26,7 +26,7 @@ export function recordFrames<M extends object>(original: M, frames: Frame[]): M 
 
 export const PANEL = { width: 1000, height: 700 };
 
-/** Every element measures as a panel, and every canvas has a context to be drawn with. */
+/** Every element measures as a panel, and every canvas has a 2D context to be drawn with. */
 export function givePanels() {
   for (const [name, size] of [
     ["clientWidth", PANEL.width],
@@ -34,8 +34,8 @@ export function givePanels() {
   ] as const) {
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => size });
   }
-  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
-    return { canvas: this };
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
+    return kind === "2d" ? { canvas: this } : null;
   } as never;
 }
 

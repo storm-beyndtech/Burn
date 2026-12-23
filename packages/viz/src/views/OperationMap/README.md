@@ -4,7 +4,7 @@
 
 ## Purpose
 
-The case map (ADR-044): who did which job, and where the money went. Wallets stand in columns by how many steps money took to reach them, so the map reads left to right. It is drawn on one 2D canvas, ported from the replay's map (rugburn-client `map-renderer.ts` at `33d4a49`; the changes are in `docs/intake/replay-case-map.md`).
+The case map (ADR-044): who did which job, and where the money went. Wallets stand in columns by how many steps money took to reach them, so the map reads left to right. It is drawn on a 2D canvas, ported from the replay's map (rugburn-client `map-renderer.ts` at `33d4a49`; the changes are in `docs/intake/replay-case-map.md`), with its links in WebGL on a second canvas under it (`links.ts`, BW-06-44).
 
 It reads and writes the shared selection (BW-06-05). A wallet picked here is picked in the graph, the timeline and the Inspector.
 
@@ -31,6 +31,8 @@ It reads and writes the shared selection (BW-06-05). A wallet picked here is pic
 **One clock, shared.** The cursor is the selection store's (BW-06-20). What it hasn't reached waits as a ghost in its place, so the clock never moves a wallet. A link with no date is always shown, and the footer counts them. Play runs one pass of the elastic clock (BW-06-26) in 16 seconds and crosses a folded wait seven times faster. Each flow it crosses sends a comet along its link, and a wallet reached for the first time gets a ring. A step, or a click on the timeline, sends one calm dot instead. Under reduced motion the links just crossed light up, without particles.
 
 **It draws only when something changed** (`useCaseCanvas.ts`). A still map paints nothing. The dots along a trail rest after four seconds.
+
+**Its links are drawn in WebGL.** As 2D paths, the launch desk's 2,250 took an integrated GPU hundreds of milliseconds a frame. The renderer still decides every link's look and order, and `links.ts` only draws them: links of one look don't add up where they cross, as with one path, and each look lies over those before it. Without WebGL, or while its context is lost, the same links go on the 2D canvas.
 
 **It can be rearranged by hand.** Dragging a wallet moves it, dragging one of several picked wallets moves them all, and dragging a capsule moves its crowd. The empty canvas pans. Dragging is by pointer only.
 
