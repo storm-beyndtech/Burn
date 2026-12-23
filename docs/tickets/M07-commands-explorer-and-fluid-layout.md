@@ -192,6 +192,17 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** Firefox/Safari popout
 - **Estimate:** S
 
+BW-07-21 is part of part 1: Storm approved it on 2026-12-23, to be built before M8. It gives the bot farm case no dates: that case holds none of these files, only whole days in its own table.
+
+### BW-07-21 · Transactions saved as files
+
+- **Goal:** A case that holds the node's own answers (`getTransaction`, `jsonParsed`) shows what moved in them without anyone first writing a table. Three of the real cases hold hundreds of them, and the graph read none.
+- **Files touched:** `packages/case-model/src/graph/extract/{transactions.ts,index.ts}`, `packages/case-model/test/extract-transactions.test.ts`, `packages/case-model/src/graph/README.md`, `tools/conformance/**` (its report gives the index JSON too, which it had left out)
+- **Depends on:** BW-05-13, BW-06-32
+- **Acceptance:** The reader agrees with the Rust adapter: on the recorded mainnet answers in `crates/burn-core/tests/case-folder` it gives the transfers the Rust writer put in its tables, at the same positions (test); an answer alone, in its `result`, in a list or an object, or a line of `.jsonl` is read (tests); a transaction also in a table is one transfer (test); a failed transaction, one the node didn't decode, and an amount past what JSON keeps exactly are reported, never guessed (tests); Burn's own `receipts/` are left to the tables made from them (test); a full build and an incremental update agree (test); real cases, counts only: `pnpm conformance` reads every saved transaction that succeeded. Plus the Definition of Done.
+- **Out of scope:** Asking a node for anything; decoding instructions the node left as data; what a program moved without a transfer instruction; reading `units` in Burn's own tables
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-07-C01 · FileIcon (atom)
