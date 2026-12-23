@@ -77,7 +77,8 @@ export async function still(page: Page) {
           const last = window.burnPerf.lastPaint();
           return last === from && performance.now() - (last ?? 0) > 1_000;
         }),
-      { timeout: 60_000 },
+      // Labels settle a slice a frame, and in software a frame of the 20,000 nodes takes seconds.
+      { timeout: 240_000 },
     )
     .toBe(true);
 }
