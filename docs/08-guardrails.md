@@ -21,7 +21,11 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 
 There are three fixed bars, and the Workspace between them is **one dockview layout tree** (see [02-architecture](02-architecture.md#fluid-layout)). The earlier draft talked about "six regions". The sidebar, dock and inspector were never fixed slots. They're just where the **default arrangement** puts views.
 
+The TitleBar is out of the frame until it has working controls to hold (BW-06-35, BW-07-10): an empty bar only takes height from the case.
+
 ### Default arrangement (the first layout a case gets)
+
+The timeline opens as a strip as tall as its lanes need, so the main views keep the room. Its edge drags like any other.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐

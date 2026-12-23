@@ -330,6 +330,15 @@ BW-06-32 is the first ticket of the campaign view (ADR-045), the next of the ske
 - **Out of scope:** Opening the map tab from a mark; saving what the analyst set aside to the case
 - **Estimate:** S
 
+### BW-06-35 · Room for the canvas
+
+- **Goal:** The case takes the window. The title bar, which only said "Burn Workstation", goes until it has working controls to hold (BW-07-10), and the timeline opens as a slim strip under the main views, as tall as its lanes need. Dragging its edge still resizes it.
+- **Files touched:** `packages/shell/src/{Frame.tsx,Frame.module.css}`, `packages/shell/src/chrome/TitleBar/*` (removed), `packages/shell/src/chrome/Workspace/index.tsx`, `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/test/**`, `apps/web/src/App.test.tsx`, `apps/web/e2e/**`
+- **Depends on:** BW-06-34
+- **Acceptance:** The frame has no title bar at any width, and the Workspace starts at the top of the window (e2e); at 1440 by 900 the timeline group opens no taller than 200px, shows every lane and its axis without scrolling, and leaves the main views at least three quarters of the height (e2e); dragging the edge between them makes the timeline taller (e2e); the side groups and the tabs stay as they were. Plus the Definition of Done.
+- **Out of scope:** The title bar's controls (BW-07-10); remembering a dragged size between visits
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)

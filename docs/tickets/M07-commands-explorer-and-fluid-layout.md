@@ -95,8 +95,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-10 · TitleBar content
 
-- **Goal:** Breadcrumbs, palette trigger (opens nothing until M7) and layout toggles in the TitleBar region.
-- **Files touched:** `packages/shell/src/chrome/TitleBar/*`
+- **Goal:** Bring the TitleBar back to the Frame (BW-06-35 took it out while it was empty), with breadcrumbs, palette trigger (opens nothing until M7) and layout toggles.
+- **Files touched:** `packages/shell/src/chrome/TitleBar/*`, `packages/shell/src/{Frame.tsx,Frame.module.css}`
 - **Depends on:** Breadcrumbs (BW-07-C18), IconButton (BW-06-C02)
 - **Acceptance:** Matches the wireframe; every button has a tooltip and a command. Plus the Definition of Done.
 - **Out of scope:** Mode switch (M13)
