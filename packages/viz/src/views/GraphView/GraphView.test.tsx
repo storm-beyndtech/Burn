@@ -638,7 +638,7 @@ describe("GraphView", () => {
       }
     });
 
-    it("draws again when its panel changes size, and not while it has none", async () => {
+    it("draws again when its panel changes size, and not for the size it has or for none", async () => {
       const told: (() => void)[] = [];
       vi.stubGlobal(
         "ResizeObserver",
@@ -659,6 +659,11 @@ describe("GraphView", () => {
         expect(draw).not.toHaveBeenCalled();
         vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);
         vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(300);
+        const size = vi.spyOn(sigma as unknown as { getDimensions(): object }, "getDimensions");
+        size.mockReturnValue({ width: 400, height: 300 });
+        for (const tell of told) tell();
+        expect(draw).not.toHaveBeenCalled();
+        size.mockReturnValue({ width: 390, height: 300 });
         for (const tell of told) tell();
         expect(draw).toHaveBeenCalled();
       } finally {

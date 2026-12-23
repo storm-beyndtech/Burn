@@ -627,7 +627,12 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     const element = container.current;
     if (!ready || !element || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      if (element.offsetWidth > 0 && element.offsetHeight > 0) renderer.current?.scheduleRender();
+      const { offsetWidth, offsetHeight } = element;
+      const sigma = renderer.current;
+      if (!sigma || offsetWidth === 0 || offsetHeight === 0) return;
+      // An observer also reports the size it starts with, which sigma has already drawn at.
+      const { width, height } = sigma.getDimensions();
+      if (width !== offsetWidth || height !== offsetHeight) sigma.scheduleRender();
     });
     observer.observe(element);
     return () => observer.disconnect();
