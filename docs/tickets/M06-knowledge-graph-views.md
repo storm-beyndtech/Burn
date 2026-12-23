@@ -424,6 +424,35 @@ BW-06-42 to BW-06-44 come from Storm's review on 2026-12-23: the launch desk lag
 - **Out of scope:** The marks and labels; the map's layout; a new library
 - **Estimate:** M
 
+BW-06-45 to BW-06-47 come from Storm's review on 2026-12-23, of real cases: the graph was stiff, its nodes didn't form clusters again after a drag, white didn't suit it, and small and large cases looked like different kinds of graph.
+
+### BW-06-45 · One graph at every size
+
+- **Goal:** Storm found the graph stiff, and as if there were two kinds of it: under 2,000 nodes it was one ball of force layout, above that trees. Now every case is laid out one way. Each node hangs from the hub it belongs to, money before paperwork, the bursts are joined by bridges, and one set of forces, Burn's own, gives them room.
+- **Files touched:** `packages/viz/src/layout/**`, `packages/viz/src/views/GraphView/**`, `packages/viz/package.json` and `pnpm-lock.yaml` (graphology-layout-forceatlas2 goes, ADR-009), `packages/viz/test/**`, `docs/adr/ADR-009-sigma-graphology.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-38, BW-06-42
+- **Acceptance:** A case of 200 nodes and one of 10,000 are drawn by the same rules (test); a node hangs from the wallet that funds it before one it only signs with, and each linked part of a case is one tree (tests); the largest part stands by itself, its long side across, and what nothing links to in one block under it (test); the same case gives the same picture every time (test); a case of 10,000 nodes is laid out in under 3 seconds, in the worker. Plus the Definition of Done.
+- **Out of scope:** Clusters drawn as shapes or named; the case map; a layout the analyst can tune
+- **Estimate:** L
+
+### BW-06-46 · Job colours without white
+
+- **Goal:** On the dark themes the colour for a wallet that collects was near white, and the one for a wallet that pays out near enough: a crowd of them outshone the money and blurred. Every job keeps a hue that holds in a two-pixel dot. A transaction has its wallet's colour, and a wallet with money both ways and no single job has the ember.
+- **Files touched:** `packages/tokens/src/color.ts`, `packages/themes/src/themes/{burn-dark,rugburn-dark}.json`, `packages/themes/test/**`, `packages/viz/src/views/GraphView/**`, `docs/04-design-tokens.md`, `apps/workshop/__vis__/**`, `apps/web/e2e/**`
+- **Depends on:** BW-06-45
+- **Acceptance:** No job colour of a dark theme is near white, and each is told from the ones beside it (contrast tests); a transaction has the colour of the wallet it hangs from, and the key says so (test); a wallet with money both ways and no job is in the ember, and the key names it (test); the light theme is unchanged. Plus the Definition of Done.
+- **Out of scope:** New tokens; the case map's own marks; colour groups
+- **Estimate:** S
+
+### BW-06-47 · A drag the case answers
+
+- **Goal:** Dragging a node runs the layout's own forces on what is near, in place of BW-06-41's springs that leaned back: a burst trails its hub and closes round it, bursts across a bridge lean after it, and what is in the way makes room. On the desk a real hub drag lagged 119ms; it now redraws only what moved, and a hub's lit links in a few calls, not one each.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/GraphView/**`, `packages/viz/test/**`, `apps/web/e2e/perf/**`, `docs/08-guardrails.md`
+- **Depends on:** BW-06-45
+- **Acceptance:** Nothing moves until a node is dragged, and the same drag gives the same places (tests); a dragged hub's burst ends round it, a burst across a bridge goes part of the way, and what is a bridge further, or linked to nothing, stays (tests); a node dropped into a crowd gets room (test); under reduced motion what follows arrives at once (test); dragging the busiest hub of the app's desk holds 50ms of lag and 200ms of freeze (perf harness, which fails if no node moved). Plus the Definition of Done.
+- **Out of scope:** Motion when nothing is dragged; springs on the case map
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
