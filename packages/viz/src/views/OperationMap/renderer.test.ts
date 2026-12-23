@@ -3,10 +3,18 @@ import { buildIndex } from "@burn/case-model";
 import { builtinThemes, type SigmaSkin, sigmaSkin } from "@burn/themes";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type PromoterName, promoterCase } from "../../../test/promoter-case";
+import { jobsOf } from "../../projections/jobs";
 import { projectOperation } from "../../projections/operation";
 import { layoutCase } from "./columns";
-import { jobsOf } from "./jobs";
-import { bundleMix, drawMap, hitTest, type MapState, standsAt } from "./renderer";
+import {
+  bundleMix,
+  drawMap,
+  hitTest,
+  type MapState,
+  NAMES_FAR,
+  namesAt,
+  standsAt,
+} from "./renderer";
 import { buildScene, type MapEdge } from "./scene";
 import { trailOf } from "./trace";
 
@@ -176,19 +184,20 @@ describe("looks", () => {
       const { marks } = draw({}, { ...scene, edges });
       return marks.find(({ path }) => path.curves > 0) as Mark;
     };
-    expect(tiered("observed")).toMatchObject({ colour: skin.edge.rest, dash: [] });
+    // Money on record is the ember, whoever sent it (BW-06-37).
+    const observed = tiered("observed");
+    expect(observed.colour).toBe(skin.edge.active);
+    expect(observed.dash).toEqual([]);
     expect(tiered("derived").colour).toBe(skin.tier.derived);
     expect(tiered("derived").dash).toHaveLength(2);
     expect(tiered("hypothesis").colour).toBe(skin.tier.hypothesis);
   });
 
-  it("lights the focus in the active colour and quiets the rest", () => {
+  it("lights the focus and quiets the rest", () => {
     const focus = trailOf(scene, id("COLLECTOR"), () => true);
     const { curves } = draw({ focus });
-    expect(curves(({ colour }) => colour === skin.edge.active)).toBe(focus.edges.size);
-    expect(curves(({ colour, alpha }) => colour === skin.edge.rest && alpha < 0.2)).toBe(
-      117 - focus.edges.size,
-    );
+    expect(curves(({ alpha }) => alpha > 0.9)).toBe(focus.edges.size);
+    expect(curves(({ alpha }) => alpha < 0.2)).toBe(117 - focus.edges.size);
   });
 
   it("leaves what the clock hasn't reached as a ghost in its place", () => {
@@ -208,6 +217,12 @@ describe("looks", () => {
     const only = scene.edges[0] as MapEdge;
     const window = { edges: new Set([only.id]), firsts: new Map() };
     expect(draw({ window }).curves()).toBe(1);
+  });
+
+  it("names only the busiest from afar, and more with the zoom", () => {
+    expect(namesAt(0.2)).toBe(NAMES_FAR);
+    expect(namesAt(0.5)).toBeGreaterThan(NAMES_FAR);
+    expect(namesAt(0.7)).toBe(Number.POSITIVE_INFINITY);
   });
 
   it("names lone wallets, crowds and columns", () => {

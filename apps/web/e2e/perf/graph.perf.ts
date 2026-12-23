@@ -26,7 +26,10 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
 
   expect(await idlePaints(page), "the global graph paints while idle").toBe(0);
 
-  await results.measureFrames("panZoom", () => record(page, () => panAndZoom(page, stage)));
+  // From empty canvas: the busiest hub stands at the centre, and a drag there moves it.
+  await results.measureFrames("panZoom", () =>
+    record(page, () => panAndZoom(page, stage, { x: 0.1, y: 0.4 })),
+  );
   await still(page);
 
   await results.measure("theme", () =>
@@ -54,6 +57,10 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
     await toFirstPaint(page, () => page.evaluate(() => window.burnPerf.page?.global() ?? 0));
     return ms;
   });
+
+  // Last, since it moves nodes: the busiest hub dragged with everything that hangs from it. It has
+  // no budget yet; the number is written down so it can't grow unseen.
+  await results.measureFrames("hubDrag", () => record(page, () => panAndZoom(page, stage)));
 
   results.write();
   results.budget("panZoomFrameP95", 16.7);

@@ -8,7 +8,7 @@ import type { Theme } from "../schema";
  * through sigma's settings and reducers without rebuilding the graph.
  *
  * The roles follow the replay's map (rugburn-client `map-renderer.ts` at `33d4a49`): nodes and
- * edges at rest are quiet, the selection and the active trace are ember, labels are mono.
+ * edges at rest are quiet, the clock is ember, labels are mono.
  */
 export interface SigmaSkin {
   /** The canvas behind the graph: the Workspace's base surface. */
@@ -31,6 +31,18 @@ export interface SigmaSkin {
    * tokens, set clear of each other, the tiers, the ember and the map's own colours (BW-06-22).
    */
   role: { payer: string; signer: string; cosigner: string };
+  /**
+   * A colour per job a wallet does (ADR-044), for its mark on the map and in the graph (BW-06-36):
+   * green where money comes in, the ember and its tint where it moves on, purple where it gathers
+   * or stops. The money itself is `edge.active`. A wallet no rule fits keeps `node.rest`.
+   */
+  job: {
+    "money-in": string;
+    "pays-out": string;
+    "passes-on": string;
+    collects: string;
+    "end-of-trail": string;
+  };
   label: {
     color: string;
     /** Behind a label that sits over edges. */
@@ -88,6 +100,13 @@ export function sigmaSkin(theme: Theme): SigmaSkin {
       payer: token("role-payer"),
       signer: token("role-signer"),
       cosigner: token("role-cosigner"),
+    },
+    job: {
+      "money-in": token("job-money-in"),
+      "pays-out": token("job-pays-out"),
+      "passes-on": token("job-passes-on"),
+      collects: token("job-collects"),
+      "end-of-trail": token("job-end-of-trail"),
     },
     label: {
       color: token("map-label"),

@@ -123,6 +123,7 @@ The index lives in `packages/case-model/src/graph` and is the brain of the app. 
 | `pays-fee-for` | A wallet paid a transaction's fee (wallet to transaction; not a transfer, not a link between wallets) |
 | `signs` | A wallet signed a transaction (wallet to transaction) |
 | `cosigns` | A table's `cosign` row: one wallet co-signed with another, as the row states it |
+| `launches` | A wallet created a token, as a launch list states it (ADR-045); the edge says when the list couldn't tell the creator from the fee payer |
 | `cites` | A claim or note cites a receipt |
 | `supports` / `contradicts` | Evidence for or against a claim or hypothesis |
 | `derived-from` | A derived observation and the observations it came from |

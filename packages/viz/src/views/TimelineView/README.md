@@ -4,11 +4,14 @@
 
 ## Purpose
 
-The case's events on a time axis, ported from the replay's dock clock (09-visualization; rugburn-client `case-workstation.tsx` and `case-workstation.css`, `.ws-clock`, at `33d4a49`). Three lanes share one axis in UTC:
+The case's events on a time axis, ported from the replay's dock clock (09-visualization; rugburn-client `case-workstation.tsx` and `case-workstation.css`, `.ws-clock`, at `33d4a49`). Its lanes share one axis in UTC:
 
-- **Observations**: the replay's markers. Each is a 9px ring in the derived colour on the strong-line rail. An active marker (selected or hovered) is ringed in the ember and grows by half.
-- **Transfers**: a density strip, the transfers per 4px bar, filled with the ember at 18% as the replay's clock density is. The selected or hovered wallets' transfers are drawn over it as ember ticks.
+- **Observations**: the replay's markers. Each is a 9px ring in the derived colour on the strong-line rail. An active marker (selected or hovered) is ringed in the text colour and grows by half.
+- **Transfers**: a density strip, the transfers per 4px bar, in the neutral node colour. The selected or hovered wallets' transfers are drawn over it as ticks in the selection's colour.
 - **Agent runs**: one span per run from `agent-runs.jsonl` (ADR-021), coloured by result. The lane shows only when the case has runs.
+- **Wallets**: with room to spare, one lane for each of the busiest wallets, as many as fit. What it received stands above its line and what it sent below, in the job colours. A click selects the wallet.
+
+**It grows with its panel** (BW-06-39). Under 120px it is a strip: the density, the markers, the clock and the axis, without lane names. Taller, the lanes get their names, and then the wallets get theirs. The Workspace's Expand and Full screen buttons give it the room.
 
 **An elastic axis.** Time is placed by the case's elastic clock (BW-06-26), as the replay's is: a burst of seconds opens up, and a wait that is long for this case folds into a hatched band named by its length (`2d`). Ticks are evenly spaced on screen, not in time, so read their labels. A label that would touch the last is left out, and so is one for a wait under 10px wide. The density is transfers per bar of the clock.
 
@@ -39,7 +42,7 @@ The view reads the timeline projection (BW-06-04) and writes only the shared sto
 | empty   | "This case has no dated events yet."                          | `Empty`   |
 | error   | Why the case couldn't be read                                 | `Error`   |
 
-`Clock` shows the head on 20 August with the first observation picked, `Waits` a case of bursts with its waits folded, and `Window` a brushed window from July to mid-September. `AllStates` stacks the four states. The stories use a slice of the launch desk: every 200th transfer, the transfers of its transaction notes (which place three of its observations), those notes and three agent runs. The whole desk belongs to the perf harness (BW-06-16).
+`Strip` is the view as it opens and `Expanded` has room for the wallets. `Clock` shows the head on 20 August with the first observation picked, `Waits` a case of bursts with its waits folded, and `Window` a brushed window from July to mid-September. `AllStates` stacks the four states. The stories use a slice of the launch desk: every 200th transfer, the transfers of its transaction notes (which place three of its observations), those notes and three agent runs. The whole desk belongs to the perf harness (BW-06-16).
 
 ## Keyboard
 
@@ -59,7 +62,7 @@ An active marker grows over `--motion-panel` (140ms), and at once under reduced 
 
 ## Tokens used
 
-`--surface-0`, `--surface-2`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--numeric`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--border-width`, `--border-strong`, `--ember`, `--evidence-derived`, `--selection-bg`, `--accent`, `--success`, `--danger`, `--focus-ring`, `--focus-width`, `--motion-panel`, `--ease`, and the axis's, tooltip's and chip's own.
+`--surface-0`, `--surface-2`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--numeric`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--border-width`, `--border-strong`, `--ember` (the head only), `--map-node`, `--map-node-selected`, `--job-money-in`, `--job-pays-out`, `--evidence-derived`, `--selection-bg`, `--accent`, `--success`, `--danger`, `--focus-ring`, `--focus-width`, `--motion-panel`, `--ease`, and the axis's, tooltip's and chip's own.
 
 ## Do / don't
 

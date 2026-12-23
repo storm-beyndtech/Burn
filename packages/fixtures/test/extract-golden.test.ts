@@ -3,6 +3,7 @@ import {
   extractFile,
   GraphEdge,
   GraphNode,
+  isLaunchFile,
   isTransferTable,
   sha256Hex,
 } from "@burn/case-model";
@@ -22,7 +23,9 @@ const extractorOf = (file: GeneratedFile) =>
     : /\.csv$/i.test(file.path) &&
         isTransferTable(file.content.slice(0, file.content.indexOf("\n")))
       ? "transfers"
-      : "other";
+      : isLaunchFile(file.path, file.content)
+        ? "launches"
+        : "other";
 
 interface Run {
   files: GeneratedFile[];
@@ -122,6 +125,7 @@ describe("extractors on the launch-desk fixture", () => {
       "cites",
       "contradicts",
       "funds",
+      "launches",
       "pays-fee-for",
       "signs",
       "supports",

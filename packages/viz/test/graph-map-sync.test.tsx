@@ -63,6 +63,7 @@ vi.mock("sigma", () => ({
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
+    setSetting() {}
     getNodeDisplayedLabels() {
       return new Set<string>();
     }
@@ -149,7 +150,7 @@ function drawnView(name: string, view: (store: SelectionStore) => ReactElement):
         if (!found) throw new Error(`${name} doesn't listen for ${event}`);
         return found;
       };
-      // What the canvas shows: the nodes drawn in the selection's or the hover's colour.
+      // What the canvas shows: the nodes drawn in the selection's colour.
       const drawnIn = (colour: string) => {
         return sigma.graph
           .nodes()
@@ -167,8 +168,8 @@ function drawnView(name: string, view: (store: SelectionStore) => ReactElement):
           handler("clickNode")({ node: id, event: { original: new MouseEvent("click") } }),
         hover: (id) =>
           id ? handler("enterNode")({ node: id, event: { x: 0, y: 0 } }) : handler("leaveNode")({}),
-        selected: () => drawnIn(skin.node.selected),
-        hovered: () => drawnIn(skin.node.hovered)[0] ?? null,
+        selected: () => drawnIn(skin.label.color),
+        hovered: () => sigma.graph.nodes().find((id) => sigma.nodeStates.get(id)?.hot) ?? null,
       };
     },
   };

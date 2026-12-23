@@ -146,6 +146,32 @@ describe("sigma skin", () => {
     },
   );
 
+  it.each(builtinThemes.map((theme) => [theme.name, theme] as const))(
+    "%s gives each job its own token, clear of the other jobs and the roles; only passing on is the ember",
+    (_, theme) => {
+      const skin = sigmaSkin(theme);
+      const jobs = Object.entries(skin.job);
+      expect(jobs).toHaveLength(5);
+      for (const [job, colour] of jobs) {
+        expect(colour).toBe(theme.colors[`job-${job}`]);
+        const gap = (other: string) => deltaE2000(colour, other);
+        // BW-06-36: money on the move is the ember, and so is a wallet that only passes it on.
+        const ember = gap(theme.colors.ember as string);
+        if (job === "passes-on") expect(ember).toBe(0);
+        else expect(ember, `${job} against the ember`).toBeGreaterThan(13);
+        for (const [other, value] of jobs) {
+          if (other !== job) expect(gap(value), `${job} against ${other}`).toBeGreaterThan(13);
+        }
+        for (const [other, value] of Object.entries({
+          ...skin.role,
+          hypothesis: skin.tier.hypothesis,
+        })) {
+          expect(gap(value), `${job} against ${other}`).toBeGreaterThan(13);
+        }
+      }
+    },
+  );
+
   it("changes with the theme, so a switch is a new skin and nothing else", () => {
     const [dark, , light] = builtinThemes;
     if (!dark || !light) throw new Error("missing built-in themes");

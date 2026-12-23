@@ -1,4 +1,54 @@
 {
+  "launches": {
+    "files": 1,
+    "nodes": {
+      "token": 120,
+      "tx": 120
+    },
+    "edges": {
+      "launches": 120
+    },
+    "problems": 0,
+    "sampleEdges": {
+      "launches": [
+        {
+          "id": "launches:data/derived/desk_coins.json:HrcueJtQP316cNJnVoqceH5sxGgvqpFAMPhZwCsTKRLp",
+          "kind": "launches",
+          "from": "unresolved:WAL-019",
+          "to": "token:solana:HrcueJtQP316cNJnVoqceH5sxGgvqpFAMPhZwCsTKRLp",
+          "role": "creator",
+          "tx": "3QGaqZLsTNzqCniMP7wbGNwQHmmPkL3diQehKuoqVTkVq4mPVqGL9JydqqF5RyGYq8GXb85Q1PJvYRHj34F7EirL",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-10-28T01:53:56Z",
+          "lastSeen": "2026-10-28T01:53:56Z",
+          "source": {
+            "file": "data/derived/desk_coins.json",
+            "line": 5,
+            "column": 16
+          }
+        },
+        {
+          "id": "launches:data/derived/desk_coins.json:3MioG5gd68NqBjRABLdG8qWj5aw5q1bpKZCupEaq18Bo",
+          "kind": "launches",
+          "from": "unresolved:WAL-020",
+          "to": "token:solana:3MioG5gd68NqBjRABLdG8qWj5aw5q1bpKZCupEaq18Bo",
+          "role": "creator",
+          "tx": "2r4Z5eEuYBotKsywGBuuvxjHDR9CYfYZcucWxZzt8SzT5yQ5H78GvGDMsLVuhXvB9mSeuUXhAeUxtJMBeWnbwwbj",
+          "confidence": 1,
+          "tier": "observed",
+          "firstSeen": "2026-07-09T00:18:40Z",
+          "lastSeen": "2026-07-09T00:18:40Z",
+          "source": {
+            "file": "data/derived/desk_coins.json",
+            "line": 13,
+            "column": 16
+          }
+        }
+      ]
+    },
+    "digest": "3efc3981cd9fe42be00a5f8456250072bf9c21bf91fdfe9f801b39999a9ca7c3"
+  },
   "notes": {
     "files": 486,
     "nodes": {

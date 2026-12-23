@@ -1,6 +1,6 @@
 import type { Tier } from "@burn/case-model";
-import type { Block, Places } from "./columns";
-import type { Job } from "./jobs";
+import type { Job } from "../../projections/jobs";
+import type { Block, Places, Point } from "./columns";
 
 /**
  * BW-06-27: what the case map draws, ported from the replay's `buildScene` (rugburn-client
@@ -60,6 +60,9 @@ export interface Ribbon {
   layer: OperationLayer;
   from: SceneGroup;
   to: SceneGroup;
+  /** Where it leaves and lands: a crowd's ribbons share its height, in the order they arrive. */
+  a: Point;
+  b: Point;
   edges: MapEdge[];
   ids: ReadonlySet<string>;
   first: number | null;
@@ -77,7 +80,7 @@ export interface Scene {
   edge: ReadonlyMap<string, MapEdge>;
   /** How many of the links are funds. */
   funds: number;
-  /** Where each column stands: the middle of its blocks. */
+  /** Where each column stands: its middle block, so one dragged away doesn't take the name along. */
   columns: readonly { step: number; x: number }[];
   ribbons: Ribbon[];
   ribbonsBy: Readonly<Record<OperationLayer, readonly Ribbon[]>>;
@@ -101,6 +104,70 @@ const earlier = (a: number | null, b: number | null) =>
 /** The links' first moments, sorted; one with no date counts from the start. */
 export const firstsOf = (edges: readonly MapEdge[]) =>
   Float64Array.from(edges, (edge) => edge.first ?? Number.NEGATIVE_INFINITY).sort();
+
+/**
+ * Gives each ribbon its own stretch of the crowds it joins, as wide as its share of their links and
+ * in the order of what stands across from it, so ribbons fan out side by side instead of piling on
+ * one point (BW-06-37).
+ */
+function spreadPorts(ribbons: readonly Ribbon[]) {
+  for (const [end, other] of [
+    ["from", "to"],
+    ["to", "from"],
+  ] as const) {
+    const sides = new Map<string, Ribbon[]>();
+    for (const ribbon of ribbons) {
+      if (!ribbon[end].crowd) continue;
+      const key = `${ribbon.layer} ${ribbon[end].id}`;
+      const list = sides.get(key);
+      if (list) list.push(ribbon);
+      else sides.set(key, [ribbon]);
+    }
+    for (const list of sides.values()) {
+      list.sort((p, q) => p[other].y - q[other].y || (p.id < q.id ? -1 : 1));
+      const share = (ribbon: Ribbon) => Math.sqrt(ribbon.edges.length);
+      const all = list.reduce((sum, ribbon) => sum + share(ribbon), 0);
+      const { x, y0, y1 } = (list[0] as Ribbon)[end];
+      let before = 0;
+      for (const ribbon of list) {
+        const y = y0 + ((before + share(ribbon) / 2) / all) * (y1 - y0);
+        ribbon[end === "from" ? "a" : "b"] = { x, y };
+        before += share(ribbon);
+      }
+    }
+  }
+}
+
+/** The box round a group's wallets, and its middle. */
+function boxed(group: SceneGroup) {
+  group.x0 = group.y0 = Number.POSITIVE_INFINITY;
+  group.x1 = group.y1 = Number.NEGATIVE_INFINITY;
+  for (const { x, y } of group.nodes) {
+    group.x0 = Math.min(group.x0, x);
+    group.y0 = Math.min(group.y0, y);
+    group.x1 = Math.max(group.x1, x);
+    group.y1 = Math.max(group.y1, y);
+  }
+  group.x = (group.x0 + group.x1) / 2;
+  group.y = (group.y0 + group.y1) / 2;
+}
+
+/**
+ * Moves wallets of a built scene in place, for the frames of a drag: building the launch desk's
+ * again takes too long for one. The next build, from the places the drag ends on, replaces it.
+ */
+export function shiftScene(scene: Scene, ids: readonly string[], dx: number, dy: number) {
+  const groups = new Set<SceneGroup>();
+  for (const id of ids) {
+    const node = scene.node.get(id);
+    if (!node) continue;
+    node.x += dx;
+    node.y += dy;
+    groups.add(node.group);
+  }
+  for (const group of groups) boxed(group);
+  spreadPorts(scene.ribbons);
+}
 
 export function buildScene(
   wallets: readonly { id: string; label: string; first: number | null }[],
@@ -137,10 +204,10 @@ export function buildScene(
       job: block.job,
       column: block.column,
       nodes: [],
-      x0: Number.POSITIVE_INFINITY,
-      y0: Number.POSITIVE_INFINITY,
-      x1: Number.NEGATIVE_INFINITY,
-      y1: Number.NEGATIVE_INFINITY,
+      x0: 0,
+      y0: 0,
+      x1: 0,
+      y1: 0,
       x: 0,
       y: 0,
       first: Number.POSITIVE_INFINITY,
@@ -162,15 +229,10 @@ export function buildScene(
       nodes.push(made);
       node.set(id, made);
       group.nodes.push(made);
-      group.x0 = Math.min(group.x0, place.x);
-      group.y0 = Math.min(group.y0, place.y);
-      group.x1 = Math.max(group.x1, place.x);
-      group.y1 = Math.max(group.y1, place.y);
       group.first = earlier(group.first, wallet.first);
     }
     if (group.nodes.length === 0) continue;
-    group.x = (group.x0 + group.x1) / 2;
-    group.y = (group.y0 + group.y1) / 2;
+    boxed(group);
     groups.push(group);
   }
 
@@ -185,7 +247,7 @@ export function buildScene(
     if (!ribbon) {
       const { layer, first, tier } = edge;
       const empty = { edges: [], ids: new Set<string>(), firsts: new Float64Array() };
-      ribbon = { id: key, layer, from, to, ...empty, first, tier };
+      ribbon = { id: key, layer, from, to, a: from, b: to, ...empty, first, tier };
       ribbons.set(key, ribbon);
     }
     ribbon.edges.push(edge);
@@ -198,17 +260,16 @@ export function buildScene(
   }
 
   for (const ribbon of ribbons.values()) ribbon.firsts = firstsOf(ribbon.edges);
+  spreadPorts([...ribbons.values()]);
   const byLayer = (layer: OperationLayer) =>
     [...ribbons.values()].filter((ribbon) => ribbon.layer === layer);
 
-  const spread = new Map<number, { x0: number; x1: number }>();
+  const spread = new Map<number, number[]>();
   for (const { column, x } of groups) {
     if (column === null) continue;
     const seen = spread.get(column);
-    spread.set(column, {
-      x0: Math.min(seen?.x0 ?? x, x),
-      x1: Math.max(seen?.x1 ?? x, x),
-    });
+    if (seen) seen.push(x);
+    else spread.set(column, [x]);
   }
 
   const bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
@@ -226,7 +287,10 @@ export function buildScene(
     edge: new Map(edges.map((edge) => [edge.id, edge])),
     funds: edges.filter((edge) => edge.layer === "funds").length,
     columns: [...spread]
-      .map(([step, { x0, x1 }]) => ({ step, x: (x0 + x1) / 2 }))
+      .map(([step, xs]) => {
+        xs.sort((a, b) => a - b);
+        return { step, x: xs[xs.length >> 1] as number };
+      })
       .sort((a, b) => a.step - b.step),
     ribbons: [...ribbons.values()],
     ribbonsBy: {

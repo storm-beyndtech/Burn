@@ -1,13 +1,14 @@
 import "dockview-react/dist/styles/dockview.css";
 import type { IconName } from "@burn/icons";
 import { dockviewTheme } from "@burn/themes";
-import { Text } from "@burn/ui";
+import { IconButton, Text } from "@burn/ui";
 import {
   type AddPanelOptions,
   type DockviewApi,
   type DockviewGroupPanel,
   DockviewReact,
   type DockviewReadyEvent,
+  type IDockviewHeaderActionsProps,
   type IDockviewPanelProps,
   type SerializedDockview,
 } from "dockview-react";
@@ -47,6 +48,7 @@ const placeholderIcons: Record<string, IconName> = {
   "wal-001": "wallet",
   graph: "graph",
   proof: "receipt",
+  campaign: "token",
   timeline: "timeline",
   inspector: "info",
 };
@@ -60,7 +62,7 @@ export function placeholderViews(arrangement: Arrangement): ViewEntry[] {
   const placed: [ViewPlacement, readonly ArrangedView[]][] = [
     ["left", arrangement.left.views],
     ["centre", arrangement.centre],
-    ["below", arrangement.below],
+    ["below", arrangement.below.views],
     ["right", arrangement.right.views],
   ];
   return placed.flatMap(([defaultPlacement, views]) =>
@@ -115,12 +117,73 @@ function Empty() {
   );
 }
 
+/**
+ * What a group in the grid can do with its room: fill the window and come back, and, for the
+ * group under the centre, open from a strip to its full lanes (BW-06-39).
+ */
+function GroupActions({ api, containerApi, panels }: IDockviewHeaderActionsProps) {
+  const [full, setFull] = useState(api.isMaximized());
+  const [height, setHeight] = useState(api.height);
+  const [inGrid, setInGrid] = useState(api.location.type === "grid");
+  useEffect(() => {
+    setInGrid(api.location.type === "grid");
+    setHeight(api.height);
+    const listeners = [
+      containerApi.onDidMaximizedGroupChange(() => setFull(api.isMaximized())),
+      api.onDidDimensionsChange((next) => setHeight(next.height)),
+      api.onDidLocationChange(({ location }) => setInGrid(location.type === "grid")),
+    ];
+    return () => {
+      for (const listener of listeners) listener.dispose();
+    };
+  }, [api, containerApi]);
+  const mobile = useMobileLayout();
+  const hid = useRef<(typeof edges)[number][]>([]);
+  if (!inGrid || mobile) return null;
+  const { views, initialHeight, expandedHeight } = defaultArrangement.below;
+  const below = panels.some((panel) => views.some((view) => view.id === panel.id));
+  const open = height > (initialHeight + expandedHeight) / 2;
+  const fill = () => {
+    if (full) {
+      containerApi.exitMaximizedGroup();
+      for (const edge of hid.current) containerApi.setEdgeGroupVisible(edge, true);
+      hid.current = [];
+      return;
+    }
+    const [panel] = panels;
+    if (!panel) return;
+    containerApi.maximizeGroup(panel);
+    // Only the side groups it hid come back: one the analyst had closed stays closed.
+    hid.current = edges.filter((edge) => containerApi.isEdgeGroupVisible(edge));
+    for (const edge of hid.current) containerApi.setEdgeGroupVisible(edge, false);
+  };
+  return (
+    <div className={styles.actions}>
+      {below && !full && (
+        <IconButton
+          size="sm"
+          icon={open ? "move-down" : "move-up"}
+          label={open ? "Shrink" : "Expand"}
+          onClick={() => api.setSize({ height: open ? initialHeight : expandedHeight })}
+        />
+      )}
+      <IconButton
+        size="sm"
+        icon={full ? "restore" : "maximise"}
+        label={full ? "Exit full screen" : "Full screen"}
+        onClick={fill}
+      />
+    </div>
+  );
+}
+
 /** Adds views as tabs of one group; the first view creates the group where `position` says. */
 function addStack(
   api: DockviewApi,
   registry: ViewsRegistry,
   arranged: readonly ArrangedView[],
   position?: AddPanelOptions["position"],
+  initialHeight?: number,
 ): DockviewGroupPanel | undefined {
   // A view the registry doesn't hold has nothing to render it, so the arrangement skips it.
   const views = arranged.flatMap((view) => {
@@ -135,6 +198,8 @@ function addStack(
     component: first.id,
     renderer: first.renderer,
     ...(position && { position }),
+    // dockview keeps a group at least 100px tall unless told less.
+    ...(initialHeight !== undefined && { initialHeight, minimumHeight: initialHeight }),
   });
   for (const view of rest) {
     api.addPanel({
@@ -157,7 +222,9 @@ export function applyArrangement(
 ) {
   const centre = addStack(api, registry, arrangement.centre);
   if (centre) {
-    addStack(api, registry, arrangement.below, { referenceGroup: centre, direction: "below" });
+    const { views, initialHeight } = arrangement.below;
+    const below = { referenceGroup: centre, direction: "below" } as const;
+    addStack(api, registry, views, below, initialHeight);
   }
   for (const position of ["left", "right"] as const) {
     const { views, ...edge } = arrangement[position];
@@ -240,6 +307,7 @@ export function Workspace({ views = placeholders }: WorkspaceProps) {
     <main className={styles.root} data-testid="workspace">
       <DockviewReact
         components={components}
+        rightHeaderActionsComponent={GroupActions}
         watermarkComponent={Empty}
         theme={dockviewTheme}
         onReady={onReady}

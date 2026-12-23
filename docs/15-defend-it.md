@@ -55,6 +55,7 @@
 | [042](adr/ADR-042-receipts-in-the-case-folder.md) | Receipts live in `receipts/` as a `Receipt` file and the response bytes, named by canonical digest; fetched transfers become transfer tables |
 | [043](adr/ADR-043-unlicense-allowed.md) | The Unlicense joins the allowed licences (visx needs it through `robust-predicates`) |
 | [044](adr/ADR-044-the-case-map.md) | The case map draws on the replay's own canvas, and a case opens on it |
+| [045](adr/ADR-045-launches-and-the-crew-view.md) | The index reads launch lists, and the campaign view looks upstream for the wallet that pays for a crew's launches |
 
 ## Questions you'll get, and short answers
 

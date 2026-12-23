@@ -3,7 +3,7 @@
  * (seed 1, some 24,500 nodes and 122,000 edges): the operation and timeline projections built from
  * the index and following one changed note, the global graph, the local graph two rings out from
  * the desk wallet, which 08-guardrails gives 100ms to open, and the case map's layout (BW-06-27),
- * which has 200ms.
+ * which has 200ms, as has the crew projection (BW-06-33).
  *
  *   pnpm --filter @burn/viz bench
  *
@@ -23,16 +23,19 @@ import {
 import { generateLaunchDesk } from "@burn/fixtures";
 import { beforeAll, describe, expect, test } from "vitest";
 import { measure } from "../../case-model/bench/gate";
+import { projectCrew } from "../src/projections/crew";
 import { projectGlobal, projectLocal } from "../src/projections/graph";
+import { jobsOf } from "../src/projections/jobs";
 import { projectOperation } from "../src/projections/operation";
 import { projectTimeline } from "../src/projections/timeline";
 import { type FundsLink, layoutCase } from "../src/views/OperationMap/columns";
-import { jobsOf } from "../src/views/OperationMap/jobs";
 
 /** 08-guardrails: GraphView local depth 2 opens in under 100ms. */
 const LOCAL_OPEN_MS = 100;
 /** BW-06-27: the case map's jobs and columns, on the main thread. */
 const CASE_LAYOUT_MS = 200;
+/** BW-06-33: every launch traced three transfers upstream, on the main thread. */
+const CREW_MS = 200;
 
 /** The node with the most edges: the desk wallet, which pays every other wallet's fees. */
 function hubOf(index: CaseIndex): string {
@@ -69,6 +72,15 @@ describe("launch-desk", () => {
     await measure(bench, "launch-desk-timeline-build", () => void projectTimeline(index, runs), {
       slow: true,
     });
+  }, 600_000);
+
+  test("crew projection", async ({ bench }) => {
+    expect(projectCrew(index).launches).toHaveLength(120);
+    const median = await measure(bench, "launch-desk-crew-build", () => void projectCrew(index), {
+      slow: true,
+    });
+    if (!Number.isNaN(median))
+      expect.soft(median, `crew projection: ${median.toFixed(1)}ms`).toBeLessThan(CREW_MS);
   }, 600_000);
 
   test("one changed note, followed by both projections", async ({ bench }) => {

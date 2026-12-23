@@ -19,6 +19,7 @@ M4 built the knowledge graph's extractors (BW-04-11) and index (BW-04-12). Doing
     - `type: hypothesis` with `id` and `status`: a `hypothesis` record. Its `supports` and `contradicts` lists become edges from that evidence to it.
     - `confidence`: a number from 0 to 1 or a word (see "Real-vault conventions"), used for those edges.
 - **Transfer tables** (`*.csv`) whose header has `signature`, `source`, `target` and `lamports`, with `slot`, `block_time` and `fee_payer` optional, and the real formats listed under "Real-vault conventions". Each row is a `funds` edge in exact lamports. Its fee payer is a `pays-fee-for` edge from that wallet to the transaction, one per transaction, even when the payer is the sender. Wallets and transactions become nodes.
+- **Launch lists** (`*.json`, ADR-045): a list, at any depth of the file, whose items have a `mint` and a `creator` or `creator_or_fee_payer`. Each item is a `token` node, labelled by its `id`, and a `launches` edge from the creator's wallet, in the transaction and at the time the item gives.
 - Every other file is ignored by the graph for now, but still listed and readable through `CaseSource`.
 - Input the graph can't read is reported as a problem with its file and position. It is never guessed at or dropped quietly.
 
@@ -66,6 +67,9 @@ The local conformance check (BW-04-18) runs over real vaults on Storm's machine 
 
 ## Amended (Storm, 2026-12-17, BW-04-22)
 8. **Transaction roles are kept apart.** `signs-for` said "signs or pays fees for another wallet" and drew a line from a fee payer to each sender it paid for. That reads as a link between wallets that the chain doesn't state: a sponsor can pay fees for wallets it neither owns nor funds. It is replaced by what the source says. `pays-fee-for` runs from the fee payer to the transaction and `signs` from each listed signer to the transaction, one edge per transaction, role and wallet, however many files record it (notes before tables, as for transfers). `cosigns` keeps a table's `cosign` row as it states it, from its sender to its receiver. A fee payer or signer with no transaction to attach to is reported, not drawn. Only `funds` edges move value: totals and funds-only paths read nothing else. A view may draw a payer beside the wallets it paid for, but that line keeps the transactions, the role and the times; it never becomes a transfer.
+
+## Amended (Storm, 2026-12-22, BW-06-32)
+9. **Launch lists are read** (ADR-045). The same launch in two files is one edge, as for a transfer; two files that name different creators for one token keep both, each with its file. An item with no mint, no creator, or a creator that is neither an address nor a record id is reported, not read. A launch with no time of its own is undated.
 
 ## Alternatives considered
 Leaving these rules in code comments and READMEs. Then the Rust core and the agent harness would have to reverse-engineer them, and nobody would have decided them.

@@ -54,6 +54,7 @@ vi.mock("sigma", () => ({
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
+    setSetting() {}
     getNodeDisplayedLabels() {
       return new Set<string>();
     }

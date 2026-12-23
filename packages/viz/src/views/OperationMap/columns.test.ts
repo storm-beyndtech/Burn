@@ -1,9 +1,9 @@
 import { buildIndex } from "@burn/case-model";
 import { describe, expect, it } from "vitest";
 import { type PromoterName, promoterCase } from "../../../test/promoter-case";
+import { jobsOf } from "../../projections/jobs";
 import { projectOperation } from "../../projections/operation";
 import { type FundsLink, layoutCase, type Point, placeCase } from "./columns";
-import { jobsOf } from "./jobs";
 
 const link = (from: string, to: string, first: number | null = null): FundsLink => ({
   from,

@@ -63,5 +63,10 @@ Chromium rounds frame times to 0.1ms, so a frame on a 60Hz display's beat reads 
 budget check allows that step. On battery the same laptop is about twice as slow, so measure on
 mains power.
 
-Every budget holds. The filter's times are to its first paint, which has every node and link right
+Measured again on 2026-12-23 after BW-06-37 and BW-06-38, every budget holds: GraphView opens in
+1.0s, pans at 16.8ms and filters in 73 to 87ms; OperationMap opens in 0.5s and pans and plays at
+16.8ms. GraphView's pan starts from empty canvas, since a drag on a node now moves the node;
+`hubDrag` is that drag on the busiest hub, with all that hangs from it, at 16.8ms.
+
+The filter's times are to its first paint, which has every node and link right
 and no label of a hidden node; labels that take the freed space follow within about half a second.

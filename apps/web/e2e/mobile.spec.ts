@@ -30,16 +30,9 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("frame")).toHaveAttribute("data-layout", "mobile");
 
-  // TitleBar on top, the Workspace, then the ActivityBar along the bottom. No StatusBar.
-  const title = await page.getByTestId("titlebar").boundingBox();
+  // The Workspace alone, until the ActivityBar has items to hold (BW-07-13). No StatusBar.
   const workspace = await page.getByTestId("workspace").boundingBox();
-  const activity = await page.getByTestId("activitybar").boundingBox();
-  if (!title || !workspace || !activity) throw new Error("a bar is missing");
-  expect(title).toMatchObject({ y: 0, width: phone.width, height: 44 });
-  expect(workspace).toMatchObject({ x: 0, y: 44, width: phone.width });
-  expect(activity).toMatchObject({ x: 0, width: phone.width, height: 48 });
-  expect(workspace.y + workspace.height).toBe(activity.y);
-  expect(activity.y + activity.height).toBe(phone.height);
+  expect(workspace).toMatchObject({ x: 0, y: 0, ...phone });
   await expect(page.getByTestId("statusbar")).toBeHidden();
 
   // One group, every view a tab in it, the centre view still in front.
@@ -54,6 +47,7 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
       "WAL-001.md",
       "graph",
       "proof",
+      "campaign",
       "map",
       "timeline",
     ].sort(),
@@ -98,8 +92,8 @@ test("widening back to 1440px restores the arrangement without remounting a view
   await expect(counter(page, "explorer")).toHaveAttribute("data-mark", "kept");
   await expect(map(page)).toHaveAttribute("data-mark", "kept");
   // Every view comes back once: none lost, none rebuilt beside the original.
-  expect(new Set(await tabs(page)).size).toBe(10);
-  await expect(page.locator(".dv-tab")).toHaveCount(10);
+  expect(new Set(await tabs(page)).size).toBe(11);
+  await expect(page.locator(".dv-tab")).toHaveCount(11);
 });
 
 test("views in a hidden edge group stay out of the mobile group and stay hidden after", async ({

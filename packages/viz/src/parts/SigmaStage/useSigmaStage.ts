@@ -15,6 +15,7 @@ import { type CameraActions, cameraActions, cameraKey } from "../Camera";
 import { nextNode, type ScreenPoint, selectMode } from "./keyboard";
 import { Slots } from "./mask";
 import type { Palette } from "./palette";
+import { createPull, HEAVY, type Place, type Pull } from "./pull";
 
 type SigmaOptions = NonNullable<ConstructorParameters<typeof Sigma>[2]>;
 /** The node and edge styles a view gives sigma, built from its look. */
@@ -96,6 +97,14 @@ export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
    * elsewhere.
    */
   paused?: boolean;
+  /**
+   * The analyst dragged nodes: the new places of every node that moved, when the drag ends and again
+   * when all has settled. Dragging a selected node takes the whole selection. What is linked to the
+   * dragged nodes follows on springs (`pull.ts`, BW-06-41). Without this nodes can't be dragged.
+   */
+  onMove?: (places: Readonly<Record<string, { x: number; y: number }>>) => void;
+  /** Which links pull when a node is dragged: those the view draws. All of them by default. */
+  pulls?: (edge: E) => boolean;
 }
 
 export interface SigmaStage<N extends StageNode, E extends StageEdge> {
@@ -124,10 +133,22 @@ export const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
+/** Past this many links, names step aside while the view moves, or its frames would run late. */
+const STILL_LABELS_ABOVE = 4_000;
+/** How far round a dot, in pixels, the pointer still takes it. */
+const REACH = 6;
+/** A press that travels no further than this, in pixels, is a click, however shaky the hand. */
+const CLICK_TRAVEL = 5;
+
 /** sigma's settings for both views; under reduced motion the wheel and a drag's glide move at once. */
 const settings = () => ({
   autoRescale: "once",
+  // In pixels, so a dot is as large in a wide layout as in a tight one.
+  itemSizesReference: "screen",
   renderEdgeLabels: false,
+  nodePickingPadding: REACH,
+  // sigma counts mouse events, and a quick mouse sends three within a pixel: `isClick` measures.
+  draggedEventsTolerance: Number.POSITIVE_INFINITY,
   labelRenderedSizeThreshold: 6,
   labelDensity: 0.6,
   stagePadding: 32,
@@ -428,6 +449,37 @@ function useFontReady(font: string, size: number) {
   return ready;
 }
 
+/** Draws the nodes that follow a drag where the pull has them; sigma places the held ones. */
+function drawPlaces(graph: unknown, { places, fixed }: Pull) {
+  const drawn = graph as Graph<StageNode>;
+  for (const [id, { x, y }] of places) {
+    if (fixed.has(id) || !drawn.hasNode(id)) continue;
+    const at = drawn.getNodeAttributes(id);
+    if (at.x !== x || at.y !== y) drawn.mergeNodeAttributes(id, { x, y });
+  }
+}
+
+/**
+ * A new scene while nodes settle. With the places the view was told last, the settling goes on from
+ * where it is; with others (Re-layout, an undo) it is over, and the scene's places stand.
+ */
+function keepPulling<N extends StageNode, E extends StageEdge>(
+  now: { current: { pull: Pull; told: Map<string, Place>; frame: number } | undefined },
+  graph: Graph<N, E>,
+  scene: StageScene<N, E>,
+) {
+  if (!now.current) return;
+  const { pull, told, frame } = now.current;
+  const moved = scene.nodes.some(({ id, x, y }) => {
+    const last = told.get(id);
+    return last !== undefined && (last.x !== x || last.y !== y);
+  });
+  if (moved) {
+    cancelAnimationFrame(frame);
+    now.current = undefined;
+  } else drawPlaces(graph, pull);
+}
+
 /**
  * GraphView's sigma plumbing (BW-06-21; OperationMap draws its own canvas since BW-06-28): sigma
  * starts once the scene has nodes and the label font has loaded, the graph follows the scene in place, a new look restyles
@@ -446,6 +498,8 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   store,
   describe,
   paused = false,
+  onMove,
+  pulls,
 }: SigmaStageOptions<N, E>): SigmaStage<N, E> {
   const graph = useMemo(() => new Graph<N, E>({ multi: true }), []);
   const container = useRef<HTMLDivElement>(null);
@@ -471,6 +525,15 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   const primitivesRef = useRef(primitives);
   primitivesRef.current = primitives;
 
+  const crowdedRef = useRef(false);
+  const pullRef = useRef<{ pull: Pull; told: Map<string, Place>; frame: number }>(undefined);
+  const pullsRef = useRef(pulls);
+  pullsRef.current = pulls;
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
+
   useEffect(() => {
     const paletteNow = paletteRef.current;
     if (!scene) {
@@ -487,6 +550,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     whole.current = scene.whole;
     if (sigma && same && paletteNow) {
       filterScene(sigma, graph, scene, held, paletteNow);
+      keepPulling(pullRef, graph, scene);
       setDrawn((count) => count + 1);
       return settleLabels(sigma, graph as never, held);
     }
@@ -495,7 +559,11 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       slotted(scene, held),
       sigma ? (apply) => inOnePass(sigma, graph, apply) : undefined,
     );
+    keepPulling(pullRef, graph, scene);
     // sigma forgets the state of what left, and of everything when it let go of the graph.
+    const crowded = graph.size > STILL_LABELS_ABOVE;
+    if (sigma && crowdedRef.current !== crowded) sigma.setSetting("hideLabelsOnMove", crowded);
+    crowdedRef.current = crowded;
     const { nodes, edges } = known.current;
     if (synced.onePass) {
       nodes.clear();
@@ -522,12 +590,27 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       const options = {
         primitives: primitivesRef.current,
         styles: stylesRef.current,
-        settings: settings(),
+        settings: {
+          ...settings(),
+          hideLabelsOnMove: crowded,
+          enableNodeDrag: onMoveRef.current !== undefined,
+          getDraggedNodes: (id: string) => {
+            const { selectedIds } = store.getState();
+            if (selectedIds.length > 1 && selectedIds.includes(id)) {
+              return selectedIds.filter((each) => graph.hasNode(each));
+            }
+            // A heavy hub takes its leaves along as a block, not each on its own spring.
+            const fan = graph.neighbors(id).filter((each) => {
+              return each !== id && graph.everyNeighbor(each, (other) => other === id);
+            });
+            return fan.length > HEAVY ? [id, ...fan] : [id];
+          },
+        },
       };
       renderer.current = new Sigma(graph as never, container.current, options as never);
       setReady(true);
     }
-  }, [scene, graph, fontReady, held]);
+  }, [scene, graph, fontReady, held, store]);
 
   useEffect(
     () => () => {
@@ -536,6 +619,24 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     },
     [],
   );
+
+  // sigma hears only the window's resize; a panel also changes size by itself. A draw measures the
+  // container again. A hidden panel has no size, and sigma throws on that.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to watch its container
+  useEffect(() => {
+    const element = container.current;
+    if (!ready || !element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const { offsetWidth, offsetHeight } = element;
+      const sigma = renderer.current;
+      if (!sigma || offsetWidth === 0 || offsetHeight === 0) return;
+      // An observer also reports the size it starts with, which sigma has already drawn at.
+      const { width, height } = sigma.getDimensions();
+      if (width !== offsetWidth || height !== offsetHeight) sigma.scheduleRender();
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ready]);
 
   // New colours (a theme switch): the palette, then the labels. A scene change part way through
   // starts the labels again, since what it brought isn't in sigma's buffers yet.
@@ -603,14 +704,24 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   useEffect(() => {
     const sigma = renderer.current;
     if (!sigma) return;
+    let pressed: Place | undefined;
+    const press = ({ event }: { event: Place }) => {
+      pressed = { x: event.x, y: event.y };
+    };
+    const isClick = ({ x, y }: Place) =>
+      !pressed || Math.hypot(x - pressed.x, y - pressed.y) <= CLICK_TRAVEL;
     const click = ({
       node,
       event,
     }: {
       node: string;
-      event: { original: MouseEvent | TouchEvent };
-    }) => store.getState().select([node], selectMode(event.original));
-    const clear = () => store.getState().clearSelection();
+      event: Place & { original: MouseEvent | TouchEvent };
+    }) => {
+      if (isClick(event)) store.getState().select([node], selectMode(event.original));
+    };
+    const clear = ({ event }: { event: Place }) => {
+      if (isClick(event)) store.getState().clearSelection();
+    };
     const enter = ({ node, event }: { node: string; event: { x: number; y: number } }) => {
       store.getState().hover(node);
       setTip({ id: node, x: event.x, y: event.y });
@@ -619,17 +730,95 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       store.getState().hover(null);
       setTip(null);
     };
+    const placeOf = (id: string): Place | undefined => {
+      if (!graph.hasNode(id)) return undefined;
+      const { x, y } = graph.getNodeAttributes(id);
+      return { x, y };
+    };
+    /** Tells the view every place that changed since it was last told. */
+    const tell = (ids: readonly string[]) => {
+      const told = pullRef.current?.told;
+      const places: Record<string, Place> = {};
+      for (const id of new Set([...ids, ...(told?.keys() ?? [])])) {
+        const at = placeOf(id);
+        const last = told?.get(id);
+        if (!at || (last && last.x === at.x && last.y === at.y)) continue;
+        places[id] = at;
+        told?.set(id, at);
+      }
+      if (Object.keys(places).length > 0) onMoveRef.current?.(places);
+    };
+    const stop = () => {
+      if (pullRef.current) cancelAnimationFrame(pullRef.current.frame);
+      pullRef.current = undefined;
+    };
+    let dragging = false;
+    const run = () => {
+      const now = pullRef.current;
+      if (!now || now.frame !== 0) return;
+      now.frame = requestAnimationFrame(() => {
+        now.frame = 0;
+        if (pullRef.current !== now) return;
+        const moving = now.pull.step(placeOf);
+        drawPlaces(graph, now.pull);
+        if (moving) run();
+        else if (!dragging) {
+          tell([]);
+          stop();
+        }
+      });
+    };
+    const lifted = ({ allDraggedNodes }: { allDraggedNodes: string[] }) => {
+      setTip(null);
+      // Another drag before the last one settled: that one stays as it is now.
+      tell([]);
+      stop();
+      dragging = true;
+      const links = (sceneRef.current?.edges ?? []).filter(
+        (edge) => pullsRef.current?.(edge) ?? true,
+      );
+      const pull = createPull(allDraggedNodes, placeOf, links);
+      const told = new Map([...pull.places].map(([id, { x, y }]) => [id, { x, y }]));
+      pullRef.current = { pull, told, frame: 0 };
+    };
+    const dropped = ({ allDraggedNodes }: { allDraggedNodes: string[] }) => {
+      dragging = false;
+      const now = pullRef.current;
+      if (now && prefersReducedMotion()) {
+        now.pull.settle(placeOf);
+        drawPlaces(graph, now.pull);
+        tell(allDraggedNodes);
+        stop();
+        return;
+      }
+      tell(allDraggedNodes);
+      run();
+    };
+    const dragged = () => {
+      if (!prefersReducedMotion()) run();
+    };
+    sigma.on("nodeDragStart", lifted as never);
+    sigma.on("nodeDrag", dragged);
+    sigma.on("nodeDragEnd", dropped as never);
+    sigma.on("downNode", press as never);
+    sigma.on("downStage", press as never);
     sigma.on("clickNode", click as never);
-    sigma.on("clickStage", clear);
+    sigma.on("clickStage", clear as never);
     sigma.on("enterNode", enter as never);
     sigma.on("leaveNode", leave);
     return () => {
+      stop();
+      sigma.off("nodeDragStart", lifted as never);
+      sigma.off("nodeDrag", dragged);
+      sigma.off("nodeDragEnd", dropped as never);
+      sigma.off("downNode", press as never);
+      sigma.off("downStage", press as never);
       sigma.off("clickNode", click as never);
-      sigma.off("clickStage", clear);
+      sigma.off("clickStage", clear as never);
       sigma.off("enterNode", enter as never);
       sigma.off("leaveNode", leave);
     };
-  }, [ready, store]);
+  }, [ready, store, graph]);
 
   const camera = useMemo(() => {
     const actions = cameraActions({

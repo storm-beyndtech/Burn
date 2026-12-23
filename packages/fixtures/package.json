@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./scripts/generate.ts",
+    "./crew": "./scripts/crew.ts",
     "./worst-case": "./scripts/worst-case.ts"
   },
   "scripts": {

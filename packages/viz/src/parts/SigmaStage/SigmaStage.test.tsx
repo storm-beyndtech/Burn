@@ -62,6 +62,19 @@ vi.mock("sigma", () => ({
     });
     refresh = vi.fn();
     scheduleRender() {}
+    getCustomBBox() {
+      return null;
+    }
+    getBBox() {
+      return { x: [0, 1], y: [0, 1] };
+    }
+    setCustomBBox() {}
+    setGraph(graph: unknown) {
+      this.graph = graph;
+    }
+    setSetting(key: string, value: unknown) {
+      (this.settings as Record<string, unknown>)[key] = value;
+    }
     labels = new Set<string>();
     getNodeDisplayedLabels() {
       return this.labels;
@@ -239,6 +252,25 @@ describe("SigmaStage", () => {
       rerender({ scene: { ...scene, nodes: [...scene.nodes, node("e", 1, 1)] } });
       await waitFor(() => expect(sigma.graph.hasNode("e")).toBe(true));
       expect(sigmas).toHaveLength(1);
+    });
+
+    it("hides names while a crowded graph moves, and only then", async () => {
+      const crowd = {
+        nodes: scene.nodes,
+        edges: Array.from({ length: 4_001 }, (_, i) => ({
+          id: `e${i}`,
+          from: "a",
+          to: "b",
+          weight: 1,
+        })),
+      };
+      const { rerender } = setup(crowd);
+      const sigma = await started();
+      expect(sigma.settings.hideLabelsOnMove).toBe(true);
+      rerender({ scene });
+      await waitFor(() => expect(sigma.settings.hideLabelsOnMove).toBe(false));
+      rerender({ scene: crowd });
+      await waitFor(() => expect(sigma.settings.hideLabelsOnMove).toBe(true));
     });
 
     it("kills sigma when the view goes", async () => {
@@ -715,8 +747,32 @@ describe("SigmaStage", () => {
       expect(store.getState().selectedIds).toEqual(["a", "b"]);
       click("a", { ctrlKey: true });
       expect(store.getState().selectedIds).toEqual(["b"]);
-      act(() => sigma.handlers.get("clickStage")?.({}));
+      act(() => sigma.handlers.get("clickStage")?.({ event: { x: 0, y: 0 } }));
       expect(store.getState().selectedIds).toEqual([]);
+    });
+
+    it("takes a dot from a little way off, and a shaky press as a click, but not a drag", async () => {
+      const { store } = setup();
+      const sigma = await started();
+      const settings = sigma.settings as Record<string, number>;
+      expect(settings.nodePickingPadding).toBeGreaterThanOrEqual(4);
+      expect(settings.draggedEventsTolerance).toBe(Number.POSITIVE_INFINITY);
+      const original = { shiftKey: false, ctrlKey: false, metaKey: false };
+      const pressAndRelease = (x: number) =>
+        act(() => {
+          sigma.handlers.get("downNode")?.({ node: "a", event: { x: 100, y: 100 } });
+          sigma.handlers.get("clickNode")?.({ node: "a", event: { x, y: 100, original } });
+        });
+      pressAndRelease(140);
+      expect(store.getState().selectedIds).toEqual([]);
+      pressAndRelease(103);
+      expect(store.getState().selectedIds).toEqual(["a"]);
+      // A pan that ends on the empty canvas keeps the selection.
+      act(() => {
+        sigma.handlers.get("downStage")?.({ event: { x: 10, y: 10 } });
+        sigma.handlers.get("clickStage")?.({ event: { x: 90, y: 10 } });
+      });
+      expect(store.getState().selectedIds).toEqual(["a"]);
     });
 
     it("hovers on enter, with the tooltip at the pointer, and lets go on leave", async () => {

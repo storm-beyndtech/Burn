@@ -20,7 +20,12 @@ import {
 } from "@burn/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pathLine, pathLoop, sdfCircle } from "sigma/rendering";
-import { createLayoutClient, type LayoutClient, type Positions } from "../../layout/layout";
+import {
+  createLayoutClient,
+  type LayoutClient,
+  type LayoutInput,
+  type Positions,
+} from "../../layout/layout";
 import { CameraControls } from "../../parts/Camera";
 import {
   createPalette,
@@ -38,11 +43,13 @@ import {
   projectGlobal,
   projectLocal,
 } from "../../projections/graph";
+import { JOB_KEY, JOB_LABEL, type JobKind, jobsOf } from "../../projections/jobs";
 import {
   type SelectionStore,
   selection as sessionSelection,
   useSelection,
 } from "../../store/selection";
+import { backboneOf, DENSE_LINKS } from "./backbone";
 import {
   activeFilterCount,
   defaultGraphFilters,
@@ -120,9 +127,9 @@ const KIND_LABEL: Record<NodeKind, string> = {
 };
 const KIND_TOKEN: Record<NodeKind, ColorToken> = {
   note: "kindNote",
-  wallet: "kindWallet",
+  wallet: "mapNode",
   token: "kindToken",
-  tx: "kindTx",
+  tx: "mapNode",
   program: "kindProgram",
   observation: "kindObservation",
   hypothesis: "kindHypothesis",
@@ -135,6 +142,10 @@ const TIER_LABEL: Record<Tier, string> = {
   derived: "Derived",
   hypothesis: "Hypothesis",
 };
+/** A wallet's colour in the palette, by its job; one no rule fits keeps its kind's. */
+const JOB_PAINTS = JOB_KEY.flatMap(({ kind }) => (kind === "unknown" ? [] : [`job-${kind}`]));
+/** The jobs that colour the links round a wallet: green for money in, the purples where it stops. */
+const LINK_JOBS: ReadonlySet<JobKind> = new Set(["money-in", "collects", "end-of-trail"]);
 /** The legend names a tier's line as a link, so it doesn't read as the hypothesis node kind. */
 const TIER_LINK: Record<Tier, string> = {
   observed: "Observed link",
@@ -176,18 +187,34 @@ type NodeAttributes = {
   /** Its size while selected. */
   sizeSelected: number;
 };
-type EdgeAttributes = { id: string; tier: Tier; from: string; to: string };
+type EdgeAttributes = {
+  id: string;
+  tier: Tier;
+  from: string;
+  to: string;
+  /** Its colour's name in the palette: money's, a job's, a plain link's, or a weaker tier's. */
+  paint: string;
+  /** Whether a dense graph draws it at rest: a link of the backbone. */
+  shown: "visible" | "hidden";
+};
 
-/** A node's size by its links; a selected node is a little larger. */
-const nodeSize = (degree: number) => 2 + 0.6 * Math.log2(1 + degree);
+/**
+ * A node's size by its links, so the hubs stand out from across the room; a selected node is a
+ * little larger. A big graph draws them all smaller, or its dots would cover it.
+ */
+const nodeSize = (degree: number, order: number) =>
+  (1.4 + 0.75 * Math.sqrt(degree)) * Math.min(1, Math.max(0.35, 14 / Math.sqrt(order + 1)));
+const NODE_MOST = 13;
 const SELECTED_GROWTH = 1.5;
 
 /**
  * The node flags the styles read (BW-06-25): `hot` the hovered node, `lit` it and its neighbours,
- * `quiet` everything else while something is hovered.
+ * `quiet` everything else while something is hovered; `named` a lit node whose name always shows.
  */
-const NODE_FLAGS = ["hot", "selected", "lit", "quiet"] as const;
-const [HOT, SELECTED, LIT, QUIET] = [1, 2, 4, 8];
+const NODE_FLAGS = ["hot", "selected", "lit", "quiet", "named"] as const;
+const [HOT, SELECTED, LIT, QUIET, NAMED] = [1, 2, 4, 8, 16];
+/** A hovered node with more neighbours than this names only those there is room for. */
+const NAMED_MOST = 40;
 /** `active` a link of the selection or the hovered node, `quiet` the rest while one is hovered. */
 const EDGE_FLAGS = ["active", "quiet"] as const;
 const [ACTIVE, EDGE_QUIET] = [1, 2];
@@ -200,14 +227,18 @@ function coloursFor(skin: SigmaSkin): Record<string, string> {
   return {
     ...skin.kind,
     ...Object.fromEntries(skin.groups.map((colour, index) => [`g${index + 1}`, colour])),
+    // A wallet has its job's colour, as on the map, and paperwork stays neutral (BW-06-38).
+    ...Object.fromEntries(Object.entries(skin.job).map(([job, colour]) => [`job-${job}`, colour])),
+    wallet: skin.node.rest,
+    tx: skin.node.rest,
+    money: skin.edge.active,
+    link: skin.node.rest,
     ...skin.tier,
     // A tier and a node kind are both called hypothesis.
     "tier-hypothesis": skin.tier.hypothesis,
     hypothesis: skin.kind.hypothesis,
-    selected: skin.node.selected,
-    hovered: skin.node.hovered,
+    selected: skin.label.color,
     quiet: skin.edge.rest,
-    active: skin.edge.active,
     label: skin.label.color,
   };
 }
@@ -222,11 +253,23 @@ function stylesFor(
   { code, labels }: Palette,
   label: Pick<SigmaSkin["label"], "font" | "size">,
   groups: number,
+  /** How strong an observed link is at rest. */
+  rest: number,
+  /** Too many links to draw at once: the backbone alone, and what is picked out. */
+  dense: boolean,
 ) {
   const paint: Record<string, string> = Object.fromEntries(
-    [...NodeKinds.options, ...Array.from({ length: groups }, (_, index) => `g${index + 1}`)].map(
-      (name) => [name, code(name)],
-    ),
+    [
+      ...NodeKinds.options,
+      ...JOB_PAINTS,
+      ...Array.from({ length: groups }, (_, index) => `g${index + 1}`),
+    ].map((name) => [name, code(name)]),
+  );
+  const lines = Object.fromEntries(
+    ["money", "link", ...JOB_PAINTS, tierName("derived"), tierName("hypothesis")].map((name) => [
+      name,
+      code(name),
+    ]),
   );
   const nodes = [
     {
@@ -235,7 +278,8 @@ function stylesFor(
       label: { attribute: "label" },
       size: { attribute: "size" },
       color: { attribute: "paint", dict: paint },
-      zIndex: 0,
+      // The larger dot lies on top, so a small one beside it never takes its clicks.
+      zIndex: { attribute: "size" },
       depth: "nodes",
       labelColor: { attribute: "ink", dict: labels },
       labelFont: label.font,
@@ -244,32 +288,34 @@ function stylesFor(
       backdropVisibility: "hidden",
       visibility: "visible",
     },
-    whenFlag("lit", { zIndex: 1, labelVisibility: "visible" }),
+    whenFlag("lit", { zIndex: 100 }),
+    whenFlag("named", { labelVisibility: "visible" }),
     whenFlag("quiet", { color: code("quiet"), labelVisibility: "hidden" }),
     whenFlag("selected", {
       color: code("selected"),
       size: { attribute: "sizeSelected" },
-      zIndex: 2,
+      zIndex: 200,
       depth: "topNodes",
       labelVisibility: "visible",
     }),
-    whenFlag("hot", { color: code("hovered"), zIndex: 3, depth: "topNodes" }),
+    whenFlag("hot", { zIndex: 300, depth: "topNodes" }),
   ];
   const edges = [
     {
       size: 1,
-      color: { attribute: "tier", dict: byTier((tier) => code(tierName(tier))) },
-      // Quiet at rest, as the replay's map edges are; the selection's and the hovered node's links light up.
-      opacity: 0.55,
+      color: { attribute: "paint", dict: lines },
+      // A tint at rest, so many links add up to a shape and not to a white mass; the selection's
+      // and the hovered node's links light up in the same colour.
+      opacity: { attribute: "tier", dict: byTier((tier) => (tier === "observed" ? rest : 0.6)) },
       depth: "edges",
       dash: { attribute: "tier", dict: byTier((tier) => TIER_DASH[tier].dash) },
       gap: { attribute: "tier", dict: byTier((tier) => TIER_DASH[tier].gap) },
       // A solid tier fills its gaps with its line's colour; the others leave them empty.
       gapFill: { attribute: "tier", dict: byTier((tier) => (TIER_DASH[tier].solid ? 1 : 0)) },
-      visibility: "visible",
+      visibility: dense ? { attribute: "shown" } : "visible",
     },
-    whenFlag("quiet", { opacity: 0.2 }),
-    whenFlag("active", { size: 1.5, color: code("active"), opacity: 1, depth: "topEdges" }),
+    whenFlag("quiet", { opacity: 0.06 }),
+    whenFlag("active", { size: 1.5, opacity: 0.95, depth: "topEdges", visibility: "visible" }),
   ];
   return { nodes, edges } as unknown as SigmaStyles;
 }
@@ -283,6 +329,17 @@ const primitivesFor = ({ nodeLayer, nodeVariables, edgeLayer, edgeVariables }: P
       layers: [edgeLayer],
     },
   }) as unknown as SigmaPrimitives;
+
+/** What the layout pulls together: every link, or a dense graph's backbone, as it is drawn. */
+const layoutInput = (
+  { nodes, edges }: GraphProjection,
+  backbone: ReadonlySet<string> | null,
+): LayoutInput => ({
+  nodes: nodes.map((node) => node.id),
+  edges: (edges.length > DENSE_LINKS ? edges.filter(({ id }) => backbone?.has(id)) : edges).map(
+    (edge) => [edge.from, edge.to] as const,
+  ),
+});
 
 /** Turns a FilterPanel edit into the view's next filters and groups. */
 function applyChange(
@@ -391,6 +448,10 @@ export function GraphView({
     return { nodeKinds, edgeKinds, tiers };
   }, [index]);
 
+  const backbone = useMemo(
+    () => (index && index.graph.size > DENSE_LINKS ? backboneOf(index) : null),
+    [index],
+  );
   // Layout: place what has no position, keep everything else where it is.
   const ownLayout = useMemo(() => (givenLayout ? null : createLayoutClient()), [givenLayout]);
   useEffect(() => () => ownLayout?.dispose(), [ownLayout]);
@@ -404,10 +465,7 @@ export function GraphView({
     if (!missing) return;
     let current = true;
     setPlacing(true);
-    const input = {
-      nodes: projection.nodes.map((node) => node.id),
-      edges: projection.edges.map((edge) => [edge.from, edge.to] as const),
-    };
+    const input = layoutInput(projection, backbone);
     layout
       .place(input, kept)
       .then((placed) => {
@@ -423,15 +481,13 @@ export function GraphView({
       });
     return () => {
       current = false;
+      setPlacing(false);
     };
-  }, [projection, layout, setState]);
+  }, [projection, layout, setState, backbone]);
 
   const relayout = () => {
     if (!projection || !layout) return;
-    const input = {
-      nodes: projection.nodes.map((node) => node.id),
-      edges: projection.edges.map((edge) => [edge.from, edge.to] as const),
-    };
+    const input = layoutInput(projection, backbone);
     setPlacing(true);
     void layout
       .relayout(input, stateRef.current.positions)
@@ -477,6 +533,45 @@ export function GraphView({
     () => colourNodes(state.groups, projection?.nodes ?? []),
     [state.groups, projection],
   );
+  // Each wallet's job, from every funds link of the case whatever is shown, as the map has it.
+  const jobs = useMemo(() => {
+    const links: { from: string; to: string }[] = [];
+    const wallets: string[] = [];
+    index?.graph.forEachNode((id, node) => {
+      if (node.kind === "wallet") wallets.push(id);
+    });
+    index?.graph.forEachEdge((_, edge, from, to) => {
+      if (edge.kind === "funds") links.push({ from, to });
+    });
+    return jobsOf(wallets, links);
+  }, [index]);
+  // A link that isn't money has the job colour of the wallet it is about, so each part of the case
+  // stands in its own light. Between two such jobs, or with none, it stays neutral.
+  const linkPaint = useCallback(
+    (from: string, to: string) => {
+      const about = [from, to].flatMap((id) => {
+        const kind = jobs.get(id)?.kind;
+        return kind && LINK_JOBS.has(kind) ? [kind] : [];
+      });
+      return about[0] && about.every((kind) => kind === about[0]) ? `job-${about[0]}` : "link";
+    },
+    [jobs],
+  );
+  // Each node's colour by name: its group's, or else its job's or its kind's.
+  const paintOf = useMemo(
+    () =>
+      new Map(
+        (projection?.nodes ?? []).map((node) => {
+          const group = groupColour.get(node.id);
+          const job = jobs.get(node.id)?.kind ?? "unknown";
+          return [
+            node.id,
+            group ? `g${group}` : job === "unknown" ? node.kind : `job-${job}`,
+          ] as const;
+        }),
+      ),
+    [projection, groupColour, jobs],
+  );
   // What sigma draws: the placed nodes and the links between them, kept in step in place. A node's
   // look is in its attributes; a group edit changes only the nodes it recolours.
   const scene = useMemo(
@@ -486,23 +581,39 @@ export function GraphView({
         whole: global && index ? index : undefined,
         nodes: drawable.nodes.map((node): NodeAttributes => {
           const point = state.positions[node.id] as { x: number; y: number };
-          const size = nodeSize(drawable.degree.get(node.id) ?? 0);
-          const group = groupColour.get(node.id);
+          const size = Math.min(
+            NODE_MOST,
+            nodeSize(drawable.degree.get(node.id) ?? 0, drawable.nodes.length),
+          );
           return {
             id: node.id,
             x: point.x,
             y: point.y,
             label: shortLabel(node.label),
             kind: node.kind,
-            paint: group ? `g${group}` : node.kind,
+            paint: paintOf.get(node.id) ?? node.kind,
             ink: "label",
             size,
             sizeSelected: size + SELECTED_GROWTH,
           };
         }),
-        edges: drawable.edges,
+        edges: drawable.edges.map(
+          ({ id, kind, tier, from, to }): EdgeAttributes => ({
+            id,
+            tier,
+            from,
+            to,
+            shown: backbone?.has(id) ? "visible" : "hidden",
+            paint:
+              tier !== "observed"
+                ? tierName(tier)
+                : kind === "funds"
+                  ? "money"
+                  : linkPaint(from, to),
+          }),
+        ),
       },
-    [drawable, state.positions, groupColour, global, index],
+    [drawable, state.positions, paintOf, linkPaint, global, index, backbone],
   );
 
   // The flags: a hover or a selection marks only the items whose flags it changes.
@@ -523,7 +634,8 @@ export function GraphView({
       of: ({ id }: NodeAttributes) =>
         (id === hoveredId ? HOT : 0) |
         (selectedSet.has(id) ? SELECTED : 0) |
-        (lit ? (lit.has(id) ? LIT : QUIET) : 0),
+        (lit ? (lit.has(id) ? LIT : QUIET) : 0) |
+        (id === hoveredId || (lit && lit.size <= NAMED_MOST && lit.has(id)) ? NAMED : 0),
     }),
     [hoveredId, selectedSet, lit],
   );
@@ -545,9 +657,13 @@ export function GraphView({
   const [palette] = useState(() => createPalette(colours));
   const { font, size: labelSize } = skin.label;
   const groupCount = skin.groups.length;
+  // The more links, the fainter each: in steps, so a filter rarely restyles them all.
+  const links = projection?.edges.length ?? 0;
+  const dense = links > DENSE_LINKS;
+  const rest = links > 400 ? 0.32 : 0.5;
   const sigmaStyles = useMemo(
-    () => stylesFor(palette, { font, size: labelSize }, groupCount),
-    [palette, font, labelSize, groupCount],
+    () => stylesFor(palette, { font, size: labelSize }, groupCount, rest, dense),
+    [palette, font, labelSize, groupCount, rest, dense],
   );
   const primitives = useMemo(() => primitivesFor(palette), [palette]);
 
@@ -563,6 +679,10 @@ export function GraphView({
     skin,
     store,
     paused: offscreen,
+    // A dense graph draws its backbone alone, and what isn't seen shouldn't pull.
+    pulls: ({ shown }) => !dense || shown === "visible",
+    onMove: (places) =>
+      setState((previous) => ({ ...previous, positions: { ...previous.positions, ...places } })),
     describe: (id) => {
       const node = nodesById.get(id);
       if (!node) return null;
@@ -643,6 +763,11 @@ export function GraphView({
     if (!projection) return [];
     const kinds = new Set(projection.nodes.map((node) => node.kind));
     const tiers = new Set(projection.edges.map((edge) => edge.tier));
+    const done = new Set(
+      projection.nodes.flatMap((node) =>
+        node.kind === "wallet" ? (jobs.get(node.id)?.kind ?? []) : [],
+      ),
+    );
     return [
       ...state.groups
         .filter((group) => group.query.trim() && parseGroupQuery(group.query).ok)
@@ -651,23 +776,34 @@ export function GraphView({
           token: groupTokenName(group.colour),
           shape: "circle" as const,
         })),
+      ...JOB_KEY.filter(({ kind }) => done.has(kind)).map(({ kind, token }) => ({
+        label: JOB_LABEL[kind],
+        token,
+        shape: "circle" as const,
+      })),
       ...NodeKinds.options
-        .filter((kind) => kinds.has(kind))
+        // Wallets are named by their jobs, just above.
+        .filter((kind) => kind !== "wallet" && kinds.has(kind))
         .map((kind) => ({
           label: KIND_LABEL[kind],
           token: KIND_TOKEN[kind],
           shape: "circle" as const,
         })),
+      ...(projection.edges.some(({ kind, tier }) => kind === "funds" && tier === "observed")
+        ? [{ label: "Money", token: "mapEdgeActive" as const, shape: "line" as const }]
+        : []),
       ...Tier.options
-        .filter((tier) => tiers.has(tier))
+        // Money and plain links are observed, so only the weaker tiers need a line of their own.
+        .filter((tier) => tier !== "observed" && tiers.has(tier))
         .map((tier) => ({
           label: TIER_LINK[tier],
           token: TIER_TOKEN[tier],
           shape: "line" as const,
         })),
     ];
-  }, [projection, state.groups]);
+  }, [projection, state.groups, jobs]);
 
+  const [keyOpen, setKeyOpen] = useState(false);
   const hidden = projection ? projection.hidden.confidence + projection.hidden.undated : 0;
   const filters = activeFilterCount(state.filters);
 
@@ -778,6 +914,16 @@ export function GraphView({
             )}
           </span>
           <IconButton
+            icon="info"
+            label="Key"
+            pressed={keyOpen}
+            disabled={legend.length === 0}
+            onClick={() => {
+              setKeyOpen(!keyOpen);
+              if (!keyOpen) update({ panelOpen: false });
+            }}
+          />
+          <IconButton
             icon="refresh"
             label="Re-layout"
             loading={placing}
@@ -810,10 +956,13 @@ export function GraphView({
 
       {status === "default" && (
         <>
-          {legend.length > 0 && <Legend items={legend} className={styles.legend ?? ""} />}
+          {keyOpen && !state.panelOpen && legend.length > 0 && (
+            <Legend items={legend} className={styles.legend ?? ""} />
+          )}
           <p className={styles.footer}>
             {nodeCount} {nodeCount === 1 ? "node" : "nodes"} · {edgeCount}{" "}
             {edgeCount === 1 ? "link" : "links"}
+            {dense && " · key links, hover for all"}
             {hidden > 0 && ` · ${hidden} hidden: no confidence or no date`}
             {projection?.truncated && " · more beyond the limit"}
           </p>

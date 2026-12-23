@@ -39,3 +39,8 @@
 | No column heads, no arrowheads | "Start", "1 step" and so on; arrowheads on links that run back or are lit | The columns need naming, and a link running left would read as running right |
 | Wheel zoom jumps | It glides to where it's going, about the pointer | Storm found the map jerky |
 | Fit once | Fits again on resize until the analyst moves the camera | The panel often opens small and grows |
+| Money, marks and capsules in the ember | Money stays the ember; marks and capsules have the colour of their job (BW-06-36, BW-06-37) | With everything in one colour the jobs couldn't be told apart from a distance |
+| Wallets stay where they are drawn | A wallet or a crowd drags, and Re-layout puts it back | Tracing by hand needs room made by hand |
+| Marks of one size | Sized by how many wallets they deal with | The busy wallets are the shape of a case |
+| Every name that fits | A few from far off, more with zoom | Storm found the labels messy |
+| Legend always open | Behind a Key button | It stood over the map |

@@ -34,7 +34,7 @@ afterEach(cleanup);
 const pending = () => new Promise<never>(() => {});
 
 describe("App", () => {
-  it("renders the frame: title bar, view rail, workspace and status bar", () => {
+  it("renders the frame: workspace and status bar, with no empty rail", () => {
     // As main.tsx mounts it: the status bar names the theme in use.
     render(
       <ThemeProvider>
@@ -42,8 +42,9 @@ describe("App", () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByRole("banner")).toHaveTextContent("Burn Workstation");
-    expect(screen.getByRole("navigation", { name: "Views" })).toBeInTheDocument();
+    // No empty title bar above the case (BW-06-35).
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Views" })).not.toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toHaveTextContent("Burn Dark");
   });
@@ -75,7 +76,10 @@ describe("the app's views (BW-06-19)", () => {
         </ThemeProvider>,
       );
       const placeholder = screen.queryByTestId("placeholder-view") !== null;
-      expect([id, placeholder]).toEqual([id, !["graph", "map", "proof", "timeline"].includes(id)]);
+      expect([id, placeholder]).toEqual([
+        id,
+        !["graph", "map", "proof", "campaign", "timeline"].includes(id),
+      ]);
       cleanup();
     }
     // The canvases keep their camera and layout while their tab is hidden.
@@ -85,7 +89,7 @@ describe("the app's views (BW-06-19)", () => {
 });
 
 describe("the sample case", () => {
-  it("is the desk's notes and the transfers between the wallets they name", async () => {
+  it("is the desk's notes, its launches and the transfers between the wallets they name", async () => {
     const files = await generateLaunchDesk(1);
     const slice = deskSlice(files);
     const rows = (content: string) => content.trimEnd().split("\n").length - 1;
@@ -96,7 +100,8 @@ describe("the sample case", () => {
     expect(slice.filter((file) => file.path.endsWith(".md"))).toHaveLength(
       files.filter((file) => file.path.endsWith(".md")).length,
     );
-    expect(slice.every((file) => file.path.endsWith(".md") || file === kept)).toBe(true);
+    const others = slice.filter((file) => !file.path.endsWith(".md") && file !== kept);
+    expect(others.map((file) => file.path)).toEqual(["data/derived/desk_coins.json"]);
     // About a fifth of the desk's 99,000 transfers.
     expect(rows(all.content)).toBeGreaterThan(95_000);
     expect(rows(kept.content)).toBeGreaterThan(18_000);

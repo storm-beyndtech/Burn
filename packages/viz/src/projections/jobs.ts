@@ -1,3 +1,5 @@
+import type { LegendItem } from "@burn/ui";
+
 /**
  * BW-06-27: a wallet's job on the case map, from its funds links alone (ADR-044). A job is derived,
  * never observed: each comes with the rule that gave it, in words, for the reader to check, and a
@@ -25,6 +27,20 @@ export const JOB_LABEL: Record<JobKind, string> = {
   "end-of-trail": "End of the trail",
   unknown: "Job unknown",
 };
+
+/** The jobs in the order money runs, for a legend; shapes as the map draws them. */
+export const JOB_KEY: readonly {
+  kind: JobKind;
+  token: LegendItem["token"];
+  shape: LegendItem["shape"];
+}[] = [
+  { kind: "money-in", token: "jobMoneyIn", shape: "circle" },
+  { kind: "pays-out", token: "jobPaysOut", shape: "circle" },
+  { kind: "passes-on", token: "jobPassesOn", shape: "circle" },
+  { kind: "collects", token: "jobCollects", shape: "square" },
+  { kind: "end-of-trail", token: "jobEndOfTrail", shape: "circle" },
+  { kind: "unknown", token: "mapNode", shape: "circle" },
+];
 
 /** This many wallets on one side make a fan. */
 export const FAN = 5;

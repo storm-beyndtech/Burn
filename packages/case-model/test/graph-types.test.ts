@@ -76,13 +76,14 @@ describe("graph edge types", () => {
     expect(GraphEdge.safeParse({ ...funds, amount: noDecimals }).success).toBe(false);
   });
 
-  it("know exactly the edge kinds of ADR-019", () => {
+  it("know exactly the edge kinds of ADR-019, ADR-031 and ADR-045", () => {
     expect(EdgeKind.options).toEqual([
       "wikilink",
       "funds",
       "pays-fee-for",
       "signs",
       "cosigns",
+      "launches",
       "cites",
       "supports",
       "contradicts",

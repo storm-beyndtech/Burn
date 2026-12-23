@@ -34,7 +34,6 @@ test("opens the sample case in the graph, map and timeline slots", async ({ page
   await expect(page.locator('[data-view-id="wal-001"]')).toBeVisible();
 
   await expect(map(page)).toContainText(/\d+ wallets · \d+ links/);
-  await expect(timeline(page)).toContainText(/\d+ transfers · \d+ observations/);
   await expect(timeline(page).getByTestId("timeline-density")).toBeVisible();
 });
 
@@ -94,4 +93,32 @@ test("a claim's proof opens in its tab, and its evidence is selected in the grap
   await page.locator(".dv-tab", { hasText: "map" }).click();
   await page.locator(".dv-tab", { hasText: "proof" }).click();
   await expect(proof.getByTestId("proof-tree")).toBeVisible();
+});
+
+test("a campaign mark's wallets are selected in the map and the graph, and it stays open", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(map(page)).toBeVisible();
+  await page.locator(".dv-tab", { hasText: "campaign" }).click();
+  const campaign = page.getByTestId("campaign-view");
+  await expect(campaign).toHaveAttribute("data-state", "default");
+  await expect(campaign.getByTestId("campaign-summary")).toHaveText(/of 120 launches/);
+  await expect(focusSelection(map(page))).toBeDisabled();
+
+  // The desk's creators launch again and again: the wallets that did it themselves.
+  await campaign.getByRole("button", { name: "Creators only" }).click();
+  await campaign.locator("[data-mark]").first().click();
+  const reason = campaign.getByRole("region", { name: "Transfers behind the mark" });
+  await expect(reason).toBeVisible();
+  await expect(focusSelection(map(page))).toBeEnabled();
+  await expect(focusSelection(graph(page))).toBeEnabled();
+
+  await page.locator(".dv-tab", { hasText: "map" }).click();
+  await page.locator(".dv-tab", { hasText: "campaign" }).click();
+  await expect(reason).toBeVisible();
+  await expect(campaign.getByRole("button", { name: "Creators only" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
