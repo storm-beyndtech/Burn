@@ -122,8 +122,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-13 · Collapse to the activity bar
 
-- **Goal:** Hiding a view removes it from the tree and parks it in the ActivityBar with its last placement; showing it puts it back where it was. Empty groups close.
-- **Files touched:** `packages/shell/src/layout/hide-show.ts`, `packages/shell/src/chrome/ActivityBar/*`
+- **Goal:** Bring the ActivityBar back to the Frame (BW-06-40 took it out while it was empty), a bottom bar on mobile. Hiding a view removes it from the tree and parks it in the bar with its last placement; showing it puts it back where it was. Empty groups close.
+- **Files touched:** `packages/shell/src/layout/hide-show.ts`, `packages/shell/src/chrome/ActivityBar/*`, `packages/shell/src/{Frame.tsx,Frame.module.css}`, `apps/web/e2e/**`
 - **Depends on:** BW-06-02, ActivityBarItem (BW-07-C13)
 - **Acceptance:** E2E: hide Inspector, reload, show it: it returns to the same group, index and size, with its state. Plus the Definition of Done.
 - **Out of scope:** Auto-hide on blur

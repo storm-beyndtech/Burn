@@ -28,4 +28,5 @@ The replay's map works because of its layout and how little it draws. Wallets st
 - **Easier:** the map can be read aloud and is the same on every open. A theme switch is one redraw. The layout needs no worker.
 - **Harder:** two renderers to keep, so the map takes its colours from the same skin and shares the selection, the clock and the camera controls. Hit testing is ours.
 - **To watch:** a wrong job makes a convincing wrong picture, so jobs stay derived and will need an analyst's override. Cases without dates have no order to show: their wallets go by links alone, and the map says so.
+- **Since then (2026-12-23):** money is the ember, marks and crowds have the colour of their job, and the analyst can drag them (BW-06-36, BW-06-37; 09-visualization).
 - **Amends:** ADR-009 (sigma.js is the graph's renderer, no longer the map's) and 09-visualization's "The replay is the reference" and view table; 01-vision's "first thing you see".

@@ -21,11 +21,11 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 
 There are three fixed bars, and the Workspace between them is **one dockview layout tree** (see [02-architecture](02-architecture.md#fluid-layout)). The earlier draft talked about "six regions". The sidebar, dock and inspector were never fixed slots. They're just where the **default arrangement** puts views.
 
-The TitleBar is out of the frame until it has working controls to hold (BW-06-35, BW-07-10): an empty bar only takes height from the case.
+Two of the bars wait until they have something to hold, because an empty bar only takes room from the case. The TitleBar comes back with its controls (BW-06-35, BW-07-10) and the ActivityBar with its items (BW-06-40, BW-07-13). The wireframes below show the frame with both.
 
 ### Default arrangement (the first layout a case gets)
 
-The timeline opens as a strip as tall as its lanes need, so the main views keep the room. Its edge drags like any other.
+The timeline opens as a strip to move the clock by, so the main views keep the room. Expand gives it space for its lanes and the busiest wallets, and Shrink goes back. Its edge drags like any other. Every group in the grid also has Full screen, which hides the other groups and the side groups until it is pressed again (BW-06-39).
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐

@@ -339,6 +339,53 @@ BW-06-32 is the first ticket of the campaign view (ADR-045), the next of the ske
 - **Out of scope:** The title bar's controls (BW-07-10); remembering a dragged size between visits
 - **Estimate:** S
 
+BW-06-36 to BW-06-40 come from Storm's review of the build on 2026-12-23: the map and the graph had no pattern from a distance, the ember had no supporting colours, the timeline took too much room and an empty rail stood at the left.
+
+### BW-06-36 · A colour for each job
+
+- **Goal:** Each job a wallet does on the map gets its own colour: five job tokens in 04's Map and graph table (`--job-money-in`, `--job-pays-out`, `--job-passes-on`, `--job-collects`, `--job-end-of-trail`) and a `job` group in the sigma skin that reads them. Money on the move is the ember, and the jobs support it: green where money comes in, the ember and its tint where it moves on, purple where it gathers or stops.
+- **Files touched:** `packages/tokens/src/color.ts`, `packages/tokens/test/**`, `packages/themes/src/themes/*.json`, `packages/themes/src/skins/sigma.ts`, `packages/themes/test/**`
+- **Depends on:** BW-06-22
+- **Acceptance:** Every theme sets the five; each is 3:1 or better on `surface-2` (the contrast test); in every theme they stand apart from each other, from the roles, from the hypothesis colour and, all but passing on, from the ember (test, CIEDE2000). Plus the Definition of Done.
+- **Out of scope:** Drawing with them (BW-06-37, BW-06-39); an analyst choosing the colours
+- **Estimate:** S
+
+### BW-06-37 · A map that reads from across the room
+
+- **Goal:** Zoomed out, the operation map shows the shape of the case: money in the ember, marks and crowds in the colour of their job, wallets sized by how many others they deal with, and only the names that matter at that distance. The rest of the names come with zoom. The toolbar offers only the layers the case has, and the key opens from a button instead of standing over the map. The analyst can drag a wallet, the picked wallets or a whole crowd, and it stays where it was put.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `packages/viz/src/projections/{jobs.ts,jobs.test.ts}` (moved from the map, since the graph uses them too), `packages/viz/bench/projections.bench.ts`, `packages/viz/test/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-36, BW-06-28
+- **Acceptance:** Observed money is the ember, a mark or a crowd has its job's colour, and an unknown job stays neutral; a drag moves what it holds and nothing else, and Re-layout puts it back (test); a wallet with more partners is never drawn smaller than one with fewer; the furthest view names a few wallets and closer views name more; a layer without links has no toggle, and a case with one layer has no toggles; the key opens and closes by pointer and keyboard (tests); 08-guardrails' map budgets still hold (perf harness). Plus the Definition of Done.
+- **Out of scope:** New layouts; saved picture export; an analyst overriding a job
+- **Estimate:** M
+
+### BW-06-38 · The graph's shape
+
+- **Goal:** The knowledge graph opens as clusters with clear hubs. A case with no saved places gets the full layout, tuned to separate clusters; nodes are sized by their links; each wallet has the colour of its job, as on the map, money is the ember and other links stay neutral; the key opens from a button. Past 4,000 links the graph draws and lays out its backbone, each node beside the hub it belongs to, until a node is hovered or picked. The analyst can drag nodes: a hub takes the nodes that hang from it alone, and a selection moves together.
+- **Files touched:** `packages/viz/src/views/GraphView/**`, `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/layout/{layout.worker.ts,rosettes.ts}`, `packages/viz/test/**`, `apps/web/e2e/perf/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-29
+- **Acceptance:** A first open and Re-layout give the same places, wider than tall (test); once places exist, only the analyst's drag and Re-layout move them (tests; BW-06-18's still passes); the graph fits its panel when the panel changes size (test); node sizes hold on screen whatever the layout's width; derived and hypothesis links keep their tier's colour and dash (test); hover lights a node in its own colour, and a wallet has its job's (tests); a dense graph says that it draws key links only, and hovering a node draws all of its own (test); 08-guardrails' graph budgets still hold, with the pan measured from empty canvas since a drag on a node moves it (perf harness). Plus the Definition of Done.
+- **Out of scope:** New graph libraries; code from the tools studied (Graphistry, Obsidian, Gephi Lite gave ideas only, ADR-030); community detection
+- **Estimate:** M
+
+### BW-06-39 · A timeline that opens small and grows
+
+- **Goal:** The timeline opens as a strip to move the clock by. Its group has two buttons: Expand, which makes room for the lanes and one lane for each of the busiest wallets, and Full screen, which every group of the grid has. Each has its way back.
+- **Files touched:** `packages/viz/src/views/TimelineView/**`, `packages/shell/src/chrome/Workspace/**`, `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/test/**`, `apps/web/e2e/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-35, BW-06-36
+- **Acceptance:** At 1440 by 900 the timeline group opens no taller than 110px with nothing cut off, and the main views keep at least 84% of the height (e2e); Expand shows the wallets' lanes, received above the line and sent below, and a click on one selects it (test, e2e); Full screen fills the Workspace, side groups included, and leaving it brings back only what it hid (e2e); Shrink returns to the strip's height (e2e). Plus the Definition of Done.
+- **Out of scope:** The maximise command and Esc (BW-07-14); remembering the size between visits; choosing which wallets have lanes
+- **Estimate:** M
+
+### BW-06-40 · No empty rail
+
+- **Goal:** The ActivityBar has had nothing in it since M2 and reads as a gap at the left. It goes until it has items to hold, and BW-07-13 brings it back with them.
+- **Files touched:** `packages/shell/src/{Frame.tsx,Frame.module.css}`, `packages/shell/src/chrome/ActivityBar/*` (removed), `apps/web/src/App.test.tsx`, `apps/web/e2e/**`
+- **Depends on:** BW-06-35
+- **Acceptance:** The Workspace starts at the left edge of the window at every width, and on mobile it fills the window (e2e). Plus the Definition of Done.
+- **Out of scope:** The bar's items (BW-07-C13)
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
