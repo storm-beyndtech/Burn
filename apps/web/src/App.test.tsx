@@ -75,7 +75,10 @@ describe("the app's views (BW-06-19)", () => {
         </ThemeProvider>,
       );
       const placeholder = screen.queryByTestId("placeholder-view") !== null;
-      expect([id, placeholder]).toEqual([id, !["graph", "map", "proof", "timeline"].includes(id)]);
+      expect([id, placeholder]).toEqual([
+        id,
+        !["graph", "map", "proof", "campaign", "timeline"].includes(id),
+      ]);
       cleanup();
     }
     // The canvases keep their camera and layout while their tab is hidden.
@@ -85,7 +88,7 @@ describe("the app's views (BW-06-19)", () => {
 });
 
 describe("the sample case", () => {
-  it("is the desk's notes and the transfers between the wallets they name", async () => {
+  it("is the desk's notes, its launches and the transfers between the wallets they name", async () => {
     const files = await generateLaunchDesk(1);
     const slice = deskSlice(files);
     const rows = (content: string) => content.trimEnd().split("\n").length - 1;
@@ -96,7 +99,8 @@ describe("the sample case", () => {
     expect(slice.filter((file) => file.path.endsWith(".md"))).toHaveLength(
       files.filter((file) => file.path.endsWith(".md")).length,
     );
-    expect(slice.every((file) => file.path.endsWith(".md") || file === kept)).toBe(true);
+    const others = slice.filter((file) => !file.path.endsWith(".md") && file !== kept);
+    expect(others.map((file) => file.path)).toEqual(["data/derived/desk_coins.json"]);
     // About a fifth of the desk's 99,000 transfers.
     expect(rows(all.content)).toBeGreaterThan(95_000);
     expect(rows(kept.content)).toBeGreaterThan(18_000);

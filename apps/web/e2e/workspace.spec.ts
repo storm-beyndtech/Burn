@@ -14,7 +14,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
 
   const tabsOf = (tab: string) => group(page, tab).locator(".dv-tab");
   await expect(tabsOf("Explorer")).toHaveText(["Explorer", "Search", "Entities", "Runs"]);
-  await expect(tabsOf("map")).toHaveText(["map", "WAL-001.md", "graph", "proof"]);
+  await expect(tabsOf("map")).toHaveText(["map", "WAL-001.md", "graph", "proof", "campaign"]);
   await expect(tabsOf("timeline")).toHaveText(["timeline"]);
   await expect(tabsOf("Inspector")).toHaveText(["Inspector"]);
 
@@ -31,7 +31,7 @@ test("no view covers the tabs of its group", async ({ page }) => {
   await expect(page.getByTestId("timeline-view")).toHaveAttribute("data-state", "default", {
     timeout: 30_000,
   });
-  for (const front of ["map", "proof"]) {
+  for (const front of ["map", "proof", "campaign"]) {
     await page.locator(".dv-tab", { hasText: front }).click();
     const covered = await page.locator(".dv-tab:visible").evaluateAll((tabs) =>
       tabs
@@ -98,6 +98,7 @@ test("drags a view's tab into another group", async ({ page }) => {
     "WAL-001.md",
     "graph",
     "proof",
+    "campaign",
   ]);
   await expect(page.getByTestId("operation-map")).toBeVisible();
 });

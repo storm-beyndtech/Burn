@@ -47,6 +47,7 @@ const placeholderIcons: Record<string, IconName> = {
   "wal-001": "wallet",
   graph: "graph",
   proof: "receipt",
+  campaign: "token",
   timeline: "timeline",
   inspector: "info",
 };

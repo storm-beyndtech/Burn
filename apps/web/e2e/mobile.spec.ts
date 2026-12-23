@@ -54,6 +54,7 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
       "WAL-001.md",
       "graph",
       "proof",
+      "campaign",
       "map",
       "timeline",
     ].sort(),
@@ -98,8 +99,8 @@ test("widening back to 1440px restores the arrangement without remounting a view
   await expect(counter(page, "explorer")).toHaveAttribute("data-mark", "kept");
   await expect(map(page)).toHaveAttribute("data-mark", "kept");
   // Every view comes back once: none lost, none rebuilt beside the original.
-  expect(new Set(await tabs(page)).size).toBe(10);
-  await expect(page.locator(".dv-tab")).toHaveCount(10);
+  expect(new Set(await tabs(page)).size).toBe(11);
+  await expect(page.locator(".dv-tab")).toHaveCount(11);
 });
 
 test("views in a hidden edge group stay out of the mobile group and stay hidden after", async ({

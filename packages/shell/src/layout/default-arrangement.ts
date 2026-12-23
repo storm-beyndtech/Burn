@@ -47,6 +47,7 @@ export const defaultArrangement: Arrangement = {
     { id: "wal-001", title: "WAL-001.md" },
     { id: "graph", title: "graph" },
     { id: "proof", title: "proof" },
+    { id: "campaign", title: "campaign" },
   ],
   below: [{ id: "timeline", title: "timeline" }],
   right: {

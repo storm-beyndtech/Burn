@@ -17,6 +17,7 @@ import {
 export const SAMPLE_SEED = 1;
 
 const TRANSFERS = "data/derived/transfers.csv";
+const LAUNCHES = "data/derived/desk_coins.json";
 const RUNS = "agent-runs.jsonl";
 
 /** The case and what the timeline shows beside it: agent runs aren't in the index (ADR-021). */
@@ -31,7 +32,7 @@ export type CaseMessage =
   | { type: "failed"; message: string };
 
 /**
- * The desk's own slice of its files: every note, and the transfer rows whose source and target
+ * The desk's own slice of its files: every note, its launch list, and the transfer rows whose source and target
  * are both wallets the notes name, as the index reads them, or whose transaction a note cites: a
  * receipt left out here would show as a gap the case doesn't have. The other rows run through wallets
  * the case never names; the whole desk is the perf harnesses' (BW-06-14, BW-06-16).
@@ -51,7 +52,8 @@ export function deskSlice(files: readonly CaseFile[]): CaseFile[] {
     ),
   );
   const table = files.find((file) => file.path === TRANSFERS);
-  if (!table) return notes;
+  const launches = files.filter((file) => file.path === LAUNCHES);
+  if (!table) return [...notes, ...launches];
   const [header = "", ...rows] = table.content.trimEnd().split("\n");
   const columns = header.split(",");
   const source = columns.indexOf("source");
@@ -66,7 +68,7 @@ export function deskSlice(files: readonly CaseFile[]): CaseFile[] {
       (desk.has(cells[source] ?? "") && desk.has(cells[target] ?? ""))
     );
   });
-  return [...notes, { path: TRANSFERS, content: `${[header, ...kept].join("\n")}\n` }];
+  return [...notes, ...launches, { path: TRANSFERS, content: `${[header, ...kept].join("\n")}\n` }];
 }
 
 /** The case's agent runs, one per line of `agent-runs.jsonl`. */

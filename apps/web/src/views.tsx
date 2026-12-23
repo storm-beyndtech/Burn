@@ -9,6 +9,8 @@ import {
 } from "@burn/shell";
 import { sigmaSkin, useTheme } from "@burn/themes";
 import {
+  CampaignView,
+  defaultCampaignViewState,
   defaultGraphViewState,
   defaultOperationMapState,
   defaultProofViewState,
@@ -80,6 +82,12 @@ function ProofPanel({ stateKey }: ViewProps) {
   return <ProofView index={index} error={error} state={state} onStateChange={setState} />;
 }
 
+function CampaignPanel({ stateKey }: ViewProps) {
+  const { index, error } = useCase();
+  const [state, setState] = useViewState(stateKey, defaultCampaignViewState);
+  return <CampaignView index={index} error={error} state={state} onStateChange={setState} />;
+}
+
 function TimelinePanel(_: ViewProps) {
   const { index, runs, error } = useCase();
   return <TimelineView index={index} error={error} {...(runs && { runs })} />;
@@ -87,6 +95,7 @@ function TimelinePanel(_: ViewProps) {
 
 /** The views BW-06-19 puts in the default arrangement's slots. The selection store is the session's. */
 const real: Record<string, ComponentType<ViewProps>> = {
+  campaign: CampaignPanel,
   graph: GraphPanel,
   map: MapPanel,
   proof: ProofPanel,
@@ -94,8 +103,8 @@ const real: Record<string, ComponentType<ViewProps>> = {
 };
 
 /**
- * The app's views: the graph, the map, the proof and the timeline in their slots, and a placeholder for each
- * view still to come. The two canvases stay mounted while their tab is hidden, and rest there.
+ * The app's views: the graph, the map, the proof, the campaign and the timeline in their slots, and
+ * a placeholder for each view still to come. The two canvases stay mounted while their tab is hidden, and rest there.
  */
 export function caseViews(): ViewsRegistry {
   return createViewsRegistry(
