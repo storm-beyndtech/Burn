@@ -1,0 +1,141 @@
+/* Replay `.ws-pane__action`: small text in a hairline box, muted at rest; hover brings the
+   foreground and the strong line. */
+.root {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--icon-gap);
+  min-width: 0;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+  cursor: pointer;
+}
+
+.sm {
+  height: var(--control-sm);
+  padding: var(--space-0) var(--space-2);
+}
+
+.md {
+  height: var(--control-md);
+  padding: var(--space-0) var(--space-3);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  color: inherit;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: var(--weight-semibold);
+}
+
+.secondary {
+  border-color: var(--border);
+}
+
+.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.primary:hover {
+  background: var(--accent-hover);
+}
+
+.secondary:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.ghost:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+
+.danger:hover {
+  background: var(--danger-bg);
+}
+
+.root:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.secondary:active,
+.ghost:active {
+  background: var(--active-bg);
+  color: var(--text);
+}
+
+.primary:active {
+  background: var(--accent);
+}
+
+.danger:active {
+  background: var(--danger-bg);
+  border-color: var(--border-strong);
+}
+
+.root[aria-disabled="true"] {
+  cursor: default;
+}
+
+.root[aria-disabled="true"]:not([data-loading]) {
+  opacity: var(--opacity-disabled);
+}
+
+/* Off or busy, the pointer changes nothing. */
+.secondary[aria-disabled="true"],
+.ghost[aria-disabled="true"] {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.secondary[aria-disabled="true"] {
+  border-color: var(--border);
+}
+
+.primary[aria-disabled="true"] {
+  background: var(--accent);
+}
+
+.danger[aria-disabled="true"] {
+  background: transparent;
+  border-color: var(--danger);
+}
+
+/* Busy: nothing for the loading delay, then what it says breathes, as IconButton's icon does. */
+.root[data-loading] {
+  cursor: progress;
+}
+
+.root[data-loading] > * {
+  animation: busy calc(var(--motion-panel) * 6) var(--ease) var(--loading-delay) infinite alternate;
+}
+
+@keyframes busy {
+  to {
+    opacity: var(--opacity-disabled);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root[data-loading] > * {
+    animation: none;
+    opacity: var(--opacity-disabled);
+  }
+}
