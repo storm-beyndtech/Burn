@@ -147,6 +147,7 @@ describe("handbook token contract", () => {
     expect(types).toContain("export type TokenName = keyof typeof tokens;");
   });
 
+  // A cold TypeScript compile: about 5s on a busy CI runner, vitest's whole default limit.
   it("compiles its public declarations and rejects unknown names and mutation", () => {
     const compiler = fileURLToPath(new URL("../../node_modules/typescript/bin/tsc", root));
     expect(() =>
@@ -155,5 +156,5 @@ describe("handbook token contract", () => {
         stdio: "pipe",
       }),
     ).not.toThrow();
-  });
+  }, 30_000);
 });
