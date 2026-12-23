@@ -43,7 +43,7 @@ import {
   projectGlobal,
   projectLocal,
 } from "../../projections/graph";
-import { JOB_KEY, JOB_LABEL, jobsOf } from "../../projections/jobs";
+import { JOB_KEY, JOB_LABEL, type JobKind, jobsOf } from "../../projections/jobs";
 import {
   type SelectionStore,
   selection as sessionSelection,
@@ -144,6 +144,8 @@ const TIER_LABEL: Record<Tier, string> = {
 };
 /** A wallet's colour in the palette, by its job; one no rule fits keeps its kind's. */
 const JOB_PAINTS = JOB_KEY.flatMap(({ kind }) => (kind === "unknown" ? [] : [`job-${kind}`]));
+/** The jobs that colour the links round a wallet: green for money in, the purples where it stops. */
+const LINK_JOBS: ReadonlySet<JobKind> = new Set(["money-in", "collects", "end-of-trail"]);
 /** The legend names a tier's line as a link, so it doesn't read as the hypothesis node kind. */
 const TIER_LINK: Record<Tier, string> = {
   observed: "Observed link",
@@ -190,7 +192,7 @@ type EdgeAttributes = {
   tier: Tier;
   from: string;
   to: string;
-  /** Its colour's name in the palette: money's, a plain link's, or a weaker tier's. */
+  /** Its colour's name in the palette: money's, a job's, a plain link's, or a weaker tier's. */
   paint: string;
   /** Whether a dense graph draws it at rest: a link of the backbone. */
   shown: "visible" | "hidden";
@@ -264,7 +266,7 @@ function stylesFor(
     ].map((name) => [name, code(name)]),
   );
   const lines = Object.fromEntries(
-    ["money", "link", tierName("derived"), tierName("hypothesis")].map((name) => [
+    ["money", "link", ...JOB_PAINTS, tierName("derived"), tierName("hypothesis")].map((name) => [
       name,
       code(name),
     ]),
@@ -542,6 +544,18 @@ export function GraphView({
     });
     return jobsOf(wallets, links);
   }, [index]);
+  // A link that isn't money has the job colour of the wallet it is about, so each part of the case
+  // stands in its own light. Between two such jobs, or with none, it stays neutral.
+  const linkPaint = useCallback(
+    (from: string, to: string) => {
+      const about = [from, to].flatMap((id) => {
+        const kind = jobs.get(id)?.kind;
+        return kind && LINK_JOBS.has(kind) ? [kind] : [];
+      });
+      return about[0] && about.every((kind) => kind === about[0]) ? `job-${about[0]}` : "link";
+    },
+    [jobs],
+  );
   // Each node's colour by name: its group's, or else its job's or its kind's.
   const paintOf = useMemo(
     () =>
@@ -589,11 +603,16 @@ export function GraphView({
             from,
             to,
             shown: backbone?.has(id) ? "visible" : "hidden",
-            paint: tier !== "observed" ? tierName(tier) : kind === "funds" ? "money" : "link",
+            paint:
+              tier !== "observed"
+                ? tierName(tier)
+                : kind === "funds"
+                  ? "money"
+                  : linkPaint(from, to),
           }),
         ),
       },
-    [drawable, state.positions, paintOf, global, index, backbone],
+    [drawable, state.positions, paintOf, linkPaint, global, index, backbone],
   );
 
   // The flags: a hover or a selection marks only the items whose flags it changes.
@@ -659,6 +678,8 @@ export function GraphView({
     skin,
     store,
     paused: offscreen,
+    // A dense graph draws its backbone alone, and what isn't seen shouldn't pull.
+    pulls: ({ shown }) => !dense || shown === "visible",
     onMove: (places) =>
       setState((previous) => ({ ...previous, positions: { ...previous.positions, ...places } })),
     describe: (id) => {

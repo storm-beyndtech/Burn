@@ -544,6 +544,100 @@ describe("GraphView", () => {
       expect(positions).toEqual({ ...before, [CENTRE]: { x: 1234, y: -56 } });
     });
 
+    type Drawn = {
+      mergeNodeAttributes(id: string, attributes: object): void;
+      neighbors(id: string): string[];
+    };
+    /** Drags the centre far to one side and lets go. */
+    const dragCentre = (sigma: FakeSigma) => {
+      const told = { node: CENTRE, allDraggedNodes: [CENTRE] };
+      act(() => (sigma.handlers.get("nodeDragStart") as Handler)(told));
+      (sigma.graph as unknown as Drawn).mergeNodeAttributes(CENTRE, { x: 900, y: 0 });
+      act(() => (sigma.handlers.get("nodeDrag") as Handler)(told));
+      act(() => (sigma.handlers.get("nodeDragEnd") as Handler)(told));
+    };
+
+    it("brings what is linked along with a dragged node, and keeps where it all settles", async () => {
+      const onStateChange = vi.fn();
+      setup({ onStateChange });
+      const sigma = await drawn();
+      const before = lastState(onStateChange).positions;
+      const [near] = (sigma.graph as unknown as Drawn).neighbors(CENTRE) as [string];
+      dragCentre(sigma);
+      await waitFor(
+        () => {
+          const { positions } = lastState(onStateChange);
+          expect(positions[CENTRE]).toEqual({ x: 900, y: 0 });
+          expect(positions[near]?.x).toBeGreaterThan((before[near]?.x ?? 0) + 50);
+          // Settled: what is drawn is what is kept.
+          expect(attributesOf(sigma, near).x).toBe(positions[near]?.x);
+        },
+        { timeout: 10_000 },
+      );
+    }, 15_000);
+
+    it("Re-layout ends the settling, and its places stand", async () => {
+      const onStateChange = vi.fn();
+      setup({ onStateChange });
+      const sigma = await drawn();
+      dragCentre(sigma);
+      fireEvent.click(screen.getByRole("button", { name: "Re-layout" }));
+      await waitFor(() => expect(lastState(onStateChange).positions[CENTRE]?.y).toBe(0));
+      await waitFor(() => expect(lastState(onStateChange).positions[CENTRE]?.x).toBeLessThan(1));
+      const { positions } = lastState(onStateChange);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
+      expect(lastState(onStateChange).positions).toEqual(positions);
+      for (const [id, at] of Object.entries(positions)) {
+        if (sigma.graph.hasNode(id)) expect(attributesOf(sigma, id)).toMatchObject(at);
+      }
+    });
+
+    it("under reduced motion what follows arrives at once, when the node is dropped", async () => {
+      vi.stubGlobal("matchMedia", () => ({
+        matches: true,
+        addEventListener() {},
+        removeEventListener() {},
+      }));
+      try {
+        const onStateChange = vi.fn();
+        setup({ onStateChange });
+        const sigma = await drawn();
+        const before = lastState(onStateChange).positions;
+        const [near] = (sigma.graph as unknown as Drawn).neighbors(CENTRE) as [string];
+        dragCentre(sigma);
+        const { positions } = lastState(onStateChange);
+        expect(positions[near]?.x).toBeGreaterThan((before[near]?.x ?? 0) + 50);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("colours a link that isn't money by the job of the wallet it is about", async () => {
+      setup({ state: { ...local, mode: "global" } }, []);
+      const sigma = await drawn();
+      const graph = sigma.graph as unknown as {
+        edges(): string[];
+        extremities(id: string): string[];
+        getEdgeAttributes(id: string): Record<string, unknown>;
+      };
+      const paints = graph.edges().map((id) => {
+        const { paint, tier } = graph.getEdgeAttributes(id);
+        return {
+          paint,
+          tier,
+          ends: graph.extremities(id).map((n) => attributesOf(sigma, n).paint),
+        };
+      });
+      const roles = paints.filter(({ paint }) => String(paint).startsWith("job-"));
+      expect(roles.length).toBeGreaterThan(0);
+      for (const { paint, tier, ends } of roles) {
+        expect(tier).toBe("observed");
+        expect(ends).toContain(paint);
+        // Orange is money's alone.
+        expect(["job-money-in", "job-collects", "job-end-of-trail"]).toContain(paint);
+      }
+    });
+
     it("draws again when its panel changes size, and not while it has none", async () => {
       const told: (() => void)[] = [];
       vi.stubGlobal(

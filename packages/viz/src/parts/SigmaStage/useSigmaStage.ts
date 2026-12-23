@@ -15,6 +15,7 @@ import { type CameraActions, cameraActions, cameraKey } from "../Camera";
 import { nextNode, type ScreenPoint, selectMode } from "./keyboard";
 import { Slots } from "./mask";
 import type { Palette } from "./palette";
+import { createPull, HEAVY, type Place, type Pull } from "./pull";
 
 type SigmaOptions = NonNullable<ConstructorParameters<typeof Sigma>[2]>;
 /** The node and edge styles a view gives sigma, built from its look. */
@@ -97,11 +98,13 @@ export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
    */
   paused?: boolean;
   /**
-   * The analyst dragged nodes: their new places, once the drag ends. Dragging a selected node takes
-   * the whole selection, and any other takes the nodes that hang from it alone, so a hub keeps its
-   * fan. Without this nodes can't be dragged.
+   * The analyst dragged nodes: the new places of every node that moved, when the drag ends and again
+   * when all has settled. Dragging a selected node takes the whole selection. What is linked to the
+   * dragged nodes follows on springs (`pull.ts`, BW-06-41). Without this nodes can't be dragged.
    */
   onMove?: (places: Readonly<Record<string, { x: number; y: number }>>) => void;
+  /** Which links pull when a node is dragged: those the view draws. All of them by default. */
+  pulls?: (edge: E) => boolean;
 }
 
 export interface SigmaStage<N extends StageNode, E extends StageEdge> {
@@ -439,6 +442,37 @@ function useFontReady(font: string, size: number) {
   return ready;
 }
 
+/** Draws the nodes that follow a drag where the pull has them; sigma places the held ones. */
+function drawPlaces(graph: unknown, { places, fixed }: Pull) {
+  const drawn = graph as Graph<StageNode>;
+  for (const [id, { x, y }] of places) {
+    if (fixed.has(id) || !drawn.hasNode(id)) continue;
+    const at = drawn.getNodeAttributes(id);
+    if (at.x !== x || at.y !== y) drawn.mergeNodeAttributes(id, { x, y });
+  }
+}
+
+/**
+ * A new scene while nodes settle. With the places the view was told last, the settling goes on from
+ * where it is; with others (Re-layout, an undo) it is over, and the scene's places stand.
+ */
+function keepPulling<N extends StageNode, E extends StageEdge>(
+  now: { current: { pull: Pull; told: Map<string, Place>; frame: number } | undefined },
+  graph: Graph<N, E>,
+  scene: StageScene<N, E>,
+) {
+  if (!now.current) return;
+  const { pull, told, frame } = now.current;
+  const moved = scene.nodes.some(({ id, x, y }) => {
+    const last = told.get(id);
+    return last !== undefined && (last.x !== x || last.y !== y);
+  });
+  if (moved) {
+    cancelAnimationFrame(frame);
+    now.current = undefined;
+  } else drawPlaces(graph, pull);
+}
+
 /**
  * GraphView's sigma plumbing (BW-06-21; OperationMap draws its own canvas since BW-06-28): sigma
  * starts once the scene has nodes and the label font has loaded, the graph follows the scene in place, a new look restyles
@@ -458,6 +492,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   describe,
   paused = false,
   onMove,
+  pulls,
 }: SigmaStageOptions<N, E>): SigmaStage<N, E> {
   const graph = useMemo(() => new Graph<N, E>({ multi: true }), []);
   const container = useRef<HTMLDivElement>(null);
@@ -484,6 +519,11 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   primitivesRef.current = primitives;
 
   const crowdedRef = useRef(false);
+  const pullRef = useRef<{ pull: Pull; told: Map<string, Place>; frame: number }>(undefined);
+  const pullsRef = useRef(pulls);
+  pullsRef.current = pulls;
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 
@@ -503,6 +543,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     whole.current = scene.whole;
     if (sigma && same && paletteNow) {
       filterScene(sigma, graph, scene, held, paletteNow);
+      keepPulling(pullRef, graph, scene);
       setDrawn((count) => count + 1);
       return settleLabels(sigma, graph as never, held);
     }
@@ -511,6 +552,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       slotted(scene, held),
       sigma ? (apply) => inOnePass(sigma, graph, apply) : undefined,
     );
+    keepPulling(pullRef, graph, scene);
     // sigma forgets the state of what left, and of everything when it let go of the graph.
     const crowded = graph.size > STILL_LABELS_ABOVE;
     if (sigma && crowdedRef.current !== crowded) sigma.setSetting("hideLabelsOnMove", crowded);
@@ -550,10 +592,11 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
             if (selectedIds.length > 1 && selectedIds.includes(id)) {
               return selectedIds.filter((each) => graph.hasNode(each));
             }
+            // A heavy hub takes its leaves along as a block, not each on its own spring.
             const fan = graph.neighbors(id).filter((each) => {
               return each !== id && graph.everyNeighbor(each, (other) => other === id);
             });
-            return [id, ...fan];
+            return fan.length > HEAVY ? [id, ...fan] : [id];
           },
         },
       };
@@ -665,24 +708,84 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       store.getState().hover(null);
       setTip(null);
     };
-    const dropped = ({ allDraggedNodes }: { allDraggedNodes: string[] }) =>
-      onMoveRef.current?.(
-        Object.fromEntries(
-          allDraggedNodes.map((id) => {
-            const { x, y } = graph.getNodeAttributes(id);
-            return [id, { x, y }];
-          }),
-        ),
+    const placeOf = (id: string): Place | undefined => {
+      if (!graph.hasNode(id)) return undefined;
+      const { x, y } = graph.getNodeAttributes(id);
+      return { x, y };
+    };
+    /** Tells the view every place that changed since it was last told. */
+    const tell = (ids: readonly string[]) => {
+      const told = pullRef.current?.told;
+      const places: Record<string, Place> = {};
+      for (const id of new Set([...ids, ...(told?.keys() ?? [])])) {
+        const at = placeOf(id);
+        const last = told?.get(id);
+        if (!at || (last && last.x === at.x && last.y === at.y)) continue;
+        places[id] = at;
+        told?.set(id, at);
+      }
+      if (Object.keys(places).length > 0) onMoveRef.current?.(places);
+    };
+    const stop = () => {
+      if (pullRef.current) cancelAnimationFrame(pullRef.current.frame);
+      pullRef.current = undefined;
+    };
+    let dragging = false;
+    const run = () => {
+      const now = pullRef.current;
+      if (!now || now.frame !== 0) return;
+      now.frame = requestAnimationFrame(() => {
+        now.frame = 0;
+        if (pullRef.current !== now) return;
+        const moving = now.pull.step(placeOf);
+        drawPlaces(graph, now.pull);
+        if (moving) run();
+        else if (!dragging) {
+          tell([]);
+          stop();
+        }
+      });
+    };
+    const lifted = ({ allDraggedNodes }: { allDraggedNodes: string[] }) => {
+      setTip(null);
+      // Another drag before the last one settled: that one stays as it is now.
+      tell([]);
+      stop();
+      dragging = true;
+      const links = (sceneRef.current?.edges ?? []).filter(
+        (edge) => pullsRef.current?.(edge) ?? true,
       );
-    const lifted = () => setTip(null);
-    sigma.on("nodeDragStart", lifted);
+      const pull = createPull(allDraggedNodes, placeOf, links);
+      const told = new Map([...pull.places].map(([id, { x, y }]) => [id, { x, y }]));
+      pullRef.current = { pull, told, frame: 0 };
+    };
+    const dropped = ({ allDraggedNodes }: { allDraggedNodes: string[] }) => {
+      dragging = false;
+      const now = pullRef.current;
+      if (now && prefersReducedMotion()) {
+        now.pull.settle(placeOf);
+        drawPlaces(graph, now.pull);
+        tell(allDraggedNodes);
+        stop();
+        return;
+      }
+      tell(allDraggedNodes);
+      run();
+    };
+    const dragged = () => {
+      if (!prefersReducedMotion()) run();
+    };
+    sigma.on("nodeDragStart", lifted as never);
+    sigma.on("nodeDrag", dragged);
     sigma.on("nodeDragEnd", dropped as never);
     sigma.on("clickNode", click as never);
     sigma.on("clickStage", clear);
     sigma.on("enterNode", enter as never);
     sigma.on("leaveNode", leave);
     return () => {
-      sigma.off("nodeDragStart", lifted);
+      stop();
+      sigma.off("nodeDragStart", lifted as never);
+      sigma.off("nodeDrag", dragged);
       sigma.off("nodeDragEnd", dropped as never);
       sigma.off("clickNode", click as never);
       sigma.off("clickStage", clear);
