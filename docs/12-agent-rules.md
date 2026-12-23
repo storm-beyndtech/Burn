@@ -16,7 +16,7 @@ These rules apply to every coding agent (Codex, DeepSeek, anything else) and eve
 2. **Values come from tokens.** No raw colour, size, spacing, radius, shadow, duration or z-index. If you need one, the ticket is wrong, so stop and say so.
 3. **Components come from the inventory.** Don't create a component, prop, variant or state that isn't in 05-components.
 4. **Icons go through `<Icon name>` and `<FileIcon path>`.** Never import an icon library directly.
-5. **No new dependencies** without an ADR in the same PR (and the library must be MIT, ISC, Apache-2.0 or BSD). The BRIEF-01 set is the one exception: ADR-001, ADR-002 and ADR-023 already cover it.
+5. **No new dependencies** without an ADR in the same PR (and the library must be MIT, ISC, Apache-2.0, BSD or the Unlicense, ADR-043). The BRIEF-01 set is the one exception: ADR-001, ADR-002 and ADR-023 already cover it.
    - **Versions:** the latest stable release compatible with the fixed majors (React 19, Node 22, pnpm 9), pinned exactly in `package.json` and the lockfile. No major upgrades and no pre-releases without an ADR.
 6. **Views, not drawers.** Anything that needs space is a view in the dockview layout tree. Never build a drawer, sheet, slide-over or fixed side panel. Never assume where a view lives. It must work in any group, floating, maximised and popped out. See the fence in 08-guardrails.
 7. **Relationships come from the knowledge graph.** Never build a second index or compute links inside a view. Use the query API or a projection.

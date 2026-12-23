@@ -9,7 +9,7 @@
 1. **Problem.** Investigators juggle wallets, receipts, notes and agent output across tools. They need an IDE for evidence.
 2. **First attempt.** I forked OpenCode, and it drifted because the framework and the product shape didn't match. I measured why (01-vision) and chose to build from scratch, keeping our data models and renderer ideas.
 3. **Architecture.** Layers, registries, a framework-free case model behind `CaseSource`, and a knowledge-graph index everything reads. A fluid layout where every view goes anywhere. Same UI for fixtures, folders, desktop and API.
-4. **Design system.** Tokens first, an inventory of 117 components with their states, a Storybook workshop with visual regression, and skins for dockview, CodeMirror, sigma and visx.
+4. **Design system.** Tokens first, an inventory of 118 components with their states, a Storybook workshop with visual regression, and skins for dockview, CodeMirror, sigma and visx.
 5. **Quality gates.** Boundary lint, tokens-only CSS, theme coverage and contrast tests, perf budgets, a ticket-scope check, and a Definition of Done.
 6. **Delivery.** Vercel previews per PR, a signed Tauri release pipeline, SBOMs, a licence check.
 7. **Working with agents.** I wrote the handbook so that coding agents get a fence and a ticket instead of a vibe. That's what made the work parallel and reviewable.
@@ -26,7 +26,7 @@
 | [006](adr/ADR-006-icons.md) | Lucide + Material file icons behind our registry, Burn Icons later |
 | [007](adr/ADR-007-tokens.md) | Our own token build over Style Dictionary |
 | [008](adr/ADR-008-storybook-workshop.md) | Storybook 10 as workshop with local visual regression |
-| [009](adr/ADR-009-sigma-graphology.md) | sigma.js + graphology for the map |
+| [009](adr/ADR-009-sigma-graphology.md) | sigma.js + graphology for the graph (the map until ADR-044) |
 | [010](adr/ADR-010-visx-d3.md) | visx + d3 for charts, ECharts as fallback |
 | [011](adr/ADR-011-zustand-selection.md) | zustand for the shared selection store |
 | [012](adr/ADR-012-tauri.md) | Tauri 2 over Electron for desktop |
@@ -49,6 +49,8 @@
 | [029](adr/ADR-029-case-format-json-schema.md) | The case-format JSON Schema is generated from zod and checked with ajv; amounts are written as decimal strings |
 | [030](adr/ADR-030-outside-code-is-studied-not-copied.md) | Outside code is studied, not copied; only Storm's own code, dependencies and unchanged licensed assets come in |
 | [031](adr/ADR-031-case-folder-conventions-and-graph-semantics.md) | What the knowledge graph reads in a case folder (Burn's and real vaults' conventions), how names resolve and what edges mean |
+| [043](adr/ADR-043-unlicense-allowed.md) | The Unlicense joins the allowed licences (visx needs it through `robust-predicates`) |
+| [044](adr/ADR-044-the-case-map.md) | The case map draws on the replay's own canvas, and a case opens on it |
 
 ## Questions you'll get, and short answers
 
@@ -73,6 +75,6 @@
 - **How do you know it's fast?**
   - Budgets in 08-guardrails, measured in CI on a 5k/20k fixture, failing on a 10% regression.
 - **Licences?**
-  - The repo is Apache-2.0. Everything runtime is MIT, ISC or Apache-2.0, checked in CI.
+  - The repo is Apache-2.0. Everything runtime is MIT, ISC, Apache-2.0, BSD or the Unlicense, checked in CI.
   - Every file brought in from the fork or rugburn-client has an intake note recording where it came from and under which licence.
   - Copyleft projects are references only, and every bundled asset is credited in NOTICE.md.

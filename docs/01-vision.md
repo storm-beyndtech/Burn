@@ -8,7 +8,7 @@ The Burn Workstation is where a Rugburn investigator opens a case and works thro
 - **Content:** a case's files, wallets, receipts, notes and agent runs, shown as code, tables, Markdown, maps and charts.
 - **Feel:** it should feel like Cursor or the Codex app, plus Obsidian's linked notes. Dense, quiet, fast, keyboard-first.
 - **Look:** the KYLIE replay's. Burn evolves the replay's design language, case header, operation map and timeline into a workstation; it doesn't invent a new look (ADR-027).
-- **Brain:** one knowledge graph that both agents and analysts trace through. The graph is what Burn shows first, and every view is a projection of it.
+- **Brain:** one knowledge graph that both agents and analysts trace through. A case opens on its map, and every view is a projection of the graph.
 
 ## Who it's for
 
@@ -20,7 +20,7 @@ The Burn Workstation is where a Rugburn investigator opens a case and works thro
 ## Goals
 
 - **Fixed chrome, fluid workspace.** Three bars never change. Everything between them is one layout tree the user arranges (08-guardrails).
-- **The knowledge graph is the brain, and the first thing you see.** Notes, entities, evidence, receipts and claims live in one typed index from M4. It is not a feature beside the others: Graph View, the operation map, the timeline, backlinks, pivots, the Inspector and the agent harness all read the same index, and nothing keeps a second copy. The graph's views land at M6, before any other real view, because a living, explorable case graph is what makes Burn worth a screenshot.
+- **The knowledge graph is the brain, and the case map is the first thing you see.** Notes, entities, evidence, receipts and claims live in one typed index from M4. It is not a feature beside the others: Graph View, the operation map, the timeline, backlinks, pivots, the Inspector and the agent harness all read the same index, and nothing keeps a second copy. The graph's views land at M6, before any other real view, because a living, explorable case graph is what makes Burn worth a screenshot.
 - **Automated and manual tracing, one brain.** The same workflows (funding backtrace, common-funder and timing clusters, timeline reconstruction) run as one-click pivots for an analyst and as budgeted harness tools for an agent (ADR-026). Their output lands in the graph as derived or hypothesis records with receipts, so an agent's trace is something an analyst can see, check and accept, and an analyst's trace is something an agent can extend.
 - **Visualisation as second nature.** Reading the graph should feel like reading code in an editor: positions stay put while time, filters and selection change, so the analyst's mental map survives the investigation (09-visualization). Where a node sits is presentation, never evidence.
 - **Verifiable by anyone.** Every chain fact is a receipt that `burn verify` re-checks against the chain, and a missing or unverifiable receipt shows as a gap (ADR-025).
@@ -59,7 +59,7 @@ We credit OpenCode for any idea we carry over.
 
 ## What "done" looks like for v1 (milestones 1–15)
 
-- Open the KYLIE case and land on its knowledge graph, with the operation map and timeline beside it, all in the replay's look.
+- Open the KYLIE case and land on its operation map, with the timeline under it and the knowledge graph one tab away, all in the replay's look.
 - Run `burn verify` and see every receipt matched, mismatched or shown as a gap.
 - Open the fixture case, browse the tree and open files in tabs.
 - Read code, Markdown, JSON and CSV in three themes.

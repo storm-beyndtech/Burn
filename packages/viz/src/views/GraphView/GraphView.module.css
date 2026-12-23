@@ -1,0 +1,146 @@
+/* The view fills its panel: the canvas underneath, the replay's floating map toolbar top right
+   (`.ws-layers`), the legend and counts bottom left, the camera bottom right. The panel that
+   holds the view is its positioned box. */
+.root {
+  position: absolute;
+  inset: var(--space-0);
+  overflow: hidden;
+  background: var(--surface-0);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.stage {
+  position: absolute;
+  inset: var(--space-0);
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage:focus {
+  outline: 0;
+}
+
+/* The ring sits inside the canvas, over sigma's layers, since the view clips its edges. */
+.stage:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: var(--space-0);
+  border: var(--focus-width) solid var(--focus-ring);
+  pointer-events: none;
+}
+
+.toolbar {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: var(--z-sticky);
+}
+
+/* The replay's layer toggles (`.ws-layers button[aria-pressed]`): muted text, the hover fill when on.
+   No fade: a theme switch repaints them at once. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-md);
+  padding: var(--space-0) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.toggle:hover,
+.toggle[aria-pressed="true"] {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+
+.toggle:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.filter {
+  position: relative;
+  display: inline-flex;
+}
+
+.count {
+  position: absolute;
+  top: calc(var(--space-half) * -1);
+  right: calc(var(--space-half) * -1);
+  pointer-events: none;
+}
+
+.panel {
+  position: absolute;
+  top: calc(var(--space-2) + var(--control-md) + var(--space-3));
+  right: var(--space-2);
+  /* Above the camera controls, which keep their corner. */
+  bottom: calc(var(--space-2) * 2 + var(--control-md) + var(--space-1));
+  z-index: var(--z-sticky);
+  width: var(--sidebar-min);
+  overflow-y: auto;
+  border: var(--border-width) solid var(--border);
+  background: var(--surface-1);
+}
+
+.legend {
+  position: absolute;
+  left: var(--space-3);
+  bottom: calc(var(--space-3) + var(--text-sm) * 2);
+  max-width: var(--sidebar-max);
+  padding: var(--space-half) var(--space-1);
+  background: var(--surface-0);
+  pointer-events: none;
+}
+
+.footer {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  margin: var(--space-0);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: var(--numeric);
+  pointer-events: none;
+}
+
+.message {
+  position: absolute;
+  inset: var(--space-0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-0);
+  padding: var(--space-4);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.message p {
+  margin: var(--space-0);
+}
+
+.link {
+  padding: var(--space-0);
+  border: 0;
+  background: transparent;
+  color: var(--ember);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: var(--space-half);
+}
+
+.link:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

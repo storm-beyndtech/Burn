@@ -1,4 +1,5 @@
 import "dockview-react/dist/styles/dockview.css";
+import type { IconName } from "@burn/icons";
 import { dockviewTheme } from "@burn/themes";
 import { Text } from "@burn/ui";
 import {
@@ -10,7 +11,16 @@ import {
   type IDockviewPanelProps,
   type SerializedDockview,
 } from "dockview-react";
-import { type RefObject, useEffect, useRef } from "react";
+import {
+  type ComponentType,
+  type FunctionComponent,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   type ArrangedView,
   type Arrangement,
@@ -19,11 +29,81 @@ import {
 import { bindEdgeToggles } from "../../layout/edge-toggles";
 import { useMobileLayout } from "../../layout/mobile";
 import { PlaceholderView } from "../../layout/PlaceholderView";
+import {
+  createViewsRegistry,
+  type ViewEntry,
+  type ViewPlacement,
+  type ViewProps,
+  type ViewsRegistry,
+} from "../../registries/views";
 import styles from "./Workspace.module.css";
 
-const components = {
-  placeholder: ({ api }: IDockviewPanelProps) => <PlaceholderView id={api.id} />,
+const placeholderIcons: Record<string, IconName> = {
+  explorer: "explorer",
+  search: "search",
+  entities: "entities",
+  runs: "agent",
+  map: "flow",
+  "wal-001": "wallet",
+  graph: "graph",
+  proof: "receipt",
+  timeline: "timeline",
+  inspector: "info",
 };
+
+/**
+ * A placeholder entry for every view an arrangement opens. The app swaps in the real views it has
+ * (BW-06-19); the rest stay placeholders until their milestones. Each registers like any other
+ * view, so the Workspace renders nothing outside the registry.
+ */
+export function placeholderViews(arrangement: Arrangement): ViewEntry[] {
+  const placed: [ViewPlacement, readonly ArrangedView[]][] = [
+    ["left", arrangement.left.views],
+    ["centre", arrangement.centre],
+    ["below", arrangement.below],
+    ["right", arrangement.right.views],
+  ];
+  return placed.flatMap(([defaultPlacement, views]) =>
+    views.map((view) => ({
+      id: view.id,
+      title: view.title,
+      icon: placeholderIcons[view.id] ?? "info",
+      component: ({ panelId }) => <PlaceholderView id={panelId} />,
+      defaultPlacement,
+      singleton: true,
+      renderer: "onlyWhenVisible",
+      stateKey: view.id,
+    })),
+  );
+}
+
+/** One view in its dockview panel, told whether its tab is in front. */
+function Panel({
+  api,
+  view: View,
+  stateKey,
+}: {
+  api: IDockviewPanelProps["api"];
+  view: ComponentType<ViewProps>;
+  stateKey: string;
+}) {
+  const [visible, setVisible] = useState(api.isVisible);
+  useEffect(() => {
+    setVisible(api.isVisible);
+    const listener = api.onDidVisibilityChange(({ isVisible }) => setVisible(isVisible));
+    return () => listener.dispose();
+  }, [api]);
+  return <View panelId={api.id} stateKey={stateKey} visible={visible} />;
+}
+
+/** The dockview component table: one renderer per registered view, keyed by view id. */
+function componentsFor(views: readonly ViewEntry[]) {
+  const table: Record<string, FunctionComponent<IDockviewPanelProps>> = {};
+  for (const { id, component, stateKey } of views) {
+    table[id] = ({ api }) => <Panel api={api} view={component} stateKey={stateKey} />;
+  }
+  return table;
+}
 
 function Empty() {
   return (
@@ -38,22 +118,30 @@ function Empty() {
 /** Adds views as tabs of one group; the first view creates the group where `position` says. */
 function addStack(
   api: DockviewApi,
-  views: readonly ArrangedView[],
+  registry: ViewsRegistry,
+  arranged: readonly ArrangedView[],
   position?: AddPanelOptions["position"],
 ): DockviewGroupPanel | undefined {
+  // A view the registry doesn't hold has nothing to render it, so the arrangement skips it.
+  const views = arranged.flatMap((view) => {
+    const entry = registry.get(view.id);
+    return entry ? [{ ...view, renderer: entry.renderer }] : [];
+  });
   const [first, ...rest] = views;
   if (!first) return undefined;
   const panel = api.addPanel({
     id: first.id,
     title: first.title,
-    component: "placeholder",
+    component: first.id,
+    renderer: first.renderer,
     ...(position && { position }),
   });
   for (const view of rest) {
     api.addPanel({
       id: view.id,
       title: view.title,
-      component: "placeholder",
+      component: view.id,
+      renderer: view.renderer,
       position: { referenceGroup: panel.group },
       inactive: true,
     });
@@ -62,13 +150,19 @@ function addStack(
 }
 
 /** Opens an arrangement in an empty dockview instance: the centre first, then the edge groups around it. */
-export function applyArrangement(api: DockviewApi, arrangement: Arrangement) {
-  const centre = addStack(api, arrangement.centre);
-  if (centre) addStack(api, arrangement.below, { referenceGroup: centre, direction: "below" });
+export function applyArrangement(
+  api: DockviewApi,
+  arrangement: Arrangement,
+  registry: ViewsRegistry,
+) {
+  const centre = addStack(api, registry, arrangement.centre);
+  if (centre) {
+    addStack(api, registry, arrangement.below, { referenceGroup: centre, direction: "below" });
+  }
   for (const position of ["left", "right"] as const) {
     const { views, ...edge } = arrangement[position];
     const group = api.addEdgeGroup(position, edge);
-    addStack(api, views, { referenceGroup: group.id });
+    addStack(api, registry, views, { referenceGroup: group.id });
   }
   centre?.activePanel?.api.setActive();
 }
@@ -115,8 +209,17 @@ function fitLayout(
   }
 }
 
+const placeholders = createViewsRegistry(placeholderViews(defaultArrangement));
+
+export interface WorkspaceProps {
+  /** The views to render. Defaults to a placeholder for each view in the default arrangement. */
+  views?: ViewsRegistry;
+}
+
 /** The one dockview instance between the bars. Every view lives in its layout tree. */
-export function Workspace() {
+export function Workspace({ views = placeholders }: WorkspaceProps) {
+  const registered = useSyncExternalStore(views.subscribe, views.list);
+  const components = useMemo(() => componentsFor(registered), [registered]);
   const mobile = useMobileLayout();
   const dock = useRef<DockviewApi>(undefined);
   const desktop = useRef<SerializedDockview>(undefined);
@@ -127,7 +230,7 @@ export function Workspace() {
     if (dock.current) fitLayout(dock.current, mobile, desktop);
   }, [mobile]);
   const onReady = ({ api }: DockviewReadyEvent) => {
-    applyArrangement(api, defaultArrangement);
+    applyArrangement(api, defaultArrangement, views);
     dock.current = api;
     fitLayout(api, mobile, desktop);
     unbind.current?.();

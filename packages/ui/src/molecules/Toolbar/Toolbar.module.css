@@ -1,0 +1,17 @@
+/* Replay `.ws-layers`: a raised, square strip with a hairline, buttons close together (the replay's
+   1px gap and 2px inset become the half step). Groups are parted by
+   a vertical Separator. */
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  padding: var(--space-half);
+  border: var(--border-width) solid var(--border);
+  background: var(--surface-3);
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+}

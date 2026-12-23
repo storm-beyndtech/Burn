@@ -1,0 +1,34 @@
+/* One rule per row: the group's swatch, its query in a small field, then the row's buttons. The
+   pointer over the row shows the hover fill; an error reads in the danger colour under the field. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: var(--space-half) var(--space-1);
+  border-radius: var(--radius-control);
+}
+
+.root:hover {
+  background: var(--hover-bg);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.query {
+  flex: 1;
+  margin-inline-start: var(--space-1);
+}
+
+.error {
+  /* Under the field: past the swatch and the field's own inset. */
+  margin: var(--space-0);
+  margin-inline-start: var(--icon-sm);
+  padding-inline-start: var(--space-1);
+  color: var(--danger);
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+}

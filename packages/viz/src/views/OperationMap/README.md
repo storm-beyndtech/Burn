@@ -1,0 +1,78 @@
+# OperationMap
+
+**Layer:** viz · **Ticket:** BW-06-C16 · **Milestone:** M6
+
+## Purpose
+
+The case map (ADR-044): who did which job, and where the money went. Wallets stand in columns by how many steps money took to reach them, so the map reads left to right. It is drawn on one 2D canvas, ported from the replay's map (rugburn-client `map-renderer.ts` at `33d4a49`; the changes are in `docs/intake/replay-case-map.md`).
+
+It reads and writes the shared selection (BW-06-05). A wallet picked here is picked in the graph, the timeline and the Inspector.
+
+**Where a wallet stands** (`columns.ts`). One column right of the wallet that first funded it, by date. The layout is computed, not simulated: the same case gives the same map. Six or more wallets with the same job and first funder stand together as a crowd. Wallets with no funds on record wait in a tray below.
+
+**What it did** (`jobs.ts`). Money in, pays out, passes on, collects, end of the trail, or unknown, from the number of wallets it received from and paid. A job is derived, never observed: the tooltip gives the rule that chose it, in words.
+
+| Mark                  | Means                                 |
+| --------------------- | ------------------------------------- |
+| Filled ember disc     | Money in: nothing on record funded it |
+| Filled ember square   | Collects                              |
+| Filled light disc     | End of the trail: it paid no one      |
+| Ring                  | Passes on, or pays out                |
+| Dashed ring           | No single job fits                    |
+| Small dots, a capsule | A crowd, which says its size and job  |
+
+**What a link looks like.** Observed funds are solid, derived dashed, hypothesis dotted. A role (fee payer, signer, co-signer) is a ribbon in its own colour, and moves nothing (ADR-031). Money reads left to right, so only a link that runs back, or one that is lit, has an arrowhead.
+
+**Two levels of detail**, cross-faded by zoom (`renderer.ts`). Close up, every wallet and every link. Further out, a crowd is one capsule and the links between two blocks one ribbon, as wide as the number it carries so far. A case with more than 3,000 funds links has ribbons at every zoom, and single lines only for what is lit. Clicking a capsule zooms to its wallets.
+
+**A selected wallet lights its trail** (`trace.ts`): where its money could have come from and gone on to. The dates count: a payment made before the money arrived isn't on the trail. It says money could have run this way, not that the same money did. Past 2,000 links it lights only the wallet's own, and the footer says so.
+
+**One clock, shared.** The cursor is the selection store's (BW-06-20). What it hasn't reached waits as a ghost in its place, so the clock never moves a wallet. A link with no date is always shown, and the footer counts them. Play runs one pass of the elastic clock (BW-06-26) in 16 seconds and crosses a folded wait seven times faster. Each flow it crosses sends a comet along its link, and a wallet reached for the first time gets a ring. A step, or a click on the timeline, sends one calm dot instead. Under reduced motion the links just crossed light up, without particles.
+
+**It draws only when something changed** (`useCaseCanvas.ts`). A still map paints nothing. The dots along a trail rest after four seconds.
+
+Positions are per-view state. A new wallet gets a place and the rest stay put; only **Re-layout** moves them (09-visualization, Spatial continuity), and it is off while every wallet stands where the layout puts it. Positions are presentation, never evidence: they are not written to the case.
+
+## Props
+
+| Prop            | Type                | Default             | Notes                                                        |
+| --------------- | ------------------- | ------------------- | ------------------------------------------------------------ |
+| `index`         | `CaseIndex \| null` | required            | The case's index; `null` while it loads                      |
+| `error`         | `string \| null`    | `null`              | Why the case couldn't be read; shown instead of the map      |
+| `skin`          | `SigmaSkin`         | required            | `sigmaSkin(theme)` (BW-06-07); a new skin recolours in place |
+| `state`         | `OperationMapState` | the view's own      | Layers shown (funds alone at first) and positions            |
+| `onStateChange` | `(next) => void`    | –                   | Every change, for the view state store (BW-06-02) to keep    |
+| `store`         | `SelectionStore`    | the session's store | The shared selection, hover, time window and replay clock    |
+| `hidden`        | `boolean`           | `false`             | Behind another tab: nothing is drawn until it shows          |
+| `className`     | `string`            | –                   | On the root                                                  |
+
+The store's `cursor` is `null` until something moves the clock, and the map then shows the whole case. A cursor outside this case's span is drawn at the nearer end. The shared time window (brushed on the timeline, BW-06-17) hides the links with no flow inside it. The wallets stay.
+
+## States
+
+| State   | Looks like                                                                                   | Story     |
+| ------- | -------------------------------------------------------------------------------------------- | --------- |
+| default | The map, layer toggles top right, legend and counts bottom left, camera above the clock dock | `Default` |
+| loading | "Loading the case…", busy                                                                    | `Loading` |
+| empty   | "This case has no wallets yet."                                                              | `Empty`   |
+| error   | Why the case couldn't be read, or why the layout failed                                      | `Error`   |
+
+The stories use the promoter case of ADR-044's sketches, all synthetic. `Trail` selects the collector, `Replay` stops the clock when the buyers have been funded, `Bundled` is a small panel where each crowd is a capsule, and `Layers` shows the launch desk's hub with its fee payers. `AllStates` shows the four states side by side. The whole desk (1,826 wallets and 99k flows) belongs to the perf harness (BW-06-16).
+
+## Keyboard
+
+The canvas is one Tab stop, as the replay's map is. The arrow keys move a cursor to the nearest wallet in that direction, and it shows as the hover in every view. Enter selects it (Shift adds, Ctrl or Cmd toggles), or opens the capsule it is on, and Escape clears the selection. `1` to `4` toggle the layers, as the replay's keys do. `+` and `-` zoom, `F` fits, and `.` focuses the selection. The toolbar and the camera are one Tab stop each, with the arrow keys inside. The clock is a slider: the arrow keys step, Shift steps ten, and Home and End go to the ends (Scrubber, BW-06-C15).
+
+## Accessibility
+
+The root is a group named `Operation map`. The canvas is an `application` with the role description `operation map`. Its name gives the wallet and link counts and the keys. The wallet under the cursor is announced politely: its label, its job and the rule. A capsule says its size and job. Each layer toggle is a pressed button that names its key, and a layer the case has no links in is disabled. Pointer hover shows a VizTooltip with the wallet's label, its job, the rule and the day it was first seen.
+
+## Tokens used
+
+`--surface-0`, `--border`, `--border-width`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--numeric`, `--hover-bg`, `--radius-control`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--sidebar-max`, `--z-sticky`, `--focus-width`, `--focus-ring`, `--focus-offset`. The canvas takes its colours from the skin: `--map-node`, `--map-node-selected`, `--map-edge`, `--map-edge-active` (the marks and comets too), `--map-label`, `--ember`, `--evidence-derived`, `--evidence-hypothesis`, `--surface-0`, and `--role-payer`, `--role-signer` and `--role-cosigner` for the roles.
+
+## Do / don't
+
+- Do: keep `state` in the view state store, so positions and layers survive a hide, a move or a popout. The clock lives in the selection store and survives them too.
+- Don't: re-layout on a clock, layer or filter change. New wallets get a place; the rest stay put.
+- Don't: read closeness on the canvas as a relationship. Only links backed by receipts say that.

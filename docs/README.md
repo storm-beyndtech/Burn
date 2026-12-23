@@ -18,7 +18,7 @@ This is the single source of truth for building the Burn Workstation, the IDE-st
 | 02 | [Architecture](02-architecture.md) | Packages, layers, the knowledge graph, the fluid layout, data flow, registries |
 | 03 | [Folder structure](03-folder-structure.md) | The exact tree, file conventions, naming, import boundaries |
 | 04 | [Design tokens](04-design-tokens.md) | Every colour, size, space, radius, motion and z value |
-| 05 | [Components](05-components.md) | All 117 components: purpose, props, states |
+| 05 | [Components](05-components.md) | All 118 components: purpose, props, states |
 | 06 | [Icons](06-icons.md) | Lucide, Material file icons, the registry, Burn Icons spec |
 | 07 | [Themes](07-themes.md) | Theme format, built-in themes, the importer |
 | 08 | [Guardrails](08-guardrails.md) | Fixed chrome and fluid workspace, the fence, density, motion, perf budgets, fixtures |

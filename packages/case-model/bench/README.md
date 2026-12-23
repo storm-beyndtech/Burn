@@ -29,7 +29,9 @@ Generating the cases takes a few seconds, and a full run takes about two minutes
 
 ## The regression gate
 
-With `BENCH_BASELINE` naming a folder of results from another run, each benchmark is compared with the result of the same name, and fails when its median is more than 10% slower. Two runs of the same code on one machine can differ by up to a fifth on the millisecond queries, so a benchmark over the limit is measured again, up to three times in all, and only fails if it is over every time. A failure doesn't stop the run: every benchmark still writes its numbers. A benchmark with no baseline result is recorded and not compared.
+With `BENCH_BASELINE` naming a folder of results from another run, each benchmark is compared with the result of the same name, and fails when its median is more than 10% slower. One process can run a whole benchmark faster or slower than the next process running the same code, by up to a fifth on the millisecond queries. So a benchmark over the limit is measured again, up to three times in all, on both sides: this commit and the baseline's, each in a new process. It fails if the middle of this commit's medians is still more than 10% over the middle of the baseline's. The gate is `gate.ts`, and the viz benchmarks use it too. A failure doesn't stop the run: every benchmark still writes its numbers. A benchmark with no baseline result is recorded and not compared.
+
+`BENCH_BASE_CHECKOUT` names the installed checkout the baseline came from, which is where the gate measures the baseline's side again. Without it only this commit is measured again, so a baseline that happened to be fast stays fast. The JSON files, and the summary made from them, hold this commit's last measurement and the baseline's first; a failure's message lists every median on both sides.
 
 `.github/workflows/perf.yml` runs this on every pull request: it benchmarks the base branch first on the same machine, then the pull request against those results, writes a table of both to the job summary, and posts both folders as the `bench-<commit>` artifact. A push to `main` records its numbers.
 
@@ -37,7 +39,7 @@ To compare locally, keep one run's results and point the next at them:
 
 ```sh
 cp -r test-results/bench test-results/bench-base
-BENCH_BASELINE=test-results/bench-base pnpm --filter @burn/case-model bench
+BENCH_BASELINE=test-results/bench-base BENCH_BASE_CHECKOUT=<absolute path of that checkout> pnpm --filter @burn/case-model bench
 ```
 
 ## What it doesn't check

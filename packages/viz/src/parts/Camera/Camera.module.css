@@ -1,0 +1,7 @@
+/* The bottom-right corner of the view, over the canvas, as the replay floats its map toolbar. */
+.root {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: var(--z-sticky);
+}

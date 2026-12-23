@@ -6,15 +6,21 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:perf": "vite build --mode perf",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "perf": "playwright test --config playwright.perf.config.ts"
   },
   "dependencies": {
+    "@burn/case-model": "workspace:*",
+    "@burn/fixtures": "workspace:*",
     "@burn/shell": "workspace:*",
     "@burn/themes": "workspace:*",
     "@burn/tokens": "workspace:*",
+    "@burn/ui": "workspace:*",
+    "@burn/viz": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

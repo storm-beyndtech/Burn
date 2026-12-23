@@ -9,7 +9,9 @@ test.use({ colorScheme: "dark" });
 async function open(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await expect(page.locator('[data-view-id="map"]')).toBeVisible();
+  await expect(page.getByTestId("operation-map")).toHaveAttribute("data-state", "default", {
+    timeout: 30_000,
+  });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -81,7 +83,7 @@ test("a press outside dismisses it and puts back the theme in use", async ({ pag
   await page.keyboard.press("ArrowDown");
   await expect(html(page)).toHaveAttribute("data-theme", "rugburn-dark");
 
-  await page.locator('[data-view-id="map"]').click();
+  await page.locator('[data-view-id="explorer"]').click();
   await expect(picker(page)).toBeHidden();
   await expect(html(page)).toHaveAttribute("data-theme", "burn-dark");
   expect(await saved(page)).toBeNull();
@@ -116,5 +118,11 @@ test("the picker open over the frame, previewing Rugburn Light", async ({ page }
   await page.keyboard.press("Enter");
   await page.keyboard.press("End");
   await expect(html(page)).toHaveAttribute("data-theme", "rugburn-light");
-  await expect(page).toHaveScreenshot("theme-picker-1440.png", { animations: "disabled" });
+  // The graph, map and timeline are masked: their looks are the workshop's (BW-06-19).
+  await expect(page).toHaveScreenshot("theme-picker-1440.png", {
+    animations: "disabled",
+    mask: ["operation-map", "graph-view", "timeline-view"].map((id) =>
+      page.getByTestId(id).filter({ visible: true }),
+    ),
+  });
 });

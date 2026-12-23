@@ -1,0 +1,705 @@
+import type { SigmaSkin } from "@burn/themes";
+import Graph from "graphology";
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Sigma from "sigma";
+import type { SelectionStore } from "../../store/selection";
+import { type CameraActions, cameraActions, cameraKey } from "../Camera";
+import { nextNode, type ScreenPoint, selectMode } from "./keyboard";
+import { Slots } from "./mask";
+import type { Palette } from "./palette";
+
+type SigmaOptions = NonNullable<ConstructorParameters<typeof Sigma>[2]>;
+/** The node and edge styles a view gives sigma, built from its look. */
+export type SigmaStyles = SigmaOptions["styles"];
+/** The view's sigma primitives: its edge paths, extremities and layers. */
+export type SigmaPrimitives = SigmaOptions["primitives"];
+
+/** A node as the stage takes it: an id and a place, plus whatever the view's styles read. */
+export interface StageNode {
+  id: string;
+  x: number;
+  y: number;
+}
+/** An edge as the stage takes it: an id and its two ends, plus whatever the view's styles read. */
+export interface StageEdge {
+  id: string;
+  from: string;
+  to: string;
+}
+/** What the stage draws; null draws nothing. Every edge's ends are among the nodes. */
+export interface StageScene<N extends StageNode, E extends StageEdge> {
+  nodes: readonly N[];
+  edges: readonly E[];
+  /**
+   * What this scene is a part of. While the next scene names the same whole, an item it leaves out
+   * is kept hidden rather than dropped, so a filter and its return cost little (BW-06-29). Links
+   * of one whole keep their attributes from scene to scene; only nodes may change.
+   */
+  whole?: object | undefined;
+}
+
+/**
+ * The flags a view's state rules read (`whenState`), and each item's: bit i of what `of` returns
+ * is `names[i]`. The stage gives sigma an item's flags only when they change, so a hover, a
+ * selection or a clock tick redoes only the items it touches.
+ */
+export interface StageFlags<T> {
+  names: readonly string[];
+  of: (attributes: T) => number;
+  /** No item has a flag now, so none needs reading unless one had. */
+  none?: boolean;
+}
+
+/** sigma's state rule: while an item has `flag`, `values` override what the rules before it set. */
+export function whenFlag(flag: string, values: Record<string, unknown>) {
+  // biome-ignore lint/suspicious/noThenProperty: sigma's rule names its branch `then`
+  return { whenState: flag, then: values };
+}
+
+export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
+  scene: StageScene<N, E> | null;
+  /**
+   * What sigma draws each item with: attribute bindings, plain values and rules on the items' own
+   * data (`whenData`, `matchData`) and on their flags (`whenState`), never a function, which sigma
+   * would have to re-run for every item at each pan, zoom or hover. A new one is installed whole,
+   * which redoes every item, so colours belong in the palette.
+   */
+  styles: SigmaStyles;
+  /**
+   * The palette the styles and primitives take their colours from, and its colours: new ones (a
+   * theme switch) repaint in place (BW-06-29).
+   */
+  palette?: Palette;
+  colours?: Readonly<Record<string, string>>;
+  /** The node flags `styles` reads; a new value re-reads every node's and passes on what changed. */
+  nodeFlags?: StageFlags<N>;
+  /** The edge flags `styles` reads, likewise. */
+  edgeFlags?: StageFlags<E>;
+  /** Read once, when sigma starts. */
+  primitives: SigmaPrimitives;
+  /** For the label font, which sigma waits for (it rasterises labels the first time it draws). */
+  skin: SigmaSkin;
+  store: SelectionStore;
+  /** What the screen reader hears when the keyboard cursor lands on a node, or null for nothing. */
+  describe: (id: string) => string | null;
+  /**
+   * The view is out of sight, behind another tab: new styles and flags wait, and the latest are
+   * applied when it shows again, so a hidden canvas does no work for a hover or a selection
+   * elsewhere.
+   */
+  paused?: boolean;
+}
+
+export interface SigmaStage<N extends StageNode, E extends StageEdge> {
+  /** The drawn graph: one graphology instance for the view's life, kept in step in place. */
+  graph: Graph<N, E>;
+  /** For the element sigma draws into. */
+  container: RefObject<HTMLDivElement | null>;
+  /** sigma, once it has started; null before and after. */
+  renderer: RefObject<Sigma | null>;
+  /** sigma has started: effects that listen to it rerun on this. */
+  ready: boolean;
+  /** The node under the pointer and where, for the view's tooltip. */
+  tip: { id: string; x: number; y: number } | null;
+  /** Zoom, fit and focus; each does nothing before sigma starts. */
+  camera: CameraActions;
+  /** For the polite live region that speaks the keyboard cursor. */
+  spoken: RefObject<HTMLSpanElement | null>;
+  /**
+   * The stage's keys: the camera's, Enter to select the keyboard cursor, Escape to clear the
+   * selection, the arrows to move the cursor. Returns whether it handled the key.
+   */
+  onKey: (event: KeyboardEvent<HTMLElement>) => boolean;
+}
+
+export const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+/** sigma's settings for both views; under reduced motion the wheel and a drag's glide move at once. */
+const settings = () => ({
+  autoRescale: "once",
+  renderEdgeLabels: false,
+  labelRenderedSizeThreshold: 6,
+  labelDensity: 0.6,
+  stagePadding: 32,
+  minCameraRatio: 0.02,
+  maxCameraRatio: 8,
+  gestureTarget: "graph",
+  ...(prefersReducedMotion() && {
+    zoomDuration: 0,
+    inertiaDuration: 0,
+    doubleClickZoomingDuration: 0,
+  }),
+});
+
+/** `held` has every attribute of `item`, value for value. */
+function holds(held: object, item: object) {
+  const left = held as Record<string, unknown>;
+  const right = item as Record<string, unknown>;
+  for (const key in right) if (left[key] !== right[key]) return false;
+  return true;
+}
+/** The same attributes: replacing them would only make sigma redo the item. */
+const sameAttributes = (a: object, b: object) => holds(a, b) && holds(b, a);
+
+/**
+ * At least this many items change, and more than stay: the change is applied in one pass
+ * (`inOnePass`). sigma redoes each added or dropped item as it happens, which costs more than
+ * drawing the result once when most of the scene is new, as when the global graph gives way to a
+ * local one.
+ */
+export const ONE_PASS_CHANGES = 2_000;
+
+/**
+ * Brings `graph` in step with `scene` in place: drops what left, replaces the attributes of what
+ * changed, adds what came. sigma, drawing `graph`, follows without starting over, and redoes only
+ * the items whose attributes changed. A change past ONE_PASS_CHANGES goes through `onePass` when
+ * one is given. Says what left, or that the change went in one pass, which starts the graph over.
+ */
+export function syncGraph<N extends StageNode, E extends StageEdge>(
+  graph: Graph<N, E>,
+  scene: StageScene<N, E>,
+  onePass?: (apply: () => void) => void,
+): { goneNodes: string[]; goneEdges: string[]; onePass: boolean } {
+  const startOver = (pass: (apply: () => void) => void) => {
+    pass(() => {
+      graph.clear();
+      for (const node of scene.nodes) graph.addNode(node.id, node);
+      for (const edge of scene.edges) graph.addEdgeWithKey(edge.id, edge.from, edge.to, edge);
+    });
+    return { goneNodes: [], goneEdges: [], onePass: true };
+  };
+  // At most the whole scene stays, so a much larger graph is mostly leaving: no need to compare.
+  const [held, next] = [graph.order + graph.size, scene.nodes.length + scene.edges.length];
+  if (onePass && held - next >= ONE_PASS_CHANGES && held - next > next) return startOver(onePass);
+  const nodeIds = new Set(scene.nodes.map((node) => node.id));
+  const edgeIds = new Set(scene.edges.map((edge) => edge.id));
+  const goneNodes = graph.filterNodes((id) => !nodeIds.has(id));
+  const goneEdges = graph.filterEdges((id) => !edgeIds.has(id));
+  const added =
+    scene.nodes.filter((node) => !graph.hasNode(node.id)).length +
+    scene.edges.filter((edge) => !graph.hasEdge(edge.id)).length;
+  const changes = goneNodes.length + goneEdges.length + added;
+  const kept = held - goneNodes.length - goneEdges.length;
+  if (onePass && changes >= ONE_PASS_CHANGES && changes > kept) return startOver(onePass);
+  for (const id of goneEdges) graph.dropEdge(id);
+  for (const id of goneNodes) graph.dropNode(id);
+  for (const node of scene.nodes) {
+    if (!graph.hasNode(node.id)) graph.addNode(node.id, node);
+    else if (!sameAttributes(graph.getNodeAttributes(node.id), node))
+      graph.replaceNodeAttributes(node.id, node);
+  }
+  for (const edge of scene.edges) {
+    if (!graph.hasEdge(edge.id)) graph.addEdgeWithKey(edge.id, edge.from, edge.to, edge);
+    else if (!sameAttributes(graph.getEdgeAttributes(edge.id), edge))
+      graph.replaceEdgeAttributes(edge.id, edge);
+  }
+  return { goneNodes, goneEdges, onePass: false };
+}
+
+/** sigma's state for a node a filter hides, which keeps its label off the canvas. */
+const PARKED = "parked";
+/** The view's styles, and last a rule for the labels of what a filter hides. */
+function withParking(styles: SigmaStyles): SigmaStyles {
+  const { nodes, ...rest } = styles as Record<string, unknown>;
+  const rules = Array.isArray(nodes) ? nodes : nodes ? [nodes] : [];
+  return {
+    ...rest,
+    nodes: [...rules, whenFlag(PARKED, { labelVisibility: "hidden" })],
+  } as unknown as SigmaStyles;
+}
+
+/** What the stage holds of a whole: each item's slot in the palette's masks. */
+export interface Held {
+  nodes: Slots;
+  edges: Slots;
+  /** The nodes sigma was told are parked. */
+  parked: Set<string>;
+}
+
+/** The scene with each item's slot, which the shaders read, in its attributes. */
+function slotted<N extends StageNode, E extends StageEdge>(
+  scene: StageScene<N, E>,
+  held: Held,
+): StageScene<N, E> {
+  return {
+    nodes: scene.nodes.map((node) => ({ ...node, slot: held.nodes.of(node.id) })),
+    edges: scene.edges.map((edge) => ({ ...edge, slot: held.edges.of(edge.id) })),
+  };
+}
+
+/**
+ * Shows another part of the same whole (a filter): the palette's masks hide what `scene` leaves
+ * out and show what it has back, so sigma redoes only the nodes whose look changed, and the
+ * labels on screen that go. The other labels wait for `settleLabels`. Attributes that don't move
+ * a node are written without graphology's event, which would have sigma process every node.
+ */
+export function filterScene<N extends StageNode, E extends StageEdge>(
+  sigma: Pick<Sigma, "setNodesState" | "refresh" | "scheduleRender" | "getNodeDisplayedLabels">,
+  graph: Graph<N, E>,
+  scene: StageScene<N, E>,
+  held: Held,
+  palette: Palette,
+) {
+  const restyled: string[] = [];
+  for (const node of scene.nodes) {
+    const { id } = node;
+    if (!graph.hasNode(id)) {
+      graph.addNode(id, { ...node, slot: held.nodes.of(id) });
+      continue;
+    }
+    const drawn = graph.getNodeAttributes(id);
+    if (holds(drawn, node)) continue;
+    const moves = drawn.x !== node.x || drawn.y !== node.y;
+    if (moves) graph.replaceNodeAttributes(id, { ...node, slot: held.nodes.of(id) });
+    else {
+      Object.assign(drawn, node);
+      restyled.push(id);
+    }
+  }
+  for (const edge of scene.edges)
+    if (!graph.hasEdge(edge.id))
+      graph.addEdgeWithKey(edge.id, edge.from, edge.to, { ...edge, slot: held.edges.of(edge.id) });
+  palette.nodeMask.set(held.nodes.show(scene.nodes));
+  palette.edgeMask.set(held.edges.show(scene.edges));
+  if (restyled.length > 0)
+    sigma.refresh({ partialGraph: { nodes: restyled }, skipIndexation: true, schedule: true });
+  const labels = [...sigma.getNodeDisplayedLabels()].filter(
+    (id) => !held.nodes.shows(id) && !held.parked.has(id),
+  );
+  for (const id of labels) held.parked.add(id);
+  if (labels.length > 0) sigma.setNodesState(labels, { [PARKED]: true } as never);
+  sigma.scheduleRender();
+}
+
+/** How long after the last filter the labels settle. */
+export const SETTLE_MS = 100;
+
+/**
+ * Settles the labels after a filter: tells sigma which nodes are parked, a slice a frame, then has
+ * it index the nodes once more, since it picks the labels that fit from a grid hidden nodes would
+ * still fill. That takes as long as a filter itself, so it waits until the filters rest. Returns
+ * what stops it.
+ */
+export function settleLabels(
+  sigma: Pick<Sigma, "setNodesState" | "refresh">,
+  graph: Graph,
+  held: Held,
+): () => void {
+  let stop = () => {};
+  const timer = setTimeout(() => {
+    const changed: string[] = [];
+    graph.forEachNode((id) => {
+      if (held.nodes.shows(id) === held.parked.has(id)) changed.push(id);
+    });
+    stop = inSlices(
+      changed,
+      (ids) => {
+        const [gone, back] = [true, false].map((hidden) =>
+          ids.filter((id) => graph.hasNode(id) && held.nodes.shows(id) !== hidden),
+        ) as [string[], string[]];
+        for (const id of gone) held.parked.add(id);
+        for (const id of back) held.parked.delete(id);
+        if (gone.length > 0) sigma.setNodesState(gone, { [PARKED]: true } as never);
+        if (back.length > 0) sigma.setNodesState(back, { [PARKED]: false } as never);
+      },
+      () => {
+        const first = graph.nodes()[0];
+        if (first !== undefined)
+          sigma.refresh({ partialGraph: { nodes: [first] }, schedule: true });
+      },
+    );
+  }, SETTLE_MS);
+  return () => {
+    clearTimeout(timer);
+    stop();
+  };
+}
+
+/**
+ * Applies a change to the graph sigma draws in one pass: sigma lets go of the graph, the change
+ * reaches no listener, and sigma takes the graph back and draws it once. The extent sigma framed
+ * the graph with is pinned first, so every node stays where it was on screen. sigma lets go of
+ * every item's state with the graph: the stage gives the flags again after.
+ */
+export function inOnePass(sigma: Sigma, graph: Graph, apply: () => void) {
+  sigma.setCustomBBox(sigma.getCustomBBox() ?? sigma.getBBox());
+  sigma.setGraph(new Graph({ multi: true }) as never);
+  apply();
+  sigma.setGraph(graph as never);
+}
+
+/**
+ * Gives sigma the flags of every item whose flags changed since `known` (by id, absent for none),
+ * and records them there. Items with the same new flags go in one call to `set`.
+ */
+export function markItems<T>(
+  each: (callback: (id: string, attributes: T) => void) => void,
+  flags: StageFlags<T>,
+  known: Map<string, number>,
+  set: (ids: string[], state: Record<string, boolean>) => void,
+) {
+  const changed = new Map<number, string[]>();
+  each((id, attributes) => {
+    const code = flags.of(attributes);
+    if ((known.get(id) ?? 0) === code) return;
+    if (code === 0) known.delete(id);
+    else known.set(id, code);
+    const ids = changed.get(code);
+    if (ids) ids.push(id);
+    else changed.set(code, [id]);
+  });
+  for (const [code, ids] of changed)
+    set(ids, Object.fromEntries(flags.names.map((name, bit) => [name, (code & (1 << bit)) !== 0])));
+}
+
+/** This many nodes a frame have their label read again, after a theme switch or a filter. */
+export const REPAINT_SLICE = 2_000;
+
+/** Hands `read` the ids a slice a frame, then calls `done`. Returns what stops the rest. */
+function inSlices(ids: readonly string[], read: (slice: string[]) => void, done: () => void) {
+  let frame = 0;
+  let at = 0;
+  const next = () => {
+    if (at >= ids.length) {
+      done();
+      return;
+    }
+    frame = requestAnimationFrame(() => {
+      read(ids.slice(at, at + REPAINT_SLICE));
+      at += REPAINT_SLICE;
+      next();
+    });
+  };
+  next();
+  return () => cancelAnimationFrame(frame);
+}
+
+/**
+ * Draws with the palette's new colours at once: the shaders look nodes and links up in it, so only
+ * labels, whose colour sigma keeps, are read again. Those on screen go first, in the same frame;
+ * the rest follow a slice a frame, then `done`. Returns what stops the rest.
+ */
+export function repaint(sigma: Sigma, graph: Graph, done: () => void): () => void {
+  const read = (ids: string[]) =>
+    sigma.refresh({
+      partialGraph: { nodes: ids.filter((id) => graph.hasNode(id)) },
+      skipIndexation: true,
+      schedule: true,
+    });
+  const shown = sigma.getNodeDisplayedLabels();
+  read([...shown]);
+  return inSlices(
+    graph.nodes().filter((id) => !shown.has(id)),
+    read,
+    done,
+  );
+}
+
+/** Whether the label font has loaded; true at once where the page can't tell. */
+function useFontReady(font: string, size: number) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (!fonts?.load) {
+      setReady(true);
+      return;
+    }
+    fonts
+      .load(`${size}px ${font}`)
+      .catch(() => [])
+      .then(() => {
+        if (live) setReady(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [font, size]);
+  return ready;
+}
+
+/**
+ * GraphView's sigma plumbing (BW-06-21; OperationMap draws its own canvas since BW-06-28): sigma
+ * starts once the scene has nodes and the label font has loaded, the graph follows the scene in place, a new look restyles
+ * in place, the pointer reads and writes the shared selection, the arrows move a keyboard cursor
+ * between nodes, and the camera actions wait for sigma. The view keeps only what it draws.
+ */
+export function useSigmaStage<N extends StageNode, E extends StageEdge>({
+  scene,
+  styles,
+  palette,
+  colours,
+  nodeFlags,
+  edgeFlags,
+  primitives,
+  skin,
+  store,
+  describe,
+  paused = false,
+}: SigmaStageOptions<N, E>): SigmaStage<N, E> {
+  const graph = useMemo(() => new Graph<N, E>({ multi: true }), []);
+  const container = useRef<HTMLDivElement>(null);
+  const renderer = useRef<Sigma | null>(null);
+  const [ready, setReady] = useState(false);
+  const paletteRef = useRef(palette);
+  paletteRef.current = palette;
+  const fontReady = useFontReady(skin.label.font, skin.label.size);
+  const masked = palette !== undefined;
+  const look = useMemo(() => (masked ? withParking(styles) : styles), [masked, styles]);
+  const stylesRef = useRef(look);
+  stylesRef.current = look;
+  // The declaration sigma holds, and the flags it was last given, by item.
+  const installed = useRef<SigmaStyles>(undefined);
+  const known = useRef({ nodes: new Map<string, number>(), edges: new Map<string, number>() });
+  // What a filter left out, and what the scene drawn is a part of.
+  const heldRef = useRef<Held>(undefined);
+  heldRef.current ??= { nodes: new Slots(), edges: new Slots(), parked: new Set() };
+  const held = heldRef.current;
+  const whole = useRef<object>(undefined);
+  // Bumped when the graph changes, so the flags are read again for what came.
+  const [drawn, setDrawn] = useState(0);
+  const primitivesRef = useRef(primitives);
+  primitivesRef.current = primitives;
+
+  useEffect(() => {
+    const paletteNow = paletteRef.current;
+    if (!scene) {
+      graph.clear();
+      known.current.nodes.clear();
+      known.current.edges.clear();
+      held.nodes.show([]);
+      held.edges.show([]);
+      held.parked.clear();
+      return;
+    }
+    const sigma = renderer.current;
+    const same = scene.whole !== undefined && scene.whole === whole.current;
+    whole.current = scene.whole;
+    if (sigma && same && paletteNow) {
+      filterScene(sigma, graph, scene, held, paletteNow);
+      setDrawn((count) => count + 1);
+      return settleLabels(sigma, graph as never, held);
+    }
+    const synced = syncGraph(
+      graph,
+      slotted(scene, held),
+      sigma ? (apply) => inOnePass(sigma, graph, apply) : undefined,
+    );
+    // sigma forgets the state of what left, and of everything when it let go of the graph.
+    const { nodes, edges } = known.current;
+    if (synced.onePass) {
+      nodes.clear();
+      edges.clear();
+    } else {
+      for (const id of synced.goneNodes) nodes.delete(id);
+      for (const id of synced.goneEdges) edges.delete(id);
+      const back = [...held.parked].filter((id) => graph.hasNode(id));
+      if (back.length > 0) sigma?.setNodesState(back, { [PARKED]: false } as never);
+    }
+    held.parked.clear();
+    // Nothing is hidden in a whole drawn afresh.
+    const [nodeBytes, edgeBytes] = [held.nodes.show(scene.nodes), held.edges.show(scene.edges)];
+    if (paletteNow) {
+      paletteNow.nodeMask.set(nodeBytes);
+      paletteNow.edgeMask.set(edgeBytes);
+      sigma?.scheduleRender();
+    }
+    setDrawn((count) => count + 1);
+    // sigma starts once there is something to frame, so its first fit holds every node, and once
+    // the label font has loaded, since sigma rasterises labels when it first draws them.
+    if (!renderer.current && container.current && graph.order > 0 && fontReady) {
+      installed.current = stylesRef.current;
+      const options = {
+        primitives: primitivesRef.current,
+        styles: stylesRef.current,
+        settings: settings(),
+      };
+      renderer.current = new Sigma(graph as never, container.current, options as never);
+      setReady(true);
+    }
+  }, [scene, graph, fontReady, held]);
+
+  useEffect(
+    () => () => {
+      renderer.current?.kill();
+      renderer.current = null;
+    },
+    [],
+  );
+
+  // New colours (a theme switch): the palette, then the labels. A scene change part way through
+  // starts the labels again, since what it brought isn't in sigma's buffers yet.
+  const painted = useRef(colours);
+  const owed = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts and when the graph changes
+  useEffect(() => {
+    if (!palette || !colours || paused) return;
+    if (painted.current !== colours) {
+      painted.current = colours;
+      palette.paint(colours);
+      owed.current = true;
+    }
+    const sigma = renderer.current;
+    if (!sigma || !owed.current) return;
+    return repaint(sigma, graph as never, () => {
+      owed.current = false;
+    });
+  }, [palette, colours, ready, paused, drawn]);
+
+  // New styles are installed whole. While paused, nothing is told; the styles in
+  // force when it unpauses are.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to give it the current styles
+  useEffect(() => {
+    const sigma = renderer.current;
+    if (!sigma || paused || installed.current === look) return;
+    installed.current = look;
+    sigma.setStyles(look as never);
+  }, [look, ready, paused]);
+
+  // Flags: every item is read, and sigma hears only of those whose flags changed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts and when the graph changes
+  useEffect(() => {
+    const sigma = renderer.current;
+    if (!sigma || paused || !nodeFlags) return;
+    if (nodeFlags.none && known.current.nodes.size === 0) return;
+    markItems<N>(
+      (callback) => {
+        for (const node of scene?.nodes ?? []) callback(node.id, node);
+      },
+      nodeFlags,
+      known.current.nodes,
+      (ids, state) => sigma.setNodesState(ids, state as never),
+    );
+  }, [nodeFlags, ready, paused, drawn]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts and when the graph changes
+  useEffect(() => {
+    const sigma = renderer.current;
+    if (!sigma || paused || !edgeFlags) return;
+    if (edgeFlags.none && known.current.edges.size === 0) return;
+    markItems<E>(
+      (callback) => {
+        for (const edge of scene?.edges ?? []) callback(edge.id, edge);
+      },
+      edgeFlags,
+      known.current.edges,
+      (ids, state) => sigma.setEdgesState(ids, state as never),
+    );
+  }, [edgeFlags, ready, paused, drawn]);
+
+  // Pointer: a click selects (Shift adds, Ctrl or Cmd toggles), the empty canvas clears, hover
+  // shows the tooltip and lights the node in every view.
+  const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to listen to it
+  useEffect(() => {
+    const sigma = renderer.current;
+    if (!sigma) return;
+    const click = ({
+      node,
+      event,
+    }: {
+      node: string;
+      event: { original: MouseEvent | TouchEvent };
+    }) => store.getState().select([node], selectMode(event.original));
+    const clear = () => store.getState().clearSelection();
+    const enter = ({ node, event }: { node: string; event: { x: number; y: number } }) => {
+      store.getState().hover(node);
+      setTip({ id: node, x: event.x, y: event.y });
+    };
+    const leave = () => {
+      store.getState().hover(null);
+      setTip(null);
+    };
+    sigma.on("clickNode", click as never);
+    sigma.on("clickStage", clear);
+    sigma.on("enterNode", enter as never);
+    sigma.on("leaveNode", leave);
+    return () => {
+      sigma.off("clickNode", click as never);
+      sigma.off("clickStage", clear);
+      sigma.off("enterNode", enter as never);
+      sigma.off("leaveNode", leave);
+    };
+  }, [ready, store]);
+
+  const camera = useMemo(() => {
+    const actions = cameraActions({
+      getCamera: () => (renderer.current as Sigma).getCamera(),
+      getGraph: () => ({
+        hasNode: (id) => held.nodes.shows(id),
+        getNodeAttributes: (id) => graph.getNodeAttributes(id) as never,
+        forEachNode: (each) =>
+          graph.forEachNode((id, attributes) => {
+            if (held.nodes.shows(id)) each(id, attributes as never);
+          }),
+      }),
+      graphToFramedGraph: (point) =>
+        renderer.current ? renderer.current.graphToFramedGraph(point) : point,
+    });
+    const started = (act: () => void) => () => {
+      if (renderer.current) act();
+    };
+    const safe: CameraActions = {
+      zoomIn: started(actions.zoomIn),
+      zoomOut: started(actions.zoomOut),
+      fit: started(actions.fit),
+      focus: (ids) => started(() => actions.focus(ids))(),
+    };
+    return safe;
+  }, [graph, held]);
+
+  const spoken = useRef<HTMLSpanElement>(null);
+  const describeRef = useRef(describe);
+  describeRef.current = describe;
+  const onKey = useCallback(
+    (event: KeyboardEvent<HTMLElement>) => {
+      const { selectedIds, hoveredId } = store.getState();
+      if (cameraKey(event.nativeEvent, camera, selectedIds)) {
+        event.preventDefault();
+        return true;
+      }
+      const shows = (id: string) => held.nodes.shows(id);
+      const current = hoveredId && shows(hoveredId) ? hoveredId : null;
+      if (event.key === "Enter" && current) {
+        event.preventDefault();
+        store.getState().select([current], selectMode(event));
+        return true;
+      }
+      if (event.key === "Escape") {
+        if (selectedIds.length === 0) return false;
+        event.preventDefault();
+        store.getState().clearSelection();
+        return true;
+      }
+      const sigma = renderer.current;
+      if (!event.key.startsWith("Arrow") || !sigma || graph.order === 0) return false;
+      event.preventDefault();
+      const points = new Map<string, ScreenPoint>();
+      graph.forEachNode((id, attributes) => {
+        if (!held.nodes.shows(id)) return;
+        points.set(id, sigma.graphToViewport({ x: attributes.x, y: attributes.y }));
+      });
+      const start = current ?? selectedIds.find(shows) ?? null;
+      const { width, height } = sigma.getDimensions();
+      const next = nextNode(points, start, event.key, { x: width / 2, y: height / 2 });
+      if (next) {
+        store.getState().hover(next);
+        const words = describeRef.current(next);
+        if (words !== null && spoken.current) spoken.current.textContent = words;
+      }
+      return true;
+    },
+    [store, camera, graph, held],
+  );
+
+  return { graph, container, renderer, ready, tip, camera, spoken, onKey };
+}

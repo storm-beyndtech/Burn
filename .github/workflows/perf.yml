@@ -1,8 +1,10 @@
 name: Perf
 
-# The index benchmarks (BW-04-16, packages/case-model/bench/README.md). A pull request benchmarks
-# its base branch first, on the same machine, and fails when a benchmark's median is more than
-# 10% slower than the base's. Every run posts its numbers as an artifact.
+# The index benchmarks (BW-04-16, packages/case-model/bench/README.md) and the viz projections'
+# (BW-06-16, packages/viz/bench/README.md), and the views in a browser (BW-06-14, BW-06-16,
+# apps/web/e2e/perf/README.md). A pull request measures its base branch first, on the same
+# machine, and fails when a number is more than 10% slower than the base's. Every run posts its
+# numbers as an artifact.
 
 on:
   pull_request:
@@ -40,38 +42,52 @@ jobs:
           set -euo pipefail
           base="$RUNNER_TEMP/base"
           git worktree add --detach "$base" "origin/$BASE_REF"
-          if ! compgen -G "$base/packages/case-model/bench/*.bench.ts" > /dev/null; then
-            echo "origin/$BASE_REF has no benchmarks yet: this run records its numbers and compares nothing."
-            exit 0
-          fi
-          (cd "$base" && pnpm install --frozen-lockfile && pnpm --filter @burn/case-model bench)
-          mkdir -p packages/case-model/test-results
-          cp -r "$base/packages/case-model/test-results/bench" packages/case-model/test-results/bench-base
+          (cd "$base" && pnpm install --frozen-lockfile)
+          # Each package with benchmarks on the base branch gives this run its baseline; a package
+          # that has none there yet records its numbers and compares nothing.
+          for package in case-model viz; do
+            if ! compgen -G "$base/packages/$package/bench/*.bench.ts" > /dev/null; then
+              echo "origin/$BASE_REF has no $package benchmarks yet: nothing to compare them with."
+              continue
+            fi
+            (cd "$base" && pnpm --filter "@burn/$package" bench)
+            mkdir -p "packages/$package/test-results"
+            cp -r "$base/packages/$package/test-results/bench" "packages/$package/test-results/bench-base"
+          done
       - name: Benchmark this commit
-        run: pnpm --filter @burn/case-model bench
-        env:
-          BENCH_BASELINE: test-results/bench-base
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A benchmark over the limit is measured again on both sides (bench/gate.ts).
+          if [ -d "$RUNNER_TEMP/base" ]; then export BENCH_BASE_CHECKOUT="$RUNNER_TEMP/base"; fi
+          status=0
+          for package in case-model viz; do
+            BENCH_BASELINE=test-results/bench-base pnpm --filter "@burn/$package" bench || status=1
+          done
+          exit "$status"
       - name: Summarise
         if: always()
         shell: bash
         run: |
           node --input-type=module -e '
             import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
-            const folder = "packages/case-model/test-results";
             const median = (file) =>
               existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).latency.p50 : undefined;
             const rows = [
               "| Benchmark | Median (ms) | Base (ms) | Change |",
               "| --- | ---: | ---: | ---: |",
             ];
-            const names = existsSync(`${folder}/bench`) ? readdirSync(`${folder}/bench`).sort() : [];
-            for (const file of names) {
-              const head = median(`${folder}/bench/${file}`);
-              const base = median(`${folder}/bench-base/${file}`);
-              const change = base ? `${((head / base - 1) * 100).toFixed(1)}%` : "new";
-              rows.push(
-                `| ${file.replace(/\.json$/, "")} | ${head.toFixed(3)} | ${base?.toFixed(3) ?? "none"} | ${change} |`,
-              );
+            for (const name of ["case-model", "viz"]) {
+              const folder = `packages/${name}/test-results`;
+              const files = existsSync(`${folder}/bench`) ? readdirSync(`${folder}/bench`).sort() : [];
+              for (const file of files) {
+                const head = median(`${folder}/bench/${file}`);
+                const base = median(`${folder}/bench-base/${file}`);
+                const change = base ? `${((head / base - 1) * 100).toFixed(1)}%` : "new";
+                rows.push(
+                  `| ${name}: ${file.replace(/\.json$/, "")} | ${head.toFixed(3)} | ${base?.toFixed(3) ?? "none"} | ${change} |`,
+                );
+              }
             }
             appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${rows.join("\n")}\n`);
           '
@@ -80,5 +96,79 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-${{ github.sha }}
-          path: packages/case-model/test-results/bench*
+          path: |
+            packages/case-model/test-results/bench*
+            packages/viz/test-results/bench*
+          if-no-files-found: warn
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PERF_QUICK: "1" # the runners draw in software (apps/web/e2e/perf/README.md)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base branch is measured from its own worktree
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Measure the base branch (the baseline)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach "$base" "origin/$BASE_REF"
+          if [ ! -f "$base/apps/web/playwright.perf.config.ts" ]; then
+            echo "origin/$BASE_REF has no perf harness yet: this run records its numbers and compares nothing."
+            exit 0
+          fi
+          cd "$base"
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter=@burn/web^...
+          pnpm --filter @burn/web build:perf
+          # The base's own checks are its business: only its numbers are wanted here.
+          pnpm --filter @burn/web perf || true
+          mkdir -p "$GITHUB_WORKSPACE/apps/web/test-results"
+          cp -r apps/web/test-results/perf "$GITHUB_WORKSPACE/apps/web/test-results/perf-base"
+      - name: Measure this commit
+        run: |
+          pnpm turbo run build --filter=@burn/web^...
+          pnpm --filter @burn/web build:perf
+          pnpm --filter @burn/web perf
+        env:
+          PERF_BASELINE: test-results/perf-base
+      - name: Summarise
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module -e '
+            import { appendFileSync, existsSync, readFileSync } from "node:fs";
+            const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).metrics : {});
+            const rows = ["| View | Metric | ms | Base (ms) | Change |", "| --- | --- | ---: | ---: | ---: |"];
+            for (const view of ["graph", "map"]) {
+              const head = read(`apps/web/test-results/perf/${view}.json`);
+              const base = read(`apps/web/test-results/perf-base/${view}.json`);
+              for (const [name, value] of Object.entries(head)) {
+                const was = base[name];
+                const change = was ? `${((value / was - 1) * 100).toFixed(1)}%` : "new";
+                rows.push(`| ${view} | ${name} | ${value.toFixed(1)} | ${was?.toFixed(1) ?? "none"} | ${change} |`);
+              }
+            }
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${rows.join("\n")}\n`);
+          '
+      - name: Post the numbers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-${{ github.sha }}
+          path: apps/web/test-results/perf*
           if-no-files-found: warn

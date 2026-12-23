@@ -1,0 +1,42 @@
+/* Replay `.ws-layers button[aria-pressed="true"]`: the foreground on the hover fill, small type, at
+   the control height. A chip is a filter that is on, so that is its resting look; the pointer over
+   it brings the strong line, and pressing remove darkens it to the active fill. */
+.root {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--icon-gap);
+  max-width: var(--sidebar-min);
+  height: var(--control-md);
+  padding-inline: var(--space-2) var(--space-half);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--hover-bg);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+}
+
+.icon {
+  color: var(--text-muted);
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.root:hover {
+  border-color: var(--border-strong);
+}
+
+.root[data-active] {
+  border-color: var(--border-strong);
+  background: var(--active-bg);
+}
+
+.remove {
+  flex: none;
+}

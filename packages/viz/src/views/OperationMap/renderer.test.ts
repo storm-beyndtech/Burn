@@ -1,0 +1,273 @@
+// @vitest-environment jsdom
+import { buildIndex } from "@burn/case-model";
+import { builtinThemes, type SigmaSkin, sigmaSkin } from "@burn/themes";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { type PromoterName, promoterCase } from "../../../test/promoter-case";
+import { projectOperation } from "../../projections/operation";
+import { layoutCase } from "./columns";
+import { jobsOf } from "./jobs";
+import { bundleMix, drawMap, hitTest, type MapState, standsAt } from "./renderer";
+import { buildScene, type MapEdge } from "./scene";
+import { trailOf } from "./trace";
+
+const skin = sigmaSkin(builtinThemes[0] as (typeof builtinThemes)[number]) as SigmaSkin;
+const { files, named, buyers, crowd } = promoterCase();
+const id = (name: PromoterName) => `wallet:solana:${named[name]}`;
+
+function build() {
+  const { entities, flows } = projectOperation(buildIndex(files)).current;
+  const edges: MapEdge[] = [...flows.values()].map(({ id, from, to, tier, time }) => ({
+    id,
+    layer: "funds",
+    from,
+    to,
+    tier,
+    first: time,
+    times: time === null ? [] : [time],
+  }));
+  const first = new Map<string, number>();
+  for (const edge of edges) {
+    for (const end of [edge.from, edge.to]) {
+      first.set(end, Math.min(first.get(end) ?? Number.POSITIVE_INFINITY, edge.first as number));
+    }
+  }
+  const wallets = [...entities.values()]
+    .filter(({ kind }) => kind === "wallet")
+    .map(({ id, label }) => ({ id, label, first: first.get(id) ?? null }));
+  const ids = wallets.map((wallet) => wallet.id);
+  const jobs = jobsOf(ids, edges);
+  const { blocks, places } = layoutCase(ids, edges, jobs);
+  return buildScene(wallets, edges, blocks, places, jobs);
+}
+const scene = build();
+
+/** A canvas that writes down each stroke, fill and word, with the look it was drawn in. */
+class Path {
+  curves = 0;
+  arcs: [number, number, number][] = [];
+  rects = 0;
+  moveTo() {}
+  lineTo() {}
+  closePath() {}
+  bezierCurveTo() {
+    this.curves++;
+  }
+  arc(x: number, y: number, r: number) {
+    this.arcs.push([x, y, r]);
+  }
+  rect() {
+    this.rects++;
+  }
+}
+interface Mark {
+  kind: "stroke" | "fill";
+  path: Path;
+  colour: string;
+  alpha: number;
+  width: number;
+  dash: number[];
+}
+function paper(width = 1400, height = 900) {
+  const marks: Mark[] = [];
+  const text: string[] = [];
+  const stamps: number[] = [];
+  let own = new Path();
+  let dash: number[] = [];
+  const context = {
+    canvas: { width, height },
+    globalAlpha: 1,
+    strokeStyle: "",
+    fillStyle: "",
+    lineWidth: 1,
+    setTransform() {},
+    clearRect() {},
+    setLineDash(each: number[]) {
+      dash = each;
+    },
+    beginPath() {
+      own = new Path();
+    },
+    arc: (x: number, y: number, r: number) => own.arc(x, y, r),
+    roundRect: () => own.rect(),
+    stroke(path: Path = own) {
+      const { strokeStyle: colour, globalAlpha: alpha, lineWidth } = context;
+      marks.push({ kind: "stroke", path, colour, alpha, width: lineWidth, dash });
+    },
+    fill(path: Path = own) {
+      const { fillStyle: colour, globalAlpha: alpha } = context;
+      marks.push({ kind: "fill", path, colour, alpha, width: 0, dash: [] });
+    },
+    measureText: (each: string) => ({ width: each.length * 7 }),
+    fillText: (each: string) => text.push(each),
+    strokeText() {},
+    drawImage: () => stamps.push(context.globalAlpha),
+  };
+  return { context: context as unknown as CanvasRenderingContext2D, marks, text, stamps };
+}
+
+const near = { x: 100, y: 450, k: 0.8 };
+const far = { x: 100, y: 450, k: 0.2 };
+const state = (more: Partial<MapState> = {}): MapState => ({
+  camera: near,
+  layers: { funds: true, payer: true, signer: true, cosigner: true },
+  focus: null,
+  selected: new Set(),
+  hovered: null,
+  hoveredGroup: null,
+  cursor: null,
+  window: null,
+  flow: [],
+  sparks: [],
+  now: 1_000,
+  ...more,
+});
+function draw(more: Partial<MapState> = {}, of = scene) {
+  const sheet = paper();
+  const given = state(more);
+  const moving = drawMap(sheet.context, 1, of, given, skin);
+  const curves = (where: (mark: Mark) => boolean = () => true) =>
+    sheet.marks.filter(where).reduce((sum, { path }) => sum + path.curves, 0);
+  return { ...sheet, moving, curves, state: given };
+}
+
+const context2d = HTMLCanvasElement.prototype.getContext;
+beforeAll(() => {
+  vi.stubGlobal("Path2D", Path);
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
+    return { canvas: this, beginPath() {}, arc() {}, fill() {} };
+  } as never;
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+  HTMLCanvasElement.prototype.getContext = context2d;
+});
+
+describe("levels of detail", () => {
+  it("draws every link close up, and one ribbon a pair of blocks further out", () => {
+    expect(bundleMix(near.k)).toBe(0);
+    expect(bundleMix(far.k)).toBe(1);
+    expect(draw().curves()).toBe(117);
+    // Funder to 4, 3 stages to their buyers, 3 groups of buyers to pool and collector, the public
+    // to the pool, the collector to the exchange.
+    expect(draw({ camera: far }).curves()).toBe(15);
+  });
+
+  it("draws a crowd's wallets close up, and a capsule a crowd further out", () => {
+    expect(draw().stamps).toHaveLength(buyers.length + crowd.length);
+    const out = draw({ camera: far });
+    expect(out.stamps).toHaveLength(0);
+    expect(out.marks.filter(({ kind, path }) => kind === "stroke" && path.rects === 1).length).toBe(
+      4, // the two squares are one path of two
+    );
+  });
+
+  it("gives a dense case ribbons at any zoom, and single links only in focus", () => {
+    const dense = { ...scene, funds: 100_000 };
+    expect(draw({}, dense).curves()).toBe(15);
+    const focus = trailOf(scene, id("COLLECTOR"), () => true);
+    expect(draw({ focus }, dense).curves()).toBe(15 + focus.edges.size);
+  });
+});
+
+describe("looks", () => {
+  it("draws a link by its tier: solid observed, dashed derived, dotted hypothesis", () => {
+    const tiered = (tier: MapEdge["tier"]) => {
+      const edges = scene.edges.map((edge) => ({ ...edge, tier }));
+      const { marks } = draw({}, { ...scene, edges });
+      return marks.find(({ path }) => path.curves > 0) as Mark;
+    };
+    expect(tiered("observed")).toMatchObject({ colour: skin.edge.rest, dash: [] });
+    expect(tiered("derived").colour).toBe(skin.tier.derived);
+    expect(tiered("derived").dash).toHaveLength(2);
+    expect(tiered("hypothesis").colour).toBe(skin.tier.hypothesis);
+  });
+
+  it("lights the focus in the active colour and quiets the rest", () => {
+    const focus = trailOf(scene, id("COLLECTOR"), () => true);
+    const { curves } = draw({ focus });
+    expect(curves(({ colour }) => colour === skin.edge.active)).toBe(focus.edges.size);
+    expect(curves(({ colour, alpha }) => colour === skin.edge.rest && alpha < 0.2)).toBe(
+      117 - focus.edges.size,
+    );
+  });
+
+  it("leaves what the clock hasn't reached as a ghost in its place", () => {
+    const firsts = scene.edges.map(({ first }) => first as number);
+    const cursor = Math.min(...firsts);
+    const { curves, text } = draw({ cursor });
+    expect(curves(({ alpha }) => alpha < 0.05)).toBe(116);
+    expect(curves()).toBe(117);
+    // A name waits until its wallet appears.
+    expect(text).toContain("PROMOTER");
+    expect(text).not.toContain("EXCHANGE");
+  });
+
+  it("draws nothing for a layer that is off or a link outside the shared window", () => {
+    const { layers } = state();
+    expect(draw({ layers: { ...layers, funds: false } }).curves()).toBe(0);
+    const only = scene.edges[0] as MapEdge;
+    const window = { edges: new Set([only.id]), firsts: new Map() };
+    expect(draw({ window }).curves()).toBe(1);
+  });
+
+  it("names lone wallets, crowds and columns", () => {
+    const { text } = draw();
+    for (const word of ["FUNDER", "COLLECTOR", "START", "4 STEPS"]) expect(text).toContain(word);
+    expect(text).toContain("40 wallets · bring money in");
+  });
+});
+
+describe("motion", () => {
+  const edge = scene.edges.find(({ from }) => from === id("COLLECTOR")) as MapEdge;
+  const spark = { kind: "edge" as const, id: edge.id, start: 900, flame: true };
+
+  it("draws a comet as five dots while it lives, then forgets it", () => {
+    const dots = draw().stamps.length;
+    const live = draw({ sparks: [spark] });
+    expect(live.stamps.length).toBe(dots + 5);
+    expect(live.moving).toBe(true);
+    const done = draw({ sparks: [spark], now: 9_000 });
+    expect(done.state.sparks).toEqual([]);
+    expect(done.moving).toBe(false);
+  });
+
+  it("sends comets that left together down one ribbon as one", () => {
+    const sparks = scene.edges
+      .filter(({ from, to }) => from === id("STAGE-1") && to !== id("POOL"))
+      .map((each) => ({ ...spark, id: each.id }));
+    expect(sparks).toHaveLength(8);
+    expect(draw({ camera: far, sparks }).stamps).toHaveLength(5);
+  });
+});
+
+describe("hitTest", () => {
+  const at = (camera: typeof near, x: number, y: number) =>
+    hitTest(scene, camera, x * camera.k + camera.x, y * camera.k + camera.y);
+
+  it("finds the wallet under the pointer, close up", () => {
+    for (const node of scene.nodes) expect(at(near, node.x, node.y).node?.id).toBe(node.id);
+    expect(at(near, -9_000, 0)).toEqual({ node: null, group: null });
+  });
+
+  it("slides a crowd's wallets out of their capsule, and finds them where they are drawn", () => {
+    const node = scene.nodes.find(
+      (each) => each.group.crowd && Math.abs(each.x - each.group.x) > 1,
+    ) as (typeof scene.nodes)[number];
+    expect(standsAt(node, 1).x).toBe(node.group.x);
+    expect(standsAt(node, 0).x).toBe(node.x);
+    const k = 0.32;
+    const { x, y } = standsAt(node, bundleMix(k));
+    expect(Math.abs(x - node.group.x)).toBeLessThan(Math.abs(node.x - node.group.x));
+    expect(hitTest(scene, { x: 0, y: 0, k }, x * k, y * k).node).toBe(node);
+  });
+
+  it("finds a capsule further out, and still each lone wallet", () => {
+    const public_ = scene.node.get(`wallet:solana:${crowd[0]}`)?.group;
+    expect(at(far, public_?.x as number, public_?.y as number)).toEqual({
+      node: null,
+      group: public_,
+    });
+    const pool = scene.node.get(id("POOL"));
+    expect(at(far, pool?.x as number, pool?.y as number).node?.id).toBe(id("POOL"));
+  });
+});

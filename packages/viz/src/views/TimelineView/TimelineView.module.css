@@ -1,0 +1,190 @@
+/* The view fills its panel: the counts and the window's chip on top, the chart under them. The
+   chart ports the replay's dock clock (`.ws-clock`): the density in the ember at 18%, a rail in the
+   strong line, the replay's markers and its ember head. The panel is its positioned box. */
+.root {
+  position: absolute;
+  inset: var(--space-0);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-0);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-3);
+}
+
+.counts {
+  flex: 1;
+  min-width: 0;
+  margin: var(--space-0);
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: var(--numeric);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The tooltip is placed from this box's corner. */
+.plot {
+  position: relative;
+  flex: 1;
+  min-height: var(--space-0);
+}
+
+/* What its parts inherit, so nothing falls back to SVG's black: each mark sets its own. */
+.chart {
+  display: block;
+  overflow: visible;
+  fill: var(--text-muted);
+}
+
+/* Lane names, as the replay's small labels: muted Mono. */
+.laneLabels {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  dominant-baseline: middle;
+}
+
+.rail {
+  stroke: var(--border-strong);
+  stroke-width: var(--border-width);
+  shape-rendering: crispEdges;
+}
+
+/* The fill's 18% is the replay's, set on the path. */
+.density {
+  fill: var(--ember);
+}
+
+/* A folded wait: the replay's hatch, and how long it is. */
+.hatch {
+  stroke: var(--border);
+  stroke-width: var(--border-width);
+}
+
+.wait {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+/* The selected or hovered wallets' transfers. */
+.tick {
+  stroke: var(--ember);
+  stroke-width: var(--border-width);
+  shape-rendering: crispEdges;
+}
+
+/* The shared time window, under everything drawn in it. */
+.window {
+  fill: var(--selection-bg);
+}
+
+/* The span being dragged, outlined over the lanes until it is let go. */
+.brush {
+  fill: transparent;
+  stroke: var(--accent);
+  stroke-width: var(--border-width);
+  pointer-events: none;
+  shape-rendering: crispEdges;
+}
+
+.run {
+  fill: var(--text-faint);
+}
+
+.run[data-result="ok"] {
+  fill: var(--success);
+}
+
+.run[data-result="error"] {
+  fill: var(--danger);
+}
+
+/* The clock takes presses across the lanes; its ring is drawn on its edge, as SVG has no outline. */
+.clock {
+  fill: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.clock:focus {
+  outline: 0;
+}
+
+.clock:focus-visible {
+  stroke: var(--focus-ring);
+  stroke-width: var(--focus-width);
+}
+
+/* The replay's head (`.ws-clock__head`): a 2px ember line and an 8px dot on top. */
+.head {
+  pointer-events: none;
+}
+
+.head line {
+  stroke: var(--ember);
+  stroke-width: var(--space-half);
+}
+
+.head circle {
+  fill: var(--ember);
+}
+
+/* The replay's markers (`.ws-clock button`): sunken, ringed in the derived colour; active, ringed
+   in the ember and half as big again. */
+.marker {
+  cursor: pointer;
+}
+
+.marker:focus {
+  outline: 0;
+}
+
+.marker circle {
+  fill: var(--surface-2);
+  stroke: var(--evidence-derived);
+  stroke-width: calc(var(--border-width) * 1.5);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--motion-panel) var(--ease);
+}
+
+.marker:hover circle,
+.marker[data-active] circle {
+  stroke: var(--ember);
+  transform: scale(1.5);
+}
+
+.marker:focus-visible circle {
+  stroke: var(--focus-ring);
+  transform: scale(1.5);
+}
+
+.message {
+  position: absolute;
+  inset: var(--space-0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-0);
+  padding: var(--space-4);
+  color: var(--text-muted);
+  text-align: center;
+}

@@ -8,8 +8,9 @@ Every chart reads a **projection** of the knowledge-graph index (02-architecture
 |---|---|---|---|
 | `projections/graph.ts` | the whole index | All node and edge kinds, filtered by kind, tier, confidence and time | GraphView |
 | `projections/operation.ts` | wallet, token, tx and program nodes, plus funds, pays-fee-for, signs and cosigns edges (a role drawn between wallets keeps its transactions; only funds move value) | Entities and flows with amounts (integer base units: lamports or wei, with chain and asset) and time | OperationMap, SankeyView, HeatmapView |
+| `projections/proof.ts` | hypotheses, claims, observations, and the cites, supports and contradicts edges | For one hypothesis or claim: evidence for and against by tier, the receipts under each, and the gaps | ProofView |
 | `projections/timeline.ts` | transfers, observations, agent runs | Time-sorted events with node ids | TimelineView, WaterfallView, replay |
-| `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow` | everything, including popouts |
+| `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow`, the replay's `cursor` | everything, including popouts |
 
 Projections subscribe to the index, so a changed file updates every open view incrementally.
 
@@ -20,11 +21,21 @@ Projections subscribe to the index, so a changed file updates every open view in
 
 How the views share the store:
 - Brushing the timeline writes `timeWindow`, and the map, graph, Sankey and heatmap filter to it.
+- The replay has one clock, the store's `cursor`: playing or stepping the map moves the timeline's head, and a click on the timeline moves the map's clock (BW-06-20).
 - A contract harness (BW-06-06) checks that every view reads and writes the store the same way.
 
-## The replay is the reference, sigma is the stack
+## The replay is the reference
 
-The KYLIE replay draws its operation map with its own canvas renderer (rugburn-client `app/casefiles/kylie-2026-001/case/map-renderer.ts` at `33d4a49`). That renderer is the **visual and behavioural reference** for GraphView, OperationMap and TimelineView (ADR-027): directional funding paths, recognisable branches, deliberate negative space, distinct convergence points, layer toggles, hover and the timeline clock. It is not the architecture. The views are built on the stack below and the shared knowledge-graph index, and their acceptance is parity with the replay's reference captures. Don't replace the stack to copy another app's behaviour, and don't port the replay's renderer as a second engine.
+The KYLIE replay draws its operation map with its own canvas renderer (rugburn-client `app/casefiles/kylie-2026-001/case/map-renderer.ts` at `33d4a49`). That renderer is the **visual and behavioural reference** for GraphView, OperationMap and TimelineView (ADR-027): directional funding paths, recognisable branches, deliberate negative space, distinct convergence points, layer toggles, hover and the timeline clock. OperationMap is ported from it and draws on its own 2D canvas; GraphView draws with sigma.js (ADR-044). Both read the shared knowledge-graph index, the one selection and the one clock, and take their colours from the same skin.
+
+A case opens on the map. Every view answers one question, and a new view needs a question the others can't answer: when a case can't be read in any of them, that case is the reason for the next one.
+
+| View | Its question |
+|---|---|
+| OperationMap | Who did which job, and where did the money go? |
+| TimelineView | What happened first? |
+| GraphView | What is connected to this? |
+| ProofView | Why do we believe this, and where is it weak? |
 
 ## Spatial continuity
 
@@ -47,13 +58,14 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 | View | Shows | Library | Milestone |
 |---|---|---|---|
 | GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis) | sigma.js + graphology (MIT) | M6 |
-| OperationMap | Entities and flows as a network, with replay over time, ported from the replay's map | sigma.js + graphology (MIT), ForceAtlas2 in a worker, run incrementally (see Spatial continuity) | M6 |
+| OperationMap | The case map: wallets in columns by how many steps the money took to reach them, each with its job and the rule behind it, crowds as capsules and ribbons, with replay over an elastic clock; ported from the replay's map | our own 2D canvas, ported from the replay (ADR-044) | M6 |
 | TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M6 |
+| ProofView | One hypothesis or claim as a tree: evidence for and against it, the receipts under each, and every gap; with nothing picked, all of them, those with gaps first. It says what the case records and never that a receipt was verified, until `burn verify` results are in the index (M9) | our own DOM and SVG | M6 |
 | HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M17 |
 | SankeyView | Value flow from funders through hubs to exits, reconciled to the base unit (lamport or wei) | d3-sankey (ISC) rendered with visx | M17 |
 | WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M10 |
 
-**Why sigma for GraphView too.** It's the same renderer as the map, so both share the layout worker, the camera, the skin and the perf harness.
+**Why two renderers.** The graph has to hold 20,000 nodes anywhere on screen, which WebGL does well. The map has to be read, so it draws little: columns, capsules, ribbons and a few labels, which a 2D canvas does with 533 lines of our own code (ADR-044). They share the skin, the selection, the clock, the camera controls and the perf harness.
 
 **Why visx.** It's low-level React plus d3 with no default look, so every pixel comes from our tokens. That's how the charts end up looking like part of the app instead of a dashboard plug-in.
 

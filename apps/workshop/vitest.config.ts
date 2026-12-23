@@ -9,6 +9,10 @@ const fromRepoRoot = (testFileDirectory: string) => {
   return directory.startsWith("../../") ? directory.slice(6) : `apps/workshop/${directory}`;
 };
 
+// A view's first story builds the launch desk, and its play waits up to 20s for the canvas: on a
+// busy machine the browser's default of 15s failed stories that were only slow.
+const testTimeout = 90_000;
+
 export default defineConfig({
   test: {
     projects: [
@@ -16,6 +20,7 @@ export default defineConfig({
         plugins: [storybookTest({ configDir: ".storybook" })],
         test: {
           name: "storybook",
+          testTimeout,
           // Baselines are written through the test API. addon-vitest turns writes off unless asked;
           // the API stays on localhost and command execution stays off.
           api: { allowWrite: true, allowExec: false },
@@ -35,6 +40,8 @@ export default defineConfig({
             ],
             expect: {
               toMatchScreenshot: {
+                // How long a busy machine may take to draw the same frame twice; the comparison is as strict.
+                timeout: 20_000,
                 // 13-contributing: a diff over 0.1% of the story's pixels fails.
                 comparatorName: "pixelmatch",
                 comparatorOptions: { allowedMismatchedPixelRatio: 0.001 },
@@ -51,6 +58,7 @@ export default defineConfig({
         // BW-03-06: the theme coverage spec renders the AllStates stories itself, once.
         test: {
           name: "theme-coverage",
+          testTimeout,
           include: ["test/**/*.spec.ts"],
           browser: {
             enabled: true,
