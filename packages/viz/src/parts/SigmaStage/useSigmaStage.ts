@@ -135,6 +135,10 @@ export const prefersReducedMotion = () =>
 
 /** Past this many links, names step aside while the view moves, or its frames would run late. */
 const STILL_LABELS_ABOVE = 4_000;
+/** How far round a dot, in pixels, the pointer still takes it. */
+const REACH = 6;
+/** A press that travels no further than this, in pixels, is a click, however shaky the hand. */
+const CLICK_TRAVEL = 5;
 
 /** sigma's settings for both views; under reduced motion the wheel and a drag's glide move at once. */
 const settings = () => ({
@@ -142,6 +146,9 @@ const settings = () => ({
   // In pixels, so a dot is as large in a wide layout as in a tight one.
   itemSizesReference: "screen",
   renderEdgeLabels: false,
+  nodePickingPadding: REACH,
+  // sigma counts mouse events, and a quick mouse sends three within a pixel: `isClick` measures.
+  draggedEventsTolerance: Number.POSITIVE_INFINITY,
   labelRenderedSizeThreshold: 6,
   labelDensity: 0.6,
   stagePadding: 32,
@@ -692,14 +699,24 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   useEffect(() => {
     const sigma = renderer.current;
     if (!sigma) return;
+    let pressed: Place | undefined;
+    const press = ({ event }: { event: Place }) => {
+      pressed = { x: event.x, y: event.y };
+    };
+    const isClick = ({ x, y }: Place) =>
+      !pressed || Math.hypot(x - pressed.x, y - pressed.y) <= CLICK_TRAVEL;
     const click = ({
       node,
       event,
     }: {
       node: string;
-      event: { original: MouseEvent | TouchEvent };
-    }) => store.getState().select([node], selectMode(event.original));
-    const clear = () => store.getState().clearSelection();
+      event: Place & { original: MouseEvent | TouchEvent };
+    }) => {
+      if (isClick(event)) store.getState().select([node], selectMode(event.original));
+    };
+    const clear = ({ event }: { event: Place }) => {
+      if (isClick(event)) store.getState().clearSelection();
+    };
     const enter = ({ node, event }: { node: string; event: { x: number; y: number } }) => {
       store.getState().hover(node);
       setTip({ id: node, x: event.x, y: event.y });
@@ -778,8 +795,10 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     sigma.on("nodeDragStart", lifted as never);
     sigma.on("nodeDrag", dragged);
     sigma.on("nodeDragEnd", dropped as never);
+    sigma.on("downNode", press as never);
+    sigma.on("downStage", press as never);
     sigma.on("clickNode", click as never);
-    sigma.on("clickStage", clear);
+    sigma.on("clickStage", clear as never);
     sigma.on("enterNode", enter as never);
     sigma.on("leaveNode", leave);
     return () => {
@@ -787,8 +806,10 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       sigma.off("nodeDragStart", lifted as never);
       sigma.off("nodeDrag", dragged);
       sigma.off("nodeDragEnd", dropped as never);
+      sigma.off("downNode", press as never);
+      sigma.off("downStage", press as never);
       sigma.off("clickNode", click as never);
-      sigma.off("clickStage", clear);
+      sigma.off("clickStage", clear as never);
       sigma.off("enterNode", enter as never);
       sigma.off("leaveNode", leave);
     };

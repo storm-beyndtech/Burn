@@ -8,13 +8,13 @@ export const PULL_MOST = 1_500;
 /** A node with more links than this is too heavy to be pulled: it stays, and holds what it has. */
 export const HEAVY = 400;
 /** The share of a stretch a link takes back each step. */
-const SPRING = 0.5;
+const SPRING = 0.28;
 /** How strongly a node leans back to where it stood, so a drag bends the picture and keeps it. */
-const HOME = 0.04;
+const HOME = 0.012;
 /** The same for what hangs from a dragged node alone, which goes where it goes. */
 const HOME_BELOW = 0.0005;
 /** What a node keeps of its speed from step to step. */
-const GLIDE = 0.65;
+const GLIDE = 0.82;
 /** A dragged node clears this many typical links round itself. */
 const ROOM = 0.6;
 /** More dragged nodes than this push nothing aside: they already move as a block. */

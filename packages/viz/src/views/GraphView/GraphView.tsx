@@ -278,7 +278,8 @@ function stylesFor(
       label: { attribute: "label" },
       size: { attribute: "size" },
       color: { attribute: "paint", dict: paint },
-      zIndex: 0,
+      // The larger dot lies on top, so a small one beside it never takes its clicks.
+      zIndex: { attribute: "size" },
       depth: "nodes",
       labelColor: { attribute: "ink", dict: labels },
       labelFont: label.font,
@@ -287,17 +288,17 @@ function stylesFor(
       backdropVisibility: "hidden",
       visibility: "visible",
     },
-    whenFlag("lit", { zIndex: 1 }),
+    whenFlag("lit", { zIndex: 100 }),
     whenFlag("named", { labelVisibility: "visible" }),
     whenFlag("quiet", { color: code("quiet"), labelVisibility: "hidden" }),
     whenFlag("selected", {
       color: code("selected"),
       size: { attribute: "sizeSelected" },
-      zIndex: 2,
+      zIndex: 200,
       depth: "topNodes",
       labelVisibility: "visible",
     }),
-    whenFlag("hot", { zIndex: 3, depth: "topNodes" }),
+    whenFlag("hot", { zIndex: 300, depth: "topNodes" }),
   ];
   const edges = [
     {

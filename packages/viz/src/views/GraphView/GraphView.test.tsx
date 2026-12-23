@@ -508,7 +508,7 @@ describe("GraphView", () => {
         click({ node: CENTRE, event: { original: new MouseEvent("click", { shiftKey: true }) } }),
       );
       expect(store.getState().selectedIds).toEqual([other, CENTRE]);
-      act(() => (sigma.handlers.get("clickStage") as Handler)({}));
+      act(() => (sigma.handlers.get("clickStage") as Handler)({ event: { x: 0, y: 0 } }));
       expect(store.getState().selectedIds).toEqual([]);
     });
 
