@@ -54,31 +54,31 @@ Idle must paint nothing, on any machine: that check always holds.
 Measured on 2026-12-23 on an Intel Iris Xe (`PERF_GPU=d3d11`), on mains power, after BW-06-44. Every
 budget holds.
 
-| Metric                                    |    Now | Budget |
-| ----------------------------------------- | -----: | -----: |
-| GraphView pan and zoom, p95 frame         | 16.7ms | 16.7ms |
-| GraphView pan and zoom, p95 lag           |   25ms |   50ms |
-| GraphView local depth 2                   |   57ms |  100ms |
-| GraphView filter on / off                 | 84 / 71ms | 100ms |
-| GraphView theme switch                    |   15ms |  100ms |
-| OperationMap open                         |   0.6s |     1s |
-| OperationMap pan and zoom, p95 frame      | 16.7ms | 16.7ms |
-| OperationMap pan and zoom, p95 lag        |   28ms |   50ms |
-| OperationMap theme switch                 |   18ms |  100ms |
-| OperationMap replay, p95 frame            | 16.7ms |   33ms |
+| Metric                               |       Now | Budget |
+| ------------------------------------ | --------: | -----: |
+| GraphView pan and zoom, p95 frame    |    16.7ms | 16.7ms |
+| GraphView pan and zoom, p95 lag      |      25ms |   50ms |
+| GraphView local depth 2              |      57ms |  100ms |
+| GraphView filter on / off            | 84 / 71ms |  100ms |
+| GraphView theme switch               |      15ms |  100ms |
+| OperationMap open                    |      0.6s |     1s |
+| OperationMap pan and zoom, p95 frame |    16.7ms | 16.7ms |
+| OperationMap pan and zoom, p95 lag   |      28ms |   50ms |
+| OperationMap theme switch            |      18ms |  100ms |
+| OperationMap replay, p95 frame       |    16.7ms |   33ms |
 
 The desk as the app opens it, before BW-06-42 (`f79b9b3`, measured with this harness) and now. It
 failed five of the budgets then:
 
-| Step                  | Lag before | Lag now | Freeze before | Freeze now |
-| --------------------- | ---------: | ------: | ------------: | ---------: |
-| GraphView, hover      |      213ms |    98ms |         117ms |       67ms |
-| GraphView, pan, zoom  |      103ms |    25ms |         200ms |       17ms |
-| GraphView, hub drag   |       38ms |    25ms |         300ms |       17ms |
-| OperationMap, hover   |      165ms |    29ms |         133ms |       17ms |
-| OperationMap, pan, zoom |    438ms |    27ms |         133ms |       17ms |
-| OperationMap, drag    |      520ms |    27ms |         150ms |       17ms |
-| OperationMap, Play    |      473ms |    27ms |         133ms |       17ms |
+| Step                    | Lag before | Lag now | Freeze before | Freeze now |
+| ----------------------- | ---------: | ------: | ------------: | ---------: |
+| GraphView, hover        |      213ms |    98ms |         117ms |       67ms |
+| GraphView, pan, zoom    |      103ms |    25ms |         200ms |       17ms |
+| GraphView, hub drag     |       38ms |    25ms |         300ms |       17ms |
+| OperationMap, hover     |      165ms |    29ms |         133ms |       17ms |
+| OperationMap, pan, zoom |      438ms |    27ms |         133ms |       17ms |
+| OperationMap, drag      |      520ms |    27ms |         150ms |       17ms |
+| OperationMap, Play      |      473ms |    27ms |         133ms |       17ms |
 
 Numbers before BW-06-43 said 16.8ms for all of these: they timed how often the page was asked for a
 frame, not when the GPU had drawn it. On battery the same laptop is two to four times as slow, so
