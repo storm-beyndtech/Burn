@@ -395,6 +395,35 @@ BW-06-36 to BW-06-40 come from Storm's review of the build on 2026-12-23: the ma
 - **Out of scope:** Motion when nothing is dragged; springs on the case map, whose columns mean steps; a physics library
 - **Estimate:** S
 
+BW-06-42 to BW-06-44 come from Storm's review on 2026-12-23: the launch desk lagged, while every budget passed.
+
+### BW-06-42 · Links and ticks that cost what they show
+
+- **Goal:** The graph and the timeline keep up on the launch desk. sigma gives every link the vertices of the most detailed shape registered, so the loop for a link from a node to itself made each straight link 66 vertices, and a frame took the GPU about 100ms. A loop is now cut into short straight pieces, so only a loop pays for its curve. The timeline marks the hovered wallet's transfers as one path, not an element each.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/GraphView/**`, `packages/viz/src/views/TimelineView/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-41
+- **Acceptance:** Every link shape is one segment (test); a loop looks as sigma's own did, its dashes run on over the pieces, and several on one node lie round each other (tests, story); the timeline draws one element for a selection of any size, with at most a tick per half pixel (test); on the launch desk no press, hover or drag in the graph stops the page for over 500ms on battery, where it was 3.7s. Plus the Definition of Done.
+- **Out of scope:** The case map's links (BW-06-44); the first compile of sigma's shaders
+- **Estimate:** S
+
+### BW-06-43 · Budgets that wait for the GPU
+
+- **Goal:** The perf harnesses time a frame until the GPU has finished it. They timed how often the page was asked for a frame, and Chromium goes on asking while the GPU falls behind, so the graph passed at 16.8ms while it drew at about 10 frames a second. They also cover what they missed: hovering, pressing, the longest single freeze, and the desk as the app opens it.
+- **Files touched:** `apps/web/e2e/perf/**`, `apps/web/src/perf/**`, `apps/web/playwright.perf.config.ts`, `.github/workflows/perf.yml`
+- **Depends on:** BW-06-42
+- **Acceptance:** The harness fails on the commit before BW-06-42 and passes after it (shown in the PR); it reports each step's finished frame time and its longest freeze; the app's own desk case is hovered, pressed, dragged, zoomed and played in both views; the README's numbers are measured again and say how; 08-guardrails names the longest freeze allowed. Plus the Definition of Done.
+- **Out of scope:** A GPU runner for CI
+- **Estimate:** S
+
+### BW-06-44 · The case map's links on the GPU
+
+- **Goal:** The case map draws its links in WebGL, on a canvas under the one that keeps its wallets, crowds, labels and sparks. As one 2D path, the desk's 2,250 links take hundreds of milliseconds a frame to finish on an integrated GPU.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `docs/adr/ADR-044-the-case-map.md`, `docs/09-visualization.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-43; Storm's acceptance of the amendment to ADR-044
+- **Acceptance:** The map looks as it did, tier dashes and overlaps included (story images); pan, zoom, hover and Play hold their 08-guardrails budgets on the app's desk case and the whole launch desk, frames finished (perf harness); without WebGL the links draw in 2D (test); a hidden or still map draws nothing (test). Plus the Definition of Done.
+- **Out of scope:** The marks and labels; the map's layout; a new library
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
