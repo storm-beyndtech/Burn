@@ -5,6 +5,7 @@ export * from "./IconButton";
 export * from "./Mono";
 export * from "./ScrollArea";
 export * from "./Separator";
+export * from "./Skeleton";
 export * from "./Slider";
 export * from "./Surface";
 export * from "./Swatch";
