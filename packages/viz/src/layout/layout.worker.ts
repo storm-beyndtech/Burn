@@ -1,5 +1,6 @@
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
+import { type Point, rosettes } from "./rosettes";
 
 /**
  * BW-06-08: the layout worker (09-visualization, "Spatial continuity"). Positions are per-view
@@ -7,10 +8,7 @@ import forceAtlas2 from "graphology-layout-forceatlas2";
  * exactly where it is, puts new nodes beside their placed neighbours and settles only those; a full
  * re-layout runs only when the analyst asks for it. Positions are presentation, never evidence.
  */
-export interface Point {
-  x: number;
-  y: number;
-}
+export type { Point };
 
 export type LayoutRequest = {
   id: number;
@@ -65,9 +63,20 @@ function typicalLength(graph: Graph, kept: Readonly<Record<string, Point>>) {
   return lengths[lengths.length >> 1] || 1;
 }
 
+/**
+ * LinLog pulls a cluster tight and pushes clusters apart, with each hub among its
+ * leaves, so the communities in a case stand clear of each other (BW-06-38).
+ */
 const settings = (graph: Graph) => ({
   ...forceAtlas2.inferSettings(graph),
-  barnesHutOptimize: graph.order > 2000,
+  linLogMode: true,
+  outboundAttractionDistribution: false,
+  strongGravityMode: false,
+  gravity: 0.6,
+  scalingRatio: 4,
+  slowDown: 4,
+  barnesHutOptimize: graph.order > 400,
+  barnesHutTheta: 1.2,
 });
 
 /** Places new nodes around kept ones; kept nodes don't move at all. */
@@ -142,20 +151,47 @@ function place(request: LayoutRequest, random: () => number) {
   return { positions, placed: fresh };
 }
 
+/** Past this many nodes, trees are placed directly (rosettes.ts): forces take too long to untangle. */
+const ROSETTES_ABOVE = 2_000;
+
 /** A full layout from a seeded start: what the explicit re-layout command runs. */
 function relayout(request: LayoutRequest, random: () => number) {
   const graph = graphOf(request);
+  // More nodes than links is a graph of trees: a dense case's backbone.
+  if (graph.order > ROSETTES_ABOVE && graph.size < graph.order) {
+    return { positions: rosettes(graph), placed: graph.nodes() };
+  }
   const spread = Math.sqrt(graph.order) * 10;
   graph.forEachNode((node) => {
     graph.mergeNodeAttributes(node, { x: (random() - 0.5) * spread, y: (random() - 0.5) * spread });
   });
-  const iterations = graph.order > 5000 ? 100 : 200;
+  // A small case settles fully; a large one gets the passes that keep it to seconds.
+  const iterations = Math.round(Math.min(500, Math.max(60, 300_000 / graph.order)));
   forceAtlas2.assign(graph, { iterations, settings: settings(graph), getEdgeWeight: null });
   const positions: Record<string, Point> = {};
   graph.forEachNode((node, attributes) => {
     positions[node] = { x: attributes.x as number, y: attributes.y as number };
   });
+  layDown(Object.values(positions));
   return { positions, placed: graph.nodes() };
+}
+
+/** Turns a layout so its longest side lies across: panels are wider than they are tall. */
+function layDown(points: Point[]) {
+  if (points.length < 2) return;
+  const mean = (of: (point: Point) => number) =>
+    points.reduce((sum, point) => sum + of(point), 0) / points.length;
+  const [cx, cy] = [mean(({ x }) => x), mean(({ y }) => y)];
+  const xx = mean(({ x }) => (x - cx) ** 2);
+  const yy = mean(({ y }) => (y - cy) ** 2);
+  const xy = mean(({ x, y }) => (x - cx) * (y - cy));
+  const angle = Math.atan2(2 * xy, xx - yy) / 2;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  for (const point of points) {
+    const [x, y] = [point.x - cx, point.y - cy];
+    point.x = x * cos + y * sin;
+    point.y = y * cos - x * sin;
+  }
 }
 
 /** Runs one request. The worker calls this; tests call it directly. */
@@ -164,7 +200,10 @@ export function computeLayout(request: LayoutRequest): LayoutReply {
   try {
     const random = seeded(request.seed ?? 1);
     const { positions, placed } =
-      request.type === "place" ? place(request, random) : relayout(request, random);
+      request.type === "place" && request.nodes.some((node) => request.kept[node])
+        ? place(request, random)
+        : // Nothing is placed yet, as when a case opens: there is no place to keep, so lay it all out.
+          relayout(request, random);
     return {
       id: request.id,
       type: "laid-out",

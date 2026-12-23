@@ -72,6 +72,9 @@ vi.mock("sigma", () => ({
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
+    setSetting(key: string, value: unknown) {
+      (this.settings as Record<string, unknown>)[key] = value;
+    }
     getNodeDisplayedLabels() {
       return new Set<string>();
     }
@@ -282,17 +285,27 @@ describe("GraphView", () => {
   });
 
   describe("skin", () => {
-    it("colours nodes by kind from the skin, and the selection with its own colour", async () => {
-      setup();
+    it("colours nodes by kind and wallets by job, and the selection with its own colour", async () => {
+      setup({ state: { ...defaultGraphViewState, mode: "global" } });
       const sigma = await drawn();
       const colour = nodeStyle(sigma, "color");
       const ink = (id: string) => inkOf(sigma.primitives, colour(attributesOf(sigma, id)));
-      expect(ink(CENTRE)).toBe(rgba(skin.node.selected));
+      expect(ink(CENTRE)).toBe(rgba(skin.label.color));
       const other = (sigma.graph as unknown as { nodes(): string[] })
         .nodes()
-        .find((id) => id !== CENTRE) as string;
+        .find((id) => id !== CENTRE && attributesOf(sigma, id).kind !== "wallet") as string;
       const kind = attributesOf(sigma, other).kind as keyof SigmaSkin["kind"];
       expect(ink(other)).toBe(rgba(skin.kind[kind]));
+      // Its paint names the job; the palette has the job's colour from the skin (BW-06-38).
+      const paints = (sigma.graph as unknown as { nodes(): string[] })
+        .nodes()
+        .map((id) => attributesOf(sigma, id))
+        .filter((node) => node.kind === "wallet" && String(node.paint).startsWith("job-"));
+      expect(paints.length).toBeGreaterThan(0);
+      for (const node of paints) {
+        const job = String(node.paint).slice("job-".length) as keyof SigmaSkin["job"];
+        expect(inkOf(sigma.primitives, colour(node))).toBe(rgba(skin.job[job]));
+      }
       expect(nodeStyle(sigma, "labelColor")(attributesOf(sigma, other))).toBe(skin.label.color);
     });
 
@@ -315,7 +328,7 @@ describe("GraphView", () => {
       const next = skins[2] as SigmaSkin;
       const install = vi.spyOn(sigma as unknown as { setStyles: () => void }, "setStyles");
       rerender({ skin: next });
-      await waitFor(() => expect(inkOf(sigma.primitives, code)).toBe(rgba(next.node.selected)));
+      await waitFor(() => expect(inkOf(sigma.primitives, code)).toBe(rgba(next.label.color)));
       expect(nodeStyle(sigma, "color")(attributes)).toBe(code);
       expect(nodeStyle(sigma, "labelColor")(attributes)).toBe(next.label.color);
       expect(install).not.toHaveBeenCalled();
@@ -345,12 +358,55 @@ describe("GraphView", () => {
       expect(touching).toBeDefined();
       const attributes = graph.getEdgeAttributes(touching as string);
       const look = edgeLook(sigma.styles, attributes, sigma.edgeStates.get(touching as string));
-      expect(inkOf(sigma.primitives, look.color)).toBe(rgba(skin.edge.active));
+      // Its own colour, brighter: the ember for money, neutral for a plain link, or its weaker
+      // tier's (BW-06-38).
+      const own =
+        attributes.paint === "money"
+          ? skin.edge.active
+          : attributes.paint === "link"
+            ? skin.node.rest
+            : skin.tier[attributes.tier as keyof typeof skin.tier];
+      expect(inkOf(sigma.primitives, look.color)).toBe(rgba(own));
+      expect(look.opacity).toBe(0.95);
       expect(look.gapFill).toBe(attributes.tier === "observed" ? 1 : 0);
       expect(look.size).toBe(1.5);
-      const rest = edgeLook(sigma.styles, { ...attributes, tier: "derived" });
-      expect(rest).toMatchObject({ opacity: 0.55, dash: 5, gap: 4, gapFill: 0 });
+      const rest = edgeLook(sigma.styles, {
+        ...attributes,
+        tier: "derived",
+        paint: "derived",
+      });
+      expect(rest).toMatchObject({ opacity: 0.6, dash: 5, gap: 4, gapFill: 0 });
       expect(inkOf(sigma.primitives, rest.color)).toBe(rgba(skin.tier.derived));
+    });
+
+    it("draws a dense graph by its key links, says so, and a hovered node with all of its own", async () => {
+      const { store } = setup({ state: { ...local, mode: "global" } }, []);
+      const sigma = await drawn();
+      expect(screen.getByText(/key links, hover for all/)).toBeInTheDocument();
+      const graph = sigma.graph as unknown as {
+        order: number;
+        nodes(): string[];
+        degree(id: string): number;
+        edges(id?: string): string[];
+        getEdgeAttributes(id: string): Record<string, unknown>;
+      };
+      const shown = (link: string) =>
+        edgeLook(
+          sigma.styles,
+          graph.getEdgeAttributes(link),
+          (sigma.edgeStates.get(link) ?? {}) as never,
+        ).visibility;
+      const visible = graph.edges().filter((link) => shown(link) === "visible");
+      expect(visible.length).toBeGreaterThan(0);
+      expect(visible.length).toBeLessThan(graph.order);
+      const hub = graph.nodes().reduce((a, b) => (graph.degree(b) > graph.degree(a) ? b : a));
+      expect(graph.edges(hub).some((link) => shown(link) === "hidden")).toBe(true);
+      act(() => store.getState().hover(hub));
+      await waitFor(() => expect(sigma.nodeStates.get(hub)?.hot).toBe(true));
+      expect(graph.edges(hub).every((link) => shown(link) === "visible")).toBe(true);
+      // Too many neighbours to name them all: the hub alone is sure of its name.
+      const named = graph.nodes().filter((id) => sigma.nodeStates.get(id)?.named);
+      expect(named).toEqual([hub]);
     });
 
     it("tells sigma only about the items a hover changes once something is lit", async () => {
@@ -469,6 +525,54 @@ describe("GraphView", () => {
       expect(screen.queryByTestId("viz-tooltip")).not.toBeInTheDocument();
     });
 
+    it("keeps where the analyst drops a node, and moves nothing else", async () => {
+      const onStateChange = vi.fn();
+      setup({ onStateChange });
+      const sigma = await drawn();
+      const graph = sigma.graph as unknown as {
+        mergeNodeAttributes(id: string, attributes: object): void;
+      };
+      const before = lastState(onStateChange).positions;
+      graph.mergeNodeAttributes(CENTRE, { x: 1234, y: -56 });
+      act(() =>
+        (sigma.handlers.get("nodeDragEnd") as Handler)({
+          node: CENTRE,
+          allDraggedNodes: [CENTRE],
+        }),
+      );
+      const { positions } = lastState(onStateChange);
+      expect(positions).toEqual({ ...before, [CENTRE]: { x: 1234, y: -56 } });
+    });
+
+    it("draws again when its panel changes size, and not while it has none", async () => {
+      const told: (() => void)[] = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(tell: () => void) {
+            told.push(tell);
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      try {
+        setup();
+        const sigma = await drawn();
+        const draw = vi.spyOn(sigma as unknown as { scheduleRender(): void }, "scheduleRender");
+        for (const tell of told) tell();
+        expect(draw).not.toHaveBeenCalled();
+        vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);
+        vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(300);
+        for (const tell of told) tell();
+        expect(draw).toHaveBeenCalled();
+      } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("a hover from another view lights the node and quiets the rest", async () => {
       const { store } = setup();
       const sigma = await drawn();
@@ -476,7 +580,9 @@ describe("GraphView", () => {
       const ink = (id: string) =>
         inkOf(sigma.primitives, nodeStyle(sigma, "color")(attributesOf(sigma, id)));
       act(() => store.getState().hover(CENTRE));
-      await waitFor(() => expect(ink(CENTRE)).toBe(rgba(skin.node.hovered)));
+      await waitFor(() => expect(sigma.nodeStates.get(CENTRE)?.hot).toBe(true));
+      // It is also the selection, which keeps its colour under a hover.
+      expect(ink(CENTRE)).toBe(rgba(skin.label.color));
       const far = nodes.find(
         (id) =>
           id !== CENTRE &&

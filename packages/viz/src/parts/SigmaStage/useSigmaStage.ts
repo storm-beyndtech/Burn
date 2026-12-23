@@ -96,6 +96,12 @@ export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
    * elsewhere.
    */
   paused?: boolean;
+  /**
+   * The analyst dragged nodes: their new places, once the drag ends. Dragging a selected node takes
+   * the whole selection, and any other takes the nodes that hang from it alone, so a hub keeps its
+   * fan. Without this nodes can't be dragged.
+   */
+  onMove?: (places: Readonly<Record<string, { x: number; y: number }>>) => void;
 }
 
 export interface SigmaStage<N extends StageNode, E extends StageEdge> {
@@ -124,9 +130,14 @@ export const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
+/** Past this many links, names step aside while the view moves, or its frames would run late. */
+const STILL_LABELS_ABOVE = 4_000;
+
 /** sigma's settings for both views; under reduced motion the wheel and a drag's glide move at once. */
 const settings = () => ({
   autoRescale: "once",
+  // In pixels, so a dot is as large in a wide layout as in a tight one.
+  itemSizesReference: "screen",
   renderEdgeLabels: false,
   labelRenderedSizeThreshold: 6,
   labelDensity: 0.6,
@@ -446,6 +457,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   store,
   describe,
   paused = false,
+  onMove,
 }: SigmaStageOptions<N, E>): SigmaStage<N, E> {
   const graph = useMemo(() => new Graph<N, E>({ multi: true }), []);
   const container = useRef<HTMLDivElement>(null);
@@ -470,6 +482,10 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   const [drawn, setDrawn] = useState(0);
   const primitivesRef = useRef(primitives);
   primitivesRef.current = primitives;
+
+  const crowdedRef = useRef(false);
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
 
   useEffect(() => {
     const paletteNow = paletteRef.current;
@@ -496,6 +512,9 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       sigma ? (apply) => inOnePass(sigma, graph, apply) : undefined,
     );
     // sigma forgets the state of what left, and of everything when it let go of the graph.
+    const crowded = graph.size > STILL_LABELS_ABOVE;
+    if (sigma && crowdedRef.current !== crowded) sigma.setSetting("hideLabelsOnMove", crowded);
+    crowdedRef.current = crowded;
     const { nodes, edges } = known.current;
     if (synced.onePass) {
       nodes.clear();
@@ -522,12 +541,26 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       const options = {
         primitives: primitivesRef.current,
         styles: stylesRef.current,
-        settings: settings(),
+        settings: {
+          ...settings(),
+          hideLabelsOnMove: crowded,
+          enableNodeDrag: onMoveRef.current !== undefined,
+          getDraggedNodes: (id: string) => {
+            const { selectedIds } = store.getState();
+            if (selectedIds.length > 1 && selectedIds.includes(id)) {
+              return selectedIds.filter((each) => graph.hasNode(each));
+            }
+            const fan = graph.neighbors(id).filter((each) => {
+              return each !== id && graph.everyNeighbor(each, (other) => other === id);
+            });
+            return [id, ...fan];
+          },
+        },
       };
       renderer.current = new Sigma(graph as never, container.current, options as never);
       setReady(true);
     }
-  }, [scene, graph, fontReady, held]);
+  }, [scene, graph, fontReady, held, store]);
 
   useEffect(
     () => () => {
@@ -536,6 +569,19 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     },
     [],
   );
+
+  // sigma hears only the window's resize; a panel also changes size by itself. A draw measures the
+  // container again. A hidden panel has no size, and sigma throws on that.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to watch its container
+  useEffect(() => {
+    const element = container.current;
+    if (!ready || !element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (element.offsetWidth > 0 && element.offsetHeight > 0) renderer.current?.scheduleRender();
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ready]);
 
   // New colours (a theme switch): the palette, then the labels. A scene change part way through
   // starts the labels again, since what it brought isn't in sigma's buffers yet.
@@ -619,17 +665,31 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       store.getState().hover(null);
       setTip(null);
     };
+    const dropped = ({ allDraggedNodes }: { allDraggedNodes: string[] }) =>
+      onMoveRef.current?.(
+        Object.fromEntries(
+          allDraggedNodes.map((id) => {
+            const { x, y } = graph.getNodeAttributes(id);
+            return [id, { x, y }];
+          }),
+        ),
+      );
+    const lifted = () => setTip(null);
+    sigma.on("nodeDragStart", lifted);
+    sigma.on("nodeDragEnd", dropped as never);
     sigma.on("clickNode", click as never);
     sigma.on("clickStage", clear);
     sigma.on("enterNode", enter as never);
     sigma.on("leaveNode", leave);
     return () => {
+      sigma.off("nodeDragStart", lifted);
+      sigma.off("nodeDragEnd", dropped as never);
       sigma.off("clickNode", click as never);
       sigma.off("clickStage", clear);
       sigma.off("enterNode", enter as never);
       sigma.off("leaveNode", leave);
     };
-  }, [ready, store]);
+  }, [ready, store, graph]);
 
   const camera = useMemo(() => {
     const actions = cameraActions({

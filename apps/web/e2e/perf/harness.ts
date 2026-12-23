@@ -97,12 +97,15 @@ export async function idlePaints(page: Page): Promise<number> {
   return report.paints;
 }
 
-/** Zooms in and out with the wheel, then drags the view away and back, over the stage's centre. */
-export async function panAndZoom(page: Page, stage: Locator) {
+/**
+ * Zooms in and out with the wheel, then drags away and back, over the stage's centre or `at`, in
+ * fractions of its size. From empty canvas the drag pans; from a node it moves the node.
+ */
+export async function panAndZoom(page: Page, stage: Locator, at = { x: 0.5, y: 0.5 }) {
   const box = await stage.boundingBox();
   if (!box) throw new Error("the stage isn't on screen");
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
+  const x = box.x + box.width * at.x;
+  const y = box.y + box.height * at.y;
   await page.mouse.move(x, y);
   for (const delta of [-120, 120]) {
     for (let step = 0; step < (quick ? 3 : 8); step += 1) {

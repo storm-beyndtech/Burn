@@ -53,6 +53,51 @@ describe("layout worker", () => {
     }
   });
 
+  it("lays big trees out at once, every branch in its own space round its hub", () => {
+    // 40 hubs of 60 wallets round one middle, a chain of 200, and a few alone.
+    const edges: [string, string][] = [];
+    for (let hub = 0; hub < 40; hub += 1) {
+      edges.push(["middle", `h${hub}`]);
+      for (let leaf = 0; leaf < 60; leaf += 1) edges.push([`h${hub}`, `h${hub}-${leaf}`]);
+    }
+    for (let at = 0; at < 200; at += 1) edges.push([`c${at}`, `c${at + 1}`]);
+    const nodes = [...new Set([...edges.flat(), "alone1", "alone2"])];
+    const { positions } = laidOut({ type: "relayout", nodes, edges, kept: {} });
+    expect(positions).toEqual(laidOut({ type: "relayout", nodes, edges, kept: {} }).positions);
+
+    const points = nodes.map((node) => positions[node] as { x: number; y: number });
+    const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+      Math.hypot(a.x - b.x, a.y - b.y);
+    let nearest = Number.POSITIVE_INFINITY;
+    points.forEach((a, i) => {
+      for (const b of points.slice(i + 1)) nearest = Math.min(nearest, apart(a, b));
+    });
+    // Each node has room of its own, 1 unit round it.
+    expect(nearest).toBeGreaterThan(1.99);
+    // A wallet stands nearer its own hub than any other.
+    const hubs = Array.from(
+      { length: 40 },
+      (_, hub) => positions[`h${hub}`] as { x: number; y: number },
+    );
+    for (const [from, to] of edges.filter(([from]) => /^h/.test(from))) {
+      const own = apart(positions[from] as never, positions[to] as never);
+      for (const hub of hubs)
+        expect(apart(hub, positions[to] as never)).toBeGreaterThanOrEqual(own - 1e-9);
+    }
+  });
+
+  it("lays a case out in full when nothing is placed yet, with its long side across", () => {
+    const line: LayoutInput = {
+      nodes: ring(30).nodes,
+      edges: ring(30).edges.slice(0, -1),
+    };
+    const opened = laidOut({ type: "place", ...line, kept: {} });
+    expect(opened.positions).toEqual(laidOut({ type: "relayout", ...line, kept: {} }).positions);
+    const points = Object.values(opened.positions);
+    const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+    expect(span(points.map(({ x }) => x))).toBeGreaterThan(span(points.map(({ y }) => y)));
+  });
+
   it("places new nodes beside their neighbours and leaves kept nodes exactly where they were", () => {
     const base = ring(40);
     const kept = laidOut({ type: "relayout", ...base, kept: {} }).positions;

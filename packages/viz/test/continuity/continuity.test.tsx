@@ -60,6 +60,7 @@ vi.mock("sigma", () => ({
       sigmas.push(this as unknown as FakeSigma);
     }
     scheduleRender() {}
+    setSetting() {}
     getNodeDisplayedLabels() {
       return new Set<string>();
     }
@@ -344,6 +345,12 @@ describe("spatial continuity (BW-06-18)", () => {
   it("Re-layout is the only action that moves what is drawn; it is named and returns its undo", async () => {
     const layout = inThread();
     const relayout = vi.spyOn(layout, "relayout");
+    // Places of the analyst's own: a case that opens with none is already laid out in full.
+    const arranged = Object.fromEntries(
+      sample.graph
+        .nodes()
+        .map((id, at) => [id, { x: (at % 20) * 10, y: Math.floor(at / 20) * 10 }]),
+    );
     const store = createSelectionStore();
     render(
       <TooltipProvider>
@@ -351,7 +358,7 @@ describe("spatial continuity (BW-06-18)", () => {
           index={sample}
           store={store}
           layout={layout}
-          initial={{ ...defaultGraphViewState, mode: "global" }}
+          initial={{ ...defaultGraphViewState, mode: "global", positions: arranged }}
         />
       </TooltipProvider>,
     );

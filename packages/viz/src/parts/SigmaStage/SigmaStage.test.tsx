@@ -62,6 +62,19 @@ vi.mock("sigma", () => ({
     });
     refresh = vi.fn();
     scheduleRender() {}
+    getCustomBBox() {
+      return null;
+    }
+    getBBox() {
+      return { x: [0, 1], y: [0, 1] };
+    }
+    setCustomBBox() {}
+    setGraph(graph: unknown) {
+      this.graph = graph;
+    }
+    setSetting(key: string, value: unknown) {
+      (this.settings as Record<string, unknown>)[key] = value;
+    }
     labels = new Set<string>();
     getNodeDisplayedLabels() {
       return this.labels;
@@ -239,6 +252,25 @@ describe("SigmaStage", () => {
       rerender({ scene: { ...scene, nodes: [...scene.nodes, node("e", 1, 1)] } });
       await waitFor(() => expect(sigma.graph.hasNode("e")).toBe(true));
       expect(sigmas).toHaveLength(1);
+    });
+
+    it("hides names while a crowded graph moves, and only then", async () => {
+      const crowd = {
+        nodes: scene.nodes,
+        edges: Array.from({ length: 4_001 }, (_, i) => ({
+          id: `e${i}`,
+          from: "a",
+          to: "b",
+          weight: 1,
+        })),
+      };
+      const { rerender } = setup(crowd);
+      const sigma = await started();
+      expect(sigma.settings.hideLabelsOnMove).toBe(true);
+      rerender({ scene });
+      await waitFor(() => expect(sigma.settings.hideLabelsOnMove).toBe(false));
+      rerender({ scene: crowd });
+      await waitFor(() => expect(sigma.settings.hideLabelsOnMove).toBe(true));
     });
 
     it("kills sigma when the view goes", async () => {
