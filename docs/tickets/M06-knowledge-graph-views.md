@@ -324,7 +324,7 @@ BW-06-32 is the first ticket of the campaign view (ADR-045), the next of the ske
 ### BW-06-34 · The campaign view in the app
 
 - **Goal:** CampaignView opens as a tab beside the proof, on the open case's index and the shared selection, so the wallets on a mark's path are picked out in the map and the graph.
-- **Files touched:** `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx` (its tab icon), `packages/shell/test/**`, `apps/web/src/{views.tsx,case.ts,App.test.tsx}`, `apps/web/e2e/**`
+- **Files touched:** `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/Workspace/index.tsx` (its tab icon), `packages/shell/test/**`, `apps/web/src/{views.tsx,case.ts,App.test.tsx}`, `apps/web/e2e/**`, `apps/workshop/__vis__/linux/packages/viz/src/views/GraphView/` (its filter panel lists the launches BW-06-32 added)
 - **Depends on:** CampaignView (BW-06-C20), BW-06-31
 - **Acceptance:** The app shows a campaign tab; opening a mark selects its path in the map and the graph (e2e); the reach, the wallets set aside and the open mark survive a closed tab (e2e); the map stays the tab a case opens on; no view covers the tabs of its group (e2e); the sample case brings the desk's launch list, and still has the whole desk's gaps and no others (test). Plus the Definition of Done.
 - **Out of scope:** Opening the map tab from a mark; saving what the analyst set aside to the case
