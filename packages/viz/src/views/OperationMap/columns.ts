@@ -1,4 +1,4 @@
-import type { Job, JobKind } from "./jobs";
+import type { Job, JobKind } from "../../projections/jobs";
 
 /**
  * BW-06-27: where wallets stand on the case map (ADR-044), after the replay's layout (rugburn-client
@@ -58,7 +58,7 @@ const CROWD_ROWS = 12;
 /** The space between columns, stretched toward a panel's shape within these. */
 const COLUMN_LEAST = 190;
 const COLUMN_MOST = 760;
-const ASPECT = 1.9;
+const ASPECT = 2.4;
 const SWEEPS = 6;
 const SWAP_PASSES = 12;
 const LEVEL_PASSES = 8;

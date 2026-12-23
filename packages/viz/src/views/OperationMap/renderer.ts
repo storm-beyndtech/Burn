@@ -1,6 +1,6 @@
 import type { Tier } from "@burn/case-model";
 import type { SigmaSkin } from "@burn/themes";
-import { JOB_LABEL, type JobKind } from "./jobs";
+import { JOB_LABEL, type JobKind } from "../../projections/jobs";
 import type { MapEdge, OperationLayer, Ribbon, Scene, SceneGroup, SceneNode } from "./scene";
 
 /**
@@ -70,6 +70,8 @@ const FLOW_SPEED = 0.07;
 
 const FUTURE_NODE = 0.07;
 const FUTURE_LINK = 0.035;
+/** Half a capsule's width, in pixels. */
+const CAPSULE = 4.5;
 const LAYERS: readonly OperationLayer[] = ["cosigner", "signer", "payer", "funds"];
 
 /** A panel shorter than this has no room for the heads of the columns. */
@@ -79,6 +81,16 @@ export const SHORT = 320;
 const LABEL_CHARS = 22;
 const shortLabel = (label: string) =>
   label.length > LABEL_CHARS ? `${label.slice(0, LABEL_CHARS - 1).trimEnd()}…` : label;
+
+/** How many lone wallets, and how many crowds, have a name on a map seen whole. */
+export const NAMES_FAR = 7;
+/** How many lone wallets have a name at a zoom, busiest first: all of them once there is room. */
+export const namesAt = (k: number) =>
+  k >= 0.7
+    ? Number.POSITIVE_INFINITY
+    : k < 0.3
+      ? NAMES_FAR
+      : Math.round(NAMES_FAR * (k / 0.3) ** 2.5);
 
 /** 0 is all detail, 1 all bundles: they take over once rows sit closer than about 7px (`k` 0.36). */
 export function bundleMix(k: number): number {
@@ -140,8 +152,11 @@ function along(a: Point, b: Point, s: number): Point {
   };
 }
 
-/** A wallet's radius in world units, never under about 2px on screen. */
-const radiusOf = (node: SceneNode, ink: number) => Math.max(node.r, 1.8 * ink);
+/** The least a wallet is drawn at, in pixels: from afar, one that deals with many still stands out. */
+const leastOf = (node: SceneNode) =>
+  node.group.crowd ? 1.8 : Math.min(8, 1.6 + 1.1 * Math.log2(1 + node.partners));
+/** A wallet's radius in world units. */
+const radiusOf = (node: SceneNode, ink: number) => Math.max(node.r, leastOf(node) * ink);
 
 /**
  * Where a wallet is drawn: a crowd's slide out of their capsule as it opens, so no line starts from
@@ -165,7 +180,7 @@ export function hitTest(
   let least = Number.POSITIVE_INFINITY;
   for (const node of scene.nodes) {
     if (bundled && node.group.crowd) continue;
-    const reach = Math.max(node.r, 2 / camera.k) + 6 / camera.k;
+    const reach = radiusOf(node, 1 / camera.k) + 5 / camera.k;
     const at = standsAt(node, mix);
     const distance = (at.x - x) ** 2 + (at.y - y) ** 2;
     if (distance <= reach * reach && distance < least) {
@@ -293,11 +308,13 @@ export function drawMap(
   const dashes = camera.k >= 0.5;
   const isLit = (id: string) => focus?.edges.has(id) ?? false;
   const inWindow = (id: string) => brushed === null || brushed.edges.has(id);
+  const jobColour = (job: JobKind) => (job === "unknown" ? skin.node.rest : skin.job[job]);
+  /** Observed money is the ember, whoever sent it; a weaker tier keeps its own colour. */
   const colourOf = (layer: OperationLayer, tier: Tier | null) =>
     layer !== "funds"
       ? skin.role[layer]
       : tier === null || tier === "observed"
-        ? skin.edge.rest
+        ? skin.edge.active
         : skin.tier[tier];
   const stroke = (set: ReturnType<typeof looks>) => {
     for (const look of set.all.values()) {
@@ -305,6 +322,8 @@ export function drawMap(
       context.strokeStyle = look.colour;
       context.lineWidth = look.width * ink;
       context.setLineDash(look.dash.map((each) => each * ink));
+      // A wide ribbon ends flat against its crowd; only dots need the round end.
+      context.lineCap = look.dash.length > 0 ? "round" : "butt";
       context.stroke(look.path);
     }
     context.setLineDash([]);
@@ -340,12 +359,12 @@ export function drawMap(
     const fade = !role && single ? mix : 1;
     if (fade <= 0.01) continue;
     for (const ribbon of scene.ribbonsBy[layer]) {
-      if (!visible(ribbon.from, ribbon.to)) continue;
+      if (!visible(ribbon.a, ribbon.b)) continue;
       const firsts = brushed ? brushed.firsts.get(ribbon.id) : ribbon.firsts;
       if (!firsts || firsts.length === 0) continue;
       const many = reached(firsts, cursor);
       const lit = bundled && focus !== null && litRibbon(ribbon, focus);
-      const colour = lit ? skin.edge.active : colourOf(layer, ribbon.tier);
+      const colour = colourOf(layer, ribbon.tier);
       const alpha =
         many === 0
           ? FUTURE_LINK * 1.7
@@ -356,17 +375,17 @@ export function drawMap(
               : role
                 ? 0.35
                 : scene.funds > SINGLE_LINKS
-                  ? 0.4
-                  : 0.6;
+                  ? 0.3
+                  : 0.42;
       // Its width says how many links it carries so far, in half-pixel steps so looks are shared.
       const count = Math.sqrt(many || firsts.length);
-      const wide = role ? Math.min(6, 0.75 + count * 0.6) : Math.min(10, 1 + count * 1.1);
+      const wide = role ? Math.min(6, 0.75 + count * 0.6) : Math.min(18, 0.75 + count * 1.25);
       const dash = dashes || bundled ? TIER_DASH[ribbon.tier ?? "observed"] : [];
       const set = lit ? litRibbons : ribbons;
-      trace(set.path(colour, alpha * fade, Math.round(wide * 2) / 2, dash), ribbon.from, ribbon.to);
-      const back = ribbon.to.x - ribbon.from.x <= 30;
-      if (!role && many > 0 && (lit || (back && !focus))) {
-        head(ribbon.from, ribbon.to, endGap(ribbon.to, bundled, ink), colour, alpha * fade);
+      trace(set.path(colour, alpha * fade, Math.round(wide * 2) / 2, dash), ribbon.a, ribbon.b);
+      const back = ribbon.b.x - ribbon.a.x <= 30;
+      if (!role && many > 0 && (lit || (back && !focus && dashes))) {
+        head(ribbon.a, ribbon.b, endGap(ribbon.to, bundled, ink), colour, alpha * fade);
       }
     }
   }
@@ -380,12 +399,12 @@ export function drawMap(
     if (!from || !to || !visible(from, to) || !inWindow(edge.id)) return;
     const [a, b] = [standsAt(from, mix), standsAt(to, mix)];
     const late = ahead(edge.first, cursor);
-    const colour = lit && !late ? skin.edge.active : colourOf(edge.layer, edge.tier);
-    const alpha = (late ? FUTURE_LINK : lit ? 0.85 : focus ? 0.14 : 1) * (lit ? 1 : detail);
+    const colour = colourOf(edge.layer, edge.tier);
+    const alpha = (late ? FUTURE_LINK : lit ? 0.95 : focus ? 0.1 : 0.45) * (lit ? 1 : detail);
     const path = set.path(
       colour,
       alpha,
-      lit && !late ? 1.5 : 1,
+      lit && !late ? 2 : 1.25,
       dashes ? TIER_DASH[edge.tier ?? "observed"] : [],
     );
     if (from === to) {
@@ -396,7 +415,7 @@ export function drawMap(
       return;
     }
     trace(path, a, b);
-    if (edge.layer === "funds" && !late && (lit || (b.x - a.x <= 30 && !focus))) {
+    if (edge.layer === "funds" && !late && (lit || (b.x - a.x <= 30 && !focus && dashes))) {
       head(a, b, radiusOf(to, ink) + 2 * ink, colour, alpha);
     }
   };
@@ -423,7 +442,7 @@ export function drawMap(
 
   // ── Capsules: a crowd as one mark ────────────────────────────────────
   if (mix > 0.01) {
-    const half = 3.2 * ink;
+    const half = CAPSULE * ink;
     for (const group of scene.groups) {
       if (!group.crowd || !visible({ x: group.x, y: group.y0 }, { x: group.x, y: group.y1 }))
         continue;
@@ -442,13 +461,14 @@ export function drawMap(
         group.y1 - group.y0 + half * 2,
         half,
       );
-      context.fillStyle = chosen ? skin.node.selected : skin.background;
+      const shown = context.globalAlpha;
+      context.fillStyle = skin.background;
       context.fill();
-      context.strokeStyle = hot
-        ? skin.node.hovered
-        : lit || chosen
-          ? skin.label.color
-          : skin.node.rest;
+      context.fillStyle = chosen ? skin.label.color : jobColour(group.job);
+      context.globalAlpha = shown * (chosen ? 1 : 0.35);
+      context.fill();
+      context.globalAlpha = shown;
+      context.strokeStyle = hot || lit || chosen ? skin.label.color : jobColour(group.job);
       context.lineWidth = (hot ? 2 : 1) * ink;
       context.stroke();
     }
@@ -478,22 +498,18 @@ export function drawMap(
     let wide = 1.5;
     let dash = false;
     if (state.selected.has(node.id)) {
-      fill = skin.node.selected;
-      line = skin.node.selected;
-    } else if (crowd) {
-      crowds.push({ node, fill: skin.node.rest, alpha });
-      continue;
-    } else if (node.job.kind === "money-in" || node.job.kind === "collects") {
-      fill = skin.edge.active;
-      line = skin.edge.active;
-    } else if (node.job.kind === "end-of-trail") {
       fill = skin.label.color;
       line = skin.label.color;
-    } else if (node.job.kind === "unknown") {
-      dash = true;
-    } else line = skin.label.color;
-    // Under about 2.5px an outline is mush: a solid mark in its colour instead.
-    if (r * camera.k < 2.5) {
+    } else if (crowd) {
+      crowds.push({ node, fill: jobColour(node.job.kind), alpha });
+      continue;
+    } else if (node.job.kind === "unknown") dash = true;
+    else {
+      fill = jobColour(node.job.kind);
+      line = fill;
+    }
+    // Under about 6px an outline is mush: a solid mark in its colour instead.
+    if (r * camera.k < 6) {
       if (fill === skin.background) fill = line;
       wide = 0;
     }
@@ -513,7 +529,7 @@ export function drawMap(
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   for (const { node, fill, alpha } of crowds) {
     const at = standsAt(node, mix);
-    const r = Math.max(node.r * camera.k, 1.8);
+    const r = Math.max(node.r * camera.k, leastOf(node));
     if (!crowdDots.dots.has(fill)) crowdDots.dots.set(fill, dotSprite(r, 1, fill, ratio));
     const sprite = crowdDots.dots.get(fill);
     if (!sprite) continue;
@@ -546,7 +562,7 @@ export function drawMap(
   }
   context.setLineDash([]);
   const ringed = [...state.selected].map((id) => [id, skin.label.color] as const);
-  if (state.hovered) ringed.push([state.hovered, skin.node.hovered]);
+  if (state.hovered) ringed.push([state.hovered, skin.label.color]);
   for (const [id, colour] of ringed) {
     const node = scene.node.get(id);
     if (!node || !visible(node, node)) continue;
@@ -564,7 +580,7 @@ export function drawMap(
   const ends = (edge: MapEdge, riding: boolean): readonly [Point, Point] | null => {
     if (riding) {
       const ribbon = scene.ribbonOf.get(edge.id);
-      return ribbon ? [ribbon.from, ribbon.to] : null;
+      return ribbon ? [ribbon.a, ribbon.b] : null;
     }
     const a = scene.node.get(edge.from);
     const b = scene.node.get(edge.to);
@@ -690,7 +706,7 @@ export function drawMap(
 /** From a block's middle to where a ribbon's arrowhead stops short of it. */
 const endGap = (group: SceneGroup, bundled: boolean, ink: number) =>
   group.crowd
-    ? (bundled ? 3.2 * ink : (group.x1 - group.x0) / 2 + 4) + 2 * ink
+    ? (bundled ? CAPSULE * ink : (group.x1 - group.x0) / 2 + 4) + 2 * ink
     : radiusOf(group.nodes[0] as SceneNode, ink) + 2 * ink;
 
 const litRibbon = (ribbon: Ribbon, focus: Focus) =>
@@ -766,7 +782,7 @@ function drawLabels(
       if (x < edge + 12 || x > width || x + wide < 0) continue;
       const box = { x0: x - 4, y0: top - size, x1: x + wide + 4, y1: top + size };
       take(box);
-      write(text, x, top, 0.5);
+      write(text, x, top, 0.75);
       edge = x + wide;
     }
   }
@@ -784,7 +800,7 @@ function drawLabels(
     const picked = state.selected.has(node.id) || state.hovered === node.id;
     // A crowd's dots only get in the way once they are big enough to tell apart.
     if (!node.group.crowd || camera.k >= 1.1) {
-      const r = Math.max(node.r * camera.k, 1.8);
+      const r = Math.max(node.r * camera.k, leastOf(node));
       take({ x0: at.x - r, y0: at.y - r, x1: at.x + r, y1: at.y + r });
     }
     if (picked) {
@@ -792,7 +808,7 @@ function drawLabels(
         text: shortLabel(node.label),
         under: JOB_LABEL[node.job.kind].toLowerCase(),
         at,
-        r: Math.max(node.r * camera.k, 1.8) + 4,
+        r: Math.max(node.r * camera.k, leastOf(node)) + 4,
         alpha: 1,
       });
     } else if (!node.group.crowd) lone.push(node);
@@ -810,26 +826,30 @@ function drawLabels(
     text: shortLabel(node.label),
     under,
     at: on(node),
-    r: Math.max(node.r * camera.k, 1.8),
+    r: Math.max(node.r * camera.k, leastOf(node)),
     alpha: faint(node.first, focus?.nodes.has(node.id) ?? false),
   });
   lone.sort((a, b) => b.partners - a.partners || (a.id < b.id ? -1 : 1));
-  for (const node of lone) {
-    // From afar, a bare address that dealt with one or two others says nothing a mark doesn't.
-    const bare = node.label.includes("…") && node.partners < 3;
-    if (bare && camera.k < 0.6 && !focus?.nodes.has(node.id)) continue;
+  // From afar only the busiest have names, so the shape reads first; the rest come in with the zoom.
+  const most = lone.length <= NAMES_FAR ? lone.length : namesAt(camera.k);
+  lone.forEach((node, at) => {
+    const lit = focus?.nodes.has(node.id) ?? false;
+    if (focus && !lit && !roomy) return;
+    if (at >= most && !(lit && focus !== null && focus.nodes.size <= NAMES_FAR * 2)) return;
     names.push(named(node, roomy ? JOB_LABEL[node.job.kind].toLowerCase() : null));
-  }
-  for (const group of scene.groups) {
-    if (!group.crowd) continue;
+  });
+  const crowds = scene.groups
+    .filter((group) => group.crowd)
+    .sort((a, b) => b.nodes.length - a.nodes.length || (a.id < b.id ? -1 : 1));
+  for (const group of bundled ? crowds.slice(0, NAMES_FAR) : crowds) {
     const at = on({ x: group.x, y: group.y1 });
     names.push({
       text: crowdLabel(group),
       under: null,
       at,
-      r: bundled ? 4 : 3.4 * camera.k,
+      r: bundled ? CAPSULE + 1 : 3.4 * camera.k,
       alpha:
-        0.75 * faint(group.first, focus !== null && group.nodes.some((n) => focus.nodes.has(n.id))),
+        0.85 * faint(group.first, focus !== null && group.nodes.some((n) => focus.nodes.has(n.id))),
     });
   }
   for (const node of members) names.push(named(node, null));
@@ -853,7 +873,7 @@ function drawLabels(
       take(box);
       const shift = (own: number) => (spot.middle ? (most - own) / 2 : 0);
       write(text, spot.x + shift(wide), spot.y + size * 0.62, alpha);
-      if (under) write(under, spot.x + shift(second), spot.y + size * 1.87, alpha * 0.6);
+      if (under) write(under, spot.x + shift(second), spot.y + size * 1.87, alpha * 0.8);
       break;
     }
   }

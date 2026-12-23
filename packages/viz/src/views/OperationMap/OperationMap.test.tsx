@@ -215,19 +215,23 @@ describe("OperationMap", () => {
       expect(next.scene).toBe(scene);
     });
 
-    it("names the marks and the layers on show in the legend", async () => {
+    it("names the jobs and the layers on show in the key, once it is opened", async () => {
       setup({ index: promoterIndex });
+      expect(screen.queryByTestId("legend")).not.toBeInTheDocument();
+      const openKey = () => fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      openKey();
       const token = (label: string) =>
         screen
           .getByText(label)
           .closest("li")
           ?.querySelector('[data-testid="swatch"]')
           ?.getAttribute("data-token");
-      expect(token("Collects")).toBe("mapEdgeActive");
-      expect(token("Observed funds")).toBe("mapEdge");
+      expect(token("Collects")).toBe("jobCollects");
+      expect(token("Money in")).toBe("jobMoneyIn");
       expect(screen.queryByText("Paid the fee")).not.toBeInTheDocument();
       cleanup();
       setup();
+      openKey();
       act(() => key("2"));
       expect(token("Paid the fee")).toBe("rolePayer");
     });
@@ -260,10 +264,13 @@ describe("OperationMap", () => {
       expect(funds).toHaveAttribute("aria-pressed", "false");
     });
 
-    it("a layer the case has no links in can't be toggled", () => {
+    it("offers only the layers the case has links in, and none when there is one", () => {
       setup();
-      expect(screen.getByRole("button", { name: /^4\s*Co-signers/ })).toBeDisabled();
-      expect(screen.getByRole("button", { name: /^3\s*Signers/ })).toBeDisabled();
+      expect(screen.getByRole("button", { name: /^2\s*Fee payers/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Signers|Co-signers/ })).not.toBeInTheDocument();
+      cleanup();
+      setup({ index: promoterIndex });
+      expect(screen.queryByRole("button", { name: /Funds/ })).not.toBeInTheDocument();
     });
 
     it("a layer comes and goes, and every wallet keeps its place", async () => {
@@ -445,6 +452,26 @@ describe("OperationMap", () => {
       );
       act(() => key("f"));
       await settle(({ state }) => expect(state.camera).toEqual(camera));
+    });
+
+    it("a drag on a wallet moves it alone, and Re-layout puts it back", async () => {
+      setup({ index: promoterIndex });
+      const frame = await drawn();
+      const { k } = frame.state.camera;
+      const id = wallet("POOL");
+      const before = new Map(frame.scene.nodes.map((node) => [node.id, { x: node.x, y: node.y }]));
+      dragBy(stage(), onScreen(frame, id), 40, -20);
+      await settle(({ scene, state }) => {
+        expect(state.camera).toEqual(frame.state.camera);
+        const from = before.get(id) as { x: number; y: number };
+        expect(scene.node.get(id)?.x).toBeCloseTo(from.x + 40 / k, 4);
+        expect(scene.node.get(id)?.y).toBeCloseTo(from.y - 20 / k, 4);
+        for (const node of scene.nodes) {
+          if (node.id !== id) expect({ x: node.x, y: node.y }).toEqual(before.get(node.id));
+        }
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Re-layout" }));
+      await settle(({ scene }) => expect(scene.node.get(id)).toMatchObject(before.get(id) ?? {}));
     });
 
     it("the wheel zooms about the pointer", async () => {

@@ -25,10 +25,10 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { measure } from "../../case-model/bench/gate";
 import { projectCrew } from "../src/projections/crew";
 import { projectGlobal, projectLocal } from "../src/projections/graph";
+import { jobsOf } from "../src/projections/jobs";
 import { projectOperation } from "../src/projections/operation";
 import { projectTimeline } from "../src/projections/timeline";
 import { type FundsLink, layoutCase } from "../src/views/OperationMap/columns";
-import { jobsOf } from "../src/views/OperationMap/jobs";
 
 /** 08-guardrails: GraphView local depth 2 opens in under 100ms. */
 const LOCAL_OPEN_MS = 100;

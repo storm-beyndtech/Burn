@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { jobsOf } from "../../projections/jobs";
 import { layoutCase } from "./columns";
-import { jobsOf } from "./jobs";
 import { buildScene, type MapEdge } from "./scene";
 
 const edge = (from: string, to: string, first: number | null, more: Partial<MapEdge> = {}) => ({
@@ -46,6 +46,35 @@ describe("buildScene", () => {
       ["payer", 1],
     ]);
     expect(scene.ribbonOf.get("funds w5>end")?.to.nodes[0]?.id).toBe("end");
+  });
+
+  it("lands ribbons side by side along a crowd, in the order of where they come from", () => {
+    const group = scene.node.get("w0")?.group;
+    const [into] = scene.ribbons.filter(({ to }) => to === group);
+    expect(into?.a).toBe(scene.node.get("funder")?.group);
+    // One ribbon has the whole side, so it lands in the middle.
+    expect(into?.b).toEqual({ x: group?.x, y: group?.y });
+    const two = [...edges, edge("other", "w1", 5)];
+    const places = { ...layout.places, other: { x: 0, y: -500 } };
+    const blocks = [
+      ...layout.blocks,
+      { id: "other", column: 0, job: "money-in" as const, members: ["other"], crowd: false },
+    ];
+    const made = buildScene(
+      [...wallets, { id: "other", label: "other", first: 5 }],
+      two,
+      blocks,
+      places,
+      jobs,
+    );
+    const ends = made.ribbonsBy.funds.filter(({ to }) => to.crowd);
+    const at = (from: string) => ends.find((each) => each.from.id === from)?.b.y as number;
+    expect(at("other")).toBeLessThan(at("funder"));
+    const crowded = made.node.get("w0")?.group;
+    for (const { b } of ends) {
+      expect(b.y).toBeGreaterThanOrEqual(crowded?.y0 as number);
+      expect(b.y).toBeLessThanOrEqual(crowded?.y1 as number);
+    }
   });
 
   it("gives a ribbon its first link's time and its surest link's tier", () => {

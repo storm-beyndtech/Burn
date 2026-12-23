@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { jobsOf } from "../../projections/jobs";
 import { layoutCase } from "./columns";
-import { jobsOf } from "./jobs";
 import { buildScene, type MapEdge } from "./scene";
 import { nearby, TRAIL_LINKS, trailOf } from "./trace";
 

@@ -27,7 +27,7 @@ import {
   SHORT,
   type Spark,
 } from "./renderer";
-import type { Scene, SceneGroup } from "./scene";
+import { type Scene, type SceneGroup, shiftScene } from "./scene";
 
 /**
  * BW-06-28: the case map's canvas (ADR-044): one element, one camera, and a frame only when
@@ -44,6 +44,8 @@ export interface CaseCanvasOptions {
   describe: (id: string) => string | null;
   /** Behind another tab: nothing is drawn until it shows. */
   paused: boolean;
+  /** The analyst dragged these wallets this far, in the scene's units; told once, as the drag ends. */
+  move: (ids: readonly string[], dx: number, dy: number) => void;
 }
 
 export interface CaseCanvas {
@@ -59,9 +61,9 @@ export interface CaseCanvas {
   onKey: (event: KeyboardEvent<HTMLElement>) => boolean;
 }
 
-/** Room round a fitted map, in pixels: the column heads above, names below and beside. */
-const PAD = { top: 84, right: 72, bottom: 72, left: 72 };
-/** A short panel shows no column heads and no legend. */
+/** Room round a fitted map, in pixels: the toolbar and column heads above, names below and beside. */
+const PAD = { top: 88, right: 56, bottom: 40, left: 56 };
+/** A short panel shows no column heads. */
 const PAD_SHORT = { top: 56, right: 48, bottom: 48, left: 48 };
 const CLOSEST = 6;
 /** A fit or a focus zooms in no further than this, so one wallet isn't drawn huge. */
@@ -82,6 +84,7 @@ export function useCaseCanvas({
   store,
   describe,
   paused,
+  move,
 }: CaseCanvasOptions): CaseCanvas {
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -90,8 +93,8 @@ export function useCaseCanvas({
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
 
   // What a frame reads. Refs, so a frame never waits for React and React never waits for a frame.
-  const latest = useRef({ scene, look, skin, paused, hoveredGroup, describe });
-  latest.current = { scene, look, skin, paused, hoveredGroup, describe };
+  const latest = useRef({ scene, look, skin, paused, hoveredGroup, describe, move });
+  latest.current = { scene, look, skin, paused, hoveredGroup, describe, move };
   const camera = useRef<Camera>({ x: 0, y: 0, k: 1 });
   /** Where the camera is going; null at rest. */
   const goal = useRef<Camera | null>(null);
@@ -310,13 +313,24 @@ export function useCaseCanvas({
     return () => observer.disconnect();
   }, [measure]);
 
-  // ── Pointer: drag pans, two fingers zoom, a click selects or opens ──
+  // ── Pointer: a drag moves a wallet or a crowd, or pans from the empty canvas; two fingers zoom; a
+  // click selects or opens ──
   useEffect(() => {
     const element = container.current;
     if (!element) return;
     const pointers = new Map<string, { x: number; y: number }>();
     let start: { x: number; y: number } | null = null;
     let dragging = false;
+    /** What the drag holds, and how far it has gone, in the scene's units. */
+    let held: { ids: readonly string[]; dx: number; dy: number } | null = null;
+    /** A wallet, every picked wallet when it is one of them, or a whole crowd zoomed out. */
+    const grab = (at: { x: number; y: number }) => {
+      const { node, group } = under(at);
+      if (group) return { ids: group.nodes.map(({ id }) => id), dx: 0, dy: 0 };
+      if (!node) return null;
+      const { selectedIds } = store.getState();
+      return { ids: selectedIds.includes(node.id) ? selectedIds : [node.id], dx: 0, dy: 0 };
+    };
     const place = (event: MouseEvent) => {
       const box = element.getBoundingClientRect();
       return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -352,6 +366,7 @@ export function useCaseCanvas({
       if (!dragging && start && Math.hypot(at.x - start.x, at.y - start.y) < DRAG_PX) return;
       if (!dragging) {
         dragging = true;
+        held = start ? grab(start) : null;
         element.setPointerCapture?.(event.pointerId);
         element.dataset.dragging = "";
         setTip(null);
@@ -360,6 +375,15 @@ export function useCaseCanvas({
       pointers.set(id, at);
       moved.current = true;
       const from = goal.current ?? camera.current;
+      if (held && !other) {
+        const dx = (at.x - before.x) / camera.current.k;
+        const dy = (at.y - before.y) / camera.current.k;
+        held.dx += dx;
+        held.dy += dy;
+        if (latest.current.scene) shiftScene(latest.current.scene, held.ids, dx, dy);
+        invalidate();
+        return;
+      }
       if (other) {
         const was = Math.hypot(before.x - other.x, before.y - other.y);
         const is = Math.hypot(at.x - other.x, at.y - other.y);
@@ -373,6 +397,8 @@ export function useCaseCanvas({
     const up = (event: PointerEvent) => {
       if (!pointers.delete(String(event.pointerId))) return;
       if (pointers.size > 0) return;
+      if (held) latest.current.move(held.ids, held.dx, held.dy);
+      held = null;
       const click = !dragging && event.type === "pointerup";
       dragging = false;
       start = null;
@@ -409,7 +435,7 @@ export function useCaseCanvas({
       element.removeEventListener("pointerleave", leave);
       element.removeEventListener("wheel", wheel);
     };
-  }, [store, go, zoomAbout, openGroup]);
+  }, [store, go, zoomAbout, openGroup, invalidate]);
 
   // ── Keyboard ──
   const onKey = useCallback(

@@ -23,6 +23,7 @@ import { Scrubber } from "../../parts/Scrubber";
 import { prefersReducedMotion } from "../../parts/SigmaStage";
 import { VizTooltip } from "../../parts/VizTooltip";
 import { createCaseClock } from "../../projections/clock";
+import { JOB_KEY, JOB_LABEL, jobsOf } from "../../projections/jobs";
 import { type OperationProjection, projectOperation } from "../../projections/operation";
 import {
   type SelectionStore,
@@ -30,7 +31,6 @@ import {
   useSelection,
 } from "../../store/selection";
 import { layoutCase, type Places, placeCase } from "./columns";
-import { JOB_LABEL, type JobKind, jobsOf } from "./jobs";
 import styles from "./OperationMap.module.css";
 import { crowdLabel, type Focus, type Spark, type WindowView } from "./renderer";
 import { createReplay, type ReplayEvent } from "./replay";
@@ -96,12 +96,12 @@ const ROLE_TOKEN: Record<Role, ColorToken> = {
   cosigner: "roleCosigner",
 };
 const TIER_LINK: Record<Tier, string> = {
-  observed: "Observed funds",
+  observed: "Money",
   derived: "Derived funds",
   hypothesis: "Hypothesis funds",
 };
 const TIER_TOKEN: Record<Tier, ColorToken> = {
-  observed: "mapEdge",
+  observed: "mapEdgeActive",
   derived: "evidenceDerived",
   hypothesis: "evidenceHypothesis",
 };
@@ -214,13 +214,6 @@ function inWindow(edge: MapEdge, window: readonly [number, number] | null) {
   }
   return low < edge.times.length && (edge.times[low] as number) <= to;
 }
-
-/** The jobs in the order money runs, for the legend; shapes as the canvas draws them. */
-const JOB_KEY: readonly { kind: JobKind; token: ColorToken; shape: LegendItem["shape"] }[] = [
-  { kind: "money-in", token: "mapEdgeActive", shape: "circle" },
-  { kind: "collects", token: "mapEdgeActive", shape: "square" },
-  { kind: "end-of-trail", token: "mapLabel", shape: "circle" },
-];
 
 /** The same places, value for value, so the scene isn't built again for them. */
 function samePlaces(a: Places, b: Places) {
@@ -403,7 +396,20 @@ export function OperationMap({
       ? `${node.label}, wallet, ${JOB_LABEL[node.job.kind].toLowerCase()}. ${node.job.rule}.`
       : null;
   };
-  const stage = useCaseCanvas({ scene, look, skin, store, describe, paused: hidden });
+  // A wallet or a crowd dragged by hand: a place of the analyst's, kept as any other is.
+  const move = useCallback(
+    (ids: readonly string[], dx: number, dy: number) =>
+      setState((previous) => {
+        const positions = { ...previous.positions };
+        for (const id of ids) {
+          const from = positions[id] ?? settled.current[id];
+          if (from) positions[id] = { x: from.x + dx, y: from.y + dy };
+        }
+        return { ...previous, positions };
+      }),
+    [setState],
+  );
+  const stage = useCaseCanvas({ scene, look, skin, store, describe, paused: hidden, move });
   const { tip, spark } = stage;
 
   // Every forward move of the clock sends sparks, whoever moved it: this map's Play or step, or a
@@ -495,10 +501,10 @@ export function OperationMap({
     const tiers = new Set<Tier>();
     for (const edge of data.edges) if (edge.tier) tiers.add(edge.tier);
     return [
-      // The marks a lone wallet can have; a crowd says its job beside it.
-      ...JOB_KEY.filter(({ kind }) =>
-        scene.groups.some((group) => !group.crowd && group.job === kind),
-      ).map(({ kind, token, shape }) => ({ label: JOB_LABEL[kind], token, shape })),
+      // A mark and a crowd have the job's colour; the money between them is the ember.
+      ...JOB_KEY.filter(({ kind }) => scene.groups.some((group) => group.job === kind)).map(
+        ({ kind, token, shape }) => ({ label: JOB_LABEL[kind], token, shape }),
+      ),
       ...(state.layers.funds
         ? (["observed", "derived", "hypothesis"] as const)
             .filter((tier) => tiers.has(tier))
@@ -517,6 +523,10 @@ export function OperationMap({
         })),
     ];
   }, [data, scene, census, state.layers]);
+
+  // Only the layers this case has links in; with one there is nothing to choose.
+  const available = operationLayers.filter((layer) => census[layer] > 0);
+  const [keyOpen, setKeyOpen] = useState(false);
 
   let status: "loading" | "error" | "empty" | "default";
   let message: ReactNode = null;
@@ -563,24 +573,35 @@ export function OperationMap({
       data-testid="operation-map"
     >
       <Toolbar label="Operation map" className={styles.toolbar ?? ""}>
+        {available.length > 1 && (
+          <ToolbarGroup>
+            {available.map((layer) => {
+              const key = operationLayers.indexOf(layer) + 1;
+              return (
+                <button
+                  key={layer}
+                  type="button"
+                  className={styles.layer}
+                  aria-pressed={state.layers[layer]}
+                  aria-keyshortcuts={String(key)}
+                  title={`${LAYER_LABEL[layer]}: ${plural(census[layer], "link")} (${key})`}
+                  onClick={() => toggleLayer(layer)}
+                >
+                  <kbd className={styles.key}>{key}</kbd>
+                  {LAYER_LABEL[layer]}
+                </button>
+              );
+            })}
+          </ToolbarGroup>
+        )}
         <ToolbarGroup>
-          {operationLayers.map((layer, at) => (
-            <button
-              key={layer}
-              type="button"
-              className={styles.layer}
-              aria-pressed={state.layers[layer]}
-              aria-keyshortcuts={String(at + 1)}
-              disabled={census[layer] === 0}
-              title={`${LAYER_LABEL[layer]}: ${plural(census[layer], "link")} (${at + 1})`}
-              onClick={() => toggleLayer(layer)}
-            >
-              <kbd className={styles.key}>{at + 1}</kbd>
-              {LAYER_LABEL[layer]}
-            </button>
-          ))}
-        </ToolbarGroup>
-        <ToolbarGroup>
+          <IconButton
+            icon="info"
+            label="Key"
+            pressed={keyOpen}
+            disabled={legend.length === 0}
+            onClick={() => setKeyOpen(!keyOpen)}
+          />
           <IconButton
             icon="refresh"
             label="Re-layout"
@@ -615,7 +636,9 @@ export function OperationMap({
 
       {status === "default" && (
         <>
-          {legend.length > 0 && <Legend items={legend} className={styles.legend ?? ""} />}
+          {keyOpen && legend.length > 0 && (
+            <Legend items={legend} className={styles.legend ?? ""} />
+          )}
           <p className={styles.footer}>
             {plural(walletCount, "wallet")} · {plural(linkCount, "link")}
             {undated > 0 && ` · ${undated} with no date, always shown`}

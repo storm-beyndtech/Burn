@@ -10,20 +10,21 @@ It reads and writes the shared selection (BW-06-05). A wallet picked here is pic
 
 **Where a wallet stands** (`columns.ts`). One column right of the wallet that first funded it, by date. The layout is computed, not simulated: the same case gives the same map. Six or more wallets with the same job and first funder stand together as a crowd. Wallets with no funds on record wait in a tray below.
 
-**What it did** (`jobs.ts`). Money in, pays out, passes on, collects, end of the trail, or unknown, from the number of wallets it received from and paid. A job is derived, never observed: the tooltip gives the rule that chose it, in words.
+**What it did** (`projections/jobs.ts`, shared with the graph). Money in, pays out, passes on, collects, end of the trail, or unknown, from the number of wallets it received from and paid. A job is derived, never observed: the tooltip gives the rule that chose it, in words.
 
-| Mark                  | Means                                 |
-| --------------------- | ------------------------------------- |
-| Filled ember disc     | Money in: nothing on record funded it |
-| Filled ember square   | Collects                              |
-| Filled light disc     | End of the trail: it paid no one      |
-| Ring                  | Passes on, or pays out                |
-| Dashed ring           | No single job fits                    |
-| Small dots, a capsule | A crowd, which says its size and job  |
+| Mark                  | Means                                |
+| --------------------- | ------------------------------------ |
+| Filled disc           | Money in, or the end of the trail    |
+| Filled square         | Collects                             |
+| Ring                  | Passes on, or pays out               |
+| Dashed ring           | No single job fits                   |
+| Small dots, a capsule | A crowd, which says its size and job |
+
+**Colour says the job** (BW-06-36). Money on record is the ember. The marks and crowds it runs through have their job's colour: green for money in, the ember and its tint for passing on and paying out, purple for collecting and the end of the trail. A job no rule fits stays neutral. **Size says how busy a wallet is**: how many others it deals with.
 
 **What a link looks like.** Observed funds are solid, derived dashed, hypothesis dotted. A role (fee payer, signer, co-signer) is a ribbon in its own colour, and moves nothing (ADR-031). Money reads left to right, so only a link that runs back, or one that is lit, has an arrowhead.
 
-**Two levels of detail**, cross-faded by zoom (`renderer.ts`). Close up, every wallet and every link. Further out, a crowd is one capsule and the links between two blocks one ribbon, as wide as the number it carries so far. A case with more than 3,000 funds links has ribbons at every zoom, and single lines only for what is lit. Clicking a capsule zooms to its wallets.
+**Two levels of detail**, cross-faded by zoom (`renderer.ts`). Close up, every wallet and every link. Further out, a crowd is one capsule and the links between two blocks one ribbon, as wide as the number it carries so far. A case with more than 3,000 funds links has ribbons at every zoom, and single lines only for what is lit. Clicking a capsule zooms to its wallets. Names follow the zoom too: a few from far off, the rest as there is room.
 
 **A selected wallet lights its trail** (`trace.ts`): where its money could have come from and gone on to. The dates count: a payment made before the money arrived isn't on the trail. It says money could have run this way, not that the same money did. Past 2,000 links it lights only the wallet's own, and the footer says so.
 
@@ -31,7 +32,9 @@ It reads and writes the shared selection (BW-06-05). A wallet picked here is pic
 
 **It draws only when something changed** (`useCaseCanvas.ts`). A still map paints nothing. The dots along a trail rest after four seconds.
 
-Positions are per-view state. A new wallet gets a place and the rest stay put; only **Re-layout** moves them (09-visualization, Spatial continuity), and it is off while every wallet stands where the layout puts it. Positions are presentation, never evidence: they are not written to the case.
+**It can be rearranged by hand.** Dragging a wallet moves it, dragging one of several picked wallets moves them all, and dragging a capsule moves its crowd. The empty canvas pans. Dragging is by pointer only.
+
+Positions are per-view state. A new wallet gets a place and the rest stay put; only a drag and **Re-layout** move them (09-visualization, Spatial continuity), and it is off while every wallet stands where the layout puts it. Positions are presentation, never evidence: they are not written to the case.
 
 ## Props
 
@@ -50,12 +53,12 @@ The store's `cursor` is `null` until something moves the clock, and the map then
 
 ## States
 
-| State   | Looks like                                                                                   | Story     |
-| ------- | -------------------------------------------------------------------------------------------- | --------- |
-| default | The map, layer toggles top right, legend and counts bottom left, camera above the clock dock | `Default` |
-| loading | "Loading the case…", busy                                                                    | `Loading` |
-| empty   | "This case has no wallets yet."                                                              | `Empty`   |
-| error   | Why the case couldn't be read, or why the layout failed                                      | `Error`   |
+| State   | Looks like                                                                             | Story     |
+| ------- | -------------------------------------------------------------------------------------- | --------- |
+| default | The map, counts top left, Key and layer toggles top right, camera above the clock dock | `Default` |
+| loading | "Loading the case…", busy                                                              | `Loading` |
+| empty   | "This case has no wallets yet."                                                        | `Empty`   |
+| error   | Why the case couldn't be read, or why the layout failed                                | `Error`   |
 
 The stories use the promoter case of ADR-044's sketches, all synthetic. `Trail` selects the collector, `Replay` stops the clock when the buyers have been funded, `Bundled` is a small panel where each crowd is a capsule, and `Layers` shows the launch desk's hub with its fee payers. `AllStates` shows the four states side by side. The whole desk (1,826 wallets and 99k flows) belongs to the perf harness (BW-06-16).
 
@@ -65,11 +68,11 @@ The canvas is one Tab stop, as the replay's map is. The arrow keys move a cursor
 
 ## Accessibility
 
-The root is a group named `Operation map`. The canvas is an `application` with the role description `operation map`. Its name gives the wallet and link counts and the keys. The wallet under the cursor is announced politely: its label, its job and the rule. A capsule says its size and job. Each layer toggle is a pressed button that names its key, and a layer the case has no links in is disabled. Pointer hover shows a VizTooltip with the wallet's label, its job, the rule and the day it was first seen.
+The root is a group named `Operation map`. The canvas is an `application` with the role description `operation map`. Its name gives the wallet and link counts and the keys. The wallet under the cursor is announced politely: its label, its job and the rule. A capsule says its size and job. Each layer toggle is a pressed button that names its key. A layer the case has no links in has no toggle, and a case with one layer has none at all. **Key** opens the legend under the toolbar. Pointer hover shows a VizTooltip with the wallet's label, its job, the rule and the day it was first seen.
 
 ## Tokens used
 
-`--surface-0`, `--border`, `--border-width`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--numeric`, `--hover-bg`, `--radius-control`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--sidebar-max`, `--z-sticky`, `--focus-width`, `--focus-ring`, `--focus-offset`. The canvas takes its colours from the skin: `--map-node`, `--map-node-selected`, `--map-edge`, `--map-edge-active` (the marks and comets too), `--map-label`, `--ember`, `--evidence-derived`, `--evidence-hypothesis`, `--surface-0`, and `--role-payer`, `--role-signer` and `--role-cosigner` for the roles.
+`--surface-0`, `--border`, `--border-width`, `--text`, `--text-muted`, `--text-faint`, `--text-sm`, `--text-xs`, `--font-mono`, `--numeric`, `--hover-bg`, `--radius-control`, `--control-md`, `--space-0` to `--space-4`, `--space-half`, `--sidebar-max`, `--z-sticky`, `--focus-width`, `--focus-ring`, `--focus-offset`. The canvas takes its colours from the skin: `--map-node`, `--map-label`, `--map-edge-active` (money, the comets and the rings), `--job-*`, `--evidence-derived`, `--evidence-hypothesis`, `--surface-0`, and `--role-payer`, `--role-signer` and `--role-cosigner` for the roles.
 
 ## Do / don't
 
