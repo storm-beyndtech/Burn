@@ -41,11 +41,11 @@ A case opens on the map. Every view answers one question, and a new view needs a
 
 **The picture has to hold from a distance** (BW-06-36 to BW-06-39, Storm's review of 2026-12-23):
 
-- **Colour carries meaning.** Money is the ember, on the map and in the graph, so a case reads as the burn moving through a pipeline. The wallets it runs through have the colour of their job (`--job-*`): green where money comes in, the ember and its tint where it moves on, purple where it gathers or stops. A job without a rule stays neutral, and so does anything that isn't money.
+- **Colour carries meaning.** Money is the ember, on the map and in the graph, so a case reads as the burn moving through a pipeline. The wallets it runs through have the colour of their job (`--job-*`): green where money comes in, the ember and its tint where it moves on, purple where it gathers or stops. A job without a rule stays neutral, and so does a link that isn't money, unless it is about a wallet where money comes in (green) or gathers or stops (purple).
 - **Size carries weight.** Busy wallets and hubs are drawn larger, so the shape of a case shows before any name does.
 - **A crowd is drawn by its hubs.** Past 4,000 links the graph draws only each node's link to the hub it belongs to, and says so; hovering or picking a node draws all of its own.
 - **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them.
-- **The analyst can rearrange it.** Wallets, crowds and graph nodes drag, and stay where they are put until Re-layout. A place is presentation, never evidence.
+- **The analyst can rearrange it.** Wallets, crowds and graph nodes drag, and stay where they are put until Re-layout. In the graph a dragged node pulls on what it is linked to: what hangs from it alone follows, the rest bends and leans back (BW-06-41). A place is presentation, never evidence.
 - **Nothing stands over the picture unasked.** The key opens from a button, and a control appears only when the case has something for it.
 
 ## Spatial continuity
@@ -53,7 +53,7 @@ A case opens on the map. Every view answers one question, and a new view needs a
 An analyst moving through a case should see an operation evolve, not a diagram that rearranges itself. So the graph views keep the analyst's mental map:
 
 - **Positions persist.** Layout positions are per-view state, seeded from the previous positions. When nodes are added, filtered or revealed by time, only the new or changed nodes are placed; everything else stays where it was (incremental layout).
-- **No movement for its own sake.** No full-graph re-layout on a timeline step, a layer toggle or a filter change; no recentring when you select something; no force-directed drift during analysis. The layout worker runs when the analyst asks, or when new nodes need a place.
+- **No movement for its own sake.** No full-graph re-layout on a timeline step, a layer toggle or a filter change; no recentring when you select something; no force-directed drift during analysis: the graph's springs act only while the analyst drags a node and as it settles. The layout worker runs when the analyst asks, or when new nodes need a place.
 - **A reset is explicit.** "Re-layout" is a command with its own name and an undoable result, so it can't be mistaken for an ordinary state change.
 - **Stability isn't rigidity.** When kept positions start to mislead (overlaps, false closeness, large empty areas as the case grows), the view offers a re-layout rather than silently keeping them.
 - **Layout is not evidence.** Coordinates are presentation state. Two nodes sitting close together never means common ownership, coordination or confidence; only edges backed by receipts say that. Positions are never written to the case or shown as a finding.

@@ -386,6 +386,15 @@ BW-06-36 to BW-06-40 come from Storm's review of the build on 2026-12-23: the ma
 - **Out of scope:** The bar's items (BW-07-C13)
 - **Estimate:** XS
 
+### BW-06-41 · A graph that gives when it is pulled
+
+- **Goal:** Dragging a node in the graph moves what is linked to it, as in Obsidian: links are springs, what hangs from the node alone follows it in the shape it had, the rest bends and leans back, and nodes in the way are pushed aside. It settles when the node is dropped. Links that are not money take the colour of the job of the wallet they are about: green for money in, purple where it gathers or stops.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/GraphView/**`, `apps/web/e2e/perf/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-38
+- **Acceptance:** Nothing moves until a node is dragged, and the same drag gives the same places (tests); a hub carries its burst in its shape, and a node with more than 400 links stays (tests); the places are kept when it settles, and Re-layout ends the settling (tests); under reduced motion what follows arrives at once (test); a link between wallets of two such jobs, or of none, stays neutral, and orange stays money alone (test); 08-guardrails graph budgets still hold (perf harness). Plus the Definition of Done.
+- **Out of scope:** Motion when nothing is dragged; springs on the case map, whose columns mean steps; a physics library
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
