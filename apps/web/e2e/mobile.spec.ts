@@ -30,14 +30,9 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("frame")).toHaveAttribute("data-layout", "mobile");
 
-  // The Workspace, then the ActivityBar along the bottom. No StatusBar.
+  // The Workspace alone, until the ActivityBar has items to hold (BW-07-13). No StatusBar.
   const workspace = await page.getByTestId("workspace").boundingBox();
-  const activity = await page.getByTestId("activitybar").boundingBox();
-  if (!workspace || !activity) throw new Error("a bar is missing");
-  expect(workspace).toMatchObject({ x: 0, y: 0, width: phone.width });
-  expect(activity).toMatchObject({ x: 0, width: phone.width, height: 48 });
-  expect(workspace.y + workspace.height).toBe(activity.y);
-  expect(activity.y + activity.height).toBe(phone.height);
+  expect(workspace).toMatchObject({ x: 0, y: 0, ...phone });
   await expect(page.getByTestId("statusbar")).toBeHidden();
 
   // One group, every view a tab in it, the centre view still in front.

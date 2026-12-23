@@ -9,7 +9,8 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   await page.goto("/");
 
   await expect(page.getByRole("banner")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Views" })).toBeVisible();
+  // No empty rail: it comes back with its items (BW-07-13).
+  await expect(page.getByRole("navigation", { name: "Views" })).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toBeVisible();
 
   const tabsOf = (tab: string) => group(page, tab).locator(".dv-tab");
@@ -20,7 +21,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
 
   const box = async (testId: string) => page.getByTestId(testId).boundingBox();
   expect((await box("workspace"))?.y).toBe(0);
-  expect((await box("activitybar"))?.width).toBe(48);
+  expect((await box("workspace"))?.x).toBe(0);
   expect((await box("statusbar"))?.height).toBe(24);
   expect((await group(page, "Explorer").boundingBox())?.width).toBe(240);
   expect((await group(page, "Inspector").boundingBox())?.width).toBe(280);
@@ -98,10 +99,6 @@ test("draws the bars as the replay chrome", async ({ page }) => {
   const chrome = await token("--surface-0");
   const line = await token("--border");
   const muted = await token("--text-muted");
-
-  const rail = page.getByTestId("activitybar");
-  await expect(rail).toHaveCSS("background-color", chrome);
-  await expect(rail).toHaveCSS("border-right-color", line);
 
   const status = page.getByTestId("statusbar");
   await expect(status).toHaveCSS("background-color", chrome);
