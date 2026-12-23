@@ -53,6 +53,14 @@ Storybook lives in `apps/workshop` and picks up every `*.stories.tsx` under `pac
 3. When the milestone is done, open one PR with the template. CI then runs lint, boundaries, typecheck, unit tests, stories, e2e, the ticket-scope check on every commit, gitleaks, build and (once Storm has set it up) the Vercel preview.
 4. Storm reviews and squash-merges. Nobody else merges.
 
+## Secret scanners and chain data
+
+Two scanners read every PR: Gitleaks, in our own CI, and GitGuardian, a GitHub app. Solana signatures and addresses are long random-looking strings, so GitGuardian can call recorded chain responses "Generic High Entropy Secret". They're public chain data.
+
+- **Where recordings go:** `crates/*/tests/recordings/` and `crates/burn-core/tests/case-folder/receipts/`, nowhere else. Those are the only paths the maintainers exclude in GitGuardian, for this repo only. Gitleaks still scans them.
+- **Never record** an endpoint URL, a request header or a key: a recording holds the JSON-RPC request and response bodies only.
+- **If GitGuardian flags your PR,** open the file and line it names. Chain data in one of those folders: say so in the PR, and a maintainer closes the alert. Anything else, treat as a real leak: revoke the key first, then tell a maintainer.
+
 ## Review checklist (for reviewers)
 
 - Follow one interaction with the keyboard only.
