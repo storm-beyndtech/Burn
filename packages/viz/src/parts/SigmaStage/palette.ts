@@ -97,6 +97,8 @@ vec4 inkOf(vec4 code) {
       gap: { type: "number", default: 3 },
       gapFill: { type: "number", default: 0 },
       slot: { type: "number", default: 0 },
+      loopBefore: { type: "number", default: 0 },
+      loopAfter: { type: "number", default: 0 },
     },
     nodeLayer: {
       name: "ink",
@@ -122,12 +124,17 @@ vec4 layer_ink(vec4 code, float slot, ${block.map((name) => `mat4 ${name}`).join
         ...dashes.attributes,
         { name: "a_gapFill", size: 1, type: FLOAT, source: "gapFill", defaultValue: 0 },
         { name: "a_slot", size: 1, type: FLOAT, source: "slot", defaultValue: 0 },
+        { name: "a_loopBefore", size: 1, type: FLOAT, source: "loopBefore", defaultValue: 0 },
+        { name: "a_loopAfter", size: 1, type: FLOAT, source: "loopAfter", defaultValue: 0 },
       ],
       lifecycle: edgeMask.lifecycle,
       glsl: `${dashes.glsl}
 ${lookUp}${edgeMask.glsl}
 vec4 layer_ink(EdgeContext ctx) {
   if (hiddenAt(v_slot)) return vec4(0.0);
+  // The pieces of a loop are one length, and their dashes run on (loop.ts).
+  ctx.distanceFromSource += v_loopBefore * v_edgeLength;
+  ctx.distanceToTarget += v_loopAfter * v_edgeLength;
   vec4 mark = layer_dashed(ctx);
   return inkOf(v_color) * (mark.r + mark.g * v_gapFill);
 }

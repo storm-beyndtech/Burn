@@ -118,7 +118,7 @@ vi.mock("sigma/rendering", () => ({
   layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   sdfCircle: () => ({ name: "circle" }),
   pathLine: () => ({ name: "line" }),
-  pathLoop: () => ({ name: "loop" }),
+  pathLoop: () => ({ name: "loop", segments: 32, glsl: "", uniforms: [], attributes: [] }),
 }));
 
 const CENTRE = "hypothesis:HYP-001";

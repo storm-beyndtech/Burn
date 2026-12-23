@@ -261,13 +261,19 @@ export function TimelineView({
     return `${path}L${plotWidth} ${base}Z`;
   }, [elastic, plotWidth, groups.transfers, lane.transfers]);
 
-  // The selected or hovered wallets' transfers, as ticks over the density.
+  // The selected or hovered wallets' transfers, as ticks over the density: one path, with at most a
+  // tick per half pixel. An element each was 18,000 for the desk's busiest wallet, and a hover
+  // stopped the whole app for seconds.
   const marked = useMemo(() => {
     const ids = new Set(selectedIds);
     if (hoveredId) ids.add(hoveredId);
-    if (ids.size === 0) return [];
-    return groups.transfers.filter((event) => event.nodes.some((node) => ids.has(node)));
-  }, [groups.transfers, selectedIds, hoveredId]);
+    if (ids.size === 0 || !scale) return "";
+    const places = new Set<number>();
+    for (const { nodes, time } of groups.transfers) {
+      if (nodes.some((node) => ids.has(node))) places.add(Math.round(scale(time) * 2) / 2);
+    }
+    return [...places].map((x) => `M${x} 6V${lane.transfers - 2}`).join("");
+  }, [groups.transfers, selectedIds, hoveredId, scale, lane.transfers]);
 
   const inWindow = useMemo(() => {
     if (!timeWindow || !timeline) return null;
@@ -567,17 +573,14 @@ export function TimelineView({
                   y2={lane.transfers - 2}
                 />
                 <path className={styles.density} data-testid="timeline-density" d={density} />
-                {marked.map((event) => (
-                  <line
-                    key={event.id}
+                {marked && (
+                  <path
+                    fill="none"
                     className={styles.tick}
                     data-testid="timeline-mark"
-                    x1={scale(event.time)}
-                    x2={scale(event.time)}
-                    y1={6}
-                    y2={lane.transfers - 2}
+                    d={marked}
                   />
-                ))}
+                )}
               </g>
 
               {showRuns && (
