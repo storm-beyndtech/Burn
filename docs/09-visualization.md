@@ -37,6 +37,7 @@ A case opens on the map. Every view answers one question, and a new view needs a
 | TimelineView | What happened first? |
 | GraphView | What is connected to this? |
 | ProofView | Why do we believe this, and where is it weak? |
+| CampaignView | Is it the same crew again? |
 
 ## Spatial continuity
 
@@ -62,6 +63,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 | OperationMap | The case map: wallets in columns by how many steps the money took to reach them, each with its job and the rule behind it, crowds as capsules and ribbons, with replay over an elastic clock; ported from the replay's map | our own 2D canvas, ported from the replay (ADR-044) | M6 |
 | TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M6 |
 | ProofView | One hypothesis or claim as a tree: evidence for and against it, the receipts under each, and every gap; with nothing picked, all of them, those with gaps first. It says what the case records and never that a receipt was verified, until `burn verify` results are in the index (M9) | our own DOM and SVG | M6 |
+| CampaignView | Launches as rows in time, and as columns the wallets that stand behind more than one of them, up to three transfers upstream; a mark says how many, and opens the transfers behind it. A likely service is set aside with its count, and the analyst can overrule it (ADR-045) | our own DOM | M6 |
 | HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M17 |
 | SankeyView | Value flow from funders through hubs to exits, reconciled to the base unit (lamport or wei) | d3-sankey (ISC) rendered with visx | M17 |
 | WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M10 |

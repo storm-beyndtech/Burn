@@ -493,3 +493,12 @@ BW-06-32 is the first ticket of the campaign view (ADR-045), the next of the ske
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
+
+### BW-06-C20 · CampaignView (viz)
+
+- **Goal:** Is it the same crew again? Launches as rows in time, the wallets that stand behind more than one of them as columns, and at each crossing how many transfers upstream the wallet is (ADR-045).
+- **Files touched:** `packages/viz/src/views/CampaignView/{CampaignView.tsx,CampaignView.module.css,CampaignView.test.tsx,CampaignView.stories.tsx,index.ts,README.md}`, export line in `packages/viz/src/views/index.ts`, `packages/viz/README.md` (the list of views), the CampaignView rows in `docs/09-visualization.md`, its baselines in `apps/workshop/__vis__/linux/packages/viz/src/views/CampaignView/`
+- **Depends on:** BW-06-33, ScrollArea (BW-02-C05); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** On the crew fixture it says one wallet stands behind 8 of 12 launches, and shows the service set aside with its count (test); picking a mark lists its transfers in order and selects the wallets on the path in every view (test); setting a wallet aside, or counting a service, changes the sentence and is given to the host (test); the reach can be cut from three steps to the creators alone (test); a launch nothing shared is behind reads apart from one with no funding on record, one funded only after it, and one with no time (test); on the launch desk it draws at most 32 columns and says how many it leaves out (test); marks are one Tab stop, moved between with the arrow keys (test); it never says owner (test). Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Its tab in the app and showing the path in the map (the next ticket); buyers, promoters and exits (ADR-045); saving the analyst's overrides to the case; new tokens (open a token ticket)
+- **Estimate:** M
