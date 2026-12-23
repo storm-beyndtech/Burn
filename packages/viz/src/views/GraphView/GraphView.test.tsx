@@ -71,6 +71,9 @@ vi.mock("sigma", () => ({
       this.settings = options.settings;
       sigmas.push(this as unknown as FakeSigma);
     }
+    getMouseCaptor() {
+      return { draggedEvents: 0 };
+    }
     scheduleRender() {}
     setSetting(key: string, value: unknown) {
       (this.settings as Record<string, unknown>)[key] = value;
@@ -403,7 +406,12 @@ describe("GraphView", () => {
       expect(graph.edges(hub).some((link) => shown(link) === "hidden")).toBe(true);
       act(() => store.getState().hover(hub));
       await waitFor(() => expect(sigma.nodeStates.get(hub)?.hot).toBe(true));
-      expect(graph.edges(hub).every((link) => shown(link) === "visible")).toBe(true);
+      // Its links light up a slice a frame.
+      const own = graph.edges(hub);
+      await waitFor(() => expect(own.every((link) => sigma.edgeStates.has(link))).toBe(true), {
+        timeout: 5_000,
+      });
+      expect(own.every((link) => shown(link) === "visible")).toBe(true);
       // Too many neighbours to name them all: the hub alone is sure of its name.
       const named = graph.nodes().filter((id) => sigma.nodeStates.get(id)?.named);
       expect(named).toEqual([hub]);

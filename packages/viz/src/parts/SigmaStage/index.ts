@@ -15,6 +15,7 @@ export type {
 } from "./useSigmaStage";
 export {
   inOnePass,
+  MARK_SLICE,
   markItems,
   ONE_PASS_CHANGES,
   prefersReducedMotion,
