@@ -9,6 +9,7 @@ Every chart reads a **projection** of the knowledge-graph index (02-architecture
 | `projections/graph.ts` | the whole index | All node and edge kinds, filtered by kind, tier, confidence and time | GraphView |
 | `projections/operation.ts` | wallet, token, tx and program nodes, plus funds, pays-fee-for, signs and cosigns edges (a role drawn between wallets keeps its transactions; only funds move value) | Entities and flows with amounts (integer base units: lamports or wei, with chain and asset) and time | OperationMap, SankeyView, HeatmapView |
 | `projections/proof.ts` | hypotheses, claims, observations, and the cites, supports and contradicts edges | For one hypothesis or claim: evidence for and against by tier, the receipts under each, and the gaps | ProofView |
+| `projections/crew.ts` | token nodes, launches edges and dated, observed SOL transfers | For each launch, the wallets up to three transfers upstream that stand behind more than one, with the transfers that say so; and why a launch can't be traced | CampaignView |
 | `projections/timeline.ts` | transfers, observations, agent runs | Time-sorted events with node ids | TimelineView, WaterfallView, replay |
 | `store/selection.ts` (zustand) | user input | `selectedIds` and `hoveredId` (knowledge-graph node ids), `timeWindow`, the replay's `cursor` | everything, including popouts |
 

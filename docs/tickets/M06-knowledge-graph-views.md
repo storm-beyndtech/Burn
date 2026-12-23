@@ -312,6 +312,15 @@ BW-06-32 is the first ticket of the campaign view (ADR-045), the next of the ske
 - **Out of scope:** The crew projection, the campaign view and its tab; token transfers; reading launches in the Rust core
 - **Estimate:** M
 
+### BW-06-33 · Crew projection
+
+- **Goal:** Who stands behind each launch, read from the index (ADR-045): every wallet that created or paid towards more than one launch, up to three transfers upstream of the creator. Money only counts when it could have paid for the launch: each transfer is dated, observed, more than zero, and no later than the one it feeds, back from the launch itself. Each mark says how many steps away the wallet is and which transfers say so. A wallet that pays many others in the case is marked as a likely service with its count, never dropped, and a launch that can't be traced says why.
+- **Files touched:** `packages/viz/src/projections/crew.ts`, `packages/viz/test/crew.test.ts`, `packages/viz/src/index.ts` (its export line), `packages/viz/bench/{projections.bench.ts,README.md}`, `packages/viz/tsconfig.json` (importing the crew fixture)
+- **Depends on:** BW-06-32
+- **Acceptance:** On the crew fixture the backer stands behind its eight launches and no others, at the right number of steps, and the service behind its two, marked as a likely service (test); every path is a chain of transfers in the index from the wallet to the creator, in time order and none after the launch (test); a creator paid only after the launch, only by undated transfers or not at all, and a launch with no time, each say so and are told apart (test); a wallet that launched twice itself is found with no transfers (test); derived and hypothesis transfers, zero amounts and tokens other than SOL never make a link (test); on random cases it finds what trying every path finds (test); the same case gives the same result whatever order its files load in (test); the launch desk projects within 200ms (bench). Plus the Definition of Done.
+- **Out of scope:** Drawing; the analyst overriding the service mark (CampaignView keeps that in its view state); launch times or transfers the case doesn't hold
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
