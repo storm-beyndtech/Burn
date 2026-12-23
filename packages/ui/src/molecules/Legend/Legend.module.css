@@ -1,0 +1,31 @@
+/* A quiet key in the replay's muted small type: a swatch and its label per row; the pointer over
+   a row brings the label to the foreground. */
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--icon-gap);
+}
+
+.item:hover {
+  color: var(--text);
+}
+
+.swatch {
+  flex: none;
+}
+
+.label {
+  white-space: nowrap;
+}

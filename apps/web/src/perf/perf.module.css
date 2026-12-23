@@ -1,0 +1,11 @@
+/* The perf page: the one view fills the window. */
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  background: var(--surface-0);
+}
+
+.page > * {
+  flex: 1;
+}

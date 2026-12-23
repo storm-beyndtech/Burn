@@ -160,6 +160,12 @@ function judge(edge: GraphEdge, filter: EdgeFilter): Verdict {
   return "pass";
 }
 
+/**
+ * The query API's edge filter, for views that filter edges themselves (GraphView's global graph):
+ * "pass", "fail", or the `Hidden` count an edge the filter couldn't judge belongs to.
+ */
+export { judge as judgeEdge, type Verdict as EdgeVerdict };
+
 export interface QueryApi {
   neighbours(id: string, options?: Reach & EdgeFilter): Neighbourhood;
   /** The shortest path by edge count; `directed` follows edges from `from` to `to` only. */

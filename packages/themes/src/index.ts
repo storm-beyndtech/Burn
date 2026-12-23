@@ -20,3 +20,4 @@ export {
   themeSchema,
   tokenName,
 } from "./schema";
+export { type SigmaSkin, type SkinNodeKind, sigmaSkin, skinNodeKinds } from "./skins/sigma";

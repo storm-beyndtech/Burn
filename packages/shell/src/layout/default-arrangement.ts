@@ -1,6 +1,6 @@
 import { sizes } from "@burn/tokens";
 
-/** A view the default arrangement opens. Real views replace these placeholders in later milestones. */
+/** A view the default arrangement opens. The views registry says what renders in its slot. */
 export interface ArrangedView {
   id: string;
   title: string;
@@ -46,6 +46,7 @@ export const defaultArrangement: Arrangement = {
     { id: "map", title: "map" },
     { id: "wal-001", title: "WAL-001.md" },
     { id: "graph", title: "graph" },
+    { id: "proof", title: "proof" },
   ],
   below: [{ id: "timeline", title: "timeline" }],
   right: {

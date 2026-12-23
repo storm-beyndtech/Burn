@@ -1,0 +1,96 @@
+/* Replay `.ws-dock`, `.ws-readout` and `.ws-clock`: buttons, a fixed-width Mono readout, then the
+   clock, a 1px rail in the strong line with an ember head (2px line and an 8px dot) at the cursor. */
+.root {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control-md);
+}
+
+.readout {
+  flex: none;
+}
+
+.clock {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  margin-inline: var(--space-2);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.rail {
+  position: absolute;
+  inset-inline: var(--space-0);
+  top: 50%;
+  height: var(--border-width);
+  background: var(--border-strong);
+  pointer-events: none;
+}
+
+/* A folded wait, hatched as the replay's `.ws-clock__break` is. */
+.break {
+  --hatch: repeating-linear-gradient(
+    -60deg,
+    transparent 0 var(--space-1),
+    var(--border-strong) var(--space-1) calc(var(--space-1) + var(--border-width))
+  );
+
+  position: absolute;
+  top: calc(50% - var(--space-1));
+  height: var(--space-2);
+  background-image: var(--hatch);
+}
+
+.head {
+  position: absolute;
+  inset-block: var(--space-1);
+  width: var(--space-half);
+  transform: translateX(-50%);
+  background: var(--ember);
+  pointer-events: none;
+}
+
+/* The replay's dot on top of the head. */
+.head::before {
+  position: absolute;
+  top: calc(var(--space-1) / -2);
+  left: 50%;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--ember);
+  content: "";
+  transform: translateX(-50%);
+  transition: transform var(--motion-panel) var(--ease);
+}
+
+.clock:hover .rail {
+  background: var(--text-muted);
+}
+
+.clock:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Scrubbing, by pointer or key: the dot grows, as the replay's markers do when active. */
+.clock[data-active] .head::before {
+  transform: translateX(-50%) scale(1.5);
+}
+
+.root[data-disabled] .clock {
+  cursor: default;
+}
+
+.root[data-disabled] .head,
+.root[data-disabled] .head::before {
+  background: var(--text-faint);
+}
+
+.root[data-disabled] .clock:hover .rail {
+  background: var(--border-strong);
+}

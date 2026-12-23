@@ -1,0 +1,18 @@
+/* Replay `.ws-readout`: mono, tabular, the foreground at the small step. The zone label is faint,
+   so the time reads first. */
+.root {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: var(--numeric);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+}
+
+.zone {
+  color: var(--text-faint);
+}
+
+.empty {
+  color: var(--text-faint);
+}

@@ -1,0 +1,97 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// BW-06-19: the graph, the map and the timeline in their slots, on the sample case, sharing one
+// selection. Their looks are the workshop's (the views' stories); this checks they're wired.
+
+test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+
+const map = (page: Page) => page.getByTestId("operation-map");
+const graph = (page: Page) => page.getByTestId("graph-view");
+const timeline = (page: Page) => page.getByTestId("timeline-view");
+// The graph sits behind its tab, mounted but hidden, so its controls are looked up hidden too.
+const focusSelection = (view: ReturnType<typeof map>) =>
+  view.getByRole("button", { name: "Focus the selection", includeHidden: true });
+
+async function open(page: Page) {
+  await page.goto("/");
+  // The case builds in a worker; the views say "loading" until its snapshot arrives.
+  await expect(map(page)).toHaveAttribute("data-state", "default", { timeout: 30_000 });
+  await expect(graph(page)).toHaveAttribute("data-state", "default");
+  await expect(timeline(page)).toHaveAttribute("data-state", "default");
+}
+
+test("opens the sample case in the graph, map and timeline slots", async ({ page }) => {
+  await open(page);
+
+  await expect(page.locator('[data-view-id="map"]')).toHaveCount(0);
+  await expect(page.locator('[data-view-id="graph"]')).toHaveCount(0);
+  await expect(page.locator('[data-view-id="timeline"]')).toHaveCount(0);
+  // The other views stay placeholders; WAL-001.md's renders when its tab is shown.
+  for (const placeholder of ["explorer", "inspector"]) {
+    await expect(page.locator(`[data-view-id="${placeholder}"]`)).toHaveCount(1);
+  }
+  await page.locator(".dv-tab", { hasText: "WAL-001.md" }).click();
+  await expect(page.locator('[data-view-id="wal-001"]')).toBeVisible();
+
+  await expect(map(page)).toContainText(/\d+ wallets · \d+ links/);
+  await expect(timeline(page)).toContainText(/\d+ transfers · \d+ observations/);
+  await expect(timeline(page).getByTestId("timeline-density")).toBeVisible();
+});
+
+test("a wallet selected on the map is selected in the graph and the timeline", async ({ page }) => {
+  await open(page);
+  await expect(focusSelection(map(page))).toBeDisabled();
+  await expect(focusSelection(graph(page))).toBeDisabled();
+  await expect(timeline(page).getByTestId("timeline-mark")).toHaveCount(0);
+
+  // From the keyboard: an arrow puts the map's cursor on the wallet nearest the middle, and the
+  // map names it; Enter selects it. The canvas starts once the layout and the font are in, so
+  // the arrow is pressed until the map answers.
+  const stage = page.getByTestId("operation-stage");
+  await stage.focus();
+  await expect(async () => {
+    await page.keyboard.press("ArrowRight");
+    await expect(map(page).locator("[aria-live]")).toHaveText(/wallet/, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await page.keyboard.press("Enter");
+
+  await expect(focusSelection(map(page))).toBeEnabled();
+  // The graph stays mounted behind its tab, and reads the same selection.
+  await expect(focusSelection(graph(page))).toBeEnabled();
+  // The timeline marks the wallet's transfers.
+  await expect(timeline(page).getByTestId("timeline-mark").first()).toBeAttached();
+
+  // Escape on the graph clears it everywhere.
+  await page.locator(".dv-tab", { hasText: "graph" }).click();
+  // The panel shows a frame after its tab is clicked, and focus on a hidden element does nothing.
+  await expect(page.getByTestId("graph-stage")).toBeVisible();
+  await page.getByTestId("graph-stage").focus();
+  await page.keyboard.press("Escape");
+  await expect(focusSelection(map(page))).toBeDisabled();
+  await expect(timeline(page).getByTestId("timeline-mark")).toHaveCount(0);
+});
+
+test("a claim's proof opens in its tab, and its evidence is selected in the graph", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(map(page)).toBeVisible();
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  const proof = page.getByTestId("proof-view");
+  await expect(proof).toHaveAttribute("data-state", "default");
+  await expect(proof.getByTestId("proof-summary")).toHaveText(/hypotheses and claims/);
+
+  await proof.getByRole("button", { name: /^HYP-001/ }).click();
+  await expect(proof.getByTestId("proof-tree")).toBeVisible();
+  await expect(focusSelection(graph(page))).toBeEnabled();
+
+  const evidence = proof.getByTestId("proof-evidence").first().getByRole("button").first();
+  await evidence.click();
+  await expect(evidence).toHaveAttribute("aria-pressed", "true");
+  await expect(proof.getByTestId("proof-tree")).toBeVisible();
+
+  // The open proof is the view's own state: it is still there after another tab was in front.
+  await page.locator(".dv-tab", { hasText: "map" }).click();
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  await expect(proof.getByTestId("proof-tree")).toBeVisible();
+});

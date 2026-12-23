@@ -33,6 +33,14 @@ export const iconNames = [
   "refresh",
   "play",
   "pause",
+  // Ordering
+  "move-up",
+  "move-down",
+  // Camera
+  "zoom-in",
+  "zoom-out",
+  "fit",
+  "focus",
   // Status
   "warning",
   "error",

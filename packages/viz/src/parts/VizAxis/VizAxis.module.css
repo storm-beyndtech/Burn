@@ -1,0 +1,14 @@
+/* The replay draws its clock and map lines in the strong line and its small labels in muted Mono;
+   the axis takes the same. */
+.line {
+  stroke: var(--border-strong);
+  stroke-width: var(--border-width);
+  shape-rendering: crispEdges;
+}
+
+.label {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: var(--numeric);
+}

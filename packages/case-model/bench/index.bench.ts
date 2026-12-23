@@ -13,9 +13,10 @@
  *
  * Each result is written to test-results/bench/<name>.json. With BENCH_BASELINE naming a folder of
  * results from another run (CI's perf workflow runs the base branch first), each benchmark is
- * compared with its baseline and fails when its median is more than 10% slower. See README.md.
+ * compared with its baseline and fails when its median is more than 10% slower (gate.ts). See
+ * README.md.
  */
-import { type BaselineData, type Bench, beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { generateLaunchDesk } from "../../fixtures/scripts/generate";
 import {
   buildIndex,
@@ -27,76 +28,7 @@ import {
   type Reach,
 } from "../src/index";
 
-/** The most a run may slow down before it fails: the median, against the baseline's. */
-const TOLERANCE = 1.1;
-const RESULTS = "test-results/bench";
-
-interface Platform {
-  process: {
-    env: Record<string, string | undefined>;
-    getBuiltinModule(id: "node:fs"): {
-      existsSync(path: string): boolean;
-      readFileSync(path: string, encoding: "utf8"): string;
-    };
-  };
-}
-const { process } = globalThis as unknown as Platform;
-const fs = process.getBuiltinModule("node:fs");
-const baselineFolder = process.env.BENCH_BASELINE;
-
-/** The baseline's result for one benchmark, or nothing when there is none to compare with. */
-function baseline(name: string): BaselineData | undefined {
-  if (!baselineFolder) return undefined;
-  const file = `${baselineFolder}/${name}.json`;
-  return fs.existsSync(file)
-    ? (JSON.parse(fs.readFileSync(file, "utf8")) as BaselineData)
-    : undefined;
-}
-
-/** Slow work (builds) runs a fixed number of times; quick work runs for a second. */
-const SLOW = { iterations: 8, time: 0, warmupIterations: 2, warmupTime: 0 };
-const QUICK = { iterations: 64, time: 1_000 };
-
-/**
- * How many times a benchmark over the limit is measured before it fails. Two runs of the same
- * code on one machine differ by up to a fifth on the millisecond queries; a real regression is
- * slow every time, and noise is not.
- */
-const ATTEMPTS = 3;
-
-/**
- * Runs one benchmark, writes its result, and holds it to the baseline when there is one. The
- * name is the result's file name, so it stays the same from run to run. A failure is soft: the
- * benchmarks after it still run and write their numbers.
- */
-async function measure(
-  bench: Bench,
-  name: string,
-  fn: () => void,
-  options: { slow?: boolean; beforeEach?: () => void; afterEach?: () => void } = {},
-): Promise<void> {
-  const { slow, ...hooks } = options;
-  const run = slow ? SLOW : QUICK;
-  const head = () => bench(name, { writeResult: `${RESULTS}/${name}.json`, ...hooks }, fn);
-  const base = baseline(name);
-  if (!base) {
-    await head().run(run);
-    return;
-  }
-  const limit = base.latency.p50 * TOLERANCE;
-  let median = Number.POSITIVE_INFINITY;
-  for (let attempt = 0; attempt < ATTEMPTS && median > limit; attempt++) {
-    const results = await bench.compare(
-      bench.from(`${name} (base)`, () => base),
-      head(),
-      run,
-    );
-    median = Math.min(median, results.get(name).latency.p50);
-  }
-  expect
-    .soft(median, `${name}: median ${median.toFixed(3)}ms against ${base.latency.p50.toFixed(3)}ms`)
-    .toBeLessThanOrEqual(limit);
-}
+import { measure } from "./gate";
 
 /** What a view asks around the hub: depth 2, the chain and the notes' links, capped. */
 const VIEW: Reach & EdgeFilter = {
