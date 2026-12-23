@@ -14,6 +14,11 @@ export {
   viewState,
 } from "./layout/view-state";
 export {
+  type Command,
+  type CommandsRegistry,
+  createCommandsRegistry,
+} from "./registries/commands";
+export {
   createViewsRegistry,
   type ViewEntry,
   type ViewPlacement,
