@@ -7,9 +7,14 @@ import type { FrameReport } from "../../src/perf/probe";
  */
 
 const RESULTS = "test-results/perf";
-/** A metric fails when it's more than 10% slower than the base branch's, and by more than 1ms. */
+/** A metric fails when it's more than 10% slower than the base branch's, and by more than its slack. */
 const TOLERANCE = 1.1;
-const SLACK_MS = 1;
+/**
+ * What one commit's numbers differ by from run to run. A paint waits for the display's beat, so a
+ * time to one, a frame's length and a freeze each move by a frame; a frame's work, by a few ms.
+ * With 1ms for all, a commit measured against itself failed.
+ */
+const SLACK_MS = { frame: 17, work: 4 };
 /** A metric over its limit is measured again, up to this many times, before it fails. */
 const ATTEMPTS = 3;
 
@@ -43,8 +48,8 @@ const quick = process.env.PERF_QUICK === "1";
 export type View = "graph" | "map";
 
 /** The perf page with its view drawn, laid out, and still. */
-export async function openPerfPage(page: Page, view: View): Promise<Locator> {
-  await page.goto(`/perf.html?view=${view}`);
+export async function openPerfPage(page: Page, view: View, which = ""): Promise<Locator> {
+  await page.goto(`/perf.html?view=${view}${which && `&case=${which}`}`);
   await expect
     .poll(() => page.evaluate(() => window.burnPerf.page?.counts().placed ?? 0), {
       timeout: 240_000,
@@ -120,13 +125,42 @@ export async function panAndZoom(page: Page, stage: Locator, at = { x: 0.5, y: 0
   await page.waitForTimeout(400);
 }
 
+/** Sweeps the pointer over the stage, corner to corner, so what it crosses lights up. */
+export async function hover(page: Page, stage: Locator) {
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("the stage isn't on screen");
+  const steps = quick ? 15 : 60;
+  for (let step = 0; step <= steps; step += 1) {
+    const share = 0.2 + (0.6 * step) / steps;
+    await page.mouse.move(box.x + box.width * share, box.y + box.height * share);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(300);
+}
+
+/** Records Play running one pass of the case (REPLAY_MS) from before its first moment. */
+export async function replay(page: Page): Promise<FrameReport> {
+  await page.evaluate(() => window.burnPerf.page?.rewind());
+  await still(page);
+  return record(page, async () => {
+    // It's over when the button offers Play again.
+    const play = page.getByTestId("operation-map").getByRole("button", { name: "Play replay" });
+    await play.click();
+    // In software a frame can take seconds: wait for the clock to move, then for the pass to end.
+    await expect
+      .poll(() => page.evaluate(() => window.burnPerf.page?.cursor() ?? 0), { timeout: 120_000 })
+      .toBeGreaterThan(0);
+    await expect(play).toBeVisible({ timeout: 120_000 });
+  });
+}
+
 /** One harness's numbers, written to test-results/perf/<view>.json, and held to the baseline. */
 export class Results {
   readonly metrics: Record<string, number> = {};
   private readonly base: Record<string, number> | undefined;
 
   constructor(
-    private readonly view: View,
+    private readonly view: string,
     private readonly info: Record<string, unknown>,
   ) {
     const file = `${baselineFolder}/${view}.json`;
@@ -136,10 +170,12 @@ export class Results {
         : undefined;
   }
 
-  /** A metric's limit: 10% (and 1ms) over the base branch's, or none without a baseline. */
+  /** A metric's limit: 10% (and the slack) over the base branch's, or none without a baseline. */
   private limit(name: string): number {
     const base = this.base?.[name];
-    return base === undefined ? Number.POSITIVE_INFINITY : base * TOLERANCE + SLACK_MS;
+    return base === undefined
+      ? Number.POSITIVE_INFINITY
+      : base * TOLERANCE + (name.endsWith("WorkP95") ? SLACK_MS.work : SLACK_MS.frame);
   }
 
   /** Checks a metric against the base branch's. A failure is soft: the rest are still measured. */
@@ -164,25 +200,26 @@ export class Results {
   }
 
   /**
-   * Records a stretch of frames as `<name>FrameP95` and `<name>WorkP95`, again while a held one
-   * is over its limit, keeping the best of each. The work is always held; the frame on a GPU only.
+   * Records a stretch of frames as `<name>FrameP95`, `<name>WorkP95`, `<name>LagP95` and
+   * `<name>Freeze`, again while a held one is over its limit, keeping the best of each. The work is
+   * always held; the rest on a GPU only.
    */
   async measureFrames(name: string, run: () => Promise<FrameReport>) {
     const frame = `${name}FrameP95`;
     const work = `${name}WorkP95`;
+    const drawn = [frame, `${name}LagP95`, `${name}Freeze`];
     const over = () =>
-      (this.metrics[work] ?? 0) > this.limit(work) ||
-      (gpu && (this.metrics[frame] ?? 0) > this.limit(frame));
+      [work, ...(gpu ? drawn : [])].some((each) => (this.metrics[each] ?? 0) > this.limit(each));
     for (let attempt = 0; attempt < ATTEMPTS && (attempt === 0 || over()); attempt += 1) {
       const report = await run();
-      this.metrics[frame] = Math.min(
-        this.metrics[frame] ?? Number.POSITIVE_INFINITY,
-        report.frameP95,
-      );
-      this.metrics[work] = Math.min(this.metrics[work] ?? Number.POSITIVE_INFINITY, report.workP95);
+      const measured = [report.workP95, report.frameP95, report.lagP95, report.freeze];
+      for (const [at, each] of [work, ...drawn].entries()) {
+        const best = this.metrics[each] ?? Number.POSITIVE_INFINITY;
+        this.metrics[each] = Math.min(best, measured[at] as number);
+      }
     }
     this.hold(work);
-    if (gpu) this.hold(frame);
+    if (gpu) for (const each of drawn) this.hold(each);
   }
 
   /** Holds a metric to its 08-guardrails budget, when the run measures budgets. */

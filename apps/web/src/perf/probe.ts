@@ -17,6 +17,13 @@ export interface FrameReport {
   workP95: number;
   /** Paints while recording: frames in which something was drawn. */
   paints: number;
+  /**
+   * The 95th percentile of how long after a painting frame began the GPU had finished it. The page
+   * is asked for its next frame however far behind the GPU is, so only this shows that it is.
+   */
+  lagP95: number;
+  /** The longest the page went without a frame: what a user feels as a freeze. */
+  freeze: number;
 }
 
 /** Draw calls closer together than this belong to one paint. */
@@ -28,6 +35,34 @@ let recording = false;
 let startedAt = 0;
 let intervals: number[] = [];
 let work = new Map<number, number>();
+let lags: number[] = [];
+let freeze = 0;
+/** The probe's own context, made on the first recording. The GPU takes what every context asks in turn. */
+let gl: WebGL2RenderingContext | null | undefined;
+
+/** Notes when the GPU has finished what it was asked for so far, for the frame that began at `from`. */
+function whenFinished(from: number) {
+  gl ??= document.createElement("canvas").getContext("webgl2");
+  if (!gl) return;
+  const context = gl;
+  context.clear(context.COLOR_BUFFER_BIT);
+  const fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  context.flush();
+  if (!fence) return;
+  const mine = lags;
+  const look = () => {
+    if (context.clientWaitSync(fence, 0, 0) === context.TIMEOUT_EXPIRED) {
+      setTimeout(look, 4);
+      return;
+    }
+    context.deleteSync(fence);
+    mine.push(performance.now() - from);
+    waiting -= 1;
+  };
+  waiting += 1;
+  setTimeout(look, 0);
+}
+let waiting = 0;
 
 function drew() {
   const now = performance.now();
@@ -90,24 +125,33 @@ export const probe = {
     startedAt = performance.now();
     intervals = [];
     work = new Map();
+    lags = [];
+    freeze = 0;
     let previous: number | null = null;
     const tick = (time: number) => {
       if (!recording) return;
       const painted = (paintTimes.at(-1) ?? Number.NEGATIVE_INFINITY) >= (previous ?? time);
-      if (previous !== null && painted) intervals.push(time - previous);
+      if (previous !== null) freeze = Math.max(freeze, time - previous);
+      if (previous !== null && painted) {
+        intervals.push(time - previous);
+        whenFinished(previous);
+      }
       previous = time;
       nativeFrame(tick);
     };
     nativeFrame(tick);
   },
-  /** Stops recording and reports the stretch. */
-  stop(): FrameReport {
+  /** Stops recording and reports the stretch, once the GPU has finished its last frame. */
+  async stop(): Promise<FrameReport> {
     recording = false;
+    while (waiting > 0) await new Promise((resolve) => setTimeout(resolve, 10));
     return {
       frames: intervals.length,
       frameP95: p95(intervals),
       workP95: p95([...work.values()]),
       paints: paintTimes.filter((time) => time >= startedAt).length,
+      lagP95: p95(lags),
+      freeze,
     };
   },
 };

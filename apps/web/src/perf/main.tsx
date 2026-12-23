@@ -14,7 +14,7 @@ import {
 } from "@burn/viz";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { PerfMessage, PerfView } from "./case";
+import { DESK, type PerfMessage, type PerfView } from "./case";
 import styles from "./perf.module.css";
 
 /**
@@ -52,7 +52,8 @@ declare global {
 }
 window.burnPerf = probe;
 
-const view: PerfView = new URLSearchParams(location.search).get("view") === "map" ? "map" : "graph";
+const asked = new URLSearchParams(location.search);
+const view: PerfView = asked.get("view") === "map" ? "map" : "graph";
 
 function Harness() {
   const [loaded, setLoaded] = useState<{ index: CaseIndex; hub: string } | null>(null);
@@ -75,7 +76,7 @@ function Harness() {
   useEffect(() => {
     const worker = new Worker(new URL("./perf.worker.ts", import.meta.url), {
       type: "module",
-      name: view,
+      name: asked.get("case") === DESK ? DESK : view,
     });
     worker.addEventListener("message", (event: MessageEvent<PerfMessage>) => {
       if (event.data.type === "loaded") {

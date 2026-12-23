@@ -5,6 +5,7 @@ import {
   panAndZoom,
   Results,
   record,
+  replay,
   still,
   toFirstPaint,
 } from "./harness";
@@ -38,28 +39,12 @@ test("OperationMap: the whole launch desk opened, idle, panned and zoomed, and p
     toFirstPaint(page, () => page.evaluate(() => window.burnPerf.page?.theme() ?? 0)),
   );
 
-  // Play runs one pass of the case (REPLAY_MS) from the clock; it's over when the button offers
-  // Play again.
-  const map = page.getByTestId("operation-map");
-  await results.measureFrames("replay", async () => {
-    await page.evaluate(() => window.burnPerf.page?.rewind());
-    await still(page);
-    return record(page, async () => {
-      const play = map.getByRole("button", { name: "Play replay" });
-      await play.click();
-      // In software a frame can take seconds: wait for the clock to move, then for the pass to end.
-      await expect
-        .poll(() => page.evaluate(() => window.burnPerf.page?.cursor() ?? 0), {
-          timeout: 120_000,
-        })
-        .toBeGreaterThan(0);
-      await expect(play).toBeVisible({ timeout: 120_000 });
-    });
-  });
+  await results.measureFrames("replay", () => replay(page));
 
   results.write();
   results.budget("theme", 100);
   results.budget("open", 1_000);
   results.budget("panZoomFrameP95", 16.7);
+  results.budget("panZoomLagP95", 50);
   results.budget("replayFrameP95", 33);
 });

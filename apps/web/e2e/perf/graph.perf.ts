@@ -64,6 +64,7 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
 
   results.write();
   results.budget("panZoomFrameP95", 16.7);
+  results.budget("panZoomLagP95", 50);
   results.budget("localDepth2", 100);
   results.budget("theme", 100);
   results.budget("filter", 100);
