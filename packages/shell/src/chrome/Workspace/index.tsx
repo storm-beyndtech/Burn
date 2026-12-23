@@ -61,7 +61,7 @@ export function placeholderViews(arrangement: Arrangement): ViewEntry[] {
   const placed: [ViewPlacement, readonly ArrangedView[]][] = [
     ["left", arrangement.left.views],
     ["centre", arrangement.centre],
-    ["below", arrangement.below],
+    ["below", arrangement.below.views],
     ["right", arrangement.right.views],
   ];
   return placed.flatMap(([defaultPlacement, views]) =>
@@ -122,6 +122,7 @@ function addStack(
   registry: ViewsRegistry,
   arranged: readonly ArrangedView[],
   position?: AddPanelOptions["position"],
+  initialHeight?: number,
 ): DockviewGroupPanel | undefined {
   // A view the registry doesn't hold has nothing to render it, so the arrangement skips it.
   const views = arranged.flatMap((view) => {
@@ -136,6 +137,7 @@ function addStack(
     component: first.id,
     renderer: first.renderer,
     ...(position && { position }),
+    ...(initialHeight !== undefined && { initialHeight }),
   });
   for (const view of rest) {
     api.addPanel({
@@ -158,7 +160,9 @@ export function applyArrangement(
 ) {
   const centre = addStack(api, registry, arrangement.centre);
   if (centre) {
-    addStack(api, registry, arrangement.below, { referenceGroup: centre, direction: "below" });
+    const { views, initialHeight } = arrangement.below;
+    const below = { referenceGroup: centre, direction: "below" } as const;
+    addStack(api, registry, views, below, initialHeight);
   }
   for (const position of ["left", "right"] as const) {
     const { views, ...edge } = arrangement[position];

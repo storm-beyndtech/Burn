@@ -8,7 +8,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 test("opens the default arrangement between the fixed bars", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("banner")).toHaveText("Burn Workstation");
+  await expect(page.getByRole("banner")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Views" })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toBeVisible();
 
@@ -19,7 +19,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   await expect(tabsOf("Inspector")).toHaveText(["Inspector"]);
 
   const box = async (testId: string) => page.getByTestId(testId).boundingBox();
-  expect((await box("titlebar"))?.height).toBe(44);
+  expect((await box("workspace"))?.y).toBe(0);
   expect((await box("activitybar"))?.width).toBe(48);
   expect((await box("statusbar"))?.height).toBe(24);
   expect((await group(page, "Explorer").boundingBox())?.width).toBe(240);
@@ -46,6 +46,41 @@ test("no view covers the tabs of its group", async ({ page }) => {
   }
 });
 
+test("the timeline opens as a slim strip that fits its lanes, and its edge drags", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const view = page.getByTestId("timeline-view");
+  await expect(view).toHaveAttribute("data-state", "default", { timeout: 30_000 });
+  const height = async (tab: string) => (await group(page, tab).boundingBox())?.height ?? 0;
+  expect(await height("timeline")).toBeLessThanOrEqual(200);
+  expect(await height("map")).toBeGreaterThanOrEqual(900 * 0.75);
+  // Every lane and the axis show: nothing in the view is cut off or scrolls.
+  const cut = await view.evaluate((root) => {
+    const bottom = root.getBoundingClientRect().bottom;
+    return [root, ...root.querySelectorAll("*")]
+      .filter((each) => each.scrollHeight > each.clientHeight + 1 && each.clientHeight > 0)
+      .filter((each) => /auto|scroll/.test(getComputedStyle(each).overflowY))
+      .map((each) => each.className.toString())
+      .concat(
+        [...root.querySelectorAll("text")]
+          .filter((each) => each.getBoundingClientRect().bottom > bottom)
+          .map((each) => each.textContent ?? ""),
+      );
+  });
+  expect(cut).toEqual([]);
+
+  const before = await height("timeline");
+  const box = await group(page, "timeline").boundingBox();
+  if (!box) throw new Error("no timeline group");
+  await page.mouse.move(box.x + box.width / 2, box.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - 150, { steps: 5 });
+  await page.mouse.up();
+  expect(await height("timeline")).toBeGreaterThan(before + 100);
+});
+
 test("draws the bars as the replay chrome", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
@@ -64,10 +99,6 @@ test("draws the bars as the replay chrome", async ({ page }) => {
   const line = await token("--border");
   const muted = await token("--text-muted");
 
-  const title = page.getByTestId("titlebar");
-  await expect(title).toHaveCSS("background-color", chrome);
-  await expect(title).toHaveCSS("border-bottom-color", line);
-
   const rail = page.getByTestId("activitybar");
   await expect(rail).toHaveCSS("background-color", chrome);
   await expect(rail).toHaveCSS("border-right-color", line);
@@ -77,12 +108,6 @@ test("draws the bars as the replay chrome", async ({ page }) => {
   await expect(status).toHaveCSS("border-top-color", line);
   await expect(status).toHaveCSS("color", muted);
   await expect(status).toHaveCSS("font-family", /Geist Mono/);
-
-  const question = page.getByRole("banner").getByText("Burn Workstation");
-  await expect(question).toHaveCSS("font-family", /Plus Jakarta Sans/);
-  expect(await page.evaluate(() => document.fonts.check('600 14px "Plus Jakarta Sans"'))).toBe(
-    true,
-  );
 });
 
 test("drags a view's tab into another group", async ({ page }) => {

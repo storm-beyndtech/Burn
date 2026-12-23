@@ -22,8 +22,8 @@ export interface EdgeArrangement {
 export interface Arrangement {
   left: EdgeArrangement;
   centre: readonly ArrangedView[];
-  /** Split below the centre group. */
-  below: readonly ArrangedView[];
+  /** Split below the centre group, `initialHeight` tall until its edge is dragged. */
+  below: { initialHeight: number; views: readonly ArrangedView[] };
   right: EdgeArrangement;
 }
 
@@ -49,7 +49,11 @@ export const defaultArrangement: Arrangement = {
     { id: "proof", title: "proof" },
     { id: "campaign", title: "campaign" },
   ],
-  below: [{ id: "timeline", title: "timeline" }],
+  // The tab, then the timeline's lanes and axis: seven rows. The main views keep the rest.
+  below: {
+    initialHeight: px(sizes.tabHeight) + 7 * px(sizes.rowHeight),
+    views: [{ id: "timeline", title: "timeline" }],
+  },
   right: {
     id: "edge-right",
     initialSize: px(sizes.inspectorMin),

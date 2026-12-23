@@ -15,7 +15,7 @@ test("renders the workstation without browser errors", async ({ page }) => {
 
   await page.goto("/");
   await expect(page.getByTestId("frame")).toBeVisible();
-  await expect(page.getByRole("banner")).toHaveText("Burn Workstation");
+  await expect(page).toHaveTitle("Burn Workstation");
   await expect(page.getByRole("main")).toBeVisible();
   await page.waitForLoadState("networkidle");
 
