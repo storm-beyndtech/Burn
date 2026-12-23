@@ -419,7 +419,7 @@ BW-06-42 to BW-06-44 come from Storm's review on 2026-12-23: the launch desk lag
 
 - **Goal:** The case map draws its links in WebGL, on a canvas under the one that keeps its wallets, crowds, labels and sparks. As one 2D path, the desk's 2,250 links take hundreds of milliseconds a frame to finish on an integrated GPU.
 - **Files touched:** `packages/viz/src/views/OperationMap/**`, `docs/adr/ADR-044-the-case-map.md`, `docs/09-visualization.md`, `apps/workshop/__vis__/**`
-- **Depends on:** BW-06-43; Storm's acceptance of the amendment to ADR-044
+- **Depends on:** BW-06-43
 - **Acceptance:** The map looks as it did, tier dashes and overlaps included (story images); pan, zoom, hover and Play hold their 08-guardrails budgets on the app's desk case and the whole launch desk, frames finished (perf harness); without WebGL the links draw in 2D (test); a hidden or still map draws nothing (test). Plus the Definition of Done.
 - **Out of scope:** The marks and labels; the map's layout; a new library
 - **Estimate:** M
