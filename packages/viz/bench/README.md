@@ -6,6 +6,7 @@ How fast the viz projections are where the views wait on them (BW-06-16). `proje
 | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `launch-desk-operation-build`         | The operation projection (OperationMap's wallets, flows and roles) built from the index          |
 | `launch-desk-timeline-build`          | The timeline projection (TimelineView's events, with the 2,000 agent runs) built from the index  |
+| `launch-desk-crew-build`              | The crew projection: 120 launches traced three transfers upstream, which has 200ms               |
 | `launch-desk-projections-change-note` | One transaction note changed: the incremental index, then both projections following it          |
 | `launch-desk-global-graph`            | GraphView's global projection of the whole index                                                 |
 | `launch-desk-local-depth2`            | GraphView's local projection two rings out from the desk wallet, which 08-guardrails gives 100ms |
@@ -21,7 +22,7 @@ Generating and indexing the desk takes a few seconds; a full run takes about hal
 
 ## The regression gate
 
-The index benchmarks' own gate (`packages/case-model/bench/gate.ts`, explained in the README beside it): with `BENCH_BASELINE` naming a folder of results from another run, each benchmark fails when its median is more than 10% slower than the result of the same name, after up to three attempts that measure both sides again. `.github/workflows/perf.yml` runs both packages' benchmarks on every pull request against its base branch and posts the numbers as the `bench-<commit>` artifact. The local depth-2 projection is also held to its 100ms budget, and the case layout to its 200ms.
+The index benchmarks' own gate (`packages/case-model/bench/gate.ts`, explained in the README beside it): with `BENCH_BASELINE` naming a folder of results from another run, each benchmark fails when its median is more than 10% slower than the result of the same name, after up to three attempts that measure both sides again. `.github/workflows/perf.yml` runs both packages' benchmarks on every pull request against its base branch and posts the numbers as the `bench-<commit>` artifact. The local depth-2 projection is also held to its 100ms budget, and the case layout and the crew projection to their 200ms.
 
 ## What it doesn't check
 
