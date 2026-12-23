@@ -14,7 +14,7 @@ The folder is read where it is. Nothing is copied or written, and the report goe
 - **Notes:** wikilinks in the body, wikilinks inside code (Obsidian shows those as text), claim callouts and how many were read, wikilinks in frontmatter by field, and notes by `type` with how many were read into a record.
 - **Frontmatter:** every field name and its count; for `type`, `tier`, `evidence_state`, `status` and `confidence`, their values.
 - **Tables:** each CSV header, whether the graph reads it, its rows and the edges it gave.
-- **JSON:** the shapes of the JSON files and their top-level field names. The graph doesn't read JSON yet.
+- **JSON:** the shapes of the JSON files and their top-level field names. How many the graph read something from: launch lists and saved transactions.
 - **Graph:** nodes by kind, and edges by kind with how many are unresolved.
 - **Problems:** what the extractors reported, by kind.
 

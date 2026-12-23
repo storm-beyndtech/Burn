@@ -125,7 +125,7 @@ export async function conformanceReport(root) {
 
   const index = buildIndex(
     files
-      .filter((file) => file.ext === ".md" || file.ext === ".markdown" || file.ext === ".csv")
+      .filter((file) => file.ext !== ".txt" && file.ext !== ".sql")
       .map(({ path, content }) => ({ path, content })),
   );
   const { graph } = index;
@@ -203,7 +203,9 @@ export async function conformanceReport(root) {
   // JSON.
   const shapes = new Map();
   let unparsed = 0;
+  let jsonRead = 0;
   for (const file of files.filter((f) => f.ext === ".json" || f.ext === ".jsonl")) {
+    if (kindsFrom(file.path).edges.size > 0) jsonRead++;
     let value;
     try {
       value =
@@ -265,7 +267,7 @@ export async function conformanceReport(root) {
     );
   out.push(
     "",
-    `JSON files: ${[...shapes.values()].reduce((sum, n) => sum + n, 0) + unparsed} (not read by the graph)`,
+    `JSON files: ${[...shapes.values()].reduce((sum, n) => sum + n, 0) + unparsed} (${jsonRead} with something the graph keeps)`,
   );
   if (unparsed) out.push(`  not valid JSON: ${unparsed}`);
   for (const [shape, count] of [...shapes].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)))
