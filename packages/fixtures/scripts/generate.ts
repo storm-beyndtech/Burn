@@ -556,12 +556,9 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
   // An observation is read from the chain, so it is always observed (ADR-031); its claim block
   // carries the tier of what it argues, which can be derived or a hypothesis.
   const tiers = ["observed", "derived", "hypothesis"] as const;
-  /** What an agent may have proposed: it can never create an observed record (ADR-026). */
-  const proposable: string[] = [];
   for (let index = 1; index <= LAUNCH_DESK.observations; index++) {
     const id = `OBS-${pad(index, 3)}`;
     const tier = pick(random, tiers);
-    if (tier !== "observed") proposable.push(id);
     const subjects = Array.from({ length: intIn(random, 2, 6) }, () =>
       pick(random, [...desk, ...loaders]),
     );
@@ -685,8 +682,9 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
   );
 
   // ---- agent runs ----
-  // Runs of 25 to 75 calls. A propose tool produces a record; the others only read or work out.
-  const tools = ["trace_funding", "case_entities", "chain_history", "propose_observation"];
+  // Runs of 25 to 75 calls of burn-mcp's tools. Only propose_finding produces anything, and it's a
+  // proposal, never an observation (ADR-026).
+  const tools = ["analyse_funders", "case_transfers", "chain_history", "propose_finding"];
   const results = [
     ...(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "cached"] as const),
     ...(["error", "error", "timeout", "refused"] as const),
@@ -711,10 +709,10 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
     const subject = pick(random, [...desk, ...loaders, ...cosigned]);
     const result = pick(random, results);
     const answered = result === "ok" || result === "cached";
-    const proposes = tool === "propose_observation";
-    const reads = tool === "chain_history" || tool === "trace_funding";
+    const proposes = tool === "propose_finding";
+    const reads = tool === "chain_history";
     const credits = reads && result === "ok" ? intIn(random, 1, 400) / 4 : 0;
-    const producedIds = proposes && result === "ok" ? [pick(random, proposable)] : [];
+    const producedIds = proposes && result === "ok" ? [`PRP-${pad(run, 3)}-${pad(index, 4)}`] : [];
     runs.push(
       JSON.stringify({
         id: `call-${pad(index, 4)}`,
@@ -725,7 +723,7 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
         cost: { credits, usd: null },
         result,
         ...(!answered && { reason: reasons[result] }),
-        receipts: reads && answered ? [`sha256:${await sha256Hex(`${seed}:call:${index}`)}`] : [],
+        receipts: answered ? [`sha256:${await sha256Hex(`${seed}:call:${index}`)}`] : [],
         producedIds,
         request: JSON.stringify({ address: subject.address }),
         ...(answered && {

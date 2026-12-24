@@ -1,6 +1,7 @@
 import {
   type AgentRun,
   type CaseIndex,
+  findingNodes,
   type IndexChange,
   isReported,
   nodeId,
@@ -224,7 +225,7 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
       if (time === null) return [];
       const end = timeOf(run.end) ?? time;
       const nodes = run.producedIds
-        .flatMap((id) => [nodeId.observation(id), nodeId.hypothesis(id)])
+        .flatMap((id) => findingNodes(id))
         .filter((id) => graph.hasNode(id));
       return [{ id: `run:${run.id}`, kind: "agent-run", time, end, nodes }];
     });

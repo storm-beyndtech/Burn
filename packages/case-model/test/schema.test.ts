@@ -144,13 +144,13 @@ describe("AgentRun", () => {
   const call = {
     id: "call-0001",
     run: "run-001",
-    tool: "trace_funding",
+    tool: "analyse_funders",
     start: "2026-11-04T10:00:00Z",
     end: "2026-11-04T10:02:31.250Z",
     cost: { credits: 12.5, usd: null },
     result: "ok",
     receipts: [`sha256:${"0f".repeat(32)}`],
-    producedIds: ["OBS-014"],
+    producedIds: ["PRP-a-001"],
     request: `{"address":"${deployer}","hops":2}`,
     response: '{"hops":[]}',
   };

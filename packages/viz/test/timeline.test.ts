@@ -124,10 +124,6 @@ describe("the timeline of the launch-desk fixture", () => {
     const byKind = (kind: string) => current.events.filter((event) => event.kind === kind);
     expect(byKind("transfer")).toHaveLength(dated.length);
     expect(byKind("agent-run")).toHaveLength(runs.length);
-    const proposal = runs.find((call) => call.producedIds.length > 0);
-    expect(byKind("agent-run").find((event) => event.id === `run:${proposal?.id}`)?.nodes).toEqual([
-      `observation:${proposal?.producedIds[0]}`,
-    ]);
     const observations = index.nodesByKind.get("observation")?.size ?? 0;
     expect(byKind("observation").length + current.undated.length).toBe(observations);
     expect(byKind("observation").length).toBeGreaterThan(0);
@@ -140,6 +136,22 @@ describe("the timeline of the launch-desk fixture", () => {
       for (const node of event.nodes) expect(index.graph.hasNode(node), node).toBe(true);
     }
   }, 60_000);
+
+  it("ties a call to the finding it proposed once a person accepts it", () => {
+    const call = runs.find(({ producedIds }) => producedIds.length > 0) as AgentRun;
+    const [id = ""] = call.producedIds;
+    const nodesIn = (extra: CaseFile[]) =>
+      projectTimeline(buildIndex(extra), [call]).current.events.at(-1)?.nodes;
+    expect(nodesIn([])).toEqual([]);
+    const claim = `---\ntype: finding\nid: ${id}\n---\n\n> [!claim derived 0.6] Shared.\n> ^finding\n`;
+    expect(nodesIn([{ path: `findings/${id}.md`, content: claim }])).toEqual([
+      `claim:findings/${id}.md#^finding`,
+    ]);
+    const hypothesis = `---\ntype: hypothesis\nid: ${id}\nstatus: open\n---\n`;
+    expect(nodesIn([{ path: `findings/${id}.md`, content: hypothesis }])).toEqual([
+      `hypothesis:${id}`,
+    ]);
+  });
 
   it("places an observation at the earliest transfer of the transactions it links to", () => {
     const index = buildIndex(files);

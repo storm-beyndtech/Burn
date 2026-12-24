@@ -151,7 +151,8 @@ describe("shape (08-guardrails)", () => {
     ]);
     for (const call of calls) {
       if (call.result !== "ok") expect(call.cost.credits).toBe(0);
-      if (call.producedIds.length > 0) expect(call.tool).toBe("propose_observation");
+      for (const id of call.producedIds) expect(id).toMatch(/^PRP-/);
+      if (call.producedIds.length > 0) expect(call.tool).toBe("propose_finding");
     }
   });
 
