@@ -250,8 +250,17 @@ describe("looks", () => {
   it("lights the focus and quiets the rest", () => {
     const focus = trailOf(scene, id("COLLECTOR"), () => true);
     const { curves } = draw({ focus });
-    expect(curves(({ alpha }) => alpha > 0.9)).toBe(focus.edges.size);
+    expect(curves(({ alpha }) => alpha > 0.5)).toBe(focus.edges.size);
     expect(curves(({ alpha }) => alpha < 0.2)).toBe(117 - focus.edges.size);
+  });
+
+  it("runs a current of the money's own colour along a lit path (BW-06-48)", () => {
+    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
+    const { marks, moving } = draw({ flow });
+    const dots = marks.filter(({ kind, path }) => kind === "fill" && path.arcs.length > 0).at(-1);
+    expect(dots?.colour).toBe(skin.edge.active);
+    expect(dots?.alpha).toBe(1);
+    expect(moving).toBe(true);
   });
 
   it("draws reported money solid and fainter from afar, where dashes would be all gaps", () => {
@@ -292,6 +301,24 @@ describe("looks", () => {
     const { text } = draw();
     for (const word of ["FUNDER", "COLLECTOR", "START", "4 STEPS"]) expect(text).toContain(word);
     expect(text).toContain("40 wallets · bring money in");
+  });
+
+  it("says less of a name where the columns are close together (BW-06-48)", () => {
+    const { text } = draw({ camera: far });
+    expect(text).not.toContain("40 wallets · bring money in");
+    expect(text.some((each) => each === "40 wallets" || each === "40")).toBe(true);
+  });
+
+  it("writes the whole name of what is picked, however little room there is", () => {
+    const long = "Kraken hot wallet 7";
+    const of = {
+      ...scene,
+      nodes: scene.nodes.map((node) =>
+        node.id === id("COLLECTOR") ? { ...node, label: long } : node,
+      ),
+    };
+    expect(draw({ camera: far, hovered: id("COLLECTOR") }, of).text).toContain(long);
+    expect(draw({ camera: far }, of).text).not.toContain(long);
   });
 });
 

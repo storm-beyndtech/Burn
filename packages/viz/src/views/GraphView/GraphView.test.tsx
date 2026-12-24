@@ -137,6 +137,7 @@ vi.mock("sigma/rendering", () => ({
   pathLoop: () => ({ name: "loop", segments: 32, glsl: "", uniforms: [], attributes: [] }),
 }));
 
+type Point = { x: number; y: number };
 const CENTRE = "hypothesis:HYP-001";
 
 /**
@@ -478,9 +479,34 @@ describe("GraphView", () => {
         timeout: 5_000,
       });
       expect(own.every((link) => shown(link) === "visible")).toBe(true);
-      // Too many neighbours to name them all: the hub alone is sure of its name.
+      // Its name is written whole, and only it and its neighbours have one meanwhile (BW-06-48).
+      // The fake layout is one long row: the panel has to be where the hub is.
+      const { x, y } = attributesOf(sigma, hub) as unknown as { x: number; y: number };
+      vi.spyOn(
+        sigma as unknown as { graphToViewport(point: Point): Point },
+        "graphToViewport",
+      ).mockImplementation((point) => ({
+        x: (point.x - x) * 10 + 200,
+        y: (point.y - y) * 10 + 150,
+      }));
+      act(() => sigma.handlers.get("afterRender")?.({} as never));
+      await waitFor(() => expect(sigma.nodeStates.get(hub)?.named).toBe(true));
+      expect(sigma.nodeStates.get(hub)?.brief).toBeFalsy();
+      const near = new Set([
+        hub,
+        ...(graph as unknown as { neighbors(id: string): string[] }).neighbors(hub),
+      ]);
       const named = graph.nodes().filter((id) => sigma.nodeStates.get(id)?.named);
-      expect(named).toEqual([hub]);
+      expect(named.filter((id) => !near.has(id))).toEqual([]);
+    });
+
+    it("writes names once the graph is drawn, with nothing moved or hovered (BW-06-48)", async () => {
+      setup();
+      const sigma = await drawn();
+      act(() => sigma.handlers.get("afterRender")?.({} as never));
+      await waitFor(() =>
+        expect([...sigma.nodeStates.values()].some(({ named }) => named)).toBe(true),
+      );
     });
 
     it("tells sigma only about the items a hover changes once something is lit", async () => {

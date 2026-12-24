@@ -74,6 +74,8 @@ import {
   removeGroup,
   updateGroup,
 } from "./groups";
+import { briefName } from "./names";
+import { useNames } from "./useNames";
 
 /** A colour token name, as the legend and filter panel take it. */
 type ColorToken = LegendItem["token"];
@@ -190,6 +192,8 @@ type NodeAttributes = {
   y: number;
   /** As drawn: shortened past LABEL_CHARS. */
   label: string;
+  /** As drawn with little room round it. */
+  brief: string;
   kind: NodeKind;
   /** Its colour's name in the palette: its colour group's (`g1`…) or else its kind. */
   paint: string;
@@ -224,7 +228,7 @@ const nodeSize = (degree: number, order: number) =>
   (1.4 + 0.75 * Math.sqrt(degree)) * Math.min(1, Math.max(0.35, 14 / Math.sqrt(order + 1)));
 const NODE_MOST = 13;
 const SELECTED_GROWTH = 1.5;
-/** In a graph of more nodes than this only the largest have their names on the canvas. */
+/** In a graph of more nodes than this only the largest can have their names on the canvas. */
 const NAMES_MOST = 2_000;
 /** How strongly a transaction or a note is drawn, and a link across the backbone. */
 const FAINT = 0.55;
@@ -234,12 +238,11 @@ const ACROSS = 0.16;
 
 /**
  * The node flags the styles read (BW-06-25): `hot` the hovered node, `lit` it and its neighbours,
- * `quiet` everything else while something is hovered; `named` a lit node whose name always shows.
+ * `quiet` everything else while something is hovered; `named` one whose name there is room for, and
+ * `brief` one with room for a short one only (`names.ts`).
  */
-const NODE_FLAGS = ["hot", "selected", "lit", "quiet", "named"] as const;
-const [HOT, SELECTED, LIT, QUIET, NAMED] = [1, 2, 4, 8, 16];
-/** A hovered node with more neighbours than this names only those there is room for. */
-const NAMED_MOST = 40;
+const NODE_FLAGS = ["hot", "selected", "lit", "quiet", "named", "brief"] as const;
+const [HOT, SELECTED, LIT, QUIET, NAMED, BRIEF] = [1, 2, 4, 8, 16, 32];
 /** `active` a link of the selection or the hovered node, `quiet` the rest while one is hovered. */
 const EDGE_FLAGS = ["active", "quiet"] as const;
 const [ACTIVE, EDGE_QUIET] = [1, 2];
@@ -312,20 +315,21 @@ function stylesFor(
       labelColor: { attribute: "ink", dict: labels },
       labelFont: label.font,
       labelSize: label.size,
-      labelVisibility: "auto",
+      // Only the names there is room for (BW-06-48): sigma's own choice lets long ones overlap.
+      labelVisibility: "hidden",
       backdropVisibility: "hidden",
       visibility: "visible",
     },
     // No flag changes the order (`zIndex`): sigma would sort and read the whole case again.
     whenFlag("lit", { opacity: 1 }),
     whenFlag("named", { labelVisibility: "visible" }),
-    whenFlag("quiet", { color: code("quiet"), labelVisibility: "hidden" }),
+    whenFlag("brief", { label: { attribute: "brief" } }),
+    whenFlag("quiet", { color: code("quiet") }),
     whenFlag("selected", {
       color: code("selected"),
       size: { attribute: "sizeSelected" },
       opacity: 1,
       depth: "topNodes",
-      labelVisibility: "visible",
     }),
     whenFlag("hot", { depth: "topNodes" }),
   ];
@@ -702,13 +706,16 @@ export function GraphView({
               NODE_MOST,
               nodeSize(drawable.degree.get(node.id) ?? 0, drawable.nodes.length),
             );
+            // sigma measures every name again at each move, seen or not: in a large case only the
+            // busiest have one on the canvas.
+            const label =
+              global && (rank.get(node.id) ?? 0) >= NAMES_MOST ? "" : shortLabel(node.label);
             return {
               id: node.id,
               x: point.x,
               y: point.y,
-              // sigma measures every name again at each move, seen or not: in a large case only the
-              // busiest have one on the canvas.
-              label: global && (rank.get(node.id) ?? 0) >= NAMES_MOST ? "" : shortLabel(node.label),
+              label,
+              brief: briefName(label),
               kind: node.kind,
               paint: group ? `g${group}` : (paints.get(node.id) ?? node.kind),
               ink: "label",
@@ -728,6 +735,11 @@ export function GraphView({
     [drawable, state.positions, groupColour, paints, looks, global, index, rank],
   );
 
+  const shown = useMemo(() => {
+    const degree = drawable?.degree;
+    return degree ? (id: string) => degree.has(id) : null;
+  }, [drawable]);
+
   // The flags: a hover or a selection marks only the items whose flags it changes.
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const lit = useMemo(() => {
@@ -739,17 +751,27 @@ export function GraphView({
     }
     return near;
   }, [hoveredId, drawable]);
+  const { names, onDraw } = useNames({
+    order: rank,
+    shown,
+    hoveredId: lit ? hoveredId : null,
+    selected: selectedSet,
+    lit,
+    places: scene,
+    size: skin.label.size,
+  });
   const nodeFlags = useMemo(
     () => ({
       names: NODE_FLAGS,
-      none: hoveredId === null && selectedSet.size === 0,
+      none: hoveredId === null && selectedSet.size === 0 && names.size === 0,
       of: ({ id }: NodeAttributes) =>
         (id === hoveredId ? HOT : 0) |
         (selectedSet.has(id) ? SELECTED : 0) |
         (lit ? (lit.has(id) ? LIT : QUIET) : 0) |
-        (id === hoveredId || (lit && lit.size <= NAMED_MOST && lit.has(id)) ? NAMED : 0),
+        (names.has(id) ? NAMED : 0) |
+        (names.get(id) === "brief" ? BRIEF : 0),
     }),
-    [hoveredId, selectedSet, lit],
+    [hoveredId, selectedSet, lit, names],
   );
   const edgeFlags = useMemo(
     () => ({
@@ -794,6 +816,7 @@ export function GraphView({
     skin,
     store,
     paused: offscreen,
+    onDraw,
     // A dense graph draws its backbone alone, and what isn't seen shouldn't pull.
     pulls: ({ shown }) => (shown === "visible" ? "home" : dense ? null : "lean"),
     onMove: (places) =>

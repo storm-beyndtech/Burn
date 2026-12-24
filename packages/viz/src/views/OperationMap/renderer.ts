@@ -69,6 +69,8 @@ const RING_MS = 760;
 const FLOW_GAP = 150;
 const FLOW_SPEED = 0.07;
 
+/** How strongly a lit path is drawn: short of full, so the current along it shows. */
+const LIT = 0.6;
 const FUTURE_NODE = 0.07;
 const FUTURE_LINK = 0.035;
 /** Half a capsule's width, in pixels. */
@@ -112,6 +114,13 @@ const CROWD_VERB: Record<JobKind, string> = {
 };
 export const crowdLabel = (group: SceneGroup) =>
   `${group.nodes.length} wallets · ${CROWD_VERB[group.job]}`;
+
+/** A name with little room round it: `Kraken hot wallet 7` is `Kraken ho…`; an address is short already. */
+const BRIEF_CHARS = 10;
+const briefLabel = (label: string) =>
+  label.length > BRIEF_CHARS ? `${label.slice(0, BRIEF_CHARS - 1).trimEnd()}…` : label;
+/** How much of the space between two columns a name may take. */
+const ROOM = 0.8;
 
 /** How many of `firsts` (sorted) the clock has reached. */
 function reached(firsts: Float64Array, cursor: number | null): number {
@@ -391,7 +400,7 @@ export function drawMap(
         (many === 0
           ? FUTURE_LINK * 1.7
           : lit
-            ? 0.85
+            ? LIT
             : focus
               ? 0.1
               : role
@@ -439,7 +448,7 @@ export function drawMap(
         const colour = colourOf(layer, tier);
         const alpha =
           strength(tier) *
-          (late ? FUTURE_LINK : lit ? 0.95 : focus ? 0.1 : 0.45) *
+          (late ? FUTURE_LINK : lit ? LIT : focus ? 0.1 : 0.45) *
           (lit ? 1 : detail);
         const wide = lit && !late ? 2 : 1.25;
         const lines = set.lines(colour, alpha, wide, dashes ? TIER_DASH[tier ?? "observed"] : []);
@@ -644,9 +653,10 @@ export function drawMap(
   };
   if (state.flow.length > 0) {
     // Dots on the path say "this is picked out", not "this is happening": small, sparse, no trail.
+    // In the ember, as the replay's are: money's own colour, at full strength.
     const dots = new Path2D();
     const ridden = new Set<string>();
-    const r = (bundled ? 1.6 : 1.2) * ink;
+    const r = (bundled ? 2.6 : 2.2) * ink;
     for (const edge of state.flow) {
       if (!layers[edge.layer] || ahead(edge.first, cursor) || !inWindow(edge.id)) continue;
       const pair = ends(edge, bundled);
@@ -665,8 +675,8 @@ export function drawMap(
         dots.arc(point.x, point.y, r, 0, Math.PI * 2);
       }
     }
-    context.globalAlpha = 0.8;
-    context.fillStyle = skin.label.color;
+    context.globalAlpha = 1;
+    context.fillStyle = skin.edge.active;
     context.fill(dots);
   }
 
@@ -851,7 +861,21 @@ function drawLabels(
 
   const faint = (first: number | null, lit: boolean) =>
     ahead(first, cursor) ? 0 : focus && !lit ? 0.25 : 1;
-  type Name = { text: string; under: string | null; at: Point; r: number; alpha: number };
+  /** What a name can say, the whole of it first: each is tried where the one before had no room. */
+  type Wording = { text: string; under: string | null };
+  type Name = {
+    wordings: readonly Wording[];
+    at: Point;
+    r: number;
+    alpha: number;
+    /** Picked: written whole even where it lies on dots and wires. */
+    must?: boolean;
+  };
+  const wordings = (label: string, under: string | null): Wording[] => [
+    ...(under ? [{ text: shortLabel(label), under }] : []),
+    { text: shortLabel(label), under: null },
+    { text: briefLabel(label), under: null },
+  ];
   const names: Name[] = [];
   const lone: SceneNode[] = [];
   const members: SceneNode[] = [];
@@ -867,11 +891,11 @@ function drawLabels(
     }
     if (picked) {
       names.push({
-        text: shortLabel(node.label),
-        under: JOB_LABEL[node.job.kind].toLowerCase(),
+        wordings: [{ text: shortLabel(node.label), under: JOB_LABEL[node.job.kind].toLowerCase() }],
         at,
         r: Math.max(node.r * camera.k, leastOf(node)) + 4,
         alpha: 1,
+        must: true,
       });
     } else if (!node.group.crowd) lone.push(node);
     else if (camera.k >= 1.1 && (!focus || focus.nodes.has(node.id))) members.push(node);
@@ -885,8 +909,7 @@ function drawLabels(
     }
   }
   const named = (node: SceneNode, under: string | null): Name => ({
-    text: shortLabel(node.label),
-    under,
+    wordings: wordings(node.label, under),
     at: on(node),
     r: Math.max(node.r * camera.k, leastOf(node)),
     alpha: faint(node.first, focus?.nodes.has(node.id) ?? false),
@@ -906,8 +929,11 @@ function drawLabels(
   for (const group of bundled ? crowds.slice(0, NAMES_FAR) : crowds) {
     const at = on({ x: group.x, y: group.y1 });
     names.push({
-      text: crowdLabel(group),
-      under: null,
+      wordings: [
+        crowdLabel(group),
+        `${group.nodes.length} wallets`,
+        String(group.nodes.length),
+      ].map((text) => ({ text, under: null })),
       at,
       r: bundled ? CAPSULE + 1 : 3.4 * camera.k,
       alpha:
@@ -916,8 +942,14 @@ function drawLabels(
   }
   for (const node of members) names.push(named(node, null));
 
-  for (const { text, under, at, r, alpha } of names) {
-    if (alpha === 0) continue;
+  // The nearest two columns, on screen: a name longer than what is between them lies on the money.
+  let room = Number.POSITIVE_INFINITY;
+  scene.columns.forEach(({ x }, at) => {
+    const before = scene.columns[at - 1];
+    if (before) room = Math.min(room, Math.abs(x - before.x) * camera.k * ROOM);
+  });
+  /** Writes one wording of a name where it fits, and says whether it did. */
+  const place = ({ text, under }: Wording, { at, r, alpha }: Name, anywhere = false) => {
     const wide = context.measureText(text).width;
     const second = under ? context.measureText(under).width : 0;
     const most = Math.max(wide, second);
@@ -930,13 +962,23 @@ function drawLabels(
       { x: at.x - most / 2, y: at.y - r - 6 - tall, middle: true },
     ];
     for (const spot of spots) {
-      const box = { x0: spot.x - 2, y0: spot.y, x1: spot.x + most + 2, y1: spot.y + tall };
-      if (box.x0 < 2 || box.x1 > width - 2 || !free(box)) continue;
+      const box = { x0: spot.x - 4, y0: spot.y - 1, x1: spot.x + most + 4, y1: spot.y + tall + 1 };
+      if (box.x0 < 2 || box.x1 > width - 2 || !(anywhere || free(box))) continue;
       take(box);
       const shift = (own: number) => (spot.middle ? (most - own) / 2 : 0);
       write(text, spot.x + shift(wide), spot.y + size * 0.62, alpha);
       if (under) write(under, spot.x + shift(second), spot.y + size * 1.87, alpha * 0.8);
-      break;
+      return true;
     }
+    return false;
+  };
+  for (const name of names) {
+    if (name.alpha === 0) continue;
+    const last = name.wordings.length - 1;
+    const written = name.wordings.some(
+      (wording, at) =>
+        (at === last || context.measureText(wording.text).width <= room) && place(wording, name),
+    );
+    if (!written && name.must) place(name.wordings[0] as Wording, name, true);
   }
 }
