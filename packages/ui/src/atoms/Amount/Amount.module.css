@@ -1,0 +1,22 @@
+/* As Timestamp: mono, tabular, the small step, with the unit faint so the number reads first. */
+.root {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: var(--numeric);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+}
+
+.root[data-flow="in"] {
+  color: var(--success);
+}
+
+.root[data-flow="out"] {
+  color: var(--danger);
+}
+
+.unit,
+.empty {
+  color: var(--text-faint);
+}
