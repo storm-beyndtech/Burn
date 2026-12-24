@@ -13,7 +13,7 @@ The replay's map works because of its layout and how little it draws. Wallets st
 
 ## Decision
 - **OperationMap draws on a 2D canvas, ported from the replay's `map-renderer.ts`.** sigma.js keeps GraphView. No library is added.
-- **Position means something.** A wallet's column is how many steps money took to reach it, by first dated funds. Its row is chosen so links cross little. The layout is computed, not simulated: the same case always gives the same map.
+- **Position means something.** A wallet's column is how many steps money took to reach it, by first dated funds. Links the case gives one moment, or only the same day, go in the order money can run, so a wallet they pay stands before what it paid in turn. Its row is chosen so links cross little. The layout is computed, not simulated: the same case always gives the same map.
 - **Every job shows its rule.** The map names a wallet's job (money in, passes on, pays out, collects, end of the trail, unknown) from its links alone, by a rule the reader can see. A job is derived, never observed, and "unknown" is a job.
 - **A case opens on the map.** The graph stays one tab away, for exploring and for showing what supports a claim.
 - **One elastic clock.** Long waits fold and busy seconds open up, on the map and the timeline alike.

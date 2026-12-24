@@ -212,6 +212,13 @@
   background: var(--accent-hover);
 }
 
+/* It rests on a transfer that names no transaction: hollow, so it isn't read as proved. */
+.mark[data-reported="true"] {
+  border-style: dashed;
+  background: var(--surface-0);
+  color: var(--text);
+}
+
 .cell[data-aside="true"] .mark {
   border: var(--border-width) dashed var(--border-strong);
   background: var(--surface-0);

@@ -46,7 +46,8 @@ A case opens on the map. Every view answers one question, and a new view needs a
 - **One kind of graph, at every size** (BW-06-45). Each node hangs from the hub it belongs to, by money before paperwork, so a case reads as bursts joined by bridges, whether it has 200 nodes or 10,000. Links across that shape are faint; past 4,000 links they aren't drawn at all, and the graph says so. Hovering or picking a node draws all of its own. What nothing links to stands in a small block under the rest.
 - **No white in the graph** (BW-06-46). On a dark theme a near-white mark outshines the money, and a crowd of them blurs. Every job colour keeps its hue at a size of two pixels. A transaction has its wallet's colour, so a burst is one colour.
 - **Not a bubble map.** Small dots, burst trees and ember trails: no large bubbles, no colour per cluster, and no depth or turning, which would hide links behind links.
-- **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them.
+- **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them. A name is whole where it has room, short where it has less, and left out where it would lie on another (BW-06-48). The one hovered or picked is always whole.
+- **Main flows first** (BW-06-49). Past 160 ribbons the map draws each crowd's widest way in and out in full, and the rest as threads behind them, thinner the further off, so a case of thousands of wallets still has a shape. A picked path is always drawn in full. The current along it is calm: small off-white dots (`--map-current`) for a few seconds after a click. Flames, a yellow tip that cools to the ember, are kept for what happens: a replay, and later an agent at work.
 - **The analyst can rearrange it.** Wallets, crowds and graph nodes drag, and stay where they are put until Re-layout. In the graph the forces that laid the case out answer the drag (BW-06-47): a burst trails its hub and closes round it again, bursts across a bridge lean after it, what is in the way makes room, and what the drag doesn't reach stays exactly where it was. Nothing leans back. A place is presentation, never evidence.
 - **Nothing stands over the picture unasked.** The key opens from a button, and a control appears only when the case has something for it.
 
@@ -70,7 +71,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 
 | View | Shows | Library | Milestone |
 |---|---|---|---|
-| GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis) | sigma.js + graphology (MIT) | M6 |
+| GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis), and reported money fainter and in short dashes | sigma.js + graphology (MIT) | M6 |
 | OperationMap | The case map: wallets in columns by how many steps the money took to reach them, each with its job and the rule behind it, crowds as capsules and ribbons, with replay over an elastic clock; ported from the replay's map | our own 2D canvas, ported from the replay, with links in WebGL (ADR-044) | M6 |
 | TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M6 |
 | ProofView | One hypothesis or claim as a tree: evidence for and against it, the receipts under each, and every gap; with nothing picked, all of them, those with gaps first. It says what the case records and never that a receipt was verified, until `burn verify` results are in the index (M9) | our own DOM and SVG | M6 |
@@ -78,6 +79,11 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 | HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M17 |
 | SankeyView | Value flow from funders through hubs to exits, reconciled to the base unit (lamport or wei) | d3-sankey (ISC) rendered with visx | M17 |
 | WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M10 |
+
+**Reported transfers.** A transfer whose row names no transaction is reported, not proved (ADR-031, amendment 12). Every view shows it differently from observed money, and says how many there are:
+- **Graph and map:** the money's own colour, fainter and in short dashes, with a line in the key. From far off the map's ribbons are only fainter, where dashes would break up the shape of the case. The graph can filter on it.
+- **Timeline:** fainter in the density and in the wallet lanes.
+- **Campaign:** a mark that rests on one is hollow, and the transfers behind it say which.
 
 **Why two renderers.** The graph has to hold 20,000 nodes anywhere on screen, which WebGL does well. The map has to be read, so it draws little: columns, capsules, ribbons and a few labels, which a 2D canvas does with our own code (ADR-044). Its links are the exception: a 2D canvas took an integrated GPU hundreds of milliseconds a frame for the launch desk's 2,250, so they are drawn in WebGL on a canvas under it (BW-06-44). They share the skin, the selection, the clock, the camera controls and the perf harness.
 

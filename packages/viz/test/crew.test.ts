@@ -128,6 +128,62 @@ describe("projectCrew's rules", () => {
     expect(found(project(table(rows), launches()))).toEqual([[wallet(backer), [2, 1]]]);
   });
 
+  it("says when a mark can't do without a transfer that names no transaction", () => {
+    const signed = (digit: string) => digit.repeat(87);
+    const rows = (
+      ...all: [signature: string, from: string, to: string, hour: number][]
+    ): CaseFile => ({
+      path: "transfers.csv",
+      content: [
+        "signature,block_time,source,target,lamports",
+        ...all.map(([signature, from, to, hour]) =>
+          [signature, at(hour), from, to, "5000000"].join(","),
+        ),
+      ].join("\n"),
+    });
+    const marked = (projection: CrewProjection) =>
+      projection.backers.map(({ marks }) => marks.map(({ reported }) => reported));
+    const some = project(
+      rows([signed("5"), backer, one, 8], [signed("6"), backer, mid, 7], ["", mid, two, 8]),
+      launches(),
+    );
+    expect(some.reported).toBe(1);
+    expect(marked(some)).toEqual([[false, true]]);
+    expect(some.reason(wallet(backer), token(mintB))?.reported).toBe(1);
+
+    // As near by a signed payment: that one is the reason, though the other left later.
+    const both = project(
+      rows([signed("5"), backer, one, 8], [signed("6"), backer, two, 7], ["", backer, two, 8]),
+      launches(),
+    );
+    expect(marked(both)).toEqual([[false, false]]);
+    expect(both.reason(wallet(backer), token(mintB))?.reported).toBe(0);
+  });
+
+  it("counts a payment known only by its day as before a launch that day, and says so", () => {
+    const paid = (day: string): CaseFile => ({
+      path: "transfers.csv",
+      content: `date_time,source,target,sol\n${day},${backer},${one},1\n${day},${backer},${two},1`,
+    });
+    expect(found(project(paid("2026-06-01"), launches()))).toEqual([[wallet(backer), [1, 1]]]);
+    expect(found(project(paid("2026-06-02"), launches()))).toEqual([]);
+
+    const days = launches([
+      { mint: mintA, creator: one, created: "2026-06-01" },
+      { mint: mintB, creator: two, created: "2026-06-02" },
+    ]);
+    const rows: Row[] = [
+      [backer, one, 23],
+      [backer, two, 23],
+    ];
+    const crew = project(table(rows), days);
+    expect(found(crew)).toEqual([[wallet(backer), [1, 1]]]);
+    expect(crew.launches.map(({ time, dayOnly }) => [time, dayOnly])).toEqual([
+      [Date.UTC(2026, 5, 1), true],
+      [Date.UTC(2026, 5, 2), true],
+    ]);
+  });
+
   it("counts a payment in the launch's own second, and stops after three transfers, nearest first", () => {
     const rows: Row[] = [
       [top, backer, 1],
@@ -157,7 +213,11 @@ describe("projectCrew's rules", () => {
     expect(projection.backers).toMatchObject([
       { id: wallet(one), marks: [{ steps: 0 }, { steps: 0 }] },
     ]);
-    expect(projection.reason(wallet(one), token(mintA))).toEqual({ path: [], least: null });
+    expect(projection.reason(wallet(one), token(mintA))).toEqual({
+      path: [],
+      least: null,
+      reported: 0,
+    });
     expect(projection.reason(wallet(two), token(mintA))).toBeNull();
     expect(projection.launches.map(({ time }) => time)).toEqual([Date.parse(at(20)), null]);
     expect(traces(projection)).toEqual(["no-funds", "undated-launch"]);

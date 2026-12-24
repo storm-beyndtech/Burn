@@ -132,6 +132,12 @@ export const Waits: Story = {
   render: (args) => <Demo {...args} index={buildIndex(promoterCase().files)} runs={[]} />,
 };
 
+/** The last transfers name no transaction: fainter in the density and in the lanes (BW-07-23). */
+export const Reported: Story = {
+  args: { height: "26rem" },
+  render: (args) => <Demo {...args} index={buildIndex(promoterCase(true).files)} runs={[]} />,
+};
+
 /** The case is still loading. */
 export const Loading: Story = {
   render: (args) => <Demo {...args} index={null} />,

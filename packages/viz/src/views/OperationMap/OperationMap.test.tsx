@@ -235,6 +235,32 @@ describe("OperationMap", () => {
       act(() => key("2"));
       expect(token("Paid the fee")).toBe("rolePayer");
     });
+
+    it("marks the links no signature backs, names them in the key and counts the transfers", async () => {
+      const reported = buildIndex(promoterCase(true).files);
+      setup({ index: reported });
+      const { scene } = await drawn();
+      const tiers = scene.edges.map(({ tier }) => tier);
+      // The buyers' payments to the collector and its cash out.
+      expect(tiers.filter((tier) => tier === "reported")).toHaveLength(25);
+      expect(tiers.filter((tier) => tier === "observed")).toHaveLength(92);
+      expect(screen.getByText(/25 transfers reported, no signature/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      expect(screen.getByText("Reported, no signature")).toBeInTheDocument();
+      cleanup();
+      setup({ index: promoterIndex });
+      expect(screen.queryByText(/no signature/)).not.toBeInTheDocument();
+    });
+
+    it("takes a link as observed when any of its transfers names its transaction", async () => {
+      const { FUNDER, POOL } = promoter.named;
+      const rows = ["", "5".repeat(87), ""].map((tx) => `${tx},${FUNDER},${POOL},5`);
+      const content = `signature,from_address,to_address,lamports\n${rows.join("\n")}\n`;
+      setup({ index: buildIndex([{ path: "transfers.csv", content }]) });
+      const { scene } = await drawn();
+      expect(scene.edges.map(({ tier }) => tier)).toEqual(["observed"]);
+      expect(screen.getByText(/2 transfers reported, no signature/)).toBeInTheDocument();
+    });
   });
 
   describe("state and onStateChange", () => {

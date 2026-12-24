@@ -97,6 +97,8 @@ export interface SigmaStageOptions<N extends StageNode, E extends StageEdge> {
    * elsewhere.
    */
   paused?: boolean;
+  /** Told after each frame sigma draws: the camera or the graph may have moved. */
+  onDraw?: (sigma: Sigma, graph: Graph<N, E>) => void;
   /**
    * The analyst dragged nodes: the new places of every node that moved, when the drag ends and again
    * when all has settled. Dragging a selected node takes the whole selection. The nodes near by
@@ -593,6 +595,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   store,
   describe,
   paused = false,
+  onDraw,
   onMove,
   pulls,
 }: SigmaStageOptions<N, E>): SigmaStage<N, E> {
@@ -631,6 +634,8 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   pullsRef.current = pulls;
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+  const onDrawRef = useRef(onDraw);
+  onDrawRef.current = onDraw;
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 
@@ -935,8 +940,11 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     };
     const drew = () => {
       drawnRef.current = true;
+      onDrawRef.current?.(sigma, graph);
     };
     sigma.on("afterRender", drew);
+    // sigma drew once as it was made, before this could listen.
+    onDrawRef.current?.(sigma, graph);
     sigma.on("nodeDragStart", lifted as never);
     sigma.on("nodeDrag", dragged);
     sigma.on("nodeDragEnd", dropped as never);

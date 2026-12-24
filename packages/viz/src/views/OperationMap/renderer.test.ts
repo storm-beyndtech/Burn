@@ -23,14 +23,15 @@ const skin = sigmaSkin(builtinThemes[0] as (typeof builtinThemes)[number]) as Si
 const { files, named, buyers, crowd } = promoterCase();
 const id = (name: PromoterName) => `wallet:solana:${named[name]}`;
 
-function build() {
+/** The case's scene; `as` draws every link in that tier. */
+function build(as?: MapEdge["tier"]) {
   const { entities, flows } = projectOperation(buildIndex(files)).current;
   const edges: MapEdge[] = [...flows.values()].map(({ id, from, to, tier, time }) => ({
     id,
     layer: "funds",
     from,
     to,
-    tier,
+    tier: as ?? tier,
     first: time,
     times: time === null ? [] : [time],
   }));
@@ -54,8 +55,11 @@ const scene = build();
 class Path {
   curves = 0;
   arcs: [number, number, number][] = [];
+  starts: [number, number][] = [];
   rects = 0;
-  moveTo() {}
+  moveTo(x: number, y: number) {
+    this.starts.push([x, y]);
+  }
   lineTo() {}
   closePath() {}
   bezierCurveTo() {
@@ -225,6 +229,78 @@ describe("levels of detail", () => {
   });
 });
 
+describe("a tangled case (BW-06-49)", () => {
+  // 13 wallets that each pay 13 others: 169 ribbons, the one across from each the widest.
+  const side = (name: string) => Array.from({ length: 13 }, (_, at) => `${name}${at}`);
+  const [payers, paid] = [side("a"), side("b")];
+  const edges: MapEdge[] = payers.flatMap((from, i) =>
+    paid.flatMap((to, j) =>
+      Array.from({ length: i === j ? 4 : 1 }, (_, n) => ({
+        id: `${from}>${to}#${n}`,
+        layer: "funds" as const,
+        from,
+        to,
+        tier: "observed" as const,
+        first: 1,
+        times: [1],
+      })),
+    ),
+  );
+  const ids = [...payers, ...paid];
+  const jobs = jobsOf(ids, edges);
+  const blocks = ids.map((each) => ({
+    id: each,
+    crowd: false,
+    job: jobs.get(each)?.kind ?? ("unknown" as const),
+    column: payers.includes(each) ? 0 : 1,
+    members: [each],
+  }));
+  const places = Object.fromEntries(
+    ids.map((each, at) => [each, { x: payers.includes(each) ? 0 : 900, y: (at % 13) * 60 }]),
+  );
+  const tangled = buildScene(
+    ids.map((each) => ({ id: each, label: each, first: 1 })),
+    edges,
+    blocks,
+    places,
+    jobs,
+  );
+  const runsOf = (more: Partial<MapState> = {}) => {
+    const runs: LinkRun[] = [];
+    const links = {
+      ready: true,
+      draw: (each: readonly LinkRun[]) => runs.push(...each),
+      kill() {},
+    };
+    const given = state({ camera: far, ...more });
+    drawMap(paper().context, 1, tangled, given, skin, links as unknown as LinkCanvas);
+    return runs.map(({ alpha, width, lines }) => ({
+      alpha,
+      width,
+      count: lines.length / FLOATS_A_LINE,
+    }));
+  };
+
+  it("draws each block's widest ways in full, the rest as threads, and leaves none out", () => {
+    const [threads, main, ...more] = runsOf();
+    expect(more).toEqual([]);
+    expect(threads).toMatchObject({ width: 1, count: 156 });
+    expect(main?.count).toBe(13);
+    expect(main?.alpha).toBeGreaterThan((threads?.alpha as number) * 3);
+  });
+
+  it("gets thinner as the columns draw together", () => {
+    const wide = runsOf().at(-1)?.width as number;
+    expect(runsOf({ camera: { ...far, k: 0.05 } }).at(-1)?.width).toBeLessThan(wide);
+  });
+
+  it("draws a picked path in full, thread or not", () => {
+    const focus = trailOf(tangled, "a3", () => true);
+    const lit = runsOf({ focus }).filter(({ alpha }) => alpha > 0.5);
+    expect(lit.reduce((sum, { count }) => sum + count, 0)).toBe(13);
+  });
+});
+
 describe("looks", () => {
   it("draws a link by its tier: solid observed, dashed derived, dotted hypothesis", () => {
     const tiered = (tier: MapEdge["tier"]) => {
@@ -238,14 +314,57 @@ describe("looks", () => {
     expect(observed.dash).toEqual([]);
     expect(tiered("derived").colour).toBe(skin.tier.derived);
     expect(tiered("derived").dash).toHaveLength(2);
+    // Money that names no transaction keeps the ember, in dashes and fainter (BW-07-23).
+    const reported = tiered("reported");
+    expect(reported.colour).toBe(skin.edge.active);
+    expect(reported.dash).toHaveLength(2);
+    expect(reported.alpha).toBeLessThan(observed.alpha);
     expect(tiered("hypothesis").colour).toBe(skin.tier.hypothesis);
   });
 
   it("lights the focus and quiets the rest", () => {
     const focus = trailOf(scene, id("COLLECTOR"), () => true);
     const { curves } = draw({ focus });
-    expect(curves(({ alpha }) => alpha > 0.9)).toBe(focus.edges.size);
+    expect(curves(({ alpha }) => alpha > 0.5)).toBe(focus.edges.size);
     expect(curves(({ alpha }) => alpha < 0.2)).toBe(117 - focus.edges.size);
+  });
+
+  /** The dots of the current: the last fill of the frame. */
+  const current = (camera: typeof near) => {
+    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
+    const dots = draw({ camera, flow }).marks.at(-1) as Mark;
+    return { dots, wide: (dots.path.arcs[0]?.[2] as number) * 2 * camera.k };
+  };
+
+  it("runs calm dots along a lit path, and nothing on it burns (BW-06-49)", () => {
+    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
+    const { marks, stamps, moving } = draw({ flow });
+    const still = draw();
+    expect(marks).toHaveLength(still.marks.length + 1);
+    expect(marks.at(-1)).toMatchObject({ kind: "fill", colour: skin.edge.current });
+    expect(marks.at(-1)?.path.arcs.length).toBeGreaterThanOrEqual(flow.length);
+    expect(stamps).toHaveLength(still.stamps.length);
+    expect(moving).toBe(true);
+  });
+
+  it("keeps the dots to the scale: thinner close up, fewer from afar", () => {
+    expect(current(near).wide).toBeCloseTo(2.4, 1);
+    const { x, y } = scene.node.get(id("COLLECTOR")) as { x: number; y: number };
+    expect(current({ x: 700 - x * 3, y: 450 - y * 3, k: 3 }).wide).toBeCloseTo(2.4, 1);
+    expect(current(near).wide).toBeLessThan(current({ ...near, k: 0.26 }).wide);
+    expect(current({ ...far, k: 0.05 }).wide).toBeLessThan(current(near).wide);
+    expect(current({ ...far, k: 0.05 }).dots.path.arcs.length).toBeLessThanOrEqual(
+      current(near).dots.path.arcs.length,
+    );
+  });
+
+  it("draws reported money solid and fainter from afar, where dashes would be all gaps", () => {
+    const ribbon = (tier: MapEdge["tier"]) =>
+      draw({ camera: far }, build(tier)).marks.find(({ path }) => path.curves > 0) as Mark;
+    expect(ribbon("reported").dash).toEqual([]);
+    expect(ribbon("reported").alpha).toBeLessThan(ribbon("observed").alpha);
+    // A weaker tier keeps its dashes there.
+    expect(ribbon("derived").dash).toHaveLength(2);
   });
 
   it("leaves what the clock hasn't reached as a ghost in its place", () => {
@@ -277,6 +396,24 @@ describe("looks", () => {
     const { text } = draw();
     for (const word of ["FUNDER", "COLLECTOR", "START", "4 STEPS"]) expect(text).toContain(word);
     expect(text).toContain("40 wallets · bring money in");
+  });
+
+  it("says less of a name where the columns are close together (BW-06-48)", () => {
+    const { text } = draw({ camera: far });
+    expect(text).not.toContain("40 wallets · bring money in");
+    expect(text.some((each) => each === "40 wallets" || each === "40")).toBe(true);
+  });
+
+  it("writes the whole name of what is picked, however little room there is", () => {
+    const long = "Kraken hot wallet 7";
+    const of = {
+      ...scene,
+      nodes: scene.nodes.map((node) =>
+        node.id === id("COLLECTOR") ? { ...node, label: long } : node,
+      ),
+    };
+    expect(draw({ camera: far, hovered: id("COLLECTOR") }, of).text).toContain(long);
+    expect(draw({ camera: far }, of).text).not.toContain(long);
   });
 });
 

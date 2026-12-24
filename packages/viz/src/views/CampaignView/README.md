@@ -14,6 +14,8 @@ The look is the crew sketch of ADR-045. The replay has no counterpart.
 
 **Set aside.** A wallet that pays 25 others or more is likely a service: it is dimmed, dashed and last, with its count. "Count it" and "Set aside" overrule the rule either way. The choice lives in the view's state, not in the case.
 
+**Transfers with no signature** (ADR-031, amendment 12) count, since they can guide an investigation, but nobody can check them. A mark that can't do without one is hollow and dashed, the transfers behind it say which, and the line on top says how many the case holds.
+
 **What links it.** The last column says, per launch, the nearest link, or why there is none:
 
 | Words                          | Means                                                                  |

@@ -47,7 +47,7 @@ describe("Swatch", () => {
       expect(swatch().className).toMatch(/_square_/);
     });
 
-    it.each(["circle", "line"] as const)("applies %s", (shape) => {
+    it.each(["circle", "line", "dashes"] as const)("applies %s", (shape) => {
       render(<Swatch token="accent" shape={shape} />);
 
       expect(swatch().className).toMatch(new RegExp(`_${shape}_`));

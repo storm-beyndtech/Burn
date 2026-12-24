@@ -76,6 +76,15 @@ vi.mock("sigma", () => ({
     }
     on() {}
     off() {}
+    getCamera() {
+      return { getState: () => ({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }) };
+    }
+    getDimensions() {
+      return { width: 400, height: 300 };
+    }
+    graphToViewport(point: { x: number; y: number }) {
+      return point;
+    }
     kill() {}
   },
 }));

@@ -1,4 +1,4 @@
-import type { CaseIndex, Tier } from "@burn/case-model";
+import type { CaseIndex, Standing } from "@burn/case-model";
 import type { SigmaSkin } from "@burn/themes";
 import {
   IconButton,
@@ -25,6 +25,7 @@ import { VizTooltip } from "../../parts/VizTooltip";
 import { createCaseClock } from "../../projections/clock";
 import { JOB_KEY, JOB_LABEL, jobsOf } from "../../projections/jobs";
 import { type OperationProjection, projectOperation } from "../../projections/operation";
+import { reportedWords } from "../../projections/standing";
 import {
   type SelectionStore,
   selection as sessionSelection,
@@ -34,7 +35,7 @@ import { layoutCase, type Places, placeCase } from "./columns";
 import styles from "./OperationMap.module.css";
 import { crowdLabel, type Focus, type Spark, type WindowView } from "./renderer";
 import { createReplay, type ReplayEvent } from "./replay";
-import { buildScene, firstsOf, type MapEdge, type OperationLayer, TIER_RANK } from "./scene";
+import { buildScene, firstsOf, type MapEdge, type OperationLayer, surer } from "./scene";
 import { nearby, trailOf } from "./trace";
 import { useCaseCanvas } from "./useCaseCanvas";
 
@@ -95,13 +96,15 @@ const ROLE_TOKEN: Record<Role, ColorToken> = {
   signer: "roleSigner",
   cosigner: "roleCosigner",
 };
-const TIER_LINK: Record<Tier, string> = {
+const TIER_LINK: Record<Standing, string> = {
   observed: "Money",
+  reported: "Reported, no signature",
   derived: "Derived funds",
   hypothesis: "Hypothesis funds",
 };
-const TIER_TOKEN: Record<Tier, ColorToken> = {
+const TIER_TOKEN: Record<Standing, ColorToken> = {
   observed: "mapEdgeActive",
+  reported: "mapEdgeActive",
   derived: "evidenceDerived",
   hypothesis: "evidenceHypothesis",
 };
@@ -119,6 +122,7 @@ const day = (time: number) => new Date(time).toISOString().slice(0, 10);
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
+type Day = readonly [number, number];
 interface MapData {
   wallets: { id: string; label: string; first: number | null }[];
   edges: MapEdge[];
@@ -127,6 +131,8 @@ interface MapData {
   /** Dated flows, for the clock and the comets. */
   flowEvents: ReplayEvent[];
   flowCount: number;
+  /** How many of them name no transaction. */
+  reported: number;
 }
 
 /** Turns the operation projection into the map's wallets and links. */
@@ -134,10 +140,11 @@ function mapData(operation: OperationProjection): MapData {
   const wallets = [...operation.entities.values()]
     .filter((entity) => entity.kind === "wallet")
     .map((entity) => ({ id: entity.id, label: entity.label }));
-  const funds = new Map<string, MapEdge & { times: number[] }>();
+  const funds = new Map<string, MapEdge & { times: number[]; days?: Day[] }>();
   const edgeOfFlow = new Map<string, string>();
-  const txTime = new Map<string, number>();
+  const txWhen = new Map<string, { time: number; day: Day | undefined }>();
   const flowEvents: ReplayEvent[] = [];
+  let reported = 0;
   for (const flow of operation.flows.values()) {
     const id = `funds:${flow.from}->${flow.to}:${flow.asset}`;
     let edge = funds.get(id);
@@ -154,31 +161,34 @@ function mapData(operation: OperationProjection): MapData {
       funds.set(id, edge);
     }
     edgeOfFlow.set(flow.id, id);
-    if (TIER_RANK[flow.tier] < TIER_RANK[edge.tier as Tier]) edge.tier = flow.tier;
+    if (flow.tier === "reported") reported++;
+    if (surer(flow.tier, edge.tier)) edge.tier = flow.tier;
     if (flow.time === null) continue;
-    edge.times.push(flow.time);
+    if (flow.day) {
+      edge.days ??= [];
+      edge.days.push(flow.day);
+    } else edge.times.push(flow.time);
     if (edge.first === null || flow.time < edge.first) edge.first = flow.time;
     flowEvents.push({ id: flow.id, from: flow.from, to: flow.to, time: flow.time });
     if (flow.tx !== null) {
-      const seen = txTime.get(flow.tx);
-      if (seen === undefined || flow.time < seen) txTime.set(flow.tx, flow.time);
+      const seen = txWhen.get(flow.tx);
+      if (!seen || flow.time < seen.time) txWhen.set(flow.tx, { time: flow.time, day: flow.day });
     }
   }
   for (const edge of funds.values()) edge.times.sort((a, b) => a - b);
   const roles: MapEdge[] = [];
   for (const role of operation.roles.values()) {
-    const times = role.txs
-      .map((tx) => txTime.get(tx))
-      .filter((time): time is number => time !== undefined)
-      .sort((a, b) => a - b);
+    const seen = role.txs.flatMap((tx) => txWhen.get(tx) ?? []).sort((a, b) => a.time - b.time);
+    const days = seen.flatMap(({ day }) => (day ? [day] : []));
     roles.push({
       id: role.id,
       layer: role.role,
       from: role.from,
       to: role.to,
-      tier: null,
-      first: times[0] ?? null,
-      times,
+      tier: role.txs.length === 0 ? "reported" : null,
+      first: seen[0]?.time ?? null,
+      times: seen.flatMap(({ time, day }) => (day ? [] : [time])),
+      ...(days.length > 0 && { days }),
     });
   }
   const edges = [...funds.values(), ...roles];
@@ -197,12 +207,13 @@ function mapData(operation: OperationProjection): MapData {
     edgeOfFlow,
     flowEvents,
     flowCount: operation.flows.size,
+    reported,
   };
 }
 
 /** The link has a flow inside the shared time window, or no dated flow to judge by. */
 function inWindow(edge: MapEdge, window: readonly [number, number] | null) {
-  if (!window || edge.times.length === 0) return true;
+  if (!window || (edge.times.length === 0 && !edge.days)) return true;
   const [from, to] = window;
   // Binary search for the first time at or after the window's start.
   let low = 0;
@@ -212,7 +223,8 @@ function inWindow(edge: MapEdge, window: readonly [number, number] | null) {
     if ((edge.times[middle] as number) < from) low = middle + 1;
     else high = middle;
   }
-  return low < edge.times.length && (edge.times[low] as number) <= to;
+  if (low < edge.times.length && (edge.times[low] as number) <= to) return true;
+  return edge.days?.some(([first, last]) => first <= to && last >= from) ?? false;
 }
 
 /** The same places, value for value, so the scene isn't built again for them. */
@@ -498,20 +510,20 @@ export function OperationMap({
 
   const legend: LegendItem[] = useMemo(() => {
     if (!data || !scene) return [];
-    const tiers = new Set<Tier>();
-    for (const edge of data.edges) if (edge.tier) tiers.add(edge.tier);
+    const tiers = new Set<Standing>();
+    for (const { layer, tier } of data.edges) if (layer === "funds" && tier) tiers.add(tier);
     return [
       // A mark and a crowd have the job's colour; the money between them is the ember.
       ...JOB_KEY.filter(({ kind }) => scene.groups.some((group) => group.job === kind)).map(
         ({ kind, token, shape }) => ({ label: JOB_LABEL[kind], token, shape }),
       ),
       ...(state.layers.funds
-        ? (["observed", "derived", "hypothesis"] as const)
+        ? (["observed", "reported", "derived", "hypothesis"] as const)
             .filter((tier) => tiers.has(tier))
             .map((tier) => ({
               label: TIER_LINK[tier],
               token: TIER_TOKEN[tier],
-              shape: "line" as const,
+              shape: tier === "reported" ? ("dashes" as const) : ("line" as const),
             }))
         : []),
       ...(["payer", "signer", "cosigner"] as const)
@@ -642,6 +654,7 @@ export function OperationMap({
           )}
           <p className={styles.footer}>
             {plural(walletCount, "wallet")} · {plural(linkCount, "link")}
+            {data && data.reported > 0 && ` · ${reportedWords(data.reported)}`}
             {undated > 0 && ` · ${undated} with no date, always shown`}
             {cursor !== null &&
               ` · ${flowsShown} of ${plural(data?.flowCount ?? 0, "flow")} by the cursor`}

@@ -13,6 +13,8 @@ The case's events on a time axis, ported from the replay's dock clock (09-visual
 
 **It grows with its panel** (BW-06-39). Under 120px it is a strip: the density, the markers, the clock and the axis, without lane names. Taller, the lanes get their names, and then the wallets get theirs. The Workspace's Expand and Full screen buttons give it the room.
 
+**Transfers with no signature** (ADR-031, amendment 12) are drawn fainter in the density and in the wallet lanes, and the counts say how many there are.
+
 **An elastic axis.** Time is placed by the case's elastic clock (BW-06-26), as the replay's is: a burst of seconds opens up, and a wait that is long for this case folds into a hatched band named by its length (`2d`). Ticks are evenly spaced on screen, not in time, so read their labels. A label that would touch the last is left out, and so is one for a wait under 10px wide. The density is transfers per bar of the clock.
 
 **One clock, shared.** The replay's head, a 2px ember line with an 8px dot on top, stands at the selection store's `cursor` (BW-06-20). Playing or stepping the map moves it. A click on the chart moves the clock there, and the map follows. Picking an observation moves the clock to it, as the replay's markers do. A `null` cursor is the whole case, and the head stands at its end.

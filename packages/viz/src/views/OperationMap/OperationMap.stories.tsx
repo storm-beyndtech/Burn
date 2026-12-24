@@ -184,6 +184,15 @@ export const Trail: Story = {
 /** The clock when the buyers have been funded and the post is still to come. */
 export const Replay: Story = { args: { cursor: FUNDED } };
 
+const reportedIndex = buildIndex(promoterCase(true).files);
+/** What follows the trades names no transaction: fainter and in dashes, and counted (BW-07-23). */
+export const Reported: Story = { render: (args) => <Demo {...args} index={reportedIndex} /> };
+
+/** The same in a small panel, where the links are ribbons. */
+export const ReportedBundled: Story = {
+  render: (args) => <Demo {...args} index={reportedIndex} height="18rem" width="30rem" />,
+};
+
 /** A small panel: each crowd is one capsule and its links one ribbon. */
 export const Bundled: Story = { args: { height: "18rem", width: "30rem" } };
 

@@ -1,7 +1,14 @@
-import type { ConfidenceWord, StatedConfidence, Tier } from "../schema/primitives";
+import type { ConfidenceWord, StatedConfidence } from "../schema/primitives";
 import type { IndexChange } from "./incremental";
 import type { CaseIndex, IndexedNode } from "./index";
-import { CHAIN_EDGE_KINDS, type EdgeKind, type GraphEdge, type NodeKind } from "./types";
+import {
+  CHAIN_EDGE_KINDS,
+  type EdgeKind,
+  type GraphEdge,
+  type NodeKind,
+  type Standing,
+  standingOf,
+} from "./types";
 import { type UnresolvedLink, unresolvedLinks } from "./unresolved";
 
 /**
@@ -15,8 +22,8 @@ import { type UnresolvedLink, unresolvedLinks } from "./unresolved";
 export interface EdgeFilter {
   /** Only these edge kinds. */
   kinds?: EdgeKind[];
-  /** Only these tiers (observed, derived, hypothesis). */
-  tiers?: Tier[];
+  /** Only these tiers (observed, derived, hypothesis), or transfers only reported, apart from observed. */
+  tiers?: Standing[];
   /**
    * At least this confidence. A number compares with numbers, a word with words
    * (low < medium < high); ADR-031 never turns one into the other.
@@ -137,9 +144,14 @@ function compareTimes(a: string, b: string): number {
   return byText(below(a), below(b));
 }
 
+/** Looked up once: a query judges thousands of edges, and only money and co-signing can be reported. */
+const standing = standingOf;
+const tierOf = (edge: GraphEdge) =>
+  edge.kind === "funds" || edge.kind === "cosigns" ? standing(edge) : edge.tier;
+
 function judge(edge: GraphEdge, filter: EdgeFilter): Verdict {
   if (filter.kinds && !filter.kinds.includes(edge.kind)) return "fail";
-  if (filter.tiers && !filter.tiers.includes(edge.tier)) return "fail";
+  if (filter.tiers && !filter.tiers.includes(tierOf(edge))) return "fail";
   const least = filter.minConfidence;
   if (least !== undefined) {
     const stated = edge.confidence;

@@ -50,6 +50,25 @@ describe("trailOf", () => {
     expect([...trailOf(scene, "a", funds).nodes].sort()).toEqual(["a", "b", "c", "e"]);
   });
 
+  it("takes a payment known only by its day as made at any moment of it", () => {
+    const day = (from: string, to: string, first: number, last: number): MapEdge => ({
+      ...pay(from, to),
+      first,
+      days: [[first, last]],
+    });
+    // b was paid at 5; c some time from 2 to 8, and d from 1 to 4, before the money came.
+    const scene = sceneOf([
+      pay("a", "b", 5),
+      day("b", "c", 2, 8),
+      day("b", "d", 1, 4),
+      pay("c", "e", 6),
+      pay("c", "f", 4),
+    ]);
+    expect([...trailOf(scene, "a", funds).nodes].sort()).toEqual(["a", "b", "c", "e"]);
+    expect(trailOf(scene, "e", funds).nodes.has("a")).toBe(true);
+    expect(trailOf(scene, "f", funds).nodes.has("a")).toBe(false);
+  });
+
   it("follows a link with no date, and ends in a ring", () => {
     const scene = sceneOf([pay("a", "b"), pay("b", "c"), pay("c", "a")]);
     expect(trailOf(scene, "a", funds).edges.size).toBe(3);

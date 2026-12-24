@@ -1,4 +1,4 @@
-import type { Tier } from "@burn/case-model";
+import type { Standing } from "@burn/case-model";
 import type { SigmaSkin } from "@burn/themes";
 import { JOB_LABEL, type JobKind } from "../../projections/jobs";
 import { FLOATS_A_LINE, type LinkCanvas, type LinkRun, line, loop } from "./links";
@@ -67,8 +67,12 @@ const QUIET_MS = 1_100;
 const RING_MS = 760;
 /** World units between the dots of a lit path, and how fast they run, in units a millisecond. */
 const FLOW_GAP = 150;
+/** On screen they stay at least this far apart, in pixels: from afar every other one goes out. */
+const FLOW_ROOM = 56;
 const FLOW_SPEED = 0.07;
 
+/** How strongly a lit path is drawn. */
+const LIT = 0.95;
 const FUTURE_NODE = 0.07;
 const FUTURE_LINK = 0.035;
 /** Half a capsule's width, in pixels. */
@@ -112,6 +116,23 @@ const CROWD_VERB: Record<JobKind, string> = {
 };
 export const crowdLabel = (group: SceneGroup) =>
   `${group.nodes.length} wallets · ${CROWD_VERB[group.job]}`;
+
+/** A name with little room round it: `Kraken hot wallet 7` is `Kraken ho…`; an address is short already. */
+const BRIEF_CHARS = 10;
+const briefLabel = (label: string) =>
+  label.length > BRIEF_CHARS ? `${label.slice(0, BRIEF_CHARS - 1).trimEnd()}…` : label;
+/** How much of the space between two columns a name may take. */
+const ROOM = 0.8;
+/** From more funds ribbons than this, only the main ones are drawn in full. */
+const RIBBONS_PLAIN = 160;
+/** With this much between its columns, in pixels, a dense case's ribbons have their full width. */
+const RIBBON_GAP = 160;
+/** The space between the nearest two columns, on screen. */
+const gapOf = ({ columns }: Scene, k: number) =>
+  columns.reduce((least, { x }, at) => {
+    const before = columns[at - 1];
+    return before ? Math.min(least, Math.abs(x - before.x) * k) : least;
+  }, Number.POSITIVE_INFINITY);
 
 /** How many of `firsts` (sorted) the clock has reached. */
 function reached(firsts: Float64Array, cursor: number | null): number {
@@ -211,11 +232,16 @@ function looks() {
 }
 
 /** 09-visualization: solid observed, dashed derived, dotted hypothesis. In CSS pixels. */
-const TIER_DASH: Record<Tier, readonly number[]> = {
+const TIER_DASH: Record<Standing, readonly number[]> = {
   observed: [],
+  reported: [3, 4],
   derived: [5, 4],
   hypothesis: [1, 4],
 };
+
+/** What names no transaction keeps its colour, fainter than what does (ADR-031). */
+const REPORTED_FAINTER = 0.8;
+const strength = (tier: Standing | null) => (tier === "reported" ? REPORTED_FAINTER : 1);
 
 /**
  * A comet's dot drawn once, in one colour at one pixel ratio, to be stamped where each comet is:
@@ -236,15 +262,26 @@ function dotSprite(radius: number, alpha: number, colour: string, ratio: number)
   context.fill();
   return sprite;
 }
+/** Between two hex colours, `t` of the way from the first. */
+const between = (a: string, b: string, t: number) => {
+  const [from, to] = [a, b].map((hex) => Number.parseInt(hex.slice(1), 16)) as [number, number];
+  const mixed = [16, 8, 0].map((bits) => {
+    const one = (from >> bits) & 255;
+    return Math.round(one + (((to >> bits) & 255) - one) * t);
+  });
+  return `rgb(${mixed.join(" ")})`;
+};
 /** A comet is a quick trail of dots, each smaller and fainter: at this speed the eye smears them. */
 const COMET = [0, 1, 2, 3, 4].map((dot) => ({
   lag: dot * 0.035,
   radius: 2.2 - dot * 0.35,
   alpha: 1 - dot * 0.19,
+  /** How far its colour is from the hot tip to the ember. */
+  cool: Math.min(1, dot / 2),
 }));
 /** Dots a frame stamps for comets at most: past it their trails are shorter, never fewer comets. */
 const COMET_DOTS = 600;
-const CALM = { lag: 0, radius: 1.5, alpha: 0.7 };
+const CALM = { lag: 0, radius: 1.5, alpha: 0.7, cool: 1 };
 type Dot = typeof CALM;
 const sprites = { key: "", dots: new Map<Dot, HTMLCanvasElement | null>() };
 /**
@@ -308,10 +345,10 @@ export function drawMap(
   const inWindow = (id: string) => brushed === null || brushed.edges.has(id);
   const jobColour = (job: JobKind) => (job === "unknown" ? skin.node.rest : skin.job[job]);
   /** Observed money is the ember, whoever sent it; a weaker tier keeps its own colour. */
-  const colourOf = (layer: OperationLayer, tier: Tier | null) =>
+  const colourOf = (layer: OperationLayer, tier: Standing | null) =>
     layer !== "funds"
       ? skin.role[layer]
-      : tier === null || tier === "observed"
+      : tier === null || tier === "observed" || tier === "reported"
         ? skin.edge.active
         : skin.tier[tier];
   const curve = (lines: number[], a: Point, b: Point) =>
@@ -366,8 +403,13 @@ export function drawMap(
   };
 
   // ── Ribbons: every link zoomed out; the quiet layers, and a dense case's funds, at any zoom ──
+  const faintRibbons = looks();
   const ribbons = looks();
   const litRibbons = looks();
+  // Past so many, all of them at full strength are one block of orange: the main ways stand out,
+  // and the rest are threads behind them. All get thinner as the columns draw together.
+  const tangled = scene.ribbonsBy.funds.length > RIBBONS_PLAIN;
+  const thin = tangled ? Math.min(1, Math.max(0.3, gapOf(scene, camera.k) / RIBBON_GAP)) : 1;
   for (const layer of LAYERS) {
     if (!layers[layer]) continue;
     const role = layer !== "funds";
@@ -381,24 +423,37 @@ export function drawMap(
       const many = reached(firsts, cursor);
       const lit = bundled && focus !== null && litRibbon(ribbon, focus);
       const colour = colourOf(layer, ribbon.tier);
+      const thread = tangled && !role && !lit && !ribbon.main;
       const alpha =
-        many === 0
+        strength(ribbon.tier) *
+        (many === 0
           ? FUTURE_LINK * 1.7
           : lit
-            ? 0.85
+            ? LIT
             : focus
               ? 0.1
               : role
                 ? 0.35
-                : scene.funds > SINGLE_LINKS
-                  ? 0.3
-                  : 0.42;
+                : thread
+                  ? 0.1
+                  : 0.42);
       // Its width says how many links it carries so far, in half-pixel steps so looks are shared.
       const count = Math.sqrt(many || firsts.length);
       const wide = role ? Math.min(6, 0.75 + count * 0.6) : Math.min(18, 0.75 + count * 1.25);
-      const dash = dashes || bundled ? TIER_DASH[ribbon.tier ?? "observed"] : [];
-      const set = lit ? litRibbons : ribbons;
-      curve(set.lines(colour, alpha * fade, Math.round(wide * 2) / 2, dash), ribbon.a, ribbon.b);
+      // Each width is a pass over the whole canvas: a dense case has whole pixels only.
+      const width = thread
+        ? 1
+        : tangled && !role
+          ? Math.max(1, Math.round(wide * thin))
+          : Math.round(wide * 2) / 2;
+      const [on = 0, off = 0] = TIER_DASH[ribbon.tier ?? "observed"];
+      // A dash's round ends reach half the ribbon's width: a wide one needs a wider gap to show.
+      const gap = ribbon.tier === "reported" ? off + width : off;
+      // From afar a case of reported transfers would be all gaps: there it is only fainter.
+      const far = bundled && ribbon.tier !== "reported";
+      const dash = on > 0 && (dashes || far) ? [on, gap] : [];
+      const set = lit ? litRibbons : thread ? faintRibbons : ribbons;
+      curve(set.lines(colour, alpha * fade, width, dash), ribbon.a, ribbon.b);
       const back = ribbon.b.x - ribbon.a.x <= 30;
       if (!role && many > 0 && (lit || (back && !focus && dashes))) {
         const path = headsOf(colour, alpha * fade);
@@ -406,15 +461,15 @@ export function drawMap(
       }
     }
   }
-  runs.push(...ribbons.runs(), ...litRibbons.runs());
+  runs.push(...faintRibbons.runs(), ...ribbons.runs(), ...litRibbons.runs());
 
   // ── Single links ─────────────────────────────────────────────────────
   /** Draws links, lit or not. Their looks are few, so each is worked out once a frame. */
   const drawLinks = (lit: boolean) => {
     const set = looks();
     type Look = { colour: string; alpha: number; lines: number[]; heads: Path2D | null };
-    const known = new Map<OperationLayer, Map<Tier | null, Look>>();
-    const knownLate = new Map<OperationLayer, Map<Tier | null, Look>>();
+    const known = new Map<OperationLayer, Map<Standing | null, Look>>();
+    const knownLate = new Map<OperationLayer, Map<Standing | null, Look>>();
     const lookOf = ({ layer, tier }: MapEdge, late: boolean): Look => {
       const layers = late ? knownLate : known;
       let tiers = layers.get(layer);
@@ -425,7 +480,10 @@ export function drawMap(
       let look = tiers.get(tier);
       if (!look) {
         const colour = colourOf(layer, tier);
-        const alpha = (late ? FUTURE_LINK : lit ? 0.95 : focus ? 0.1 : 0.45) * (lit ? 1 : detail);
+        const alpha =
+          strength(tier) *
+          (late ? FUTURE_LINK : lit ? LIT : focus ? 0.1 : 0.45) *
+          (lit ? 1 : detail);
         const wide = lit && !late ? 2 : 1.25;
         const lines = set.lines(colour, alpha, wide, dashes ? TIER_DASH[tier ?? "observed"] : []);
         look = { colour, alpha, lines, heads: null };
@@ -629,33 +687,39 @@ export function drawMap(
   };
   if (state.flow.length > 0) {
     // Dots on the path say "this is picked out", not "this is happening": small, sparse, no trail.
+    // What happens burns: the comets of a replay.
     const dots = new Path2D();
     const ridden = new Set<string>();
-    const r = (bundled ? 1.6 : 1.2) * ink;
-    for (const edge of state.flow) {
-      if (!layers[edge.layer] || ahead(edge.first, cursor) || !inWindow(edge.id)) continue;
+    // As thin as the replay's: thinner close up, where each wire has its own, than on the ribbons,
+    // and thinner again once the columns stand close together.
+    const near = Math.min(1, Math.max(0.6, gapOf(scene, camera.k) / 90));
+    const r = (1.2 + 0.4 * mix) * near * ink;
+    const skip = 2 ** Math.max(0, Math.ceil(Math.log2((FLOW_ROOM * ink) / FLOW_GAP)));
+    state.flow.forEach((edge) => {
+      if (!layers[edge.layer] || ahead(edge.first, cursor) || !inWindow(edge.id)) return;
       const pair = ends(edge, bundled);
-      if (!pair || !visible(...pair)) continue;
+      if (!pair || !visible(...pair)) return;
       if (bundled) {
         const id = scene.ribbonOf.get(edge.id)?.id ?? "";
-        if (ridden.has(id)) continue;
+        if (ridden.has(id)) return;
         ridden.add(id);
       }
-      const length = Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) * 1.08;
+      const length = Math.max(1, Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) * 1.08);
       const count = Math.max(1, Math.round(length / FLOW_GAP));
-      const offset = (now * FLOW_SPEED) / Math.max(1, length);
-      for (let at = 0; at < count; at++) {
+      // Links that leave one wallet together run in step: an even wave is calmer than a scatter.
+      const offset = (now * FLOW_SPEED) / length;
+      for (let at = 0; at < count; at += skip) {
         const point = along(...pair, (offset + at / count) % 1);
         dots.moveTo(point.x + r, point.y);
         dots.arc(point.x, point.y, r, 0, Math.PI * 2);
       }
-    }
-    context.globalAlpha = 0.8;
-    context.fillStyle = skin.label.color;
+    });
+    context.globalAlpha = 0.9;
+    context.fillStyle = skin.edge.current;
     context.fill(dots);
   }
 
-  const key = `${skin.edge.active} ${ratio}`;
+  const key = `${skin.edge.active} ${skin.edge.tip} ${ratio}`;
   if (sprites.key !== key) {
     sprites.key = key;
     sprites.dots.clear();
@@ -717,7 +781,10 @@ export function drawMap(
   const trail = COMET.slice(0, Math.max(1, Math.floor(COMET_DOTS / Math.max(1, comets.length))));
   for (const dot of [...trail, CALM]) {
     if (!sprites.dots.has(dot)) {
-      sprites.dots.set(dot, dotSprite(dot.radius, dot.alpha, skin.edge.active, ratio));
+      sprites.dots.set(
+        dot,
+        dotSprite(dot.radius, dot.alpha, between(skin.edge.tip, skin.edge.active, dot.cool), ratio),
+      );
     }
     const sprite = sprites.dots.get(dot);
     if (!sprite) continue;
@@ -836,7 +903,21 @@ function drawLabels(
 
   const faint = (first: number | null, lit: boolean) =>
     ahead(first, cursor) ? 0 : focus && !lit ? 0.25 : 1;
-  type Name = { text: string; under: string | null; at: Point; r: number; alpha: number };
+  /** What a name can say, the whole of it first: each is tried where the one before had no room. */
+  type Wording = { text: string; under: string | null };
+  type Name = {
+    wordings: readonly Wording[];
+    at: Point;
+    r: number;
+    alpha: number;
+    /** Picked: written whole even where it lies on dots and wires. */
+    must?: boolean;
+  };
+  const wordings = (label: string, under: string | null): Wording[] => [
+    ...(under ? [{ text: shortLabel(label), under }] : []),
+    { text: shortLabel(label), under: null },
+    { text: briefLabel(label), under: null },
+  ];
   const names: Name[] = [];
   const lone: SceneNode[] = [];
   const members: SceneNode[] = [];
@@ -852,11 +933,11 @@ function drawLabels(
     }
     if (picked) {
       names.push({
-        text: shortLabel(node.label),
-        under: JOB_LABEL[node.job.kind].toLowerCase(),
+        wordings: [{ text: shortLabel(node.label), under: JOB_LABEL[node.job.kind].toLowerCase() }],
         at,
         r: Math.max(node.r * camera.k, leastOf(node)) + 4,
         alpha: 1,
+        must: true,
       });
     } else if (!node.group.crowd) lone.push(node);
     else if (camera.k >= 1.1 && (!focus || focus.nodes.has(node.id))) members.push(node);
@@ -870,8 +951,7 @@ function drawLabels(
     }
   }
   const named = (node: SceneNode, under: string | null): Name => ({
-    text: shortLabel(node.label),
-    under,
+    wordings: wordings(node.label, under),
     at: on(node),
     r: Math.max(node.r * camera.k, leastOf(node)),
     alpha: faint(node.first, focus?.nodes.has(node.id) ?? false),
@@ -891,8 +971,11 @@ function drawLabels(
   for (const group of bundled ? crowds.slice(0, NAMES_FAR) : crowds) {
     const at = on({ x: group.x, y: group.y1 });
     names.push({
-      text: crowdLabel(group),
-      under: null,
+      wordings: [
+        crowdLabel(group),
+        `${group.nodes.length} wallets`,
+        String(group.nodes.length),
+      ].map((text) => ({ text, under: null })),
       at,
       r: bundled ? CAPSULE + 1 : 3.4 * camera.k,
       alpha:
@@ -901,8 +984,10 @@ function drawLabels(
   }
   for (const node of members) names.push(named(node, null));
 
-  for (const { text, under, at, r, alpha } of names) {
-    if (alpha === 0) continue;
+  // A name longer than what is between two columns lies on the money.
+  const room = gapOf(scene, camera.k) * ROOM;
+  /** Writes one wording of a name where it fits, and says whether it did. */
+  const place = ({ text, under }: Wording, { at, r, alpha }: Name, anywhere = false) => {
     const wide = context.measureText(text).width;
     const second = under ? context.measureText(under).width : 0;
     const most = Math.max(wide, second);
@@ -915,13 +1000,23 @@ function drawLabels(
       { x: at.x - most / 2, y: at.y - r - 6 - tall, middle: true },
     ];
     for (const spot of spots) {
-      const box = { x0: spot.x - 2, y0: spot.y, x1: spot.x + most + 2, y1: spot.y + tall };
-      if (box.x0 < 2 || box.x1 > width - 2 || !free(box)) continue;
+      const box = { x0: spot.x - 4, y0: spot.y - 1, x1: spot.x + most + 4, y1: spot.y + tall + 1 };
+      if (box.x0 < 2 || box.x1 > width - 2 || !(anywhere || free(box))) continue;
       take(box);
       const shift = (own: number) => (spot.middle ? (most - own) / 2 : 0);
       write(text, spot.x + shift(wide), spot.y + size * 0.62, alpha);
       if (under) write(under, spot.x + shift(second), spot.y + size * 1.87, alpha * 0.8);
-      break;
+      return true;
     }
+    return false;
+  };
+  for (const name of names) {
+    if (name.alpha === 0) continue;
+    const last = name.wordings.length - 1;
+    const written = name.wordings.some(
+      (wording, at) =>
+        (at === last || context.measureText(wording.text).width <= room) && place(wording, name),
+    );
+    if (!written && name.must) place(name.wordings[0] as Wording, name, true);
   }
 }

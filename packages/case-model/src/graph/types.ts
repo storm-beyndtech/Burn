@@ -237,3 +237,16 @@ export type ChainEdgeKind = (typeof CHAIN_EDGE_KINDS)[number];
 export type ChainEdge = GraphEdgeOf<ChainEdgeKind>;
 const chainKinds = new Set<EdgeKind>(CHAIN_EDGE_KINDS);
 export const isChainEdge = (edge: GraphEdge): edge is ChainEdge => chainKinds.has(edge.kind);
+
+/**
+ * How far an edge can be relied on (ADR-031, amendment 12): its tier, or `reported` for an
+ * observed transfer or co-signing whose source names no transaction, so nobody can check it.
+ */
+export const Standing = z.enum(["observed", "reported", "derived", "hypothesis"]);
+export type Standing = z.infer<typeof Standing>;
+export const isReported = (edge: GraphEdge) =>
+  (edge.kind === "funds" || edge.kind === "cosigns") &&
+  edge.tier === "observed" &&
+  edge.tx === null;
+export const standingOf = (edge: GraphEdge): Standing =>
+  isReported(edge) ? "reported" : edge.tier;

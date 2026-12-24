@@ -6,7 +6,8 @@ import type { Job, JobKind } from "../../projections/jobs";
  * here they come from the links, so any case has them.
  *
  * - **A column is steps.** A wallet stands one column right of the wallet that first funded it, by
- *   the date on record. One that paid out before anything on record reached it already had money: it
+ *   the date on record. Links of one moment, or of one day with no time, go in the order money can.
+ *   One that paid out before anything on record reached it already had money: it
  *   stands at the start, or beside the wallets it paid when they stand further on, so a crowd that
  *   joins late is drawn where it joins.
  * - **A block is a wallet, or a crowd.** Wallets in one column with one job and one first funder are
@@ -84,14 +85,53 @@ function stepsOf(ids: readonly string[], links: readonly FundsLink[]) {
       (a, b) =>
         (a.first as number) - (b.first as number) || byText(a.from, b.from) || byText(a.to, b.to),
     );
-  for (const { from, to } of dated) fund(from, to);
+  // What has no date, and what waits on it, goes by links alone.
+  const loose = real.filter((link) => link.first === null);
+  /** Wallets paid at no known time: whether they had money before they paid isn't known either. */
+  const waiting = new Set(loose.map((link) => link.to));
+  /**
+   * The links of one moment, or of one day that is all the case gives. Which came first isn't
+   * known, so they go as money can: a wallet they pay is placed before what it paid in turn.
+   */
+  const follow = (links: readonly FundsLink[]) => {
+    const paid = new Set(links.map((link) => link.to));
+    let left = links;
+    while (left.length > 0) {
+      const next = left.filter(({ from, to }) => {
+        if (!column.has(from) && (paid.has(from) || waiting.has(from))) return true;
+        fund(from, to);
+        return false;
+      });
+      if (next.length < left.length) {
+        left = next;
+        continue;
+      }
+      const held = left.filter(({ from }) => waiting.has(from));
+      for (const link of held) {
+        loose.push(link);
+        waiting.add(link.to);
+      }
+      left = left.filter((link) => !held.includes(link));
+      // A ring: money went round, and it has to start somewhere.
+      if (held.length === 0) {
+        const [{ from, to }, ...others] = left as [FundsLink, ...FundsLink[]];
+        fund(from, to);
+        left = others;
+      }
+    }
+  };
+  for (let start = 0; start < dated.length; ) {
+    let end = start + 1;
+    while (end < dated.length && dated[end]?.first === dated[start]?.first) end++;
+    follow(dated.slice(start, end));
+    start = end;
+  }
 
-  // What only undated funds reach goes by links alone: outward from what is placed and from
-  // wallets nothing funded, then from the first of any ring that is left.
+  // Outward from what is placed and from wallets nothing funded, then from the first of any ring
+  // that is left.
   const undated = new Map<string, string[]>();
   const funded = new Set<string>();
-  for (const { from, to, first } of real) {
-    if (first !== null) continue;
+  for (const { from, to } of loose) {
     funded.add(to);
     const list = undated.get(from);
     if (list) list.push(to);
