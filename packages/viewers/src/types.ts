@@ -1,0 +1,33 @@
+import type { CaseIndex, CaseSource } from "@burn/case-model";
+import type { IconName } from "@burn/icons";
+import type { ComponentType } from "react";
+
+/** Something in the case that opens in a tab, as the shell's openers registry has it. */
+export interface ViewerItem {
+  /** What it is, e.g. `file` or `receipt`. */
+  type: string;
+  /** Unique within its type: a path for a file. */
+  id: string;
+  title: string;
+}
+
+/** What every viewer is given. A viewer reads the case, and never writes to it. */
+export interface ViewerProps {
+  item: ViewerItem;
+  /** The open case; null while it loads. */
+  index: CaseIndex | null;
+  /** Reads a file's bytes, as the case's source does. */
+  read: CaseSource["read"];
+  /** Opens something the viewer links to. */
+  onOpen: (item: ViewerItem) => void;
+}
+
+/** One way to look at an item (02-architecture, "Registries"). */
+export interface Viewer {
+  /** Also the dockview component that renders it, so it never changes once a layout is saved. */
+  id: string;
+  title: string;
+  icon: IconName;
+  canOpen(item: ViewerItem): boolean;
+  component: ComponentType<ViewerProps>;
+}
