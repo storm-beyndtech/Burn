@@ -1,4 +1,4 @@
-import type { AgentRun, CaseIndex } from "@burn/case-model";
+import { AGENT_RUN_RESULT_WORDS, type AgentRun, type CaseIndex } from "@burn/case-model";
 import { FilterChip, VisuallyHidden } from "@burn/ui";
 import {
   type KeyboardEvent,
@@ -91,14 +91,6 @@ const HATCH = 5;
 /** The waits' labels sit at the top of the transfers lane, above the density's low bars. */
 const WAIT_Y = LANE.observations + 8;
 const NO_RUNS: readonly AgentRun[] = [];
-
-const RESULT_LABEL: Record<AgentRun["result"], string> = {
-  ok: "Done",
-  cached: "From the cache",
-  error: "Failed",
-  timeout: "Timed out",
-  refused: "Refused",
-};
 
 const iso = (time: number) => new Date(time).toISOString();
 /** `2026-06-01 03:00`: the day and minute, in UTC as every case time is. */
@@ -638,7 +630,7 @@ export function TimelineView({
                             y: runsTop + LANE.runs,
                             rows: [
                               { label: "Tool", value: run.tool },
-                              { label: "Result", value: RESULT_LABEL[run.result] },
+                              { label: "Result", value: AGENT_RUN_RESULT_WORDS[run.result] },
                               { label: "Started", value: `${second(event.time)} UTC` },
                             ],
                           })

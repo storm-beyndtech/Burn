@@ -3,11 +3,13 @@ import {
   AgentRun,
   Amount,
   base58ByteLength,
+  costUnits,
   Entity,
   Hypothesis,
   Note,
   SolanaAddress,
   SolanaSignature,
+  tookWords,
 } from "../src";
 
 // Synthetic keys and signatures (random bytes, base58), the same ones the fixture case cites.
@@ -138,6 +140,30 @@ describe("Note", () => {
       expect(Note.safeParse({ ...note, path }).success).toBe(false);
     },
   );
+});
+
+describe("how a call reads", () => {
+  it.each([
+    [0, 0, 0, 0],
+    [12.25, 0, 1225, 2],
+    [0.25, 2, 25, 2],
+    [0.000125, 2, 125, 6],
+    [0.1 + 0.2, 2, 30, 2],
+  ])("keeps every decimal of %s, at least %s", (cost, least, value, decimals) => {
+    expect(costUnits(cost, least)).toEqual({ value, decimals });
+  });
+
+  it.each([
+    [0, "under 1 s"],
+    [840, "840 ms"],
+    [12_400, "12.4 s"],
+    [30_000, "30 s"],
+    [59_990, "1m 0s"],
+    [185_000, "3m 5s"],
+    [7_800_000, "2h 10m"],
+  ])("says %s ms took %s", (ms, words) => {
+    expect(tookWords(ms)).toBe(words);
+  });
 });
 
 describe("AgentRun", () => {
