@@ -20,6 +20,7 @@ M4 built the knowledge graph's extractors (BW-04-11) and index (BW-04-12). Doing
     - `confidence`: a number from 0 to 1 or a word (see "Real-vault conventions"), used for those edges.
 - **Transfer tables** (`*.csv`) whose header has `signature`, `source`, `target` and `lamports`, with `slot`, `block_time` and `fee_payer` optional, and the real formats listed under "Real-vault conventions". Each row is a `funds` edge in exact lamports. Its fee payer is a `pays-fee-for` edge from that wallet to the transaction, one per transaction, even when the payer is the sender. Wallets and transactions become nodes.
 - **Launch lists** (`*.json`, ADR-045): a list, at any depth of the file, whose items have a `mint` and a `creator` or `creator_or_fee_payer`. Each item is a `token` node, labelled by its `id`, and a `launches` edge from the creator's wallet, in the transaction and at the time the item gives.
+- **Saved transactions** (`*.json`, `*.jsonl`, BW-07-21): the node's own `getTransaction` answers, as amendment 10 says.
 - Every other file is ignored by the graph for now, but still listed and readable through `CaseSource`.
 - Input the graph can't read is reported as a problem with its file and position. It is never guessed at or dropped quietly.
 
@@ -70,6 +71,15 @@ The local conformance check (BW-04-18) runs over real vaults on Storm's machine 
 
 ## Amended (Storm, 2026-12-22, BW-06-32)
 9. **Launch lists are read** (ADR-045). The same launch in two files is one edge, as for a transfer; two files that name different creators for one token keep both, each with its file. An item with no mint, no creator, or a creator that is neither an address nor a record id is reported, not read. A launch with no time of its own is undated.
+
+## Amended (Storm, 2026-12-23, BW-07-21)
+10. **Transactions saved as files are read.** A `.json` or `.jsonl` file that holds the node's decoded `getTransaction` answer (`jsonParsed`), alone, in its `result`, or anywhere in a list or an object, gives what the Rust adapter (BW-05-05) reads from the same answer:
+    - a `tx` node, a `pays-fee-for` edge from the first account and a `signs` edge from every signer;
+    - a `funds` edge for each instruction that states a transfer: SOL sent or put into a new account, and token transfers in the token's own units. Its position is the instruction's (ADR-032), so a table that states positions, or the same values, records the same transfer. A token transfer runs between the token accounts' owners as that transaction's balances name them, and between the token accounts themselves when they don't.
+    - Everything is observed, at the answer's `blockTime`.
+    - Reported, not read: a failed transaction, one the node returned undecoded, and an amount too large for JSON to keep exact.
+    - A program can also move SOL with no transfer instruction. The answer shows that only as changed balances, so no edge is drawn for it, and a case's transfers aren't all of its value.
+    - Burn's own `receipts/` are left out: `transfers/` already holds what they say.
 
 ## Alternatives considered
 Leaving these rules in code comments and READMEs. Then the Rust core and the agent harness would have to reverse-engineer them, and nobody would have decided them.
