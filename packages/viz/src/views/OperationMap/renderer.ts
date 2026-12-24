@@ -69,12 +69,10 @@ const RING_MS = 760;
 const FLOW_GAP = 150;
 /** On screen they stay at least this far apart, in pixels: from afar every other one goes out. */
 const FLOW_ROOM = 56;
-/** A flame is at most this share of its link, so a short one isn't all flame. */
-const FLAME_MOST = 1 / 6;
 const FLOW_SPEED = 0.07;
 
-/** How strongly a lit path is drawn: short of full, so the current along it shows. */
-const LIT = 0.6;
+/** How strongly a lit path is drawn. */
+const LIT = 0.95;
 const FUTURE_NODE = 0.07;
 const FUTURE_LINK = 0.035;
 /** Half a capsule's width, in pixels. */
@@ -281,17 +279,6 @@ const COMET = [0, 1, 2, 3, 4].map((dot) => ({
   /** How far its colour is from the hot tip to the ember. */
   cool: Math.min(1, dot / 2),
 }));
-/**
- * A flame of the current along a lit path: the tip burns yellow, as in the Burn mark, and the
- * tail cools through the ember and thins out behind it. `back` is in the tip's radii.
- */
-const FLAME = [5, 4, 3, 2, 1, 0].map((step) => ({
-  back: step * 1.5,
-  size: 1 - step * 0.15,
-  alpha: 1 - step * 0.16,
-  cool: Math.min(1, step / 3),
-}));
-const FLAME_LONG = 9;
 /** Dots a frame stamps for comets at most: past it their trails are shorter, never fewer comets. */
 const COMET_DOTS = 600;
 const CALM = { lag: 0, radius: 1.5, alpha: 0.7, cool: 1 };
@@ -699,15 +686,16 @@ export function drawMap(
     return a && b && a !== b ? [standsAt(a, mix), standsAt(b, mix)] : null;
   };
   if (state.flow.length > 0) {
-    // Small, sparse flames on the path say "this is picked out"; the replay's comets are faster.
-    const flames = FLAME.map(() => new Path2D());
+    // Dots on the path say "this is picked out", not "this is happening": small, sparse, no trail.
+    // What happens burns: the comets of a replay.
+    const dots = new Path2D();
     const ridden = new Set<string>();
     // As thin as the replay's: thinner close up, where each wire has its own, than on the ribbons,
     // and thinner again once the columns stand close together.
     const near = Math.min(1, Math.max(0.6, gapOf(scene, camera.k) / 90));
     const r = (1.2 + 0.4 * mix) * near * ink;
     const skip = 2 ** Math.max(0, Math.ceil(Math.log2((FLOW_ROOM * ink) / FLOW_GAP)));
-    state.flow.forEach((edge, nth) => {
+    state.flow.forEach((edge) => {
       if (!layers[edge.layer] || ahead(edge.first, cursor) || !inWindow(edge.id)) return;
       const pair = ends(edge, bundled);
       if (!pair || !visible(...pair)) return;
@@ -718,36 +706,17 @@ export function drawMap(
       }
       const length = Math.max(1, Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) * 1.08);
       const count = Math.max(1, Math.round(length / FLOW_GAP));
-      // Links that leave one wallet together don't burn in step.
-      const offset = (now * FLOW_SPEED) / length + ((nth * 0.618) % 1) / count;
-      const reach = Math.min(1, (length * FLAME_MOST) / (FLAME_LONG * r));
+      // Links that leave one wallet together run in step: an even wave is calmer than a scatter.
+      const offset = (now * FLOW_SPEED) / length;
       for (let at = 0; at < count; at += skip) {
-        const s = (offset + at / count) % 1;
-        // The curve runs slower near its ends: a tail is as long there as anywhere.
-        const [p, q] = [
-          along(...pair, Math.max(0, s - 0.01)),
-          along(...pair, Math.min(1, s + 0.01)),
-        ];
-        const pace = Math.max(length * 0.2, Math.hypot(q.x - p.x, q.y - p.y) / 0.02);
-        let last = along(...pair, s);
-        for (let step = FLAME.length - 1; step >= 0; step--) {
-          const { back } = FLAME[step] as (typeof FLAME)[number];
-          const next = along(...pair, Math.max(0, s - (back + 1.5) * reach * (r / pace)));
-          const path = flames[step] as Path2D;
-          path.moveTo(last.x, last.y);
-          path.lineTo(next.x, next.y);
-          last = next;
-        }
+        const point = along(...pair, (offset + at / count) % 1);
+        dots.moveTo(point.x + r, point.y);
+        dots.arc(point.x, point.y, r, 0, Math.PI * 2);
       }
     });
-    context.lineCap = "round";
-    FLAME.forEach(({ size, alpha, cool }, step) => {
-      context.globalAlpha = alpha;
-      context.strokeStyle = between(skin.edge.tip, skin.edge.active, cool);
-      context.lineWidth = 2 * r * size;
-      context.stroke(flames[step] as Path2D);
-    });
-    context.lineCap = "butt";
+    context.globalAlpha = 0.9;
+    context.fillStyle = skin.edge.current;
+    context.fill(dots);
   }
 
   const key = `${skin.edge.active} ${skin.edge.tip} ${ratio}`;

@@ -329,43 +329,33 @@ describe("looks", () => {
     expect(curves(({ alpha }) => alpha < 0.2)).toBe(117 - focus.edges.size);
   });
 
-  it("runs flames along a lit path: a yellow tip that cools to the ember (BW-06-49)", () => {
-    const rgb = (hex: string) =>
-      `rgb(${[1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ")})`;
+  /** The dots of the current: the last fill of the frame. */
+  const current = (camera: typeof near) => {
     const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
-    const still = draw().marks.length;
-    const { marks, moving } = draw({ flow });
-    const flame = marks.slice(-6);
-    expect(marks).toHaveLength(still + 6);
-    // Drawn from the tail to the tip, each wider and stronger than the last.
-    expect(flame[0]?.colour).toBe(rgb(skin.edge.active));
-    expect(flame[5]).toMatchObject({ colour: rgb(skin.edge.tip), alpha: 1 });
-    for (let at = 1; at < 6; at++) {
-      expect(flame[at]?.width).toBeGreaterThan(flame[at - 1]?.width as number);
-      expect(flame[at]?.alpha).toBeGreaterThan(flame[at - 1]?.alpha as number);
-    }
+    const dots = draw({ camera, flow }).marks.at(-1) as Mark;
+    return { dots, wide: (dots.path.arcs[0]?.[2] as number) * 2 * camera.k };
+  };
+
+  it("runs calm dots along a lit path, and nothing on it burns (BW-06-49)", () => {
+    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
+    const { marks, stamps, moving } = draw({ flow });
+    const still = draw();
+    expect(marks).toHaveLength(still.marks.length + 1);
+    expect(marks.at(-1)).toMatchObject({ kind: "fill", colour: skin.edge.current });
+    expect(marks.at(-1)?.path.arcs.length).toBeGreaterThanOrEqual(flow.length);
+    expect(stamps).toHaveLength(still.stamps.length);
     expect(moving).toBe(true);
   });
 
-  it("keeps the flames to the scale: thinner close up, shorter and fewer from afar", () => {
-    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
-    const tip = (camera: typeof near) => {
-      const { width, path } = draw({ camera, flow }).marks.at(-1) as Mark;
-      return { wide: width * camera.k, many: path.starts.length };
-    };
-    expect(tip(near).wide).toBeCloseTo(2.4, 1);
-    expect(tip({ ...near, k: 3 }).wide).toBeCloseTo(2.4, 1);
-    expect(tip(near).wide).toBeLessThan(tip({ ...near, k: 0.26 }).wide);
-    expect(tip({ ...far, k: 0.05 }).wide).toBeLessThan(tip(near).wide);
-    expect(tip({ ...far, k: 0.05 }).many).toBeLessThanOrEqual(tip(near).many);
-  });
-
-  it("doesn't burn the links of one wallet in step", () => {
-    const flow = scene.edges.filter(({ from }) => from === id("STAGE-1"));
-    const tips = draw({ flow })
-      .marks.at(-1)
-      ?.path.starts.map(([x]) => Math.round(x));
-    expect(new Set(tips).size).toBeGreaterThan(flow.length / 2);
+  it("keeps the dots to the scale: thinner close up, fewer from afar", () => {
+    expect(current(near).wide).toBeCloseTo(2.4, 1);
+    const { x, y } = scene.node.get(id("COLLECTOR")) as { x: number; y: number };
+    expect(current({ x: 700 - x * 3, y: 450 - y * 3, k: 3 }).wide).toBeCloseTo(2.4, 1);
+    expect(current(near).wide).toBeLessThan(current({ ...near, k: 0.26 }).wide);
+    expect(current({ ...far, k: 0.05 }).wide).toBeLessThan(current(near).wide);
+    expect(current({ ...far, k: 0.05 }).dots.path.arcs.length).toBeLessThanOrEqual(
+      current(near).dots.path.arcs.length,
+    );
   });
 
   it("draws reported money solid and fainter from afar, where dashes would be all gaps", () => {

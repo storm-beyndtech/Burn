@@ -90,6 +90,7 @@
     "map-node-selected": "#de9d69",
     "map-edge": "#4a4641",
     "map-edge-active": "#ff751a",
+    "map-current": "#f0ebe2",
     "role-payer": "#44e4c9",
     "role-signer": "#e85eb4",
     "role-cosigner": "#8048e4",
