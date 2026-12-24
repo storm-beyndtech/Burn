@@ -107,7 +107,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 
 `run` is the agent run the call belongs to, and `receipts` are the chain reads it touched (ADR-026). `result` is one of `ok`, `cached`, `error`, `timeout` or `refused` (a budget or a switched-off tool group stopped it). A call that ended in `error`, `timeout` or `refused` also carries a `reason`. `usd` is `null` when the price isn't known, never 0.
 
-The waterfall colours bars by result and labels them with the tool. The rollup sums cost by tool, by result and by hour. Clicking a bar opens AgentCallViewer in a tab.
+The waterfall colours bars by result and labels them with the tool. The rollup sums cost by tool, by result and by hour. Clicking a bar shows the call in AgentCallViewer, in the Inspector's place: a tab in the centre would cover the waterfall it was picked from. The axis spans the calls on screen, and the shared time window narrows them.
 
 ## Work modes
 

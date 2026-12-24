@@ -73,6 +73,15 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** Model-side defences
 - **Estimate:** M
 
+### BW-10-08 · The agents in the workspace
+
+- **Goal:** The Runs view takes its slot, the waterfall gets a tab in the centre, and a call picked in either shows in the Inspector's place. Without this the milestone's views are in no layout, and nothing in the plan put them there.
+- **Files touched:** `apps/web/src/{views.tsx,App.test.tsx}`, `apps/web/package.json` (the viewers package), `packages/themes/package.json` (nothing in it but its CSS has side effects, so the skin of the text editor loads with it), `packages/shell/src/layout/default-arrangement.ts` and `packages/shell/src/chrome/Workspace/index.tsx` and `packages/shell/test/views-registry.test.ts` (the tab and its icon), `apps/web/e2e/{views,mobile,workspace}.spec.ts`, `apps/web/e2e/{frame,theme-picker}.spec.ts-snapshots/**` (the frame shows the tab)
+- **Depends on:** BW-10-C02, BW-10-C03, BW-10-C04, BW-09-07
+- **Acceptance:** A call picked in Runs is highlighted in the waterfall and shows its request in the Inspector's place (e2e); something of the case picked after it brings the Inspector back (e2e); the text editor is not in the app's first load. Plus the Definition of Done.
+- **Out of scope:** A tab of its own for a call (it opens as other files do, M9 part 2); accepting a proposal in the app (BW-07-05 and M11); the Agent Ops mode (M13)
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-10-C01 · ProgressBar (atom)
@@ -87,7 +96,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-10-C02 · AgentCallViewer (viewer)
 
 - **Goal:** One agent or API call: request, response, timing, cost and result.
-- **Files touched:** `packages/viewers/src/AgentCallViewer/{AgentCallViewer.tsx,AgentCallViewer.module.css,AgentCallViewer.test.tsx,AgentCallViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Files touched:** `packages/viewers/src/AgentCallViewer/{AgentCallViewer.tsx,AgentCallViewer.module.css,AgentCallViewer.test.tsx,AgentCallViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/viewers/src/AgentCallViewer/indent-json.ts` (JSON opened out with every digit kept)
 - **Depends on:** PropertyRow (BW-09-C10), CodeViewer (BW-09-C18), Amount (BW-09-C02), Timestamp (BW-06-C04); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
