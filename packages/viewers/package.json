@@ -17,9 +17,15 @@
   "dependencies": {
     "@burn/case-model": "workspace:*",
     "@burn/icons": "workspace:*",
-    "@burn/ui": "workspace:*"
+    "@burn/themes": "workspace:*",
+    "@burn/ui": "workspace:*",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5"
   },
   "devDependencies": {
+    "@burn/tokens": "workspace:*",
     "@storybook/react-vite": "10.6.10",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",

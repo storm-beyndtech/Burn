@@ -1,3 +1,4 @@
+import { CodeTab } from "./CodeViewer";
 import { isReceiptFile, ReceiptTab } from "./ReceiptViewer";
 import type { Viewer, ViewerItem } from "./types";
 
@@ -12,6 +13,14 @@ export const viewers: readonly Viewer[] = [
     icon: "receipt",
     canOpen: ({ type, id }) => type === "file" && isReceiptFile(id),
     component: ReceiptTab,
+  },
+  // Any file is text until it says it isn't, so this one comes last.
+  {
+    id: "code",
+    title: "Text",
+    icon: "info",
+    canOpen: ({ type }) => type === "file",
+    component: CodeTab,
   },
 ];
 

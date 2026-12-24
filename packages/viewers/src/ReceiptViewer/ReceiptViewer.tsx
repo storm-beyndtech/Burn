@@ -21,8 +21,9 @@ import {
   Text,
   Timestamp,
 } from "@burn/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ViewerProps } from "../types";
+import { useFile } from "../useFile";
 import styles from "./ReceiptViewer.module.css";
 
 /** A wallet, token, program or transaction of the case that the receipt is about. */
@@ -216,32 +217,11 @@ export function entitiesOf({ params }: Receipt, index: CaseIndex): ReceiptEntity
 /** `receipts/<digest>.json`, and not the response beside it (ADR-042). */
 export const isReceiptFile = (path: string) => /^receipts\/[0-9a-f]{64}\.json$/.test(path);
 
-type Read = { path: string; receipt?: Receipt; error?: string };
+const parse = (bytes: Uint8Array) => Receipt.parse(JSON.parse(new TextDecoder().decode(bytes)));
 
 /** The viewer in a tab: reads the receipt's file, and finds what it is about in the index. */
 export function ReceiptTab({ item, index, read, onOpen }: ViewerProps) {
-  const [state, setState] = useState<Read | null>(null);
-  const load = useCallback(() => {
-    let live = true;
-    setState(null);
-    read(item.id)
-      .then((bytes) => Receipt.parse(JSON.parse(new TextDecoder().decode(bytes))))
-      .then(
-        (receipt) => live && setState({ path: item.id, receipt }),
-        (reason: unknown) =>
-          live &&
-          setState({
-            path: item.id,
-            error: reason instanceof Error ? reason.message : String(reason),
-          }),
-      );
-    return () => {
-      live = false;
-    };
-  }, [item.id, read]);
-  useEffect(load, [load]);
-  const current = state?.path === item.id ? state : null;
-  const receipt = current?.receipt ?? null;
+  const { value: receipt, ...rest } = useFile(item.id, read, parse);
   const entities = useMemo(
     () => (receipt && index ? entitiesOf(receipt, index) : []),
     [receipt, index],
@@ -251,8 +231,7 @@ export function ReceiptTab({ item, index, read, onOpen }: ViewerProps) {
       receipt={receipt}
       response={item.id.replace(/\.json$/, ".response.json")}
       entities={entities}
-      loading={current === null}
-      {...(current?.error !== undefined && { error: current.error, onRetry: load })}
+      {...rest}
       onOpenEntity={({ kind, id, label }) => onOpen({ type: kind, id, title: label ?? id })}
       onOpenFile={(path) => onOpen({ type: "file", id: path, title: path })}
     />

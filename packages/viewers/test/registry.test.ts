@@ -30,12 +30,12 @@ describe("viewers registry", () => {
     expect(viewerOpeners().map(({ viewerId }) => viewerId)).toEqual(ids);
   });
 
-  it("opens a receipt's file as a receipt, and not the response beside it", () => {
+  it("opens a receipt's file as a receipt, and any other file as text", () => {
     const first = (item: ViewerItem) =>
       viewerOpeners().find((opener) => opener.canOpen(item))?.viewerId;
     const digest = "2".repeat(64);
 
     expect(first(file(`receipts/${digest}.json`))).toBe("receipt");
-    expect(first(file(`receipts/${digest}.response.json`))).not.toBe("receipt");
+    expect(first(file(`receipts/${digest}.response.json`))).toBe("code");
   });
 });
