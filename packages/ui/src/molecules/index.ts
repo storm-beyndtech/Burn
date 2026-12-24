@@ -2,6 +2,7 @@
 export * from "./Address";
 export * from "./Callout";
 export * from "./ColorGroupRow";
+export * from "./CopyableValue";
 export * from "./EmptyState";
 export * from "./ErrorState";
 export * from "./FilterChip";
