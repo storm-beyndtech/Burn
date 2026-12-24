@@ -65,6 +65,7 @@ describe("views registry", () => {
       "graph",
       "proof",
       "campaign",
+      "waterfall",
       "timeline",
       "inspector",
     ]);

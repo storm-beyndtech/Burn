@@ -116,6 +116,40 @@ test("a claim pressed in the Inspector is selected in the graph", async ({ page 
   await expect(focusSelection(graph(page))).toBeEnabled();
 });
 
+test("a call picked in Runs shows its bar in the waterfall and what it asked", async ({ page }) => {
+  await open(page);
+  await page.locator(".dv-tab", { hasText: "agents" }).click();
+  const waterfall = page.getByTestId("waterfall-view");
+  await expect(waterfall).toHaveAttribute("data-state", "default");
+  await expect(waterfall.getByTestId("waterfall-totals")).toContainText("2,000 calls");
+
+  await page.locator(".dv-tab", { hasText: "Runs" }).click();
+  const runs = page.getByTestId("runs");
+  await runs
+    .getByRole("button", { name: /^Timed out/ })
+    .first()
+    .click();
+  await runs
+    .getByRole("button", { name: /No answer within/ })
+    .nth(3)
+    .click();
+  const bar = waterfall.locator('[data-testid="waterfall-call"][aria-pressed="true"]');
+  await expect(bar).toBeInViewport();
+  await expect(bar).toHaveAttribute("data-result", "timeout");
+  const call = page.getByTestId("agent-call-viewer");
+  await expect(call).toContainText("No answer within");
+  await expect(call.getByRole("textbox", { name: "Request" })).toContainText("address");
+
+  // Something of the case picked next: the Inspector is back.
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  await page
+    .getByTestId("proof-view")
+    .getByRole("button", { name: /^HYP-001/ })
+    .click();
+  await expect(inspector(page)).toHaveAttribute("data-node", "hypothesis:HYP-001");
+  await expect(call).toHaveCount(0);
+});
+
 test("a campaign mark's wallets are selected in the map and the graph, and it stays open", async ({
   page,
 }) => {

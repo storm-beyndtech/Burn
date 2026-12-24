@@ -78,7 +78,16 @@ describe("the app's views (BW-06-19)", () => {
       const placeholder = screen.queryByTestId("placeholder-view") !== null;
       expect([id, placeholder]).toEqual([
         id,
-        !["graph", "map", "proof", "campaign", "timeline", "inspector"].includes(id),
+        ![
+          "graph",
+          "map",
+          "proof",
+          "campaign",
+          "runs",
+          "timeline",
+          "inspector",
+          "waterfall",
+        ].includes(id),
       ]);
       cleanup();
     }

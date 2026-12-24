@@ -51,6 +51,7 @@ export const defaultArrangement: Arrangement = {
     { id: "graph", title: "graph" },
     { id: "proof", title: "proof" },
     { id: "campaign", title: "campaign" },
+    { id: "waterfall", title: "agents" },
   ],
   // The tab, then a strip of three rows to move the clock by: the main views keep the rest. Expanded
   // there is room for the timeline's lanes and its busiest wallets.
