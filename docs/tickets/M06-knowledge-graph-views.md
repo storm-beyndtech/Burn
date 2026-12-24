@@ -500,6 +500,15 @@ BW-06-48 and BW-06-49 come from Storm's review on 2026-12-24: zoomed out the nam
 - **Out of scope:** The comets of a replay; the graph's own motion
 - **Estimate:** S
 
+### BW-06-53 · A graph with nothing written over it
+
+- **Goal:** The graph's counts wait behind the key's button, as the map's do (BW-06-50). Only what the drawing alone would hide stays on it: transfers with no signature, links it leaves out, what a filter hid for want of a date or a confidence, and more nodes than the limit.
+- **Files touched:** `packages/viz/src/views/GraphView/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-50
+- **Acceptance:** A case with no gaps has no words in the corner (test); the counts open with the key, and close with it (test); each gap is still said without asking (tests); the canvas's own name still gives the counts to a screen reader (test). Plus the Definition of Done.
+- **Out of scope:** The timeline, which keeps its line
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
