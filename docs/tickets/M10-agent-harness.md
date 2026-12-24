@@ -58,9 +58,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-10-06 · Proposals and review
 
 - **Goal:** Agent output lands as a derived or hypothesis proposal with its run ID and cited receipts. People accept or reject it with commands.
-- **Files touched:** `packages/case-model/src/proposals/**`, `packages/case-model/test/proposals.test.ts`, `packages/shell/src/commands/proposals.ts`
+- **Files touched:** `packages/case-model/src/proposals/**`, `packages/case-model/src/index.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/{proposals,schema-conformance}.test.ts`, `packages/shell/src/commands/proposals.ts`, `packages/shell/src/index.ts`, `packages/shell/test/proposals.test.ts`, `crates/burn-mcp/**`
 - **Depends on:** BW-10-05, BW-07-04
-- **Acceptance:** Nothing becomes observed without a fetch from the core; accept and reject are commands with keybindings; an accepted proposal keeps its run ID. Plus the Definition of Done.
+- **Acceptance:** Nothing becomes observed without a fetch from the core; accept and reject are commands with default keys, which BW-07-05 binds; an accepted derived finding is a claim and a hypothesis is a hypothesis record, never an observation (ADR-031); an accepted proposal keeps its run ID. Plus the Definition of Done.
 - **Out of scope:** Auto-accept rules
 - **Estimate:** M
 
