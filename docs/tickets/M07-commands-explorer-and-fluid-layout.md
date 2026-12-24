@@ -192,7 +192,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** Firefox/Safari popout
 - **Estimate:** S
 
-BW-07-21 is part of part 1: Storm approved it on 2026-12-23, to be built before M8.
+BW-07-21 is part of part 1: Storm approved it on 2026-12-23, to be built before M8. It dates nothing in a case whose own table gives only whole days. BW-07-22 reads those, as Storm decided the same day.
 
 ### BW-07-21 · Transactions saved as files
 
@@ -202,6 +202,15 @@ BW-07-21 is part of part 1: Storm approved it on 2026-12-23, to be built before 
 - **Acceptance:** The reader agrees with the Rust adapter: on the recorded mainnet answers in `crates/burn-core/tests/case-folder` it gives the transfers the Rust writer put in its tables, at the same positions (test); an answer alone, in its `result`, in a list or an object, or a line of `.jsonl` is read (tests); a transaction also in a table is one transfer (test); a failed transaction, one the node didn't decode, and an amount past what JSON keeps exactly are reported, never guessed (tests); Burn's own `receipts/` are left to the tables made from them (test); a full build and an incremental update agree (test); real cases, counts only: `pnpm conformance` reads every saved transaction that succeeded. Plus the Definition of Done.
 - **Out of scope:** Asking a node for anything; decoding instructions the node left as data; what a program moved without a transfer instruction; reading `units` in Burn's own tables
 - **Estimate:** M
+
+### BW-07-22 · A whole day is a date
+
+- **Goal:** A row that gives a day and no time (`2026-09-13`) counted as undated, so it was on no timeline. It is now read as seen some time that day, and nothing shows a time the case doesn't give.
+- **Files touched:** `packages/case-model/src/graph/extract/{transfers.ts,note.ts,launches.ts}`, `packages/case-model/src/graph/README.md`, `packages/case-model/test/**`, `packages/viz/src/projections/**`, `packages/viz/src/views/{TimelineView,OperationMap,CampaignView}/**`, `packages/viz/test/**`
+- **Depends on:** BW-07-21, BW-06-32
+- **Acceptance:** A day in a transfer table, a transaction note or a launch list is seen from its first moment in WAT to its last in UTC, or as the day in WAT in a column named `date_wat`, and a day that doesn't exist is undated (tests); a time window that touches the day keeps the transfer (test); the map's trail and the crew view count it wherever that day allows, and never outside it (tests); the timeline and the crew view show the day and say no time is given (tests); a row with a time reads as before (golden files unchanged). Plus the Definition of Done.. Plus the Definition of Done.
+- **Out of scope:** A range of days, a month or a year with no day; a zone written after a day; asking the chain for the exact time
+- **Estimate:** S
 
 ## Component tickets
 
