@@ -8,14 +8,14 @@ One claim: EvidenceTag, text, Confidence, ReceiptChips. Missing receipt shows as
 
 ## Props
 
-| Prop            | Type                                      | Default  | Notes                                       |
-| --------------- | ----------------------------------------- | -------- | ------------------------------------------- |
-| `text`          | `string`                                  | required | The claim, in the case's own words          |
-| `tier`          | `'observed' \| 'derived' \| 'hypothesis'` | required | How it is known                             |
-| `confidence`    | `number \| null`                          | required | From 0 to 1; null when the case doesn't say |
-| `receipts`      | `{ id, type, missing? }[]`                | required | In the order they are cited; none is a gap  |
-| `onOpen`        | `() => void`                              | required | Opens the claim where the case makes it     |
-| `onOpenReceipt` | `(receipt) => void`                       | required | Also called for a missing one               |
+| Prop            | Type                                            | Default  | Notes                                                     |
+| --------------- | ----------------------------------------------- | -------- | --------------------------------------------------------- |
+| `text`          | `string`                                        | required | The claim, in the case's own words                        |
+| `tier`          | `'observed' \| 'derived' \| 'hypothesis'`       | required | How it is known                                           |
+| `confidence`    | `number \| 'high' \| 'medium' \| 'low' \| null` | required | From 0 to 1, or the case's word; null when it doesn't say |
+| `receipts`      | `{ id, type, missing? }[]`                      | required | In the order they are cited; none is a gap                |
+| `onOpen`        | `() => void`                                    | required | Opens the claim where the case makes it                   |
+| `onOpenReceipt` | `(receipt) => void`                             | required | Also called for a missing one                             |
 
 ## States
 

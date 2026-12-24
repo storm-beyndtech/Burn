@@ -1,4 +1,4 @@
-import { Confidence } from "../../atoms/Confidence";
+import { Confidence, type StatedConfidence } from "../../atoms/Confidence";
 import { type EvidenceKind, EvidenceTag } from "../../atoms/EvidenceTag";
 import { Text } from "../../atoms/Text";
 import { ReceiptChip, type ReceiptChipProps } from "../ReceiptChip";
@@ -16,8 +16,8 @@ export type ClaimRowProps = {
   /** The claim, in the case's own words. */
   text: string;
   tier: EvidenceKind;
-  /** From 0 to 1; null when the case doesn't say. */
-  confidence: number | null;
+  /** From 0 to 1, or the case's word; null when it doesn't say. */
+  confidence: StatedConfidence | null;
   /** What it rests on, in the order it is cited. None at all is a gap, and shows as one. */
   receipts: readonly ClaimReceipt[];
   /** Opens the claim where the case makes it. */

@@ -25,6 +25,14 @@ describe("Confidence", () => {
     expect(steps()).toBe(filled);
   });
 
+  it.each(["high", "medium", "low"] as const)("keeps %s as the case's word", (word) => {
+    render(<Confidence value={word} />);
+
+    expect(root()).toHaveTextContent(`Confidence ${word}`);
+    expect(root()).not.toHaveAttribute("data-empty");
+    expect(root().querySelector("[aria-hidden]")).toBeNull();
+  });
+
   it.each([null, Number.NaN, -0.1, 1.2])("says %s is not stated, and draws no bar", (value) => {
     render(<Confidence value={value} />);
 

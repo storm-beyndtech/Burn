@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Badge } from "../../atoms/Badge";
+import type { StatedConfidence } from "../../atoms/Confidence";
 import { type EvidenceKind, EvidenceTag } from "../../atoms/EvidenceTag";
 import { Text } from "../../atoms/Text";
 import { type ClaimReceipt, ClaimRow } from "../../molecules/ClaimRow";
@@ -14,8 +15,8 @@ export type Claim = {
   /** The claim, in the case's own words. */
   text: string;
   tier: EvidenceKind;
-  /** From 0 to 1; null when the case doesn't say. */
-  confidence: number | null;
+  /** From 0 to 1, or the case's word; null when it doesn't say. */
+  confidence: StatedConfidence | null;
   receipts: readonly ClaimReceipt[];
 };
 
