@@ -6,5 +6,6 @@ export * from "./projections/graph";
 export * from "./projections/operation";
 export * from "./projections/proof";
 export * from "./projections/timeline";
+export { type When, whenOf, whenText } from "./projections/when";
 export * from "./store/selection";
 export * from "./views";

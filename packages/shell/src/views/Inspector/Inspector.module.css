@@ -1,0 +1,20 @@
+/* The view fills its panel, and its sections scroll under the name of what is selected. */
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.scroll {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-inline: var(--pane-pad-x);
+}

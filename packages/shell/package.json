@@ -15,13 +15,18 @@
     "react-dom": "19.3.1"
   },
   "dependencies": {
+    "@burn/case-model": "workspace:*",
     "@burn/icons": "workspace:*",
     "@burn/themes": "workspace:*",
     "@burn/tokens": "workspace:*",
     "@burn/ui": "workspace:*",
+    "@burn/viz": "workspace:*",
     "dockview-react": "8.11.1"
   },
   "devDependencies": {
+    "@burn/fixtures": "workspace:*",
+    "@storybook/react-vite": "10.6.10",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "jsdom": "31.0.1",
     "react": "19.3.1",
