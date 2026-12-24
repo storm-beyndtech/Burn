@@ -14,21 +14,22 @@ One agent or API call: request, response, timing, cost and result.
 | `loading` | `boolean`          | `false`  | Holds the place                                                   |
 | `error`   | `string`           | –        | The error itself. It shows over `loading` and the call            |
 | `onRetry` | `() => void`       | –        | Leave it out when trying again can't help                         |
+| `onClose` | `() => void`       | –        | Adds a close button; Escape does the same                         |
 
 The request and the response are opened out over lines when they are JSON. Only the space between their parts changes: a number past 2^53 keeps every digit.
 
 ## States
 
-| State   | Looks like                                                     | Story                |
-| ------- | -------------------------------------------------------------- | -------------------- |
-| default | How it ended and why, when, how long, its cost, and both texts | `Default`            |
-| empty   | `No call`                                                      | `AllStates`          |
-| error   | `The call couldn't be read`, the error to copy, and a retry    | `ErrorStory` (Error) |
-| loading | Skeleton rows                                                  | `Loading`            |
+| State   | Looks like                                                                 | Story                |
+| ------- | -------------------------------------------------------------------------- | -------------------- |
+| default | The tool, how it ended and why, how long it took, its cost, and both texts | `Default`            |
+| empty   | `No call`                                                                  | `AllStates`          |
+| error   | `The call couldn't be read`, the error to copy, and a retry                | `ErrorStory` (Error) |
+| loading | Skeleton rows                                                              | `Loading`            |
 
 ## Keyboard
 
-Tab moves through the scrolling body, each copy button, then each text and its folds, as in CodeViewer.
+Tab moves through the scrolling body, each copy button, the two headings, and each text. Escape closes it when it can be closed.
 
 ## Accessibility
 
@@ -36,9 +37,9 @@ An article named `Agent call`, with a level 2 heading over it and over each text
 
 ## Tokens used
 
-`--space-0`, `--space-3`, `--pane-pad-x`, `--text`.
+`--text`, `--space-6`, `--space-3`, `--space-8`, `--space-5`, `--space-0`.
 
 ## Do / don't
 
-- Do: say that a price isn't known when it isn't.
+- Do: leave out what isn't known. A price of none isn't a price of zero.
 - Don't: render an answer as anything but text. It can hold names and memos anyone could write on chain.

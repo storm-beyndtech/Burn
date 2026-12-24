@@ -67,7 +67,7 @@ describe("AgentCallViewer", () => {
     expect(viewer().querySelector("b")).toBeNull();
   });
 
-  it("says why a call failed, that nothing came back, and that its price isn't known", () => {
+  it("says why a call failed, and draws nothing for an answer or a price there isn't", () => {
     const { response: _, ...unanswered } = call;
     show({
       call: {
@@ -77,9 +77,22 @@ describe("AgentCallViewer", () => {
         cost: { credits: 0, usd: null },
       },
     });
-    for (const words of ["Refused", "The budget is spent.", "Nothing came back.", "not known"])
+    for (const words of ["Refused", "The budget is spent."])
       expect(viewer()).toHaveTextContent(words);
+    for (const words of ["Response", "Price"]) expect(viewer()).not.toHaveTextContent(words);
     expect(screen.queryByRole("textbox", { name: "Response" })).toBeNull();
+  });
+
+  it("closes from its button or Escape, and has no button when it can't", () => {
+    const onClose = vi.fn();
+    show({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(viewer(), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    cleanup();
+
+    show();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 
   it("holds the place while it loads, says when there is none, and tries again after an error", () => {

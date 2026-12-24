@@ -37,7 +37,7 @@ const meta = {
   title: "Viewers/AgentCallViewer",
   component: AgentCallViewer,
   tags: ["snapshot"],
-  args: { call },
+  args: { call, onClose: () => {} },
   decorators: [
     (Story) => (
       <div style={{ width: "var(--inspector-max)" }}>

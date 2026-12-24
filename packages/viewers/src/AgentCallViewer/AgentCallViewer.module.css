@@ -18,21 +18,20 @@
   contain: inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding-block: var(--space-3);
+  gap: var(--space-6);
+  padding-block: var(--space-3) var(--space-8);
+}
+
+/* The Inspector's margin, so a call and a wallet stand on the same edge. The code keeps its width. */
+.part {
+  padding-inline: var(--space-5);
 }
 
 .fields {
   margin: var(--space-0);
-  padding: var(--space-0) var(--pane-pad-x);
 }
 
 /* A side panel is narrower than a whole time. */
 .fields .when {
   white-space: normal;
-}
-
-.note {
-  margin: var(--space-0);
-  padding: var(--space-0) var(--pane-pad-x);
 }
