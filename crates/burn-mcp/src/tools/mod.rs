@@ -246,9 +246,9 @@ pub const TOOLS: [Tool; 12] = [
                 "subjects",
                 r#"{"type":"array","items":{"type":"string"},"maxItems":50,"uniqueItems":true,"description":"The addresses it's about, in base58."}"#,
             ),
-            takes(
+            needs(
                 "confidence",
-                r#"{"type":"string","enum":["high","medium","low"]}"#,
+                r#"{"type":"number","minimum":0,"maximum":1,"description":"How sure you are, with up to four decimals."}"#,
             ),
         ],
     },

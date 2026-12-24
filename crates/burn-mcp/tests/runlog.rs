@@ -51,7 +51,7 @@ fn every_kind_of_call_is_a_line() {
         (
             "propose_finding",
             format!(
-                r#"{{"tier":"derived","statement":"One wallet pays the other.","receipts":["{RECEIPT}"]}}"#
+                r#"{{"tier":"derived","statement":"One wallet pays the other.","confidence":0.6,"receipts":["{RECEIPT}"]}}"#
             ),
         ),
     ] {
@@ -76,15 +76,15 @@ fn every_kind_of_call_is_a_line() {
     assert_eq!(at(&log[7], &["receipts", "0"]), &string(RECEIPT));
     at(&log[4], &["reason"]);
 
-    let golden = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/run-log")
-        .join(FILE);
-    let written = fs::read_to_string(case.join(FILE)).unwrap();
-    if std::env::var_os("BURN_UPDATE_LOG").is_some() {
-        fs::create_dir_all(golden.parent().unwrap()).unwrap();
-        fs::write(&golden, &written).unwrap();
+    let golden = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/run-log");
+    for file in [FILE, "proposals/PRP-test-001.json"] {
+        let written = fs::read_to_string(case.join(file)).unwrap();
+        if std::env::var_os("BURN_UPDATE_LOG").is_some() {
+            fs::create_dir_all(golden.join("proposals")).unwrap();
+            fs::write(golden.join(file), &written).unwrap();
+        }
+        assert_eq!(fs::read_to_string(golden.join(file)).unwrap(), written);
     }
-    assert_eq!(fs::read_to_string(&golden).unwrap(), written);
 }
 
 #[test]

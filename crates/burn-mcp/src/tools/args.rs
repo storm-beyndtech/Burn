@@ -158,6 +158,24 @@ impl Args {
         })
     }
 
+    /// A number from 0 to 1, with up to four decimals, as the case format's claims take it.
+    pub fn confidence(&mut self, name: &str) -> Result<Json, ToolError> {
+        match self.0.remove(name) {
+            Some(Json::Number(n))
+                if n == "0"
+                    || n == "1"
+                    || n.strip_prefix("0.")
+                        .is_some_and(|d| d.len() <= 4 && d.bytes().all(|b| b.is_ascii_digit())) =>
+            {
+                Ok(Json::Number(n))
+            }
+            _ => Err(wrong(
+                name,
+                "is a number from 0 to 1, with up to four decimals",
+            )),
+        }
+    }
+
     pub fn offset(&mut self) -> Result<usize, ToolError> {
         self.number("offset", 0, 0..=usize::from(u16::MAX) * 1024)
     }

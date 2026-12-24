@@ -19,12 +19,16 @@ const MAX_STATEMENT: usize = 2000;
 /// The most proposals one run can leave.
 const MAX_PROPOSALS: usize = 999;
 
-/// How many proposals the case holds.
+/// How many proposals the case holds, decided or not. A person's decision is a file of its own.
 pub fn saved(case: &Path) -> Result<usize, ToolError> {
     match fs::read_dir(case.join("proposals")) {
         Ok(entries) => Ok(entries
             .flatten()
-            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+            .filter(|e| {
+                let name = e.file_name();
+                let name = name.to_string_lossy();
+                name.ends_with(".json") && !name.ends_with(".review.json")
+            })
             .count()),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(0),
         Err(_) => Err(ToolError::Failed("The proposals can't be listed.".into())),
@@ -44,15 +48,7 @@ pub fn finding<T: Transport>(server: &Server<T>, args: &mut Args) -> Result<Outc
             "`statement` has from 1 to {MAX_STATEMENT} characters."
         )));
     }
-    let confidence = args.maybe_text("confidence")?;
-    if confidence
-        .as_deref()
-        .is_some_and(|c| !["high", "medium", "low"].contains(&c))
-    {
-        return Err(ToolError::Invalid(
-            "`confidence` is high, medium or low.".into(),
-        ));
-    }
+    let confidence = args.confidence("confidence")?;
     let subjects = args.addresses("subjects", 0)?;
     let digests = args.digests("receipts")?;
     for hex in &digests {
@@ -87,7 +83,7 @@ pub fn finding<T: Transport>(server: &Server<T>, args: &mut Args) -> Result<Outc
             ("run", text(&server.config.run)),
             ("tier", text(&tier)),
             ("statement", text(&statement)),
-            ("confidence", confidence.as_deref().map_or(Json::Null, text)),
+            ("confidence", confidence),
             ("subjects", list(subjects.iter().map(|s| text(s)))),
             ("receipts", list(receipts.iter().map(|r| text(r)))),
             ("createdAt", text(&(server.config.clock)())),

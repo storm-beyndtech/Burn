@@ -9,6 +9,8 @@ import {
   InputManifest,
   PreparedCaseV2Evidence,
   PreparedCaseV2Manifest,
+  Proposal,
+  ProposalReview,
   Receipt,
   RecordReference,
 } from "../src";
@@ -19,6 +21,8 @@ const formats = {
   "case.json": PreparedCaseV2Manifest,
   "evidence.json": PreparedCaseV2Evidence,
   "agent-runs.jsonl line": AgentRun,
+  proposal: Proposal,
+  "proposal review": ProposalReview,
   entity: Entity,
   hypothesis: Hypothesis,
   amount: AmountRecord,
@@ -125,6 +129,30 @@ const samples: Record<Format, unknown[]> = {
       producedIds: ["OBS-014"],
       request: `{"address":"${wallet}"}`,
       response: '{"hops":[]}',
+    },
+  ],
+  proposal: [
+    {
+      version: 1,
+      id: "PRP-20261227T120411120-3fa1-001",
+      run: "run-20261227T120411120-3fa1",
+      tier: "derived",
+      statement: "One wallet paid both creators.",
+      confidence: 0.6,
+      subjects: [wallet],
+      receipts: [`sha256:${"0f".repeat(32)}`],
+      createdAt: "2026-12-27T12:04:11.120Z",
+    },
+  ],
+  "proposal review": [
+    {
+      version: 1,
+      proposal: "PRP-20261227T120411120-3fa1-001",
+      run: "run-20261227T120411120-3fa1",
+      decision: "accepted",
+      at: "2026-12-27T12:10:00Z",
+      reason: "Checked both transactions.",
+      record: "findings/PRP-20261227T120411120-3fa1-001.md",
     },
   ],
   entity: [

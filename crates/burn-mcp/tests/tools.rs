@@ -90,7 +90,9 @@ fn a_changed_receipt_is_pointed_out_and_supports_nothing() {
     let (ok, _) = call(
         &mut server,
         "propose_finding",
-        &format!(r#"{{"tier":"derived","statement":"S","receipts":["{RECEIPT}"]}}"#),
+        &format!(
+            r#"{{"tier":"derived","statement":"S","confidence":0.6,"receipts":["{RECEIPT}"]}}"#
+        ),
     );
     assert!(!ok);
     assert!(!case.join("proposals").exists() || files(&case.join("proposals")).is_empty());
@@ -286,7 +288,7 @@ fn a_finding_lands_as_a_proposal() {
     let case = case("propose");
     let mut server = server(&case);
     let arguments = format!(
-        r#"{{"tier":"hypothesis","statement":"One wallet pays the other.","receipts":["{RECEIPT}"],"subjects":["{PAYER}"],"confidence":"low"}}"#
+        r#"{{"tier":"hypothesis","statement":"One wallet pays the other.","receipts":["{RECEIPT}"],"subjects":["{PAYER}"],"confidence":0.35}}"#
     );
     let (ok, first) = call(&mut server, "propose_finding", &arguments);
     assert!(ok);
@@ -295,10 +297,23 @@ fn a_finding_lands_as_a_proposal() {
     assert_eq!(at(&second, &["proposal"]), &string("PRP-test-002"));
     let file = parse(&fs::read(case.join("proposals/PRP-test-001.json")).unwrap()).unwrap();
     assert_eq!(at(&file, &["tier"]), &string("hypothesis"));
+    assert_eq!(at(&file, &["confidence"]), &Json::Number("0.35".into()));
     assert_eq!(at(&file, &["run"]), &string("run-test"));
     assert_eq!(at(&file, &["receipts", "0"]), &string(RECEIPT));
+    // A person's decision isn't another proposal.
+    fs::write(case.join("proposals/PRP-test-001.review.json"), "{}").unwrap();
     let (_, overview) = call(&mut server, "case_overview", "{}");
     assert_eq!(at(&overview, &["proposals"]), &number(2));
+    for confidence in ["1.1", "-0.1", "0.12345", "\"high\"", "null"] {
+        let (ok, _) = call(
+            &mut server,
+            "propose_finding",
+            &format!(
+                r#"{{"tier":"derived","statement":"S","receipts":["{RECEIPT}"],"confidence":{confidence}}}"#
+            ),
+        );
+        assert!(!ok, "{confidence}");
+    }
 }
 
 /// The acceptance rule of ADR-026: whatever an agent asks for, nothing in the case becomes
@@ -312,7 +327,9 @@ fn no_tool_can_create_an_observed_record() {
         let (ok, value) = call(
             &mut server,
             "propose_finding",
-            &format!(r#"{{"tier":"{tier}","statement":"S","receipts":["{RECEIPT}"]}}"#),
+            &format!(
+                r#"{{"tier":"{tier}","statement":"S","confidence":0.6,"receipts":["{RECEIPT}"]}}"#
+            ),
         );
         assert!(!ok, "{tier}");
         assert_eq!(at(&value, &["error", "kind"]), &string("invalid_arguments"));
@@ -325,7 +342,7 @@ fn no_tool_can_create_an_observed_record() {
         &mut server,
         "propose_finding",
         &format!(
-            r#"{{"tier":"derived","statement":"S","receipts":["{RECEIPT}"],"level":"observed"}}"#
+            r#"{{"tier":"derived","statement":"S","confidence":0.6,"receipts":["{RECEIPT}"],"level":"observed"}}"#
         ),
     );
     assert!(!ok);
@@ -335,7 +352,9 @@ fn no_tool_can_create_an_observed_record() {
         let (ok, _) = call(
             &mut server,
             "propose_finding",
-            &format!(r#"{{"tier":"derived","statement":"S","receipts":{receipts}}}"#),
+            &format!(
+                r#"{{"tier":"derived","statement":"S","confidence":0.6,"receipts":{receipts}}}"#
+            ),
         );
         assert!(!ok);
     }
@@ -350,7 +369,9 @@ fn no_tool_can_create_an_observed_record() {
             "chain_account" | "analyse_funders" => format!(r#"{{"address":"{PING}"}}"#),
             "analyse_common_funders" => format!(r#"{{"addresses":["{PING}","{PAID}"]}}"#),
             "propose_finding" => {
-                format!(r#"{{"tier":"derived","statement":"S","receipts":["{RECEIPT}"]}}"#)
+                format!(
+                    r#"{{"tier":"derived","statement":"S","confidence":0.6,"receipts":["{RECEIPT}"]}}"#
+                )
             }
             _ => "{}".into(),
         };

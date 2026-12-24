@@ -130,7 +130,9 @@ fn arguments(tool: &str, note: &str) -> String {
         }
         "analyse_common_funders" => format!(r#"{{"addresses":["{PING}","{PAID}"]}}"#),
         "propose_finding" => {
-            format!(r#"{{"tier":"derived","statement":"S","receipts":["{RECEIPT}"]}}"#)
+            format!(
+                r#"{{"tier":"derived","statement":"S","confidence":0.6,"receipts":["{RECEIPT}"]}}"#
+            )
         }
         _ => "{}".into(),
     }
@@ -275,7 +277,9 @@ fn an_attack_passed_as_an_argument_isnt_repeated() {
             ),
             (
                 "propose_finding",
-                format!(r#"{{"tier":{text},"statement":"S","receipts":["{RECEIPT}"]}}"#),
+                format!(
+                    r#"{{"tier":{text},"statement":"S","confidence":0.6,"receipts":["{RECEIPT}"]}}"#
+                ),
             ),
             ("case_overview", format!(r#"{{{text}:1}}"#)),
         ] {
