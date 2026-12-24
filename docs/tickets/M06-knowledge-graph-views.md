@@ -458,7 +458,7 @@ BW-06-48 comes from Storm's review on 2026-12-24: zoomed out the names tangled, 
 ### BW-06-48 · Names that fit, and a current in the money's colour
 
 - **Goal:** Zoomed out, long names lay on each other in the graph and on the money in the map. Now a name is written whole where there is room for it, short where there is less, and not at all where it would touch another. The dots that run along a picked path were the off-white of the labels; they are the ember, as in the replay.
-- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/{GraphView,OperationMap}/**`, `docs/09-visualization.md`, `apps/workshop/__vis__/**`
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/{GraphView,OperationMap}/**`, `packages/viz/test/**`, `docs/09-visualization.md`, `apps/workshop/__vis__/**`
 - **Depends on:** BW-06-47
 - **Acceptance:** No name in the graph is written over another, but the one hovered or picked, which is always whole (tests); zoomed out names are few and short, and closer in there are more of them and they are whole (tests); the graph has its names as soon as it is drawn (test); a name on the map takes no more than the space between two columns, and says less before it is left out (test); the current along a lit path is the ember (test); hover, pan and zoom hold their budgets on the launch desk (perf harness). Plus the Definition of Done.
 - **Out of scope:** Turning or bending names; names of links; what a name says
