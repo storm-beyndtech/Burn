@@ -1,0 +1,18 @@
+/* An inspector section, spaced as FilterPanel's are. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--text);
+}
+
+.body[hidden] {
+  display: none;
+}
+
+.list {
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
