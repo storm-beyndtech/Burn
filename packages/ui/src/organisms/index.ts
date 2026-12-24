@@ -1,5 +1,6 @@
 // The organisms barrel. `pnpm new:component organisms <Name>` adds one export line per component.
 export * from "./BacklinksSection";
+export * from "./ClaimsSection";
 export * from "./FilterPanel";
 export * from "./OutlineSection";
 export * from "./PropertiesSection";
