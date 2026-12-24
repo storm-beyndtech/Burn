@@ -44,6 +44,44 @@ after(async () => {
   if (temp) await rm(temp, { recursive: true, force: true });
 });
 
+test("reads JSON as the index does, and says how many files gave the graph something", async () => {
+  const root = join(temp, "saved");
+  const [from, to] = [
+    "GJdEHyna9U9Ha1dFvR31CPkffHiUjbXN7iyAGZnD8nYU",
+    "EiSzonxXNpK622F4pKiWUjuUk3upJ8LsFYyydUqA5VQJ",
+  ];
+  const answer = (err) => ({
+    blockTime: 1_780_272_197,
+    meta: { err, preBalances: [1], postBalances: [1] },
+    transaction: {
+      signatures: [
+        "Y9b2JhE6JpEQqCBJMCfp2jqpQz8vRq8V1zSoqXUDAGxCaQac68D298WNLdsB1VibQoRHqx1ddDqWvPkcDCdoKgb",
+      ],
+      message: {
+        accountKeys: [{ pubkey: from, signer: true }, { pubkey: to }],
+        instructions: [
+          {
+            program: "system",
+            parsed: {
+              type: "transfer",
+              info: { source: from, destination: to, lamports: 5 },
+            },
+          },
+        ],
+      },
+    },
+  });
+  write(root, [
+    { path: "data/moved.json", content: JSON.stringify(answer(null)) },
+    { path: "data/failed.json", content: JSON.stringify(answer({ InstructionError: [0, "x"] })) },
+    { path: "data/other.json", content: "{}" },
+  ]);
+  const report = await conformanceReport(root);
+  assert.match(report, /JSON files: 3 \(1 with something the graph keeps\)/);
+  assert.match(report, /funds: 1, 0 unresolved/);
+  assert.match(report, /failed transaction: no funds moved: 1/);
+});
+
 /** A plain word, a field name or a whole number small enough to be a count: what the report prints. */
 const vocabulary = (value) =>
   value.length < 4 ||
