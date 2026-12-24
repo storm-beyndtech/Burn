@@ -312,6 +312,37 @@ describe("GraphView", () => {
       expect(nodeStyle(sigma, "labelColor")(attributesOf(sigma, other))).toBe(skin.label.color);
     });
 
+    it("gives a transaction its wallet's colour, and money both ways the ember", async () => {
+      setup({ state: { ...local, mode: "global" } }, []);
+      const sigma = await drawn();
+      const graph = sigma.graph as unknown as {
+        nodes(): string[];
+        neighbors(id: string): string[];
+      };
+      const nodes = graph.nodes().map((id) => {
+        const { kind, paint } = attributesOf(sigma, id);
+        return { id, kind, paint };
+      });
+      const jobs = nodes.filter(
+        ({ kind, paint }) => kind === "tx" && String(paint).startsWith("job-"),
+      );
+      expect(jobs.length).toBeGreaterThan(0);
+      for (const { id, paint } of jobs.slice(0, 200)) {
+        expect(graph.neighbors(id).map((other) => attributesOf(sigma, other).paint)).toContain(
+          paint,
+        );
+      }
+      const colour = nodeStyle(sigma, "color");
+      const both = nodes.find(({ kind, paint }) => kind === "wallet" && paint === "money");
+      expect(both).toBeDefined();
+      expect(inkOf(sigma.primitives, colour(attributesOf(sigma, both?.id ?? "")))).toBe(
+        rgba(skin.edge.active),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      expect(screen.getByText("Money both ways")).toBeVisible();
+      expect(screen.getByText("Transaction, in its wallet's colour")).toBeVisible();
+    });
+
     it("doesn't project the global graph again when the selection or the hover changes", async () => {
       const { store } = setup({ state: { ...defaultGraphViewState, mode: "global" } });
       await drawn();

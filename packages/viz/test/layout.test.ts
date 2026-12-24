@@ -87,15 +87,32 @@ describe("layout worker", () => {
   });
 
   it("lays a case out in full when nothing is placed yet, with its long side across", () => {
+    // Two hubs of ten, tied to each other.
+    const edges = Array.from({ length: 20 }, (_, i) => [i < 10 ? "one" : "two", `n${i}`] as const);
     const line: LayoutInput = {
-      nodes: ring(30).nodes,
-      edges: ring(30).edges.slice(0, -1),
+      nodes: ["one", "two", ...ring(20).nodes],
+      edges: [...edges, ["one", "two"]],
     };
     const opened = laidOut({ type: "place", ...line, kept: {} });
     expect(opened.positions).toEqual(laidOut({ type: "relayout", ...line, kept: {} }).positions);
     const points = Object.values(opened.positions);
     const span = (values: number[]) => Math.max(...values) - Math.min(...values);
     expect(span(points.map(({ x }) => x))).toBeGreaterThan(span(points.map(({ y }) => y)));
+  });
+
+  it("stands what nothing links to in one block under the rest", () => {
+    const edges = Array.from({ length: 30 }, (_, i) => ["hub", `n${i}`] as const);
+    const loose = Array.from({ length: 20 }, (_, i) => `loose${i}`);
+    const nodes = ["hub", ...edges.map(([, to]) => to), ...loose];
+    const { positions } = laidOut({ type: "relayout", nodes, edges, kept: {} });
+    const at = (ids: readonly string[]) =>
+      ids.map((id) => positions[id] as { x: number; y: number });
+    const linked = at(["hub", ...edges.map(([, to]) => to)]);
+    const block = at(loose);
+    // Up is up in the graph's own space, as sigma draws it.
+    expect(Math.max(...block.map(({ y }) => y))).toBeLessThan(
+      Math.min(...linked.map(({ y }) => y)),
+    );
   });
 
   it("places new nodes beside their neighbours and leaves kept nodes exactly where they were", () => {

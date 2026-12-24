@@ -1,5 +1,5 @@
 import Graph from "graphology";
-import forceAtlas2 from "graphology-layout-forceatlas2";
+import { bodiesOf, createForces } from "./forces";
 import { type Point, rosettes } from "./rosettes";
 
 /**
@@ -15,7 +15,10 @@ export type LayoutRequest = {
   /** `place` keeps every kept position; `relayout` starts again from nothing. */
   type: "place" | "relayout";
   nodes: readonly string[];
+  /** The links that hold the picture together. */
   edges: readonly (readonly [string, string])[];
+  /** Links that only lean: they bring related parts near each other. */
+  weak?: readonly (readonly [string, string])[];
   kept: Readonly<Record<string, Point>>;
   /** Seeds where new nodes start, so the same request gives the same layout. */
   seed?: number;
@@ -63,21 +66,46 @@ function typicalLength(graph: Graph, kept: Readonly<Record<string, Point>>) {
   return lengths[lengths.length >> 1] || 1;
 }
 
-/**
- * LinLog pulls a cluster tight and pushes clusters apart, with each hub among its
- * leaves, so the communities in a case stand clear of each other (BW-06-38).
- */
-const settings = (graph: Graph) => ({
-  ...forceAtlas2.inferSettings(graph),
-  linLogMode: true,
-  outboundAttractionDistribution: false,
-  strongGravityMode: false,
-  gravity: 0.6,
-  scalingRatio: 4,
-  slowDown: 4,
-  barnesHutOptimize: graph.order > 400,
-  barnesHutTheta: 1.2,
-});
+/** How strongly everything is drawn to the middle, so parts don't drift off. */
+const GRAVITY = 0.0025;
+const GLIDE = 0.6;
+
+/** Runs the forces on `positions` from hot to cold; only the nodes of `moving` move. */
+function settle(
+  request: LayoutRequest,
+  positions: Record<string, Point>,
+  moving: readonly string[],
+  steps: number,
+) {
+  const ids = Object.keys(positions);
+  const at = new Map(ids.map((id, index) => [id, index]));
+  const pairs = (links: readonly (readonly [string, string])[]) => {
+    const seen = new Set<number>();
+    return links.flatMap(([from, to]) => {
+      const [a, b] = [at.get(from), at.get(to)];
+      if (a === undefined || b === undefined || a === b) return [];
+      const pair = Math.min(a, b) * ids.length + Math.max(a, b);
+      if (seen.has(pair)) return [];
+      seen.add(pair);
+      return [[a, b] as const];
+    });
+  };
+  const x = Float64Array.from(ids, (id) => (positions[id] as Point).x);
+  const y = Float64Array.from(ids, (id) => (positions[id] as Point).y);
+  const { links, ...bodies } = bodiesOf(
+    ids.length,
+    pairs(request.edges),
+    pairs(request.weak ?? []),
+  );
+  const forces = createForces({ x, y, ...bodies }, links, GRAVITY);
+  const free = Int32Array.from(moving, (id) => at.get(id) as number);
+  for (let step = 0; step < steps; step++) {
+    forces.step(Math.max(0.03, (1 - step / steps) ** 1.5), GLIDE, free, free.length);
+  }
+  ids.forEach((id, index) => {
+    positions[id] = { x: x[index] as number, y: y[index] as number };
+  });
+}
 
 /** Places new nodes around kept ones; kept nodes don't move at all. */
 function place(request: LayoutRequest, random: () => number) {
@@ -125,55 +153,117 @@ function place(request: LayoutRequest, random: () => number) {
     };
   }
 
-  // Settle only the new nodes, among their neighbours, with everything already placed fixed.
-  const local = new Graph({ type: "undirected", multi: false, allowSelfLoops: false });
-  const add = (node: string, fixed: boolean) => {
-    const at = positions[node] as Point;
-    local.mergeNode(node, { x: at.x, y: at.y, fixed });
-  };
-  // A node with no links has nothing to settle against; gravity would only pull it inward.
+  // Settle only the new nodes that have links, with everything already placed standing. One without
+  // has nothing to settle against; the pull to the middle would only move it in.
   const linked = fresh.filter((node) => graph.degree(node) > 0);
-  if (linked.length === 0) return { positions, placed: fresh };
-  for (const node of linked) add(node, false);
-  for (const node of linked) {
-    for (const other of graph.neighbors(node)) {
-      if (!local.hasNode(other)) add(other, true);
-      local.mergeEdge(node, other);
-    }
-  }
-  forceAtlas2.assign(local, { iterations: 60, settings: settings(local), getEdgeWeight: null });
-  for (const node of linked) {
-    positions[node] = {
-      x: local.getNodeAttribute(node, "x"),
-      y: local.getNodeAttribute(node, "y"),
-    };
-  }
+  if (linked.length > 0) settle(request, positions, linked, 60);
   return { positions, placed: fresh };
 }
 
-/** Past this many nodes, trees are placed directly (rosettes.ts): forces take too long to untangle. */
-const ROSETTES_ABOVE = 2_000;
+/** Room for a small case to open out from its trees; a large one starts closer to its shape. */
+const OPEN = 1.6;
+/** How much wider than tall the block of small parts is, as a panel is. */
+const WIDE = 1.45;
+/** Room left between two parts that nothing links. */
+const BETWEEN = 6;
 
-/** A full layout from a seeded start: what the explicit re-layout command runs. */
-function relayout(request: LayoutRequest, random: () => number) {
+/**
+ * A full layout, what a first open and the re-layout command run: the same for every size of case.
+ * Trees put each node beside its hub at once, then the forces open them out. The start has no
+ * chance in it, so the same request gives the same picture.
+ */
+function relayout(request: LayoutRequest) {
   const graph = graphOf(request);
-  // More nodes than links is a graph of trees: a dense case's backbone.
-  if (graph.order > ROSETTES_ABOVE && graph.size < graph.order) {
-    return { positions: rosettes(graph), placed: graph.nodes() };
+  const positions = rosettes(graph);
+  for (const point of Object.values(positions)) {
+    point.x *= OPEN;
+    point.y *= OPEN;
   }
-  const spread = Math.sqrt(graph.order) * 10;
-  graph.forEachNode((node) => {
-    graph.mergeNodeAttributes(node, { x: (random() - 0.5) * spread, y: (random() - 0.5) * spread });
-  });
-  // A small case settles fully; a large one gets the passes that keep it to seconds.
-  const iterations = Math.round(Math.min(500, Math.max(60, 300_000 / graph.order)));
-  forceAtlas2.assign(graph, { iterations, settings: settings(graph), getEdgeWeight: null });
-  const positions: Record<string, Point> = {};
-  graph.forEachNode((node, attributes) => {
-    positions[node] = { x: attributes.x as number, y: attributes.y as number };
-  });
-  layDown(Object.values(positions));
+  // A small case settles fully; a large one gets the passes that keep it to about a second.
+  const steps = Math.round(Math.min(200, Math.max(40, 300_000 / (graph.order || 1))));
+  settle(request, positions, graph.nodes(), steps);
+  for (const [from, to] of request.weak ?? []) {
+    if (from !== to && graph.hasNode(from) && graph.hasNode(to)) graph.mergeEdge(from, to);
+  }
+  shelve(partsOf(graph), positions);
   return { positions, placed: graph.nodes() };
+}
+
+/** The nodes of each part of the graph that no link joins to another, in the graph's order. */
+function partsOf(graph: Graph): string[][] {
+  const seen = new Set<string>();
+  const parts: string[][] = [];
+  for (const start of graph.nodes()) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    const part = [start];
+    for (const node of part) {
+      for (const next of graph.neighbors(node)) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        part.push(next);
+      }
+    }
+    parts.push(part);
+  }
+  return parts;
+}
+
+interface Box {
+  points: Point[];
+  left: number;
+  top: number;
+  wide: number;
+  tall: number;
+}
+
+function boxOf(points: Point[]): Box {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y } of points) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  return { points, left, top, wide: right - left, tall: bottom - top };
+}
+
+const moveTo = ({ points, left, top }: Box, x: number, y: number) => {
+  for (const point of points) {
+    point.x += x - left;
+    point.y += y - top;
+  }
+};
+
+/**
+ * Parts that nothing links have no distance to each other, so none is made up: the largest stands
+ * by itself, its long side across, and the others in a block under it, in rows, by size.
+ */
+function shelve(parts: readonly string[][], positions: Record<string, Point>) {
+  const boxes = parts.map((part) => {
+    const points = part.map((node) => positions[node] as Point);
+    layDown(points);
+    return boxOf(points);
+  });
+  boxes.sort((a, b) => b.points.length - a.points.length || b.wide - a.wide);
+  const [first, ...rest] = boxes;
+  if (!first) return;
+  moveTo(first, -first.wide / 2, 0);
+  rest.sort((a, b) => b.tall - a.tall || b.wide - a.wide);
+  const area = rest.reduce((sum, { wide, tall }) => sum + (wide + BETWEEN) * (tall + BETWEEN), 0);
+  const across = rest.reduce((most, { wide }) => Math.max(most, wide), Math.sqrt(area * WIDE));
+  let [x, y, tall] = [0, 0, 0];
+  for (const box of rest) {
+    if (x > 0 && x + box.wide > across) {
+      y -= tall + BETWEEN;
+      x = 0;
+    }
+    // The first of a row is its tallest.
+    if (x === 0) tall = box.tall;
+    // The graph's y runs up, so a row hangs from its top.
+    moveTo(box, x - across / 2, y - BETWEEN * 2 - (tall + box.tall) / 2);
+    x += box.wide + BETWEEN;
+  }
 }
 
 /** Turns a layout so its longest side lies across: panels are wider than they are tall. */
@@ -203,7 +293,7 @@ export function computeLayout(request: LayoutRequest): LayoutReply {
       request.type === "place" && request.nodes.some((node) => request.kept[node])
         ? place(request, random)
         : // Nothing is placed yet, as when a case opens: there is no place to keep, so lay it all out.
-          relayout(request, random);
+          relayout(request);
     return {
       id: request.id,
       type: "laid-out",

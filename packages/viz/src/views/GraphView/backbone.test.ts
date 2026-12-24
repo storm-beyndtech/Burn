@@ -1,15 +1,15 @@
-import type { CaseIndex } from "@burn/case-model";
+import type { CaseIndex, EdgeKind } from "@burn/case-model";
 import Graph from "graphology";
 import { describe, expect, it } from "vitest";
 import { backboneOf } from "./backbone";
 
 /** An index with only what the backbone reads: the graph. */
-function caseOf(links: readonly (readonly [string, string])[]) {
+function caseOf(links: readonly (readonly [string, string, EdgeKind?])[]) {
   const graph = new Graph({ multi: true });
-  for (const [from, to] of links) {
+  for (const [from, to, kind = "funds"] of links) {
     graph.mergeNode(from);
     graph.mergeNode(to);
-    graph.addEdgeWithKey(`${from}>${to}`, from, to);
+    graph.addEdgeWithKey(`${from}>${to}`, from, to, { kind });
   }
   return { graph } as unknown as CaseIndex;
 }
@@ -28,6 +28,33 @@ describe("backboneOf", () => {
     expect([...chosen].sort()).toEqual(
       [...others.map((o) => `all>${o}`), "all>desk", ...wallets.map((w) => `desk>${w}`)].sort(),
     );
+  });
+
+  it("hangs a wallet from the one that funds it, not from one it only signs with", () => {
+    const busy = Array.from({ length: 6 }, (_, i) => `x${i}`);
+    const chosen = backboneOf(
+      caseOf([
+        ["funder", "wallet"],
+        ...busy.slice(0, 3).map((each) => ["funder", each] as const),
+        ["wallet", "signer", "cosigns"],
+        ...busy.slice(3).map((each) => ["signer", each, "cosigns"] as const),
+      ]),
+    );
+    expect(chosen.has("funder>wallet")).toBe(true);
+  });
+
+  it("makes one tree of each part of the case, whatever its size", () => {
+    for (const size of [30, 6_000]) {
+      const part = (name: string) =>
+        Array.from(
+          { length: size },
+          (_, i) => [`${name}${i + 1}`, `${name}${Math.floor(i / 7)}`] as const,
+        );
+      const across = part("a").map(([from], i) => [from, `a${(i * 31) % size}`] as const);
+      const links = [...part("a"), ...part("b"), ...across.filter(([from, to]) => from !== to)];
+      const index = caseOf([...new Map(links.map((link) => [link.join(">"), link])).values()]);
+      expect(backboneOf(index).size).toBe(index.graph.order - 2);
+    }
   });
 
   it("makes trees: fewer links than nodes, no node left out, no link to itself", () => {
