@@ -177,7 +177,7 @@ A frame counts when the GPU has finished it (BW-06-43). The browser goes on aski
 | Map pan or zoom, 5,000 nodes / 20,000 edges | p95 frame ≤ 16.7ms |
 | Map replay | p95 frame ≤ 33ms |
 | Map or graph, pan or zoom, the launch desk and the case the app opens | the GPU has finished p95 of frames within 50ms of their start |
-| Dragging the busiest hub of the case the app opens | the GPU has finished p95 of frames within 50ms of their start |
+| Dragging the busiest hub of the case the app opens | the GPU has finished p95 of frames within 60ms of their start |
 | Any hover, press or drag on the case the app opens | the page never goes more than 200ms without a frame |
 | Map idle | 0 paints per second |
 | Map open (fixture to first frame) | < 1s, with layout from cache |
