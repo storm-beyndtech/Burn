@@ -269,6 +269,9 @@ const nodeStyle =
     nodeLook(sigma.styles, attributes, sigma.nodeStates.get(attributes.id as string))[key];
 const attributesOf = (sigma: FakeSigma, id: string) => sigma.graph.getNodeAttributes(id);
 
+/** Opens the key and the counts, or closes them. */
+const openKey = () => fireEvent.click(screen.getByRole("button", { name: "Key and counts" }));
+
 describe("GraphView", () => {
   describe("index", () => {
     it("shows the loading state while the case loads", () => {
@@ -352,9 +355,25 @@ describe("GraphView", () => {
       expect(inkOf(sigma.primitives, colour(attributesOf(sigma, both?.id ?? "")))).toBe(
         rgba(skin.edge.active),
       );
-      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      openKey();
       expect(screen.getByText("Money both ways")).toBeVisible();
       expect(screen.getByText("Transaction, in its wallet's colour")).toBeVisible();
+    });
+
+    it("keeps its counts in the key, and writes on the graph only what the drawing would hide (BW-06-53)", async () => {
+      setup({
+        index: buildIndex(promoterCase().files),
+        state: { ...defaultGraphViewState, mode: "global" },
+      });
+      await drawn();
+      expect(screen.queryByTestId("graph-gaps")).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ nodes/)).not.toBeInTheDocument();
+      // A screen reader hears them all the same, in the canvas's own name.
+      expect(screen.getByTestId("graph-stage")).toHaveAccessibleName(/\d+ nodes, \d+ links/);
+      openKey();
+      expect(screen.getByTestId("graph-about")).toHaveTextContent(/\d+ nodes · \d+ links/);
+      openKey();
+      expect(screen.queryByTestId("graph-about")).not.toBeInTheDocument();
     });
 
     it("draws the money no signature backs in its own colour, dashed and fainter, and counts it", async () => {
@@ -374,8 +393,10 @@ describe("GraphView", () => {
       const strongest = (tier: string) =>
         Math.max(...looks(tier).map(({ opacity }) => opacity as number));
       expect(strongest("reported")).toBeLessThan(strongest("observed"));
-      expect(screen.getByText(/25 transfers reported, no signature/)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      expect(screen.getByTestId("graph-gaps")).toHaveTextContent(
+        /^25 transfers reported, no signature$/,
+      );
+      openKey();
       expect(screen.getByText("Reported, no signature")).toBeVisible();
     });
 

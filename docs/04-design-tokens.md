@@ -137,7 +137,7 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--map-node-selected` | Selected node | `#de9d69` | `#ff9e5c` | `#b0440b` |
 | `--map-edge` | Edge at rest | `#4a4641` | `#45474c` | `#cacac9` |
 | `--map-edge-active` | Edge on the active trace | `#ff751a` | `#ff751a` | `#d9501a` |
-| `--map-current` | The calm dots that run along a picked path; never text or a fill | `#f0ebe2` | `#eceef1` | `#242426` |
+| `--map-current` | The calm dots that run along a picked path; never text or a fill | `#f2d9c4` | `#efdcd1` | `#242426` |
 | `--role-payer` | Role link: paid the fee for another wallet | `#44e4c9` | `#44e4c9` | `#1f9393` |
 | `--role-signer` | Role link: signed for another wallet | `#e85eb4` | `#e85eb4` | `#8b184a` |
 | `--role-cosigner` | Role link: co-signed with another wallet | `#8048e4` | `#8048e4` | `#c43df5` |

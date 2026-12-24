@@ -9,7 +9,9 @@ import { layoutCase } from "./columns";
 import { createLinkCanvas, FLOATS_A_LINE, type LinkCanvas, type LinkRun } from "./links";
 import {
   bundleMix,
+  drawFlow,
   drawMap,
+  flowStep,
   hitTest,
   type MapState,
   NAMES_FAR,
@@ -130,6 +132,7 @@ const state = (more: Partial<MapState> = {}): MapState => ({
   cursor: null,
   window: null,
   flow: [],
+  travel: 0,
   sparks: [],
   now: 1_000,
   ...more,
@@ -329,35 +332,6 @@ describe("looks", () => {
     expect(curves(({ alpha }) => alpha < 0.2)).toBe(117 - focus.edges.size);
   });
 
-  /** The dots of the current: the last fill of the frame. */
-  const current = (camera: typeof near) => {
-    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
-    const dots = draw({ camera, flow }).marks.at(-1) as Mark;
-    return { dots, wide: (dots.path.arcs[0]?.[2] as number) * 2 * camera.k };
-  };
-
-  it("runs calm dots along a lit path, and nothing on it burns (BW-06-49)", () => {
-    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
-    const { marks, stamps, moving } = draw({ flow });
-    const still = draw();
-    expect(marks).toHaveLength(still.marks.length + 1);
-    expect(marks.at(-1)).toMatchObject({ kind: "fill", colour: skin.edge.current });
-    expect(marks.at(-1)?.path.arcs.length).toBeGreaterThanOrEqual(flow.length);
-    expect(stamps).toHaveLength(still.stamps.length);
-    expect(moving).toBe(true);
-  });
-
-  it("keeps the dots to the scale: thinner close up, fewer from afar", () => {
-    expect(current(near).wide).toBeCloseTo(2.4, 1);
-    const { x, y } = scene.node.get(id("COLLECTOR")) as { x: number; y: number };
-    expect(current({ x: 700 - x * 3, y: 450 - y * 3, k: 3 }).wide).toBeCloseTo(2.4, 1);
-    expect(current(near).wide).toBeLessThan(current({ ...near, k: 0.26 }).wide);
-    expect(current({ ...far, k: 0.05 }).wide).toBeLessThan(current(near).wide);
-    expect(current({ ...far, k: 0.05 }).dots.path.arcs.length).toBeLessThanOrEqual(
-      current(near).dots.path.arcs.length,
-    );
-  });
-
   it("draws reported money solid and fainter from afar, where dashes would be all gaps", () => {
     const ribbon = (tier: MapEdge["tier"]) =>
       draw({ camera: far }, build(tier)).marks.find(({ path }) => path.curves > 0) as Mark;
@@ -414,6 +388,76 @@ describe("looks", () => {
     };
     expect(draw({ camera: far, hovered: id("COLLECTOR") }, of).text).toContain(long);
     expect(draw({ camera: far }, of).text).not.toContain(long);
+  });
+});
+
+describe("the current along a picked path", () => {
+  const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
+  const { x, y } = scene.node.get(id("COLLECTOR")) as { x: number; y: number };
+  /** The camera at a zoom, with the picked wallet in the middle. */
+  const at = (k: number) => ({ x: 700 - x * k, y: 450 - y * k, k });
+  const run = (more: Partial<MapState> = {}) => {
+    const sheet = paper();
+    drawFlow(sheet.context, 1, scene, state({ flow, ...more }), skin);
+    const [dots] = sheet.marks;
+    const { k } = more.camera ?? near;
+    return {
+      ...sheet,
+      alpha: dots?.alpha as number,
+      arcs: dots?.path.arcs ?? [],
+      wide: (dots?.path.arcs[0]?.[2] as number) * 2 * k,
+    };
+  };
+
+  it("is calm dots in one fill, and nothing on it burns (BW-06-49)", () => {
+    const { marks, stamps } = run();
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toMatchObject({ kind: "fill", colour: skin.edge.current });
+    expect(marks[0]?.path.arcs.length).toBeGreaterThanOrEqual(flow.length);
+    expect(stamps).toHaveLength(0);
+    // The map itself draws none of them, and doesn't keep moving for them (BW-06-52).
+    expect(draw({ flow }).marks).toHaveLength(draw().marks.length);
+    expect(draw({ flow }).moving).toBe(false);
+  });
+
+  it("is as thin at any zoom close up, and thinner and sparser from afar", () => {
+    expect(run().wide).toBeCloseTo(2.4, 1);
+    expect(run({ camera: at(3) }).wide).toBeCloseTo(2.4, 1);
+    expect(run().wide).toBeLessThan(run({ camera: { ...near, k: 0.26 } }).wide);
+    expect(run({ camera: { ...far, k: 0.05 } }).wide).toBeLessThan(run().wide);
+    expect(run({ camera: { ...far, k: 0.05 } }).arcs.length).toBeLessThanOrEqual(run().arcs.length);
+  });
+
+  it("runs no faster on screen the closer the zoom (BW-06-52)", () => {
+    const onScreen = (k: number) => flowStep(16, k) * k;
+    expect(onScreen(4)).toBeCloseTo(onScreen(1));
+    expect(onScreen(0.3)).toBeLessThan(onScreen(1));
+  });
+
+  it("falls behind after a late frame instead of jumping", () => {
+    expect(flowStep(33, 1)).toBeGreaterThan(flowStep(16, 1));
+    expect(flowStep(400, 1)).toBeCloseTo(flowStep(34, 1));
+  });
+
+  it("keeps every dot where it was on its link through a zoom, and adds some between", () => {
+    const before = run({ camera: at(1), travel: 40 }).arcs;
+    const after = run({ camera: at(4), travel: 40 }).arcs.map(([x, y]) => `${x} ${y}`);
+    expect(after.length).toBeGreaterThan(before.length);
+    for (const [x, y] of before) expect(after).toContain(`${x} ${y}`);
+  });
+
+  it("is fainter the more paths are lit, so a full screen stays calm", () => {
+    const all = scene.edges.filter(({ layer }) => layer === "funds");
+    expect(all.length).toBeGreaterThan(100);
+    expect(run({ flow: all }).alpha).toBeLessThan(run().alpha - 0.1);
+    expect(run({ flow: all }).alpha).toBeGreaterThanOrEqual(0.4);
+  });
+
+  it("is only on what is shown", () => {
+    const { layers } = state();
+    expect(run({ layers: { ...layers, funds: false } }).marks).toHaveLength(0);
+    expect(run({ window: { edges: new Set(), firsts: new Map() } }).marks).toHaveLength(0);
+    expect(run({ flow: [] }).marks).toHaveLength(0);
   });
 });
 

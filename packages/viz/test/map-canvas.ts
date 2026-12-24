@@ -1,5 +1,5 @@
 import { act, fireEvent } from "@testing-library/react";
-import type { drawMap, MapState } from "../src/views/OperationMap/renderer";
+import type { drawFlow, drawMap, MapState } from "../src/views/OperationMap/renderer";
 import type { Scene } from "../src/views/OperationMap/scene";
 
 /**
@@ -16,12 +16,25 @@ export interface Frame {
   skin: Parameters<typeof drawMap>[4];
 }
 
-export function recordFrames<M extends object>(original: M, frames: Frame[]): M {
+/** What a frame of the dots along a picked path was asked for, and on which canvas. */
+export interface FlowFrame {
+  canvas: HTMLCanvasElement;
+  state: Parameters<typeof drawFlow>[3];
+}
+
+export function recordFrames<M extends object>(
+  original: M,
+  frames: Frame[],
+  flows: FlowFrame[] = [],
+): M {
   const draw: typeof drawMap = (_context, _ratio, scene, state, skin) => {
     frames.push({ scene, state: { ...state, sparks: [...state.sparks] }, skin });
     return false;
   };
-  return { ...original, drawMap: draw };
+  const flow: typeof drawFlow = ({ canvas }, _ratio, _scene, state) => {
+    flows.push({ canvas, state: { ...state } });
+  };
+  return { ...original, drawMap: draw, drawFlow: flow };
 }
 
 export const PANEL = { width: 1000, height: 700 };
@@ -35,7 +48,7 @@ export function givePanels() {
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => size });
   }
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
-    return kind === "2d" ? { canvas: this } : null;
+    return kind === "2d" ? { canvas: this, setTransform() {}, clearRect() {} } : null;
   } as never;
 }
 

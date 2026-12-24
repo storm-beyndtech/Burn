@@ -22,7 +22,9 @@ import {
   type Camera,
   crowdLabel,
   DETAIL_K,
+  drawFlow,
   drawMap,
+  flowStep,
   hitTest,
   type MapState,
   SHORT,
@@ -54,6 +56,8 @@ export interface CaseCanvas {
   canvas: RefObject<HTMLCanvasElement | null>;
   /** Under it, the links (`links.ts`). */
   linkCanvas: RefObject<HTMLCanvasElement | null>;
+  /** Between the two, the dots along a picked path: over their links, under wallets and names. */
+  flowCanvas: RefObject<HTMLCanvasElement | null>;
   /** What is under the pointer and where, for the tooltip: a wallet, or a capsule. */
   tip: { id: string; group: SceneGroup | null; x: number; y: number } | null;
   camera: CameraActions;
@@ -92,6 +96,7 @@ export function useCaseCanvas({
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const linkCanvas = useRef<HTMLCanvasElement>(null);
+  const flowCanvas = useRef<HTMLCanvasElement>(null);
   const links = useRef<LinkCanvas | null>(null);
   const spoken = useRef<HTMLSpanElement>(null);
   const [tip, setTip] = useState<CaseCanvas["tip"]>(null);
@@ -105,6 +110,11 @@ export function useCaseCanvas({
   const goal = useRef<Camera | null>(null);
   const sparks = useRef<Spark[]>([]);
   const flowUntil = useRef(0);
+  /** How far the dots have run, and whether any are on their canvas. */
+  const travel = useRef(0);
+  const flowShown = useRef(false);
+  /** Something but the dots changed since the map was last drawn. */
+  const stale = useRef(true);
   const size = useRef({ width: 0, height: 0 });
   /** The analyst has moved the camera: a resize keeps the view instead of fitting again. */
   const moved = useRef(false);
@@ -124,7 +134,12 @@ export function useCaseCanvas({
     if (element.width !== w || element.height !== h) {
       element.width = w;
       element.height = h;
-      for (const each of [element, linkCanvas.current]) {
+      stale.current = true;
+      if (flowCanvas.current) {
+        flowCanvas.current.width = w;
+        flowCanvas.current.height = h;
+      }
+      for (const each of [element, linkCanvas.current, flowCanvas.current]) {
         if (!each) continue;
         each.style.width = `${width}px`;
         each.style.height = `${height}px`;
@@ -133,6 +148,7 @@ export function useCaseCanvas({
     const at = camera.current;
     const to = goal.current;
     if (to) {
+      stale.current = true;
       // Zoom eases evenly at every scale, and the pan follows it so the point being zoomed to
       // stays put on screen.
       const share = 1 - Math.exp(-Math.min(50, Math.max(0, now - last.current)) / GLIDE_MS);
@@ -144,20 +160,35 @@ export function useCaseCanvas({
       camera.current = there ? to : next;
       if (there) goal.current = null;
     }
+    const flowing = look.flow.length > 0 && now < flowUntil.current;
+    if (flowing) travel.current += flowStep(now - last.current, camera.current.k);
     last.current = now;
     const state: MapState = {
       ...look,
-      flow: now < flowUntil.current ? look.flow : [],
+      flow: flowing ? look.flow : [],
+      travel: travel.current,
       hoveredGroup,
       camera: camera.current,
       sparks: sparks.current,
       now,
     };
-    const moving = drawMap(context, ratio, scene, state, skin, links.current);
-    sparks.current = state.sparks;
-    if (moving || goal.current) frame.current = requestAnimationFrame(render);
+    // Without WebGL the links are on the top canvas, and would hide the dots: they go on it too.
+    const dots = links.current?.ready ? flowCanvas.current?.getContext("2d") : null;
+    if (stale.current || (!dots && (flowing || flowShown.current))) {
+      stale.current = drawMap(context, ratio, scene, state, skin, links.current);
+      sparks.current = state.sparks;
+    }
+    if (dots && (flowing || flowShown.current)) {
+      dots.setTransform(1, 0, 0, 1, 0, 0);
+      dots.clearRect(0, 0, w, h);
+      drawFlow(dots, ratio, scene, state, skin);
+    } else if (flowing) drawFlow(context, ratio, scene, state, skin);
+    // One more frame after the last dots, to clear them.
+    flowShown.current = flowing;
+    if (stale.current || goal.current || flowing) frame.current = requestAnimationFrame(render);
   }, []);
   const invalidate = useCallback(() => {
+    stale.current = true;
     if (frame.current) return;
     last.current = performance.now();
     frame.current = requestAnimationFrame(render);
@@ -195,6 +226,7 @@ export function useCaseCanvas({
   }, [font, fontSize, weight, invalidate]);
   useEffect(() => {
     if (look.flow.length > 0 && !prefersReducedMotion()) {
+      travel.current = 0;
       flowUntil.current = performance.now() + FLOW_MS;
       invalidate();
     }
@@ -530,5 +562,5 @@ export function useCaseCanvas({
     [invalidate],
   );
 
-  return { container, canvas, linkCanvas, tip, camera: actions, spoken, spark, onKey };
+  return { container, canvas, linkCanvas, flowCanvas, tip, camera: actions, spoken, spark, onKey };
 }

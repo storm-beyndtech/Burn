@@ -86,7 +86,7 @@ export const colors = {
   mapNodeSelected: "#de9d69",
   mapEdge: "#4a4641",
   mapEdgeActive: "#ff751a",
-  mapCurrent: "#f0ebe2",
+  mapCurrent: "#f2d9c4",
   rolePayer: "#44e4c9",
   roleSigner: "#e85eb4",
   roleCosigner: "#8048e4",

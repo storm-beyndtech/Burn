@@ -26,6 +26,10 @@ test("opens the sample case in the graph, map and timeline slots", async ({ page
   await expect(page.locator('[data-view-id="map"]')).toHaveCount(0);
   await expect(page.locator('[data-view-id="graph"]')).toHaveCount(0);
   await expect(page.locator('[data-view-id="timeline"]')).toHaveCount(0);
+  // The map is on top until WAL-001.md's tab covers it.
+  await expect(map(page)).not.toContainText(/\d+ wallets · \d+ links/);
+  await map(page).getByRole("button", { name: "Key and counts" }).click();
+  await expect(map(page)).toContainText(/\d+ wallets · \d+ links/);
   // The other views stay placeholders; WAL-001.md's renders when its tab is shown.
   for (const placeholder of ["explorer", "inspector"]) {
     await expect(page.locator(`[data-view-id="${placeholder}"]`)).toHaveCount(1);
@@ -33,7 +37,6 @@ test("opens the sample case in the graph, map and timeline slots", async ({ page
   await page.locator(".dv-tab", { hasText: "WAL-001.md" }).click();
   await expect(page.locator('[data-view-id="wal-001"]')).toBeVisible();
 
-  await expect(map(page)).toContainText(/\d+ wallets · \d+ links/);
   await expect(timeline(page).getByTestId("timeline-density")).toBeVisible();
 });
 
