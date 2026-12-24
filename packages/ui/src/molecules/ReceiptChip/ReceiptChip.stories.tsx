@@ -33,7 +33,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Hover: Story = { parameters: { hover: '[data-testid="receipt-chip"]' } };
+/** Hovered, once the whole signature has opened above it. */
+export const Hover: Story = {
+  parameters: { hover: '[data-testid="receipt-chip"]', opens: '[role="tooltip"]' },
+};
 
 /** Keyboard focus: the ring, and the whole signature in the tooltip. */
 export const Focus: Story = {
