@@ -453,7 +453,7 @@ BW-06-45 to BW-06-47 come from Storm's review on 2026-12-23, of real cases: the 
 - **Out of scope:** Motion when nothing is dragged; springs on the case map
 - **Estimate:** M
 
-BW-06-48 comes from Storm's review on 2026-12-24: zoomed out the names tangled, and the current along a picked path was grey.
+BW-06-48 and BW-06-49 come from Storm's review on 2026-12-24: zoomed out the names tangled and a very large case was a block of orange, and the current along a picked path was grey.
 
 ### BW-06-48 · Names that fit, and a current in the money's colour
 
@@ -462,6 +462,15 @@ BW-06-48 comes from Storm's review on 2026-12-24: zoomed out the names tangled, 
 - **Depends on:** BW-06-47
 - **Acceptance:** No name in the graph is written over another, but the one hovered or picked, which is always whole (tests); zoomed out names are few and short, and closer in there are more of them and they are whole (tests); the graph has its names as soon as it is drawn (test); a name on the map takes no more than the space between two columns, and says less before it is left out (test); the current along a lit path is the ember (test); hover, pan and zoom hold their budgets on the launch desk (perf harness). Plus the Definition of Done.
 - **Out of scope:** Turning or bending names; names of links; what a name says
+- **Estimate:** S
+
+### BW-06-49 · A current that burns, and main flows first
+
+- **Goal:** The current along a picked path runs as small flames: a yellow tip, as in the Burn mark, cooling to the ember. And a very large case has a shape on the map from afar: hundreds of ribbons kept their width as the map shrank, so they closed into one block of orange, and each width cost a pass over the whole canvas, which made zooming jerk. Now the main ways in and out of each block are drawn in full, and the rest as threads behind them.
+- **Files touched:** `packages/tokens/{src,test}/**`, `packages/themes/**` (`--ember-tip`), `packages/viz/src/views/OperationMap/**`, `packages/viz/test/**`, `docs/{04-design-tokens,09-visualization}.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-48
+- **Acceptance:** A flame's tip is `--ember-tip` and its tail the ember, in every theme, and links that leave one wallet together don't burn in step (tests); in a case with more than 160 funds ribbons each block's widest way in and widest way out are drawn in full, the rest are threads, and none is left out (tests); the picked path is drawn in full whatever its size (test); such a case takes no more than one canvas pass a whole pixel of width, plus one for the threads (test); a smaller case looks as before, but for the flames (story images). Plus the Definition of Done.
+- **Out of scope:** A new layout for large cases; amounts as widths; the graph
 - **Estimate:** S
 
 ## Component tickets
