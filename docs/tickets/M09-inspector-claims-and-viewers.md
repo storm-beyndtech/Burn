@@ -15,7 +15,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-09-01 · viewers package and Viewer interface
 
 - **Goal:** `{canOpen, component, title, icon}` interface and registry wiring into openers.
-- **Files touched:** `packages/viewers/src/{types,registry}.ts`
+- **Files touched:** `packages/viewers/src/{types,registry,index}.ts`, `packages/viewers/test/registry.test.ts`, `packages/viewers/{package.json,tsconfig.json,vitest.config.ts,README.md}`, `pnpm-lock.yaml`
 - **Depends on:** BW-07-09 (ADR-040)
 - **Acceptance:** Registering a viewer needs one file + one registry line. Plus the Definition of Done.
 - **Out of scope:** anything not named above
@@ -68,11 +68,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ## Component tickets
 
-### BW-09-C01 · Address (atom)
+### BW-09-C01 · Address (molecule)
 
 - **Goal:** An on-chain address or signature: Mono plus MiddleTruncate. Display only.
-- **Files touched:** `packages/ui/src/atoms/Address/{Address.tsx,Address.module.css,Address.test.tsx,Address.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
+- **Files touched:** `packages/ui/src/molecules/Address/{Address.tsx,Address.module.css,Address.test.tsx,Address.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Depends on:** Mono (BW-02-C03), MiddleTruncate (BW-08-C01), Tooltip (BW-03-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
