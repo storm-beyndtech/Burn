@@ -602,11 +602,13 @@ export function GraphView({
   // stands in its own light. Between two such jobs, or with none, it stays neutral.
   const linkPaint = useCallback(
     (from: string, to: string) => {
-      const about = [from, to].flatMap((id) => {
+      const about = (id: string) => {
         const kind = jobs.get(id)?.kind;
-        return kind && LINK_JOBS.has(kind) ? [kind] : [];
-      });
-      return about[0] && about.every((kind) => kind === about[0]) ? `job-${about[0]}` : "link";
+        return kind && LINK_JOBS.has(kind) ? kind : null;
+      };
+      const [one, other] = [about(from), about(to)];
+      const job = one && other && one !== other ? null : (one ?? other);
+      return job ? `job-${job}` : "link";
     },
     [jobs],
   );
@@ -627,21 +629,35 @@ export function GraphView({
     }
     return of;
   }, [index, backbone, jobs]);
-  // Each node's colour by name: its group's, or else its job's or its kind's.
-  const paintOf = useMemo(
-    () =>
-      new Map(
-        (projection?.nodes ?? []).map((node) => {
-          const group = groupColour.get(node.id);
-          const wallet = homes.get(node.id) ?? node.id;
-          const job = jobs.get(wallet)?.kind ?? "unknown";
-          // Money that comes and goes with no single job is still money (BW-06-46).
-          const own = job !== "unknown" ? `job-${job}` : moves.has(wallet) ? "money" : node.kind;
-          return [node.id, group ? `g${group}` : own] as const;
-        }),
-      ),
-    [projection, groupColour, jobs, moves, homes],
-  );
+  // Each node's colour by name, its job's or its kind's, and each link's look: found once for the
+  // case, so a filter only picks from them.
+  const paints = useMemo(() => {
+    const of = new Map<string, string>();
+    index?.graph.forEachNode((id, { kind }) => {
+      const wallet = homes.get(id) ?? id;
+      const job = jobs.get(wallet)?.kind ?? "unknown";
+      // Money that comes and goes with no single job is still money (BW-06-46).
+      of.set(id, job !== "unknown" ? `job-${job}` : moves.has(wallet) ? "money" : kind);
+    });
+    return of;
+  }, [index, jobs, moves, homes]);
+  const looks = useMemo(() => {
+    const of = new Map<string, EdgeAttributes>();
+    index?.graph.forEachEdge((id, { kind, tier }, from, to) => {
+      const home = backbone.has(id);
+      const observed = tier === "observed";
+      of.set(id, {
+        id,
+        tier,
+        from,
+        to,
+        shown: home ? "visible" : "hidden",
+        look: !observed ? "tier" : home ? "home" : "weak",
+        paint: !observed ? tierName(tier) : kind === "funds" ? "money" : linkPaint(from, to),
+      });
+    });
+    return of;
+  }, [index, backbone, linkPaint]);
   // Every node's place in the whole case, the busiest first: found once, so a filter sorts nothing.
   const rank = useMemo(() => {
     if (!index) return new Map<string, number>();
@@ -664,6 +680,7 @@ export function GraphView({
         nodes: (ordered.current === index ? drawable.nodes : smallFirst(drawable.nodes, rank)).map(
           (node): NodeAttributes => {
             const point = state.positions[node.id] as { x: number; y: number };
+            const group = groupColour.get(node.id);
             const size = Math.min(
               NODE_MOST,
               nodeSize(drawable.degree.get(node.id) ?? 0, drawable.nodes.length),
@@ -676,7 +693,7 @@ export function GraphView({
               // busiest have one on the canvas.
               label: global && (rank.get(node.id) ?? 0) >= NAMES_MOST ? "" : shortLabel(node.label),
               kind: node.kind,
-              paint: paintOf.get(node.id) ?? node.kind,
+              paint: group ? `g${group}` : (paints.get(node.id) ?? node.kind),
               ink: "label",
               weight: node.kind === "wallet" || node.kind === "token" ? "full" : "faint",
               size,
@@ -685,30 +702,14 @@ export function GraphView({
           },
         ),
         edges: cutLoops(
-          (ordered.current === index ? drawable.edges : besideTheirHub(drawable.edges, rank)).map(
-            ({ id, kind, tier, from, to }): EdgeAttributes => ({
-              id,
-              tier,
-              from,
-              to,
-              shown: backbone.has(id) ? "visible" : "hidden",
-              look: tier !== "observed" ? "tier" : backbone.has(id) ? "home" : "weak",
-              paint:
-                tier !== "observed"
-                  ? tierName(tier)
-                  : kind === "funds"
-                    ? "money"
-                    : linkPaint(from, to),
-            }),
-          ),
+          (ordered.current === index
+            ? drawable.edges
+            : besideTheirHub(drawable.edges, rank)
+          ).flatMap(({ id }) => looks.get(id) ?? []),
         ),
       },
-    [drawable, state.positions, paintOf, linkPaint, global, index, backbone, rank],
+    [drawable, state.positions, groupColour, paints, looks, global, index, rank],
   );
-
-  useEffect(() => {
-    ordered.current = scene && global ? index : null;
-  }, [scene, global, index]);
 
   // The flags: a hover or a selection marks only the items whose flags it changes.
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -762,7 +763,10 @@ export function GraphView({
   const primitives = useMemo(() => primitivesFor(palette), [palette]);
 
   // sigma, the pointer, the camera and the keyboard cursor: the shared stage (BW-06-21).
-  const { container, tip, camera, spoken, onKey } = useSigmaStage<NodeAttributes, EdgeAttributes>({
+  const { container, ready, tip, camera, spoken, onKey } = useSigmaStage<
+    NodeAttributes,
+    EdgeAttributes
+  >({
     scene,
     styles: sigmaStyles,
     palette,
@@ -784,6 +788,10 @@ export function GraphView({
       return `${node.label}, ${KIND_LABEL[node.kind]}, ${links} ${links === 1 ? "link" : "links"}`;
     },
   });
+  // Only once sigma has the case: a scene made while it starts would hand it over unsorted.
+  useEffect(() => {
+    ordered.current = ready && scene && global ? index : null;
+  }, [ready, scene, global, index]);
 
   const update = (change: Partial<GraphViewState>) =>
     setState((previous) => ({ ...previous, ...change }));
