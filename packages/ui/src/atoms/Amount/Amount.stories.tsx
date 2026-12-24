@@ -23,7 +23,7 @@ export const Default: Story = {};
 
 export const Empty: Story = { args: { value: "" } };
 
-/** Every unit, the smallest and a large one, both signs, none, and one that can't be read. */
+/** Every unit, the smallest and a large one, cut to a glance, both signs, none, and one that can't be read. */
 export const AllStates: Story = {
   render: () => (
     <div
@@ -37,6 +37,8 @@ export const AllStates: Story = {
       <Amount value={123_456_789n} unit="token" decimals={6} />
       <Amount value={1_234_50} unit="USD" />
       <Amount value={1_200} unit="credits" />
+      <Amount value={68_029_945_678n} unit="token" decimals={9} symbol="USDC" brief />
+      <Amount value={68_029_945_678n} unit="SOL" brief size="lg" />
       <Amount value={2_500_000_000n} unit="SOL" signed />
       <Amount value={-2_500_000_000n} unit="SOL" signed />
       <Amount value="" unit="SOL" />

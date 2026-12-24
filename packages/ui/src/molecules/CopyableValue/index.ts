@@ -1,2 +1,1 @@
-export type { CopyableValueProps } from "./CopyableValue";
-export { CopyableValue } from "./CopyableValue";
+export { CopyableValue, type CopyableValueProps, CopyButton } from "./CopyableValue";

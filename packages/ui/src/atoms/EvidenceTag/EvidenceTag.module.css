@@ -1,12 +1,21 @@
-/* The letter in a hairline box of the tier's colour, the size of Badge. */
+/* The replay's EvidenceLevelMark: the tier's word in a hairline box. Proof is told by light and by
+   line, never by a hue of its own, so it can't be taken for money: observed is brightest and solid,
+   derived is a step down and dashed, a hypothesis is amber and dotted, as their links are drawn. */
 .root {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--icon-gap);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  box-sizing: border-box;
+  height: var(--icon-lg);
+  padding-inline: var(--space-2);
+  border: var(--border-width) solid;
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
   line-height: var(--leading-ui);
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -15,24 +24,19 @@
 }
 
 .root[data-kind="derived"] {
+  border-style: dashed;
   color: var(--evidence-derived);
 }
 
 .root[data-kind="hypothesis"] {
+  border-style: dotted;
   color: var(--evidence-hypothesis);
 }
 
-.letter {
-  box-sizing: border-box;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
+.compact {
   justify-content: center;
   width: var(--icon-sm);
   height: var(--icon-sm);
-  border: var(--border-width) solid;
-  border-radius: var(--radius-control);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
+  padding: var(--space-0);
+  letter-spacing: 0;
 }

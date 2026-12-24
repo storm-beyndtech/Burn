@@ -17,19 +17,23 @@ const words: Record<EvidenceKind, string> = {
   hypothesis: "Hypothesis",
 };
 
-/** How a claim is known: a letter in its tier's colour, with the word beside it. */
+/** How a claim is known: its tier's word, or only the letter, in the tier's light and line. */
 export function EvidenceTag({ kind, compact = false, className }: EvidenceTagProps) {
   const word = words[kind];
   return (
     <span
       data-testid="evidence-tag"
       data-kind={kind}
-      className={[styles.root, className].filter(Boolean).join(" ")}
+      className={[styles.root, compact && styles.compact, className].filter(Boolean).join(" ")}
     >
-      <span className={styles.letter} aria-hidden="true">
-        {word[0]}
-      </span>
-      {compact ? <VisuallyHidden>{word}</VisuallyHidden> : word}
+      {compact ? (
+        <>
+          <span aria-hidden="true">{word[0]}</span>
+          <VisuallyHidden>{word}</VisuallyHidden>
+        </>
+      ) : (
+        word
+      )}
     </span>
   );
 }

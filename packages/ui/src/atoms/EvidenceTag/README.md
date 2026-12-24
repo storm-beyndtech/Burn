@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Marks a claim as observed, derived or hypothesis. Colour plus a letter, so it's never colour-only.
+Marks a claim as observed, derived or hypothesis. A word, or its first letter, so it's never colour-only.
 
 ## Props
 
@@ -15,9 +15,9 @@ Marks a claim as observed, derived or hypothesis. Colour plus a letter, so it's 
 
 ## States
 
-| State   | Looks like                                                | Story     |
-| ------- | --------------------------------------------------------- | --------- |
-| default | O, D or H in a hairline box, then the word, in one colour | `Default` |
+| State   | Looks like                                                               | Story     |
+| ------- | ------------------------------------------------------------------------ | --------- |
+| default | The word in a box, solid, dashed or dotted as its links are in the graph | `Default` |
 
 ## Keyboard
 
@@ -25,11 +25,11 @@ None. EvidenceTag is not interactive.
 
 ## Accessibility
 
-A screen reader hears the word, once. The letter is hidden from it.
+A screen reader hears the word, once, in both forms.
 
 ## Tokens used
 
-`--evidence-observed`, `--evidence-derived`, `--evidence-hypothesis`, `--icon-sm`, `--icon-gap`, `--border-width`, `--radius-control`, `--font-ui`, `--font-mono`, `--text-sm`, `--text-xs`, `--weight-semibold`, `--leading-ui`.
+`--icon-lg`, `--space-2`, `--border-width`, `--radius-control`, `--font-mono`, `--text-xs`, `--weight-semibold`, `--leading-ui`, `--evidence-observed`, `--evidence-derived`, `--evidence-hypothesis`, `--icon-sm`, `--space-0`.
 
 ## Do / don't
 

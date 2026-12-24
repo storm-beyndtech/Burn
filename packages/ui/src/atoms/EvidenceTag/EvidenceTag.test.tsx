@@ -13,10 +13,10 @@ describe("EvidenceTag", () => {
     ["derived", "D", "Derived"],
     ["hypothesis", "H", "Hypothesis"],
   ] as const)(
-    "marks %s with a letter and its word, never the colour alone",
+    "says %s in its word, or its letter, never the colour alone",
     (kind, letter, word) => {
       const { rerender } = render(<EvidenceTag kind={kind} />);
-      expect(root()).toHaveTextContent(`${letter}${word}`);
+      expect(root()).toHaveTextContent(new RegExp(`^${word}$`));
       expect(root()).toHaveAttribute("data-kind", kind);
       expect(screen.queryByTestId("visually-hidden")).toBeNull();
 

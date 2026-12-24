@@ -68,16 +68,16 @@ describe("SectionHeader", () => {
   });
 
   describe("count", () => {
-    it("shows in a badge, zero included", () => {
+    it("stands at the end of the row, zero included", () => {
       render(<SectionHeader title="Wallets" count={0} onToggle={() => {}} />);
 
-      expect(screen.getByTestId("badge")).toHaveTextContent("0");
+      expect(toggle()).toHaveTextContent("Wallets0");
     });
 
     it("is absent when not given", () => {
       render(<SectionHeader title="Wallets" onToggle={() => {}} />);
 
-      expect(screen.queryByTestId("badge")).not.toBeInTheDocument();
+      expect(toggle()).toHaveTextContent(/^Wallets$/);
     });
   });
 
