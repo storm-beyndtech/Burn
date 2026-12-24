@@ -146,6 +146,9 @@ export function projectCrew(index: CaseIndex): CrewProjection {
   const whenAt = createWhen();
   const undated: { from: number; to: number }[] = [];
   let unsigned = 0;
+  let someDayOnly = false;
+  // Looked up once, not for each of the case's transfers.
+  const namesNone = isReported;
   graph.forEachEdge((id, edge) => {
     if (edge.kind !== "funds") return;
     const { amount } = edge;
@@ -154,7 +157,7 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     const from = numberOf(edge.from);
     if (!wallets[from]) return;
     const to = numberOf(edge.to);
-    const reported = isReported(edge);
+    const reported = namesNone(edge);
     if (reported) unsigned++;
     const when = whenAt(edge);
     if (when === null) undated.push({ from, to });
@@ -162,6 +165,7 @@ export function projectCrew(index: CaseIndex): CrewProjection {
       // No list for the many that have a time: this runs for every transfer of the case.
       const time = when.day ? when.day[0] : when.time;
       const until = when.day ? when.day[1] : when.time;
+      if (when.day) someDayOnly = true;
       payments.push({ edge: id, from, to, time, until, units: amount.units, reported });
     }
   });
@@ -194,7 +198,8 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     first[at + 1] = (first[at + 1] as number) + (first[at] as number);
   const ordered = new Int32Array(payments.length);
   const timeAt = new Float64Array(payments.length);
-  const untilAt = new Float64Array(payments.length);
+  // The same list unless some are known only by their day.
+  const untilAt = someDayOnly ? new Float64Array(payments.length) : timeAt;
   const fromAt = new Int32Array(payments.length);
   const reportedAt = new Uint8Array(payments.length);
   const next = first.slice();
@@ -279,7 +284,8 @@ export function projectCrew(index: CaseIndex): CrewProjection {
           if ((timeAt[at] as number) > limit) break;
           if (signed && reportedAt[at]) continue;
           // A payment known only by its day can have been as late as the launch, or the next one on.
-          const time = Math.min(untilAt[at] as number, limit);
+          const until = untilAt[at] as number;
+          const time = until > limit ? limit : until;
           const from = fromAt[at] as number;
           const known = latest[from] as number;
           if (time < known) continue;
