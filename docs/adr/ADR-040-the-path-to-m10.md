@@ -21,6 +21,10 @@ The milestone order itself (10-milestones) is right and stays as it is. The prob
 6. **The demos change with it.** After M9 part 1 you can show the Inspector, claims with tiers kept apart, and receipts with their verify status, driven by selection. Linked notes, the palette, the fluid layout and the desktop app come with the part 2 milestones.
 7. **Nothing else changes.** The Definition of Done, the ticket scope and the replay as the reference (ADR-027) apply to every ticket in both parts.
 
+## Amendment, 2026-12-24: two more tickets in M9's part 1
+- **BW-09-02 CodeMirror skin:** BW-09-C18 CodeViewer is drawn with it, so it can't wait for part 2.
+- **BW-09-07 The Inspector in the workspace:** point 6 promises the Inspector in the demo, and no ticket put it in the app.
+
 ## Consequences
 - About 91 tickets and 490 estimated hours stand before M10, down from 146 and 745.
 - M5's BW-05-11 to BW-05-14 needed the record and event identity rules accepted as an ADR first: [ADR-032](ADR-032-identity-and-coverage.md), drafted in the M4 review and accepted on 2026-12-18. They are the last M5 tickets.

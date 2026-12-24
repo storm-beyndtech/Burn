@@ -130,7 +130,7 @@ One file type each, in `packages/viewers`. They may import ui, case-model, theme
 
 | Name | M | Purpose | Props | States | Uses | Ticket |
 |---|---|---|---|---|---|---|
-| **CodeViewer** | 9 | CodeMirror 6 read-only (editable for notes later) with the token theme and folding. | `text`, `language`, `readOnly?` | default · loading · empty · error | PaneHeader (BW-09-C06), Toolbar (BW-06-C07), LoadingState (BW-07-C11), ErrorState (BW-07-C10) | BW-09-C18 |
+| **CodeViewer** | 9 | CodeMirror 6 read-only (editable for notes later) with the token theme and folding. | `title`, `text`, `language?: 'json'|'text'`, `readOnly?`, `onChange?`, `loading?`, `error?`, `onRetry?` | default · loading · empty · error | PaneHeader (BW-09-C06), Toolbar (BW-06-C07), LoadingState (BW-07-C11), ErrorState (BW-07-C10) | BW-09-C18 |
 | **MarkdownViewer** | 9 | unified/remark/rehype rendering with GFM, sanitising, Shiki code blocks, wikilinks and claim blocks with tier gutter marks (from M9). In M9 wikilinks render as plain Links; M9 swaps in EntityChip and claim marks. | `source`, `onLinkOpen` | default · loading · empty · error | Callout (BW-08-C02), Link (BW-09-C03) | BW-09-C19 |
 | **JsonViewer** | 9 | CodeMirror JSON mode with folding, plus a "copy path" action. | `text` | default · loading · empty · error | CodeViewer parts (BW-09-C18), Toolbar (BW-06-C07) | BW-09-C20 |
 | **CsvViewer** | 9 | A CSV or TSV file in a DataTable, with types detected (address, amount, time). | `text`, `delimiter?` | default · loading · empty · error | DataTable (BW-09-C13), Address (BW-09-C01), Amount (BW-09-C02), Timestamp (BW-06-C04) | BW-09-C21 |

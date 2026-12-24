@@ -238,7 +238,7 @@ Each library is fenced to one place by lint, so swapping one later touches one p
 | @tanstack/react-table, @tanstack/react-virtual | MIT | `ui/organisms/DataTable` |
 | cmdk | MIT | `ui/organisms/CommandPalette` |
 | sonner | MIT | `ui/molecules/Toast` |
-| @codemirror/* | MIT | `packages/viewers`, `themes/skins/codemirror.ts` |
+| @codemirror/*, @lezer/highlight | MIT | `packages/viewers`, `themes/skins/codemirror.ts` |
 | shiki | MIT | `packages/viewers`, `themes/syntax` |
 | unified, remark-*, rehype-* | MIT | `viewers/MarkdownViewer` |
 | sigma | MIT | `packages/viz` |

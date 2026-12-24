@@ -19,7 +19,7 @@ If a token is missing, loading fails and the error names the missing token.
 ## How switching works
 
 1. `ThemeProvider` writes the colour tokens as CSS variables on `:root`. Nothing remounts.
-2. It fires a `themechange` event. The CodeMirror, sigma and visx skins listen and update their colours in place. The CodeMirror skin uses a compartment reconfigure, and sigma refreshes its settings.
+2. It fires a `themechange` event. The sigma and visx skins listen and update their colours in place: sigma refreshes its settings. The CodeMirror skin is written in our CSS variables, so step 1 already recoloured it.
 3. The Shiki theme is regenerated from the syntax tokens, so code blocks get re-highlighted lazily, only where they're visible.
 4. The choice is saved to localStorage. The first run follows `prefers-color-scheme`.
 

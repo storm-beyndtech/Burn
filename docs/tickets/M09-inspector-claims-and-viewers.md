@@ -4,7 +4,7 @@ Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-06, BW-09-07, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23 and BW-09-C24. Everything else is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06, BW-09-07, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23 and BW-09-C24. Everything else is part 2 and ships after M10.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -24,9 +24,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-09-02 · CodeMirror skin
 
 - **Goal:** EditorView theme and highlight style built from tokens.
-- **Files touched:** `packages/themes/src/skins/codemirror.ts`
+- **Files touched:** `packages/themes/src/skins/codemirror.ts`, `packages/themes/src/index.ts` (its export line), `packages/themes/package.json` for the CodeMirror packages (ADR-004)
 - **Depends on:** BW-09-01
-- **Acceptance:** Theme coverage passes with CodeViewer open; live switch reconfigures without remount. Plus the Definition of Done.
+- **Acceptance:** Every value the skin draws with is one of our CSS variables, and every syntax token is used (tests beside CodeViewer, BW-09-C18, where CodeMirror may be imported); a theme switch recolours an open file with nothing remounted. Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** S
 
@@ -233,7 +233,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-09-C18 · CodeViewer (viewer)
 
 - **Goal:** CodeMirror 6 read-only (editable for notes later) with the token theme and folding.
-- **Files touched:** `packages/viewers/src/CodeViewer/{CodeViewer.tsx,CodeViewer.module.css,CodeViewer.test.tsx,CodeViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Files touched:** `packages/viewers/src/CodeViewer/{CodeViewer.tsx,CodeViewer.module.css,CodeViewer.test.tsx,CodeViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/viewers/src/useFile.ts` and `packages/viewers/src/ReceiptViewer/ReceiptViewer.tsx` (a tab's file, read the same way by both), `packages/viewers/src/registry.ts` for its line, `packages/viewers/test/registry.test.ts` and `packages/viewers/README.md`
 - **Depends on:** PaneHeader (BW-09-C06), Toolbar (BW-06-C07), LoadingState (BW-07-C11), ErrorState (BW-07-C10); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
@@ -287,7 +287,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-09-C24 · Inspector (view)
 
 - **Goal:** Properties, Claims, Receipts, Backlinks and Outline for the current selection. A normal view: it can be moved, stacked, hidden or popped out.
-- **Files touched:** `packages/shell/src/views/Inspector/{Inspector.tsx,Inspector.module.css,Inspector.test.tsx,Inspector.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/shell/src/views/Inspector/inspect.ts` (what it reads from the index), `packages/shell/src/index.ts` (its export line), and `packages/shell/package.json` for the workspace packages it reads and its stories and tests use
+- **Files touched:** `packages/shell/src/views/Inspector/{Inspector.tsx,Inspector.module.css,Inspector.test.tsx,Inspector.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/shell/src/views/Inspector/inspect.ts` (what it reads from the index), `packages/shell/src/index.ts` (its export line), `packages/viz/src/index.ts` (how the views write a day with no time), and `packages/shell/package.json` for the workspace packages it reads and its stories and tests use
 - **Depends on:** PropertiesSection (BW-09-C14), ClaimsSection (BW-09-C17), ReceiptsSection (BW-08-C04), BacklinksSection (BW-09-C15), OutlineSection (BW-09-C16); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Selecting in Explorer, a tab, a link, GraphView or the map updates it; works inside a popout window. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
