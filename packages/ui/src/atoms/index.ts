@@ -2,6 +2,7 @@
 export * from "./Amount";
 export * from "./Badge";
 export * from "./Button";
+export * from "./EvidenceTag";
 export * from "./Icon";
 export * from "./IconButton";
 export * from "./MiddleTruncate";
