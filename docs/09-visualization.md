@@ -70,7 +70,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 
 | View | Shows | Library | Milestone |
 |---|---|---|---|
-| GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis) | sigma.js + graphology (MIT) | M6 |
+| GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis), and reported money fainter and in short dashes | sigma.js + graphology (MIT) | M6 |
 | OperationMap | The case map: wallets in columns by how many steps the money took to reach them, each with its job and the rule behind it, crowds as capsules and ribbons, with replay over an elastic clock; ported from the replay's map | our own 2D canvas, ported from the replay, with links in WebGL (ADR-044) | M6 |
 | TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M6 |
 | ProofView | One hypothesis or claim as a tree: evidence for and against it, the receipts under each, and every gap; with nothing picked, all of them, those with gaps first. It says what the case records and never that a receipt was verified, until `burn verify` results are in the index (M9) | our own DOM and SVG | M6 |
@@ -78,6 +78,11 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 | HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M17 |
 | SankeyView | Value flow from funders through hubs to exits, reconciled to the base unit (lamport or wei) | d3-sankey (ISC) rendered with visx | M17 |
 | WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M10 |
+
+**Reported transfers.** A transfer whose row names no transaction is reported, not proved (ADR-031, amendment 12). Every view shows it differently from observed money, and says how many there are:
+- **Graph and map:** the money's own colour, fainter and in short dashes, with a line in the key. The graph can filter on it.
+- **Timeline:** fainter in the density and in the wallet lanes.
+- **Campaign:** a mark that rests on one is hollow, and the transfers behind it say which.
 
 **Why two renderers.** The graph has to hold 20,000 nodes anywhere on screen, which WebGL does well. The map has to be read, so it draws little: columns, capsules, ribbons and a few labels, which a 2D canvas does with our own code (ADR-044). Its links are the exception: a 2D canvas took an integrated GPU hundreds of milliseconds a frame for the launch desk's 2,250, so they are drawn in WebGL on a canvas under it (BW-06-44). They share the skin, the selection, the clock, the camera controls and the perf harness.
 

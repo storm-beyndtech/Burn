@@ -88,6 +88,16 @@ The local conformance check (BW-04-18) runs over real vaults on Storm's machine 
     - A view places it at the start of the day in UTC and shows the day, saying no time is given. It never shows a time.
     - A day that doesn't exist (`2026-02-30`), a range of days, and a month are undated, as before.
 
+## Amended (Storm, 2026-12-24, BW-07-23)
+12. **A transfer with no signature is reported, not proved.** A transfer table can name no transaction for a row, as cases from other investigators often do. Nobody can check such a row against the chain. It was drawn and counted like one that names its transaction.
+    - A `funds` or `cosigns` edge whose tier is `observed` and whose `tx` is `null` is **reported**. The tiers don't change: `observed` still says what kind of statement the source makes. Reported is worked out from the two fields, so the index and its golden files stay as they are.
+    - A reported transfer is read, drawn, dated, searched and traced like any other, so it can guide an investigation. Every view draws it differently from observed money and says how many there are. A link that sums several transfers is reported only when none of them names a transaction.
+    - A table with no signature column was read this way already. A row whose signature is blank, in a table that has the column, was skipped as incomplete; it is now read as reported.
+    - An edge filter takes `reported` beside the tiers, and `observed` no longer lets a reported transfer through.
+    - It is not evidence. An evidence query (ADR-032) never matches one, never adds its amount to a total and never takes a path through it. It counts those it left out, and its summary says so. Whatever Burn publishes as proved rests on evidence queries.
+    - It stops being reported when its row names its transaction. BW-11-14 finds that transaction for the investigator to confirm.
+    - A launch with no transaction isn't covered by this rule yet.
+
 ## Alternatives considered
 Leaving these rules in code comments and READMEs. Then the Rust core and the agent harness would have to reverse-engineer them, and nobody would have decided them.
 

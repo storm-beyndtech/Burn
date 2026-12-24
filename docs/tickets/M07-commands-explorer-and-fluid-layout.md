@@ -212,6 +212,17 @@ BW-07-21 is part of part 1: Storm approved it on 2026-12-23, to be built before 
 - **Out of scope:** A range of days, a month or a year with no day; a zone written after a day; asking the chain for the exact time
 - **Estimate:** S
 
+BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other investigators bring: open them, mark what names no transaction, keep it out of proof, and give it a way up.
+
+### BW-07-23 · Reported transfers
+
+- **Goal:** A transfer whose row names no transaction can't be checked against the chain, yet it was drawn and counted like one that can. It is now marked as reported: it opens and guides an investigation as before, it looks different in every view, each view says how many there are, and it is never evidence.
+- **Files touched:** `packages/case-model/src/graph/{types.ts,query.ts,evidence-query.ts}`, `packages/case-model/src/graph/extract/transfers.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/test/**`, `packages/fixtures/test/**`, `packages/viz/src/projections/**`, `packages/viz/src/views/{GraphView,OperationMap,TimelineView,CampaignView}/**`, `packages/viz/test/**`, `packages/ui/src/atoms/Swatch/**` and `packages/ui/src/molecules/Legend/**` (a dashed line in the key), `apps/workshop/__vis__/**`
+- **Depends on:** BW-07-22, BW-05-14
+- **Acceptance:** A transfer or co-signing with no signature is reported, and one with a signature, or of a weaker tier, isn't (test); a row whose signature is blank is read, not skipped (test); an edge filter takes reported apart from observed (test); an evidence query never matches one, totals it or takes a path through it, and says how many it left out (tests); the map, the graph, the timeline and the crew view draw it differently and say how many there are (tests, story images); a link that sums several transfers is reported only when none names its transaction (test); a case with none looks as before (story images), and the index doesn't change (golden files). Plus the Definition of Done.. Plus the Definition of Done.
+- **Out of scope:** Finding the transaction (BW-11-14); launches with no transaction; a new tier or a new colour
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-07-C01 · FileIcon (atom)
