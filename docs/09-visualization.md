@@ -46,7 +46,7 @@ A case opens on the map. Every view answers one question, and a new view needs a
 - **One kind of graph, at every size** (BW-06-45). Each node hangs from the hub it belongs to, by money before paperwork, so a case reads as bursts joined by bridges, whether it has 200 nodes or 10,000. Links across that shape are faint; past 4,000 links they aren't drawn at all, and the graph says so. Hovering or picking a node draws all of its own. What nothing links to stands in a small block under the rest.
 - **No white in the graph** (BW-06-46). On a dark theme a near-white mark outshines the money, and a crowd of them blurs. Every job colour keeps its hue at a size of two pixels. A transaction has its wallet's colour, so a burst is one colour.
 - **Not a bubble map.** Small dots, burst trees and ember trails: no large bubbles, no colour per cluster, and no depth or turning, which would hide links behind links.
-- **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them.
+- **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them. A name is whole where it has room, short where it has less, and left out where it would lie on another (BW-06-48). The one hovered or picked is always whole.
 - **The analyst can rearrange it.** Wallets, crowds and graph nodes drag, and stay where they are put until Re-layout. In the graph the forces that laid the case out answer the drag (BW-06-47): a burst trails its hub and closes round it again, bursts across a bridge lean after it, what is in the way makes room, and what the drag doesn't reach stays exactly where it was. Nothing leans back. A place is presentation, never evidence.
 - **Nothing stands over the picture unasked.** The key opens from a button, and a control appears only when the case has something for it.
 
@@ -80,7 +80,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 | WaterfallView | One bar per agent or API call: start, duration, cost, result, with a totals row | visx (MIT) | M10 |
 
 **Reported transfers.** A transfer whose row names no transaction is reported, not proved (ADR-031, amendment 12). Every view shows it differently from observed money, and says how many there are:
-- **Graph and map:** the money's own colour, fainter and in short dashes, with a line in the key. The graph can filter on it.
+- **Graph and map:** the money's own colour, fainter and in short dashes, with a line in the key. From far off the map's ribbons are only fainter, where dashes would break up the shape of the case. The graph can filter on it.
 - **Timeline:** fainter in the density and in the wallet lanes.
 - **Campaign:** a mark that rests on one is hollow, and the transfers behind it say which.
 
