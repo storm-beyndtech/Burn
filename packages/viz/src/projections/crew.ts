@@ -284,8 +284,7 @@ export function projectCrew(index: CaseIndex): CrewProjection {
           if ((timeAt[at] as number) > limit) break;
           if (signed && reportedAt[at]) continue;
           // A payment known only by its day can have been as late as the launch, or the next one on.
-          const until = untilAt[at] as number;
-          const time = until > limit ? limit : until;
+          const time = Math.min(untilAt[at] as number, limit);
           const from = fromAt[at] as number;
           const known = latest[from] as number;
           if (time < known) continue;
