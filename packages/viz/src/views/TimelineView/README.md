@@ -8,7 +8,7 @@ The case's events on a time axis, ported from the replay's dock clock (09-visual
 
 - **Observations**: the replay's markers. Each is a 9px ring in the derived colour on the strong-line rail. An active marker (selected or hovered) is ringed in the text colour and grows by half.
 - **Transfers**: a density strip, the transfers per 4px bar, in the neutral node colour. The selected or hovered wallets' transfers are drawn over it as ticks in the selection's colour.
-- **Agent runs**: one span per run from `agent-runs.jsonl` (ADR-021), coloured by result. The lane shows only when the case has runs.
+- **Agent runs**: one span per tool call from `agent-runs.jsonl` (ADR-021), coloured by result. The lane shows only when the case has runs.
 - **Wallets**: with room to spare, one lane for each of the busiest wallets, as many as fit. What it received stands above its line and what it sent below, in the job colours. A click selects the wallet.
 
 **It grows with its panel** (BW-06-39). Under 120px it is a strip: the density, the markers, the clock and the axis, without lane names. Taller, the lanes get their names, and then the wallets get theirs. The Workspace's Expand and Full screen buttons give it the room.

@@ -33,7 +33,8 @@ type Format = keyof typeof formats;
 const ZOD_ONLY = [
   "a base58 key or signature decodes to exactly 32 or 64 bytes",
   "record ids and claim ids are unique within evidence.json",
-  "lastSeen is not before firstSeen, and endedAt is not before startedAt",
+  "lastSeen is not before firstSeen, and end is not before start",
+  "an agent call that failed, timed out or was refused has a reason",
   "an input manifest's paths don't collide, even differing only in case",
 ];
 
@@ -113,14 +114,17 @@ const samples: Record<Format, unknown[]> = {
   "evidence.json": [fixtureJson("synthetic-launch/evidence.json")],
   "agent-runs.jsonl line": [
     {
-      id: "run-0001",
-      agent: "funding-backtrace",
-      request: `funding-backtrace on ${wallet}`,
-      startedAt: "2026-11-01T00:06:46Z",
-      endedAt: "2026-11-01T01:06:57.250+01:00",
-      credits: 30.25,
+      id: "call-0001",
+      run: "run-001",
+      tool: "trace_funding",
+      start: "2026-11-01T00:06:46Z",
+      end: "2026-11-01T01:06:57.250+01:00",
+      cost: { credits: 30.25, usd: 0.0125 },
       result: "ok",
-      outputs: ["traces/funding-backtrace-0001.json"],
+      receipts: [`sha256:${"0f".repeat(32)}`],
+      producedIds: ["OBS-014"],
+      request: `{"address":"${wallet}"}`,
+      response: '{"hops":[]}',
     },
   ],
   entity: [
@@ -280,7 +284,11 @@ describe("the case-format JSON Schema", () => {
       ],
       [
         "agent-runs.jsonl line",
-        { ...(samples["agent-runs.jsonl line"][0] as object), endedAt: "2026-10-31T00:00:00Z" },
+        { ...(samples["agent-runs.jsonl line"][0] as object), end: "2026-10-31T00:00:00Z" },
+      ],
+      [
+        "agent-runs.jsonl line",
+        { ...(samples["agent-runs.jsonl line"][0] as object), result: "refused" },
       ],
       [
         "input manifest",

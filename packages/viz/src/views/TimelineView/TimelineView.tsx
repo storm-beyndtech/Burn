@@ -94,8 +94,10 @@ const NO_RUNS: readonly AgentRun[] = [];
 
 const RESULT_LABEL: Record<AgentRun["result"], string> = {
   ok: "Done",
+  cached: "From the cache",
   error: "Failed",
-  cancelled: "Cancelled",
+  timeout: "Timed out",
+  refused: "Refused",
 };
 
 const iso = (time: number) => new Date(time).toISOString();
@@ -635,7 +637,7 @@ export function TimelineView({
                             x: left + x,
                             y: runsTop + LANE.runs,
                             rows: [
-                              { label: "Agent", value: run.agent },
+                              { label: "Tool", value: run.tool },
                               { label: "Result", value: RESULT_LABEL[run.result] },
                               { label: "Started", value: `${second(event.time)} UTC` },
                             ],

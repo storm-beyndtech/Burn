@@ -124,6 +124,10 @@ describe("the timeline of the launch-desk fixture", () => {
     const byKind = (kind: string) => current.events.filter((event) => event.kind === kind);
     expect(byKind("transfer")).toHaveLength(dated.length);
     expect(byKind("agent-run")).toHaveLength(runs.length);
+    const proposal = runs.find((call) => call.producedIds.length > 0);
+    expect(byKind("agent-run").find((event) => event.id === `run:${proposal?.id}`)?.nodes).toEqual([
+      `observation:${proposal?.producedIds[0]}`,
+    ]);
     const observations = index.nodesByKind.get("observation")?.size ?? 0;
     expect(byKind("observation").length + current.undated.length).toBe(observations);
     expect(byKind("observation").length).toBeGreaterThan(0);

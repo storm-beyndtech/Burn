@@ -203,7 +203,7 @@ describe("TimelineView", () => {
       expect(screen.queryAllByTestId("timeline-run")).toHaveLength(0);
     });
 
-    it("draws each run as a span, with its agent and result on hover", () => {
+    it("draws each run as a span, with its tool and result on hover", () => {
       setup({ runs });
       expect(screen.getByText("Agent runs")).toBeInTheDocument();
       expect(screen.getByText(/· 3 agent runs/)).toBeInTheDocument();
@@ -212,7 +212,7 @@ describe("TimelineView", () => {
       expect(spans[0]).toHaveAttribute("data-result", runs[0]?.result);
       fireEvent.pointerEnter(spans[0] as Element);
       const tip = screen.getByTestId("viz-tooltip");
-      expect(tip).toHaveTextContent(runs[0]?.agent as string);
+      expect(tip).toHaveTextContent(runs[0]?.tool as string);
       expect(tip).toHaveTextContent("Done");
       fireEvent.pointerLeave(spans[0] as Element);
       expect(screen.queryByTestId("viz-tooltip")).not.toBeInTheDocument();

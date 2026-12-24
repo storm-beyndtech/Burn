@@ -133,6 +133,28 @@ describe("shape (08-guardrails)", () => {
     for (const line of lines) expect(AgentRun.safeParse(JSON.parse(line)).success, line).toBe(true);
   });
 
+  it("groups the calls into runs, with every result and no call id twice", () => {
+    const calls = file("agent-runs.jsonl")
+      .trimEnd()
+      .split("\n")
+      .map((line) => AgentRun.parse(JSON.parse(line)));
+    expect(new Set(calls.map((call) => call.id)).size).toBe(calls.length);
+    const runs = new Set(calls.map((call) => call.run)).size;
+    expect(runs).toBeGreaterThan(25);
+    expect(runs).toBeLessThan(80);
+    expect([...new Set(calls.map((call) => call.result))].sort()).toEqual([
+      "cached",
+      "error",
+      "ok",
+      "refused",
+      "timeout",
+    ]);
+    for (const call of calls) {
+      if (call.result !== "ok") expect(call.cost.credits).toBe(0);
+      if (call.producedIds.length > 0) expect(call.tool).toBe("propose_observation");
+    }
+  });
+
   it("writes the conventions real vaults use beside Burn's own (ADR-031)", () => {
     const notes = files.filter((item) => item.path.startsWith("entities/transactions/"));
     expect(notes).toHaveLength(12);

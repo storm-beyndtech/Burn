@@ -220,10 +220,12 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
 
   function runEventsFor(list: readonly AgentRun[]) {
     return list.flatMap((run): TimelineEvent[] => {
-      const time = timeOf(run.startedAt);
+      const time = timeOf(run.start);
       if (time === null) return [];
-      const end = timeOf(run.endedAt) ?? time;
-      const nodes = run.outputs.map((path) => nodeId.note(path)).filter((id) => graph.hasNode(id));
+      const end = timeOf(run.end) ?? time;
+      const nodes = run.producedIds
+        .flatMap((id) => [nodeId.observation(id), nodeId.hypothesis(id)])
+        .filter((id) => graph.hasNode(id));
       return [{ id: `run:${run.id}`, kind: "agent-run", time, end, nodes }];
     });
   }

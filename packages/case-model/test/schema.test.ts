@@ -141,24 +141,40 @@ describe("Note", () => {
 });
 
 describe("AgentRun", () => {
-  const run = {
-    id: "run-0001",
-    agent: "funding-backtrace",
-    request: `Trace the funding of ${deployer} two hops back`,
-    startedAt: "2026-11-04T10:00:00Z",
-    endedAt: "2026-11-04T10:02:31.250Z",
-    credits: 12.5,
+  const call = {
+    id: "call-0001",
+    run: "run-001",
+    tool: "trace_funding",
+    start: "2026-11-04T10:00:00Z",
+    end: "2026-11-04T10:02:31.250Z",
+    cost: { credits: 12.5, usd: null },
     result: "ok",
-    outputs: ["traces/funding-backtrace-0001.json"],
+    receipts: [`sha256:${"0f".repeat(32)}`],
+    producedIds: ["OBS-014"],
+    request: `{"address":"${deployer}","hops":2}`,
+    response: '{"hops":[]}',
   };
 
   it("round-trips one jsonl line", () => {
-    expect(AgentRun.parse(JSON.parse(JSON.stringify(run)))).toEqual(run);
+    expect(AgentRun.parse(JSON.parse(JSON.stringify(call)))).toEqual(call);
   });
 
-  it("refuses an end before the start, negative credits and an unknown result", () => {
-    expect(AgentRun.safeParse({ ...run, endedAt: "2026-11-04T09:59:59Z" }).success).toBe(false);
-    expect(AgentRun.safeParse({ ...run, credits: -1 }).success).toBe(false);
-    expect(AgentRun.safeParse({ ...run, result: "timeout" }).success).toBe(false);
+  it("refuses an end before the start, a negative cost and an unknown result", () => {
+    const refused = (change: object) => !AgentRun.safeParse({ ...call, ...change }).success;
+    expect(refused({ end: "2026-11-04T09:59:59Z" })).toBe(true);
+    expect(refused({ cost: { credits: -1, usd: null } })).toBe(true);
+    expect(refused({ cost: { credits: 1, usd: -0.01 } })).toBe(true);
+    expect(refused({ result: "cancelled" })).toBe(true);
+    expect(refused({ receipts: ["receipts/0f.json"] })).toBe(true);
+  });
+
+  it.each(["error", "timeout", "refused"])("needs a reason when the result is %s", (result) => {
+    const parsed = AgentRun.safeParse({ ...call, result });
+    expect(parsed.error?.issues[0]?.path).toEqual(["reason"]);
+    expect(AgentRun.safeParse({ ...call, result, reason: "budget spent" }).success).toBe(true);
+  });
+
+  it("needs no reason when a call was answered from the cache", () => {
+    expect(AgentRun.safeParse({ ...call, result: "cached" }).success).toBe(true);
   });
 });
