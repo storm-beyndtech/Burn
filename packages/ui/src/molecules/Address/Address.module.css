@@ -1,0 +1,9 @@
+.root {
+  white-space: nowrap;
+}
+
+/* The whole value, on as many lines as it takes. */
+.full {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
