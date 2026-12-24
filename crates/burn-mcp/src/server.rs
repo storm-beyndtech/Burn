@@ -11,6 +11,7 @@ use burn_core::receipt::{Json, Sha256Digest};
 
 use crate::budget::{Capabilities, Limits, Metered};
 use crate::clock;
+use crate::runlog::RunLog;
 use crate::tools::{self, Outcome, Tool, ToolError};
 
 /// How a server is set up. The endpoint isn't in it: the transport holds that.
@@ -113,6 +114,7 @@ pub struct Server<T> {
     pub(crate) config: Config,
     pub(crate) folder: CaseFolder,
     pub(crate) transport: Option<Metered<T>>,
+    log: RunLog,
     /// The cluster, once the endpoint has named it.
     network: Option<String>,
     /// Whether a client of an earlier revision has sent `initialize`.
@@ -124,6 +126,7 @@ impl<T: Transport> Server<T> {
     pub fn new(config: Config, transport: Option<T>) -> Self {
         Self {
             folder: CaseFolder::new(&config.case),
+            log: RunLog::new(&config.case, &config.run),
             transport: transport.map(|inner| Metered::new(inner, config.limits)),
             config,
             network: None,
@@ -135,7 +138,13 @@ impl<T: Transport> Server<T> {
         self.transport.as_ref().map_or(0, Metered::sent)
     }
 
-    /// Runs one tool. It always reports: a failure is a result too.
+    /// The run log, to check before serving.
+    pub fn log(&self) -> &RunLog {
+        &self.log
+    }
+
+    /// Runs one tool and records it. It always reports: a failure is a result too. A call that
+    /// can't be recorded keeps its answer back, so nothing an agent learns goes unlogged.
     pub async fn call(&mut self, tool: &'static Tool, arguments: Json) -> Report {
         let start = (self.config.clock)();
         let before = self.sent();
@@ -171,7 +180,7 @@ impl<T: Transport> Server<T> {
                 Vec::new(),
             ),
         };
-        Report {
+        let mut report = Report {
             tool: tool.name,
             arguments,
             start,
@@ -183,7 +192,17 @@ impl<T: Transport> Server<T> {
             produced,
             requests,
             credits: requests.saturating_mul(self.config.limits.credits_per_request),
+        };
+        if self.log.append(&report).is_err() {
+            let error = ToolError::Failed(
+                "The call couldn't be written to agent-runs.jsonl, so its answer is held back."
+                    .into(),
+            );
+            report.result = error.result();
+            report.reason = Some(error.reason().into());
+            report.value = error.to_json();
         }
+        report
     }
 
     /// Runs a tool inside the deadline and the budget.

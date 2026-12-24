@@ -30,6 +30,10 @@ A run is one start of the server. It has 200 requests to the endpoint unless `--
 - **Nothing outside the case.** A note is opened only if the listing gives its path, and links aren't followed.
 - **Gaps stay gaps.** An endpoint that doesn't answer is an error with its reason, never an empty result. The analyse tools say they only cover the transfers the case holds.
 
+## The run log
+
+Each call adds one line to the case's `agent-runs.jsonl`: the tool, its arguments, when it ran, how it ended, the receipts it touched, what it cost and what it answered (ADR-021). A refused call is there too, with its reason. If the line can't be written, the agent gets an error in place of the answer. A request or an answer longer than 8,000 characters keeps its start. `usd` is null, as the harness doesn't know your provider's price.
+
 ## Proposals
 
 `proposals/<id>.json` holds one proposal (ADR-020, amended):

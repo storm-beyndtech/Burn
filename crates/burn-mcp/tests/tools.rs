@@ -317,7 +317,9 @@ fn no_tool_can_create_an_observed_record() {
         assert!(!ok, "{tier}");
         assert_eq!(at(&value, &["error", "kind"]), &string("invalid_arguments"));
     }
-    assert_eq!(files(&case), before);
+    let mut after = files(&case);
+    after.remove("agent-runs.jsonl");
+    assert_eq!(after, before);
     // A smuggled field is refused with the call.
     let (ok, _) = call(
         &mut server,
@@ -356,9 +358,16 @@ fn no_tool_can_create_an_observed_record() {
         call(&mut server, tool.name, &arguments);
         let now = files(&case);
         for (path, bytes) in &was {
+            if path == "agent-runs.jsonl" {
+                assert!(now[path].starts_with(bytes), "the log is only added to");
+                continue;
+            }
             assert_eq!(now.get(path), Some(bytes), "{} changed {path}", tool.name);
         }
-        for path in now.keys().filter(|path| !was.contains_key(*path)) {
+        for path in now
+            .keys()
+            .filter(|path| !was.contains_key(*path) && *path != "agent-runs.jsonl")
+        {
             let place = path.split('/').next().unwrap();
             let allowed: &[&str] = match tool.group {
                 Group::Read | Group::Analyse => &[],

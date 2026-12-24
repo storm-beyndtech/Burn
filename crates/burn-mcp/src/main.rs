@@ -51,6 +51,10 @@ fn serve(args: ServeArgs) -> Result<(), String> {
         .build()
         .map_err(|e| format!("couldn't start: {e}"))?;
     let mut server = Server::new(config, transport);
+    server
+        .log()
+        .check()
+        .map_err(|e| format!("agent-runs.jsonl can't be written in the case: {e}"))?;
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     loop {
