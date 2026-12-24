@@ -12,12 +12,12 @@ Set `BURN_RPC_URL` to your Solana endpoint to let the agent fetch. Without it th
 
 ## Tools
 
-| Group | Tools | Writes to the case |
-|---|---|---|
-| Read case | `case_overview`, `case_transfers`, `case_receipts`, `case_receipt`, `case_notes`, `case_note` | nothing |
-| Fetch chain | `chain_transaction`, `chain_history`, `chain_account` | `receipts/` and `transfers/`, through the core |
-| Analyse | `analyse_funders`, `analyse_common_funders` | nothing |
-| Propose | `propose_finding` | `proposals/` |
+| Group       | Tools                                                                                         | Writes to the case                             |
+| ----------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Read case   | `case_overview`, `case_transfers`, `case_receipts`, `case_receipt`, `case_notes`, `case_note` | nothing                                        |
+| Fetch chain | `chain_transaction`, `chain_history`, `chain_account`                                         | `receipts/` and `transfers/`, through the core |
+| Analyse     | `analyse_funders`, `analyse_common_funders`                                                   | nothing                                        |
+| Propose     | `propose_finding`                                                                             | `proposals/`                                   |
 
 ## What a run may do
 
@@ -39,8 +39,17 @@ Each call adds one line to the case's `agent-runs.jsonl`: the tool, its argument
 `proposals/<id>.json` holds one proposal (ADR-020, amended):
 
 ```json
-{"confidence":0.35,"createdAt":"2026-12-27T12:04:11.120Z","id":"PRP-20261227T120411120-3fa1-001",
- "receipts":["sha256:…"],"run":"run-20261227T120411120-3fa1","statement":"…","subjects":["…"],"tier":"hypothesis","version":1}
+{
+  "confidence": 0.35,
+  "createdAt": "2026-12-27T12:04:11.120Z",
+  "id": "PRP-20261227T120411120-3fa1-001",
+  "receipts": ["sha256:…"],
+  "run": "run-20261227T120411120-3fa1",
+  "statement": "…",
+  "subjects": ["…"],
+  "tier": "hypothesis",
+  "version": 1
+}
 ```
 
 A person's decision goes beside it, in `<id>.review.json`, and the app writes that. An accepted finding becomes a claim or a hypothesis in `findings/`, never an observation.
