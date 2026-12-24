@@ -250,10 +250,10 @@ export function projectOperation(index: CaseIndex): LiveOperation {
       decimals: edge.amount.decimals,
       tx,
       time: when?.time ?? null,
-      ...(when?.day && { day: when.day }),
       tier: standingOf(edge),
       confidence: edge.confidence,
     };
+    if (when?.day) flow.day = when.day;
     touched.flows.touch(edge.id);
     flows.set(edge.id, flow);
     total(flow, 1n);

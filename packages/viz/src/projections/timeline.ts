@@ -139,13 +139,12 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     const when = whenAt(edge);
     const tx = edge.tx === null ? null : nodeId.tx(edge.amount.chain, edge.tx);
     if (when === null) return tx;
-    transfers.set(id, {
-      id,
-      kind: "transfer",
-      ...when,
-      ...(isReported(edge) && { reported: true }),
-      nodes: tx ? [edge.from, edge.to, tx] : [edge.from, edge.to],
-    });
+    // One shape for the many: a spread per transfer cost the whole timeline a seventh of its time.
+    const nodes = tx ? [edge.from, edge.to, tx] : [edge.from, edge.to];
+    const event: TimelineEvent = { id, kind: "transfer", time: when.time, nodes };
+    if (when.day) event.day = when.day;
+    if (isReported(edge)) event.reported = true;
+    transfers.set(id, event);
     if (tx) {
       const set = transfersByTx.get(tx) ?? new Set<string>();
       transfersByTx.set(tx, set);

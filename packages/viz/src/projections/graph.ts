@@ -67,12 +67,17 @@ export function projectGlobal(index: CaseIndex, filter: GraphFilter = {}): Graph
   });
   const edges: GraphViewEdge[] = [];
   const hidden: Hidden = { confidence: 0, undated: 0 };
+  // Looked up once: through the package's exports it costs a dense case a tenth of its time.
+  const standing = standingOf;
   graph.forEachEdge((id, edge) => {
-    if (!shown.has(edge.from) || !shown.has(edge.to)) return;
+    const { kind, from, to } = edge;
+    if (!shown.has(from) || !shown.has(to)) return;
     const verdict = judgeEdge(edge, edgeFilter);
-    if (verdict === "pass")
-      edges.push({ id, kind: edge.kind, from: edge.from, to: edge.to, tier: standingOf(edge) });
-    else if (verdict !== "fail") hidden[verdict]++;
+    if (verdict === "pass") {
+      // Only money and co-signing can be reported: the rest of the links needn't be asked.
+      const tier = kind === "funds" || kind === "cosigns" ? standing(edge) : edge.tier;
+      edges.push({ id, kind, from, to, tier });
+    } else if (verdict !== "fail") hidden[verdict]++;
   });
   return { nodes, edges, hidden, truncated: false };
 }

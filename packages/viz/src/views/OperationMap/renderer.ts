@@ -406,7 +406,9 @@ export function drawMap(
       const [on = 0, off = 0] = TIER_DASH[ribbon.tier ?? "observed"];
       // A dash's round ends reach half the ribbon's width: a wide one needs a wider gap to show.
       const gap = ribbon.tier === "reported" ? off + width : off;
-      const dash = on > 0 && (dashes || bundled) ? [on, gap] : [];
+      // From afar a case of reported transfers would be all gaps: there it is only fainter.
+      const far = bundled && ribbon.tier !== "reported";
+      const dash = on > 0 && (dashes || far) ? [on, gap] : [];
       const set = lit ? litRibbons : ribbons;
       curve(set.lines(colour, alpha * fade, width, dash), ribbon.a, ribbon.b);
       const back = ribbon.b.x - ribbon.a.x <= 30;

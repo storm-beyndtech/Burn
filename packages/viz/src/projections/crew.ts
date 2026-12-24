@@ -159,7 +159,9 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     const when = whenAt(edge);
     if (when === null) undated.push({ from, to });
     else {
-      const [time, until] = when.day ?? [when.time, when.time];
+      // No list for the many that have a time: this runs for every transfer of the case.
+      const time = when.day ? when.day[0] : when.time;
+      const until = when.day ? when.day[1] : when.time;
       payments.push({ edge: id, from, to, time, until, units: amount.units, reported });
     }
   });

@@ -23,14 +23,15 @@ const skin = sigmaSkin(builtinThemes[0] as (typeof builtinThemes)[number]) as Si
 const { files, named, buyers, crowd } = promoterCase();
 const id = (name: PromoterName) => `wallet:solana:${named[name]}`;
 
-function build() {
+/** The case's scene; `as` draws every link in that tier. */
+function build(as?: MapEdge["tier"]) {
   const { entities, flows } = projectOperation(buildIndex(files)).current;
   const edges: MapEdge[] = [...flows.values()].map(({ id, from, to, tier, time }) => ({
     id,
     layer: "funds",
     from,
     to,
-    tier,
+    tier: as ?? tier,
     first: time,
     times: time === null ? [] : [time],
   }));
@@ -251,6 +252,15 @@ describe("looks", () => {
     const { curves } = draw({ focus });
     expect(curves(({ alpha }) => alpha > 0.9)).toBe(focus.edges.size);
     expect(curves(({ alpha }) => alpha < 0.2)).toBe(117 - focus.edges.size);
+  });
+
+  it("draws reported money solid and fainter from afar, where dashes would be all gaps", () => {
+    const ribbon = (tier: MapEdge["tier"]) =>
+      draw({ camera: far }, build(tier)).marks.find(({ path }) => path.curves > 0) as Mark;
+    expect(ribbon("reported").dash).toEqual([]);
+    expect(ribbon("reported").alpha).toBeLessThan(ribbon("observed").alpha);
+    // A weaker tier keeps its dashes there.
+    expect(ribbon("derived").dash).toHaveLength(2);
   });
 
   it("leaves what the clock hasn't reached as a ghost in its place", () => {
