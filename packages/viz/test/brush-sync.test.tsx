@@ -53,6 +53,9 @@ vi.mock("sigma", () => ({
       this.primitives = options.primitives;
       sigmas.push(this as unknown as FakeSigma);
     }
+    getMouseCaptor() {
+      return { draggedEvents: 0 };
+    }
     scheduleRender() {}
     setSetting() {}
     getNodeDisplayedLabels() {
@@ -81,7 +84,7 @@ vi.mock("sigma/rendering", () => ({
   layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   sdfCircle: () => ({ name: "circle" }),
   pathLine: () => ({}),
-  pathLoop: () => ({}),
+  pathLoop: () => ({ glsl: "", attributes: [] }),
 }));
 
 const skin = sigmaSkin(builtinThemes[0] as (typeof builtinThemes)[number]) as SigmaSkin;

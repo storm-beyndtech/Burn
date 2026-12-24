@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  dragHub,
   idlePaints,
   openPerfPage,
   panAndZoom,
@@ -26,7 +27,7 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
 
   expect(await idlePaints(page), "the global graph paints while idle").toBe(0);
 
-  // From empty canvas: the busiest hub stands at the centre, and a drag there moves it.
+  // From empty canvas: a drag on a node moves the node.
   await results.measureFrames("panZoom", () =>
     record(page, () => panAndZoom(page, stage, { x: 0.1, y: 0.4 })),
   );
@@ -40,12 +41,12 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
   // the labels settle after it, and toFirstPaint waits for that before the next.
   const filter = (on: boolean) =>
     toFirstPaint(page, () => page.evaluate((on) => window.burnPerf.page?.filter(on) ?? 0, on));
-  await results.measure("filter", async () => {
+  await results.measure("filterHide", async () => {
     const ms = await filter(true);
     await filter(false);
     return ms;
   });
-  await results.measure("filterOff", async () => {
+  await results.measure("filterShow", async () => {
     await filter(true);
     return filter(false);
   });
@@ -60,12 +61,13 @@ test("GraphView: global at 20k nodes and 60k edges, local depth 2, a filter chan
 
   // Last, since it moves nodes: the busiest hub dragged with everything that hangs from it. It has
   // no budget yet; the number is written down so it can't grow unseen.
-  await results.measureFrames("hubDrag", () => record(page, () => panAndZoom(page, stage)));
+  await results.measureFrames("hubPull", () => dragHub(page, stage));
 
   results.write();
   results.budget("panZoomFrameP95", 16.7);
+  results.budget("panZoomLagP95", 50);
   results.budget("localDepth2", 100);
   results.budget("theme", 100);
-  results.budget("filter", 100);
-  results.budget("filterOff", 100);
+  results.budget("filterHide", 100);
+  results.budget("filterShow", 100);
 });

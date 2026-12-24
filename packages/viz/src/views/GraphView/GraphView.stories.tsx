@@ -151,6 +151,42 @@ export const Filters: Story = {
   },
 };
 
+/** Links from a node to itself, one of each tier, and three on one node. */
+export const OwnLinks: Story = {
+  loaders: [
+    async () => {
+      const names = ["Observed", "Derived", "Hypothesis", "Three"];
+      const index = buildIndex(
+        names.map((name, at) => ({
+          path: `${name}.md`,
+          content: `# ${name}\n\n[[${names[(at + 1) % names.length]}]]\n`,
+        })),
+      );
+      const [link] = index.graph.mapEdges((_, edge) => edge);
+      const tiers = [
+        "observed",
+        "derived",
+        "hypothesis",
+        "observed",
+        "observed",
+        "observed",
+      ] as const;
+      tiers.forEach((tier, at) => {
+        const node = index.graph.nodes()[Math.min(at, 3)] as string;
+        const own = {
+          ...(link as NonNullable<typeof link>),
+          id: `own-${at}`,
+          tier,
+          from: node,
+          to: node,
+        };
+        index.graph.addDirectedEdgeWithKey(own.id, node, node, own);
+      });
+      return { index };
+    },
+  ],
+};
+
 /** Default, loading, empty and error, side by side. */
 export const AllStates: Story = {
   render: (_args, { loaded }) => {

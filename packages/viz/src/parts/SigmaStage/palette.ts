@@ -72,8 +72,8 @@ export function createPalette(colours: Readonly<Record<string, string>>): Palett
   const lookUp = `
 vec4 inkOf(vec4 code) {
   int at = int(code.r * 255.0 + 0.5);
-  mat4 palette[${blocks}] = mat4[${blocks}](${block.join(", ")});
-  return palette[at / 4][at % 4];
+${block.map((name, index) => `  if (at < ${index * 4 + 4}) return ${name}[at % 4];`).join("\n")}
+  return vec4(0.0);
 }
 `;
   const nodeMask = createMask("u_nodeMask");
@@ -97,6 +97,8 @@ vec4 inkOf(vec4 code) {
       gap: { type: "number", default: 3 },
       gapFill: { type: "number", default: 0 },
       slot: { type: "number", default: 0 },
+      loopBefore: { type: "number", default: 0 },
+      loopAfter: { type: "number", default: 0 },
     },
     nodeLayer: {
       name: "ink",
@@ -122,12 +124,19 @@ vec4 layer_ink(vec4 code, float slot, ${block.map((name) => `mat4 ${name}`).join
         ...dashes.attributes,
         { name: "a_gapFill", size: 1, type: FLOAT, source: "gapFill", defaultValue: 0 },
         { name: "a_slot", size: 1, type: FLOAT, source: "slot", defaultValue: 0 },
+        { name: "a_loopBefore", size: 1, type: FLOAT, source: "loopBefore", defaultValue: 0 },
+        { name: "a_loopAfter", size: 1, type: FLOAT, source: "loopAfter", defaultValue: 0 },
       ],
       lifecycle: edgeMask.lifecycle,
       glsl: `${dashes.glsl}
 ${lookUp}${edgeMask.glsl}
 vec4 layer_ink(EdgeContext ctx) {
   if (hiddenAt(v_slot)) return vec4(0.0);
+  // A solid link has no dashes to work out, and most links are solid.
+  if (v_gapFill > 0.5) return inkOf(v_color);
+  // The pieces of a loop are one length, and their dashes run on (loop.ts).
+  ctx.distanceFromSource += v_loopBefore * v_edgeLength;
+  ctx.distanceToTarget += v_loopAfter * v_edgeLength;
   vec4 mark = layer_dashed(ctx);
   return inkOf(v_color) * (mark.r + mark.g * v_gapFill);
 }

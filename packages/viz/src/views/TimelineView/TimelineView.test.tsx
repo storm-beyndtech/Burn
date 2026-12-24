@@ -404,14 +404,28 @@ describe("TimelineView", () => {
       const transfers = timeline().events.filter((event) => event.kind === "transfer");
       const wallet = (transfers[0] as TimelineEvent).nodes.find((id) => id.startsWith("wallet:"));
       if (!wallet) throw new Error("the first transfer names no wallet");
-      const expected = transfers.filter((event) => event.nodes.includes(wallet)).length;
+      const own = transfers.filter((event) => event.nodes.includes(wallet));
+      const ticks = () => screen.getByTestId("timeline-mark").getAttribute("d")?.match(/M/g) ?? [];
       act(() => store.getState().select([wallet]));
-      expect(screen.getAllByTestId("timeline-mark")).toHaveLength(expected);
+      const drawn = ticks().length;
+      expect(drawn).toBeGreaterThan(0);
+      expect(drawn).toBeLessThanOrEqual(own.length);
       act(() => {
         store.getState().clearSelection();
         store.getState().hover(wallet);
       });
-      expect(screen.getAllByTestId("timeline-mark")).toHaveLength(expected);
+      expect(ticks()).toHaveLength(drawn);
+    });
+
+    it("draws one element however many transfers a wallet has, a tick per half pixel at most", () => {
+      const store = setup();
+      const wallets = [...(index.nodesByKind.get("wallet") ?? [])];
+      act(() => store.getState().select(wallets));
+      const [mark, ...others] = screen.getAllByTestId("timeline-mark");
+      expect(others).toEqual([]);
+      const places = mark?.getAttribute("d")?.match(/M[^ ]+/g) ?? [];
+      expect(new Set(places).size).toBe(places.length);
+      expect(places.length).toBeLessThanOrEqual(2 * 2_000);
     });
   });
 

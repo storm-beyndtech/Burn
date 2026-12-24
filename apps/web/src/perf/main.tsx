@@ -14,7 +14,7 @@ import {
 } from "@burn/viz";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { PerfMessage, PerfView } from "./case";
+import { DESK, type PerfMessage, type PerfView } from "./case";
 import styles from "./perf.module.css";
 
 /**
@@ -43,6 +43,12 @@ export interface PerfPage {
   rewind(): number;
   /** Where the clock is: null for the whole case. */
   cursor(): number | null;
+  /** Selects the case's hub, for the camera keys to find, or clears the selection. */
+  hub(on: boolean): void;
+  /** Remembers where the graph's nodes are, for `moved`. */
+  mark(): void;
+  /** How many of the graph's nodes have moved since `mark`: a pan moves none. */
+  moved(): number;
 }
 
 declare global {
@@ -52,7 +58,8 @@ declare global {
 }
 window.burnPerf = probe;
 
-const view: PerfView = new URLSearchParams(location.search).get("view") === "map" ? "map" : "graph";
+const asked = new URLSearchParams(location.search);
+const view: PerfView = asked.get("view") === "map" ? "map" : "graph";
 
 function Harness() {
   const [loaded, setLoaded] = useState<{ index: CaseIndex; hub: string } | null>(null);
@@ -69,13 +76,16 @@ function Harness() {
     if (next) setTheme(next.id);
   };
   const skin = useMemo(() => sigmaSkin(theme), [theme]);
+  const places = useRef(graphState.positions);
+  places.current = graphState.positions;
+  const marked = useRef(graphState.positions);
   const placed = useRef(0);
   placed.current = Object.keys(view === "graph" ? graphState.positions : mapState.positions).length;
 
   useEffect(() => {
     const worker = new Worker(new URL("./perf.worker.ts", import.meta.url), {
       type: "module",
-      name: view,
+      name: asked.get("case") === DESK ? DESK : view,
     });
     worker.addEventListener("message", (event: MessageEvent<PerfMessage>) => {
       if (event.data.type === "loaded") {
@@ -115,6 +125,16 @@ function Harness() {
         return at;
       },
       cursor: () => store.getState().cursor,
+      hub: (on) => (on ? store.getState().select([hub]) : store.getState().clearSelection()),
+      mark() {
+        marked.current = places.current;
+      },
+      moved() {
+        const before = marked.current;
+        return Object.entries(places.current).filter(([id, { x, y }]) => {
+          return before[id]?.x !== x || before[id]?.y !== y;
+        }).length;
+      },
       rewind() {
         const at = performance.now();
         store.getState().setCursor(0);

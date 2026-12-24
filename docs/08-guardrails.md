@@ -168,12 +168,16 @@ Lint covers them all:
 
 ## Performance budgets
 
-These are measured in CI by `perf.yml` on a fixed Chromium profile and posted as an artifact. A regression of more than 10% fails the build.
+These are measured in CI by `perf.yml` on a fixed Chromium profile and posted as an artifact. A regression of more than 10%, and of more than a frame (or 4ms of main-thread work, or what a benchmark's own README says), fails the build: one commit measured twice differs by that much.
+
+A frame counts when the GPU has finished it (BW-06-43). The browser goes on asking a page for frames while the GPU falls seconds behind, so a p95 frame alone can pass on a view that lags.
 
 | Metric | Budget |
 |---|---|
 | Map pan or zoom, 5,000 nodes / 20,000 edges | p95 frame ≤ 16.7ms |
 | Map replay | p95 frame ≤ 33ms |
+| Map or graph, pan or zoom, the launch desk and the case the app opens | the GPU has finished p95 of frames within 50ms of their start |
+| Any hover, press or drag on the case the app opens | the page never goes more than 200ms without a frame |
 | Map idle | 0 paints per second |
 | Map open (fixture to first frame) | < 1s, with layout from cache |
 | Theme switch | < 100ms visible, no remount, no dock reflow |

@@ -11,6 +11,7 @@ import { createMask, Slots } from "./mask";
 import { createPalette, type Palette } from "./palette";
 import {
   inOnePass,
+  MARK_SLICE,
   markItems,
   ONE_PASS_CHANGES,
   REPAINT_SLICE,
@@ -18,6 +19,7 @@ import {
   SETTLE_MS,
   type SigmaStage,
   type SigmaStyles,
+  START_QUIET_MS,
   type StageFlags,
   type StageScene,
   syncGraph,
@@ -119,6 +121,10 @@ vi.mock("sigma", () => ({
     getDimensions() {
       return { width: 400, height: 300 };
     }
+    captor = { draggedEvents: 0 };
+    getMouseCaptor() {
+      return this.captor;
+    }
   },
 }));
 
@@ -196,10 +202,10 @@ function Stage({
   );
 }
 
-function setup(drawn: StageScene<Node, Edge> | null = scene) {
+function setup(drawn: StageScene<Node, Edge> | null = scene, paused = false) {
   const store = createSelectionStore();
   const holder: { stage?: SigmaStage<Node, Edge> } = {};
-  const view = render(<Stage scene={drawn} store={store} holder={holder} />);
+  const view = render(<Stage scene={drawn} paused={paused} store={store} holder={holder} />);
   const rerender = (next: Partial<Omit<StageProps, "store" | "holder">>) =>
     view.rerender(
       <Stage
@@ -425,6 +431,47 @@ describe("SigmaStage", () => {
       expect(sigma.setStyles).toHaveBeenCalledTimes(1);
       expect(styleValue(sigma.styles, "nodes", "color")).toBe("#000");
       expect(sigmas).toHaveLength(1);
+    });
+
+    it("draws once as a drag ends, before sigma can rebuild the whole graph for its labels", async () => {
+      setup();
+      const sigma = await started();
+      const { captor } = sigma as unknown as { captor: { draggedEvents: number } };
+      const drawn = vi.spyOn(sigma as unknown as { scheduleRender(): void }, "scheduleRender");
+      captor.draggedEvents = 12;
+      window.dispatchEvent(new Event("pointerup"));
+      // sigma asks the same way, right after.
+      const seen = await new Promise<number>((resolve) => {
+        setTimeout(() => resolve(captor.draggedEvents), 0);
+      });
+      expect(seen).toBe(0);
+      expect(drawn).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event("pointerup"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(drawn).toHaveBeenCalledTimes(1);
+    });
+
+    it("starts behind another tab only once the analyst is still, or when it shows", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        setup(scene, true);
+        await act(async () => {});
+        act(() => void vi.advanceTimersByTime(START_QUIET_MS - 1));
+        window.dispatchEvent(new Event("pointermove"));
+        act(() => void vi.advanceTimersByTime(START_QUIET_MS - 1));
+        expect(sigmas).toHaveLength(0);
+        act(() => void vi.advanceTimersByTime(1));
+        expect(sigmas).toHaveLength(1);
+        cleanup();
+        sigmas.length = 0;
+        const again = setup(scene, true);
+        await act(async () => {});
+        expect(sigmas).toHaveLength(0);
+        again.rerender({ paused: false });
+        expect(sigmas).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("holds new styles while paused, and installs the latest when it shows", async () => {
@@ -727,6 +774,41 @@ describe("SigmaStage", () => {
       );
       expect(calls.at(-1)).toEqual([["y"], { one: false, two: false }]);
       expect(known.has("y")).toBe(false);
+    });
+
+    it("marks a hub's links a slice a frame, and stops when something else is marked", () => {
+      const frames: FrameRequestCallback[] = [];
+      const request = vi
+        .spyOn(window, "requestAnimationFrame")
+        .mockImplementation((callback) => frames.push(callback));
+      const cancel = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+      const known = new Map<string, number>();
+      const ids = Array.from({ length: MARK_SLICE * 2 + 5 }, (_, at) => `l${at}`);
+      const sizes: number[] = [];
+      const mark = (code: number) =>
+        markItems<number>(
+          (callback) => {
+            for (const id of ids) callback(id, code);
+          },
+          { names: ["lit"], of: (value) => value },
+          known,
+          (slice) => sizes.push(slice.length),
+        );
+      const stop = mark(1);
+      expect(sizes).toEqual([MARK_SLICE]);
+      frames.shift()?.(0);
+      expect(sizes).toEqual([MARK_SLICE, MARK_SLICE]);
+      expect(known.size).toBe(MARK_SLICE * 2);
+      stop();
+      expect(cancel).toHaveBeenCalledWith(1);
+      // Only what sigma was told is taken back.
+      sizes.length = 0;
+      mark(0);
+      frames.at(-1)?.(0);
+      expect(sizes).toEqual([MARK_SLICE, MARK_SLICE]);
+      expect(known.size).toBe(0);
+      request.mockRestore();
+      cancel.mockRestore();
     });
   });
 

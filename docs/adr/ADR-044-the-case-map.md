@@ -1,6 +1,6 @@
 # ADR-044: The case map draws on the replay's canvas, and a case opens on it
 
-- **Status:** accepted 2026-12-22
+- **Status:** accepted 2026-12-22, amended 2026-12-23 (links in WebGL)
 - **Date:** 2026-12-22
 - **Deciders:** Storm (Victor Nwachukwu)
 
@@ -30,3 +30,13 @@ The replay's map works because of its layout and how little it draws. Wallets st
 - **To watch:** a wrong job makes a convincing wrong picture, so jobs stay derived and will need an analyst's override. Cases without dates have no order to show: their wallets go by links alone, and the map says so.
 - **Since then (2026-12-23):** money is the ember, marks and crowds have the colour of their job, and the analyst can drag them (BW-06-36, BW-06-37; 09-visualization).
 - **Amends:** ADR-009 (sigma.js is the graph's renderer, no longer the map's) and 09-visualization's "The replay is the reference" and view table; 01-vision's "first thing you see".
+
+## Amendment, accepted 2026-12-23: the links are drawn in WebGL
+The replay draws a few hundred links. The launch desk, as the app opens it, draws about 2,250 single ones, again on every frame of a zoom, a pan, a hover or Play. On an integrated GPU (Intel Iris Xe, on battery), 2,250 made-up long curves took 390ms a frame to finish on the 2D canvas, 562ms on a 2D canvas kept on the CPU, and 8.5ms in WebGL. A frame has 16.7ms.
+
+- The map's links move to a WebGL canvas under the 2D one. Wallets, crowds, names, arrowheads, sparks and the clock stay on the 2D canvas.
+- The picture stays the same: colours, tier dashes, widths, and overlapping links that don't add up to a brighter one.
+- No library is added: it is a small program of our own.
+- Where WebGL isn't available, the links are drawn in 2D as before.
+- **It costs** two canvases to keep in step on every frame, and a lost WebGL context to handle.
+- **Considered instead:** moving a bitmap of the links with the camera, which blurs while zooming and leaves Play and focus slow; and drawing ribbons sooner, which hides links an analyst wants to see close up.

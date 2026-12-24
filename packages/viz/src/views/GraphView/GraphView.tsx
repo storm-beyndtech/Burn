@@ -19,7 +19,7 @@ import {
   VisuallyHidden,
 } from "@burn/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pathLine, pathLoop, sdfCircle } from "sigma/rendering";
+import { pathLine, sdfCircle } from "sigma/rendering";
 import {
   createLayoutClient,
   type LayoutClient,
@@ -29,7 +29,10 @@ import {
 import { CameraControls } from "../../parts/Camera";
 import {
   createPalette,
+  cutLoops,
+  type LoopPiece,
   type Palette,
+  pathLoopPiece,
   type SigmaPrimitives,
   type SigmaStyles,
   useSigmaStage,
@@ -187,7 +190,7 @@ type NodeAttributes = {
   /** Its size while selected. */
   sizeSelected: number;
 };
-type EdgeAttributes = {
+type EdgeAttributes = Partial<LoopPiece> & {
   id: string;
   tier: Tier;
   from: string;
@@ -324,7 +327,7 @@ const primitivesFor = ({ nodeLayer, nodeVariables, edgeLayer, edgeVariables }: P
   ({
     nodes: { shapes: [sdfCircle()], variables: nodeVariables, layers: [nodeLayer] },
     edges: {
-      paths: [pathLine(), pathLoop()],
+      paths: [pathLine(), pathLoopPiece()],
       variables: edgeVariables,
       layers: [edgeLayer],
     },
@@ -597,20 +600,22 @@ export function GraphView({
             sizeSelected: size + SELECTED_GROWTH,
           };
         }),
-        edges: drawable.edges.map(
-          ({ id, kind, tier, from, to }): EdgeAttributes => ({
-            id,
-            tier,
-            from,
-            to,
-            shown: backbone?.has(id) ? "visible" : "hidden",
-            paint:
-              tier !== "observed"
-                ? tierName(tier)
-                : kind === "funds"
-                  ? "money"
-                  : linkPaint(from, to),
-          }),
+        edges: cutLoops(
+          drawable.edges.map(
+            ({ id, kind, tier, from, to }): EdgeAttributes => ({
+              id,
+              tier,
+              from,
+              to,
+              shown: backbone?.has(id) ? "visible" : "hidden",
+              paint:
+                tier !== "observed"
+                  ? tierName(tier)
+                  : kind === "funds"
+                    ? "money"
+                    : linkPaint(from, to),
+            }),
+          ),
         ),
       },
     [drawable, state.positions, paintOf, linkPaint, global, index, backbone],
