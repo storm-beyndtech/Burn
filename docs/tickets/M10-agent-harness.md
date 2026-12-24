@@ -49,7 +49,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-10-05 · Harness run log
 
 - **Goal:** The harness appends every tool call to `agent-runs.jsonl` in the case folder.
-- **Files touched:** `crates/burn-mcp/**`, `packages/case-model/test/rust-run-log.test.ts`
+- **Files touched:** `crates/burn-mcp/**`, `packages/case-model/test/rust-run-log.test.ts`, `biome.json` (the formatter leaves the recorded log as Rust writes it)
 - **Depends on:** BW-10-03, BW-10-01
 - **Acceptance:** Each line matches the agent-runs schema with the receipts touched, cost and result; the waterfall view loads a log the harness wrote. Plus the Definition of Done.
 - **Out of scope:** Viewing logs
