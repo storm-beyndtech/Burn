@@ -644,6 +644,7 @@ export function OperationMap({
         }}
       >
         <canvas ref={stage.linkCanvas} className={styles.canvas} />
+        <canvas ref={stage.flowCanvas} className={styles.canvas} />
         <canvas ref={stage.canvas} className={styles.canvas} />
       </div>
       <VisuallyHidden>

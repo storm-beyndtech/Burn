@@ -47,8 +47,10 @@ export interface MapState {
   cursor: number | null;
   /** The links each ribbon carries inside the shared time window, when there is one. */
   window: WindowView | null;
-  /** Links with dots running along them: the path just picked out. */
+  /** Links with dots running along them: the path just picked out (`drawFlow`). */
   flow: readonly MapEdge[];
+  /** How far those dots have run, in world units. */
+  travel: number;
   sparks: Spark[];
   now: number;
 }
@@ -65,11 +67,28 @@ export const SINGLE_LINKS = 3_000;
 const SPARK_MS = 650;
 const QUIET_MS = 1_100;
 const RING_MS = 760;
-/** World units between the dots of a lit path, and how fast they run, in units a millisecond. */
+/** World units between the dots of a lit path. */
 const FLOW_GAP = 150;
-/** On screen they stay at least this far apart, in pixels: from afar every other one goes out. */
+/**
+ * On screen they stay at least this far apart, in pixels: from afar every other one goes out. Close
+ * up, where a gap would be wider than the panel, one more comes in between instead.
+ */
 const FLOW_ROOM = 56;
+/** How fast they run at most, in pixels a millisecond: a zoom in spreads the map, not their pace. */
 const FLOW_SPEED = 0.07;
+/** A late frame moves them no further than one of this long: they fall behind, and never jump. */
+const FLOW_LATE = 34;
+/** How far they run in so many milliseconds at a zoom, in world units: from afar, with the map. */
+export const flowStep = (ms: number, k: number) =>
+  (Math.min(FLOW_LATE, Math.max(0, ms)) * FLOW_SPEED) / Math.max(1, k);
+/** How strong the dots are on a path of a few links, and on one of hundreds, where they add up. */
+const FLOW_INK = [0.72, 0.4] as const;
+const FLOW_MANY = [12, 240] as const;
+const flowInk = (paths: number) => {
+  const [few, many] = FLOW_MANY;
+  const share = Math.min(1, Math.max(0, Math.log(paths / few) / Math.log(many / few)));
+  return FLOW_INK[0] + (FLOW_INK[1] - FLOW_INK[0]) * share;
+};
 
 /** How strongly a lit path is drawn. */
 const LIT = 0.95;
@@ -167,6 +186,20 @@ function along(a: Point, b: Point, s: number): Point {
     x: u * u * u * a.x + 3 * u * u * s * bend + 3 * u * s * s * bend + s * s * s * b.x,
     y: u * u * u * a.y + 3 * u * u * s * a.y + 3 * u * s * s * b.y + s * s * s * b.y,
   };
+}
+
+/** Whether a link is in the view, padded, for culling. */
+function inView(camera: Camera, width: number, height: number) {
+  const ink = 1 / camera.k;
+  const x0 = (-camera.x - 160) * ink;
+  const y0 = (-camera.y - 160) * ink;
+  const x1 = (width - camera.x + 160) * ink;
+  const y1 = (height - camera.y + 160) * ink;
+  return (a: Point, b: Point) =>
+    Math.max(a.x, b.x) >= x0 &&
+    Math.min(a.x, b.x) <= x1 &&
+    Math.max(a.y, b.y) >= y0 &&
+    Math.min(a.y, b.y) <= y1;
 }
 
 /** The least a wallet is drawn at, in pixels: from afar, one that deals with many still stands out. */
@@ -324,16 +357,7 @@ export function drawMap(
   context.lineCap = "round";
   context.lineJoin = "round";
 
-  // The view in world units, padded, for culling.
-  const x0 = (-camera.x - 160) * ink;
-  const y0 = (-camera.y - 160) * ink;
-  const x1 = (width - camera.x + 160) * ink;
-  const y1 = (height - camera.y + 160) * ink;
-  const visible = (a: Point, b: Point) =>
-    Math.max(a.x, b.x) >= x0 &&
-    Math.min(a.x, b.x) <= x1 &&
-    Math.max(a.y, b.y) >= y0 &&
-    Math.min(a.y, b.y) <= y1;
+  const visible = inView(camera, width, height);
 
   const mix = bundleMix(camera.k);
   const detail = 1 - mix;
@@ -675,50 +699,6 @@ export function drawMap(
   }
 
   // ── Motion ───────────────────────────────────────────────────────────
-  /** A link's ends as drawn: its blocks' middles when it rides a ribbon. */
-  const ends = (edge: MapEdge, riding: boolean): readonly [Point, Point] | null => {
-    if (riding) {
-      const ribbon = scene.ribbonOf.get(edge.id);
-      return ribbon ? [ribbon.a, ribbon.b] : null;
-    }
-    const a = scene.node.get(edge.from);
-    const b = scene.node.get(edge.to);
-    return a && b && a !== b ? [standsAt(a, mix), standsAt(b, mix)] : null;
-  };
-  if (state.flow.length > 0) {
-    // Dots on the path say "this is picked out", not "this is happening": small, sparse, no trail.
-    // What happens burns: the comets of a replay.
-    const dots = new Path2D();
-    const ridden = new Set<string>();
-    // As thin as the replay's: thinner close up, where each wire has its own, than on the ribbons,
-    // and thinner again once the columns stand close together.
-    const near = Math.min(1, Math.max(0.6, gapOf(scene, camera.k) / 90));
-    const r = (1.2 + 0.4 * mix) * near * ink;
-    const skip = 2 ** Math.max(0, Math.ceil(Math.log2((FLOW_ROOM * ink) / FLOW_GAP)));
-    state.flow.forEach((edge) => {
-      if (!layers[edge.layer] || ahead(edge.first, cursor) || !inWindow(edge.id)) return;
-      const pair = ends(edge, bundled);
-      if (!pair || !visible(...pair)) return;
-      if (bundled) {
-        const id = scene.ribbonOf.get(edge.id)?.id ?? "";
-        if (ridden.has(id)) return;
-        ridden.add(id);
-      }
-      const length = Math.max(1, Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) * 1.08);
-      const count = Math.max(1, Math.round(length / FLOW_GAP));
-      // Links that leave one wallet together run in step: an even wave is calmer than a scatter.
-      const offset = (now * FLOW_SPEED) / length;
-      for (let at = 0; at < count; at += skip) {
-        const point = along(...pair, (offset + at / count) % 1);
-        dots.moveTo(point.x + r, point.y);
-        dots.arc(point.x, point.y, r, 0, Math.PI * 2);
-      }
-    });
-    context.globalAlpha = 0.9;
-    context.fillStyle = skin.edge.current;
-    context.fill(dots);
-  }
-
   const key = `${skin.edge.active} ${skin.edge.tip} ${ratio}`;
   if (sprites.key !== key) {
     sprites.key = key;
@@ -759,7 +739,7 @@ export function drawMap(
       return true;
     }
     const edge = scene.edge.get(spark.id);
-    const pair = edge ? ends(edge, riding) : null;
+    const pair = edge ? endsOf(scene, edge, riding, mix) : null;
     const life = spark.flame ? SPARK_MS : QUIET_MS;
     if (!edge || !pair || age > life) return false;
     if (!layers[edge.layer] || !visible(...pair)) return true;
@@ -814,7 +794,81 @@ export function drawMap(
 
   drawLabels(context, scene, state, skin, { width, height, bundled });
   context.globalAlpha = 1;
-  return state.flow.length > 0 || state.sparks.length > 0;
+  return state.sparks.length > 0;
+}
+
+/** A link's ends as drawn: its blocks' middles when it rides a ribbon. */
+function endsOf(
+  scene: Scene,
+  edge: MapEdge,
+  riding: boolean,
+  mix: number,
+): readonly [Point, Point] | null {
+  if (riding) {
+    const ribbon = scene.ribbonOf.get(edge.id);
+    return ribbon ? [ribbon.a, ribbon.b] : null;
+  }
+  const a = scene.node.get(edge.from);
+  const b = scene.node.get(edge.to);
+  return a && b && a !== b ? [standsAt(a, mix), standsAt(b, mix)] : null;
+}
+
+/**
+ * The current along a picked path, on a canvas of its own: while it runs, the map under and over it
+ * isn't drawn again (BW-06-52). The dots say "this is picked out", not "this is happening": small,
+ * sparse, no trail. What happens burns: the comets of a replay.
+ */
+export function drawFlow(
+  context: CanvasRenderingContext2D,
+  ratio: number,
+  scene: Scene,
+  state: Pick<MapState, "camera" | "layers" | "cursor" | "window" | "flow" | "travel">,
+  skin: SigmaSkin,
+): void {
+  const { camera, layers, cursor, window: brushed, flow, travel } = state;
+  if (flow.length === 0) return;
+  const ink = 1 / camera.k;
+  const mix = bundleMix(camera.k);
+  const bundled = mix > 0.5;
+  const visible = inView(camera, context.canvas.width / ratio, context.canvas.height / ratio);
+  const dots = new Path2D();
+  const ridden = new Set<string>();
+  // As thin as the replay's: thinner close up, where each wire has its own, than on the ribbons,
+  // and thinner again once the columns stand close together.
+  const near = Math.min(1, Math.max(0.6, gapOf(scene, camera.k) / 90));
+  const r = (1.2 + 0.4 * mix) * near * ink;
+  const skip =
+    camera.k >= 2
+      ? 2 ** -Math.floor(Math.log2(camera.k))
+      : 2 ** Math.max(0, Math.ceil(Math.log2((FLOW_ROOM * ink) / FLOW_GAP)));
+  let paths = 0;
+  for (const edge of flow) {
+    if (!layers[edge.layer] || ahead(edge.first, cursor)) continue;
+    if (brushed !== null && !brushed.edges.has(edge.id)) continue;
+    const pair = endsOf(scene, edge, bundled, mix);
+    if (!pair || !visible(...pair)) continue;
+    if (bundled) {
+      const id = scene.ribbonOf.get(edge.id)?.id ?? "";
+      if (ridden.has(id)) continue;
+      ridden.add(id);
+    }
+    paths += 1;
+    const length = Math.max(1, Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) * 1.08);
+    const count = Math.max(1, Math.round(length / FLOW_GAP));
+    // Links that leave one wallet together run in step: an even wave is calmer than a scatter.
+    const offset = travel / length;
+    for (let at = 0; at < count; at += skip) {
+      const point = along(...pair, (offset + at / count) % 1);
+      dots.moveTo(point.x + r, point.y);
+      dots.arc(point.x, point.y, r, 0, Math.PI * 2);
+    }
+  }
+  if (paths === 0) return;
+  const { k, x, y } = camera;
+  context.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y);
+  context.globalAlpha = flowInk(paths);
+  context.fillStyle = skin.edge.current;
+  context.fill(dots);
 }
 
 /** From a block's middle to where a ribbon's arrowhead stops short of it. */
