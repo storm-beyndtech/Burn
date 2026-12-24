@@ -347,6 +347,19 @@ describe("looks", () => {
     expect(moving).toBe(true);
   });
 
+  it("keeps the flames to the scale: thinner close up, shorter and fewer from afar", () => {
+    const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
+    const tip = (camera: typeof near) => {
+      const { width, path } = draw({ camera, flow }).marks.at(-1) as Mark;
+      return { wide: width * camera.k, many: path.starts.length };
+    };
+    expect(tip(near).wide).toBeCloseTo(2.4, 1);
+    expect(tip({ ...near, k: 3 }).wide).toBeCloseTo(2.4, 1);
+    expect(tip(near).wide).toBeLessThan(tip({ ...near, k: 0.26 }).wide);
+    expect(tip({ ...far, k: 0.05 }).wide).toBeLessThan(tip(near).wide);
+    expect(tip({ ...far, k: 0.05 }).many).toBeLessThanOrEqual(tip(near).many);
+  });
+
   it("doesn't burn the links of one wallet in step", () => {
     const flow = scene.edges.filter(({ from }) => from === id("STAGE-1"));
     const tips = draw({ flow })

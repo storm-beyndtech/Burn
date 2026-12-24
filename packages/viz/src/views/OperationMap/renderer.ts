@@ -67,6 +67,10 @@ const QUIET_MS = 1_100;
 const RING_MS = 760;
 /** World units between the dots of a lit path, and how fast they run, in units a millisecond. */
 const FLOW_GAP = 150;
+/** On screen they stay at least this far apart, in pixels: from afar every other one goes out. */
+const FLOW_ROOM = 56;
+/** A flame is at most this share of its link, so a short one isn't all flame. */
+const FLAME_MOST = 1 / 6;
 const FLOW_SPEED = 0.07;
 
 /** How strongly a lit path is drawn: short of full, so the current along it shows. */
@@ -287,6 +291,7 @@ const FLAME = [5, 4, 3, 2, 1, 0].map((step) => ({
   alpha: 1 - step * 0.16,
   cool: Math.min(1, step / 3),
 }));
+const FLAME_LONG = 9;
 /** Dots a frame stamps for comets at most: past it their trails are shorter, never fewer comets. */
 const COMET_DOTS = 600;
 const CALM = { lag: 0, radius: 1.5, alpha: 0.7, cool: 1 };
@@ -697,7 +702,11 @@ export function drawMap(
     // Small, sparse flames on the path say "this is picked out"; the replay's comets are faster.
     const flames = FLAME.map(() => new Path2D());
     const ridden = new Set<string>();
-    const r = (bundled ? 2.6 : 2.2) * ink;
+    // As thin as the replay's: thinner close up, where each wire has its own, than on the ribbons,
+    // and thinner again once the columns stand close together.
+    const near = Math.min(1, Math.max(0.6, gapOf(scene, camera.k) / 90));
+    const r = (1.2 + 0.4 * mix) * near * ink;
+    const skip = 2 ** Math.max(0, Math.ceil(Math.log2((FLOW_ROOM * ink) / FLOW_GAP)));
     state.flow.forEach((edge, nth) => {
       if (!layers[edge.layer] || ahead(edge.first, cursor) || !inWindow(edge.id)) return;
       const pair = ends(edge, bundled);
@@ -711,7 +720,8 @@ export function drawMap(
       const count = Math.max(1, Math.round(length / FLOW_GAP));
       // Links that leave one wallet together don't burn in step.
       const offset = (now * FLOW_SPEED) / length + ((nth * 0.618) % 1) / count;
-      for (let at = 0; at < count; at++) {
+      const reach = Math.min(1, (length * FLAME_MOST) / (FLAME_LONG * r));
+      for (let at = 0; at < count; at += skip) {
         const s = (offset + at / count) % 1;
         // The curve runs slower near its ends: a tail is as long there as anywhere.
         const [p, q] = [
@@ -722,7 +732,7 @@ export function drawMap(
         let last = along(...pair, s);
         for (let step = FLAME.length - 1; step >= 0; step--) {
           const { back } = FLAME[step] as (typeof FLAME)[number];
-          const next = along(...pair, Math.max(0, s - (back + 1.5) * (r / pace)));
+          const next = along(...pair, Math.max(0, s - (back + 1.5) * reach * (r / pace)));
           const path = flames[step] as Path2D;
           path.moveTo(last.x, last.y);
           path.lineTo(next.x, next.y);
