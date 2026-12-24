@@ -40,7 +40,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-10-04 · Run budgets and capabilities
 
 - **Goal:** Per-run limits on RPC calls and cost, and on/off capabilities per tool group.
-- **Files touched:** `crates/burn-mcp/src/budget/**`, `crates/burn-mcp/tests/budget.rs`
+- **Files touched:** `crates/burn-mcp/**`
 - **Depends on:** BW-10-03
 - **Acceptance:** Exceeding a limit stops the tool with a recorded reason; a disabled tool group is refused and logged. Plus the Definition of Done.
 - **Out of scope:** Billing
@@ -49,7 +49,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-10-05 · Harness run log
 
 - **Goal:** The harness appends every tool call to `agent-runs.jsonl` in the case folder.
-- **Files touched:** `crates/burn-mcp/src/runlog/**`, `crates/burn-mcp/tests/runlog.rs`
+- **Files touched:** `crates/burn-mcp/**`, `packages/case-model/test/rust-run-log.test.ts`
 - **Depends on:** BW-10-03, BW-10-01
 - **Acceptance:** Each line matches the agent-runs schema with the receipts touched, cost and result; the waterfall view loads a log the harness wrote. Plus the Definition of Done.
 - **Out of scope:** Viewing logs
