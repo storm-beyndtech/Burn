@@ -172,6 +172,19 @@ describe("sigma skin", () => {
     },
   );
 
+  it.each(builtinThemes.map((theme) => [theme.name, theme] as const))(
+    "%s has no job colour near white: each keeps its hue in a dot of two pixels",
+    (_, theme) => {
+      for (const [job, colour] of Object.entries(sigmaSkin(theme).job)) {
+        // BW-06-46: a colour with no weak channel is a tint of white.
+        const weakest = Math.min(
+          ...[1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16)),
+        );
+        expect(weakest, `${job} ${colour}`).toBeLessThan(0x90);
+      }
+    },
+  );
+
   it("changes with the theme, so a switch is a new skin and nothing else", () => {
     const [dark, , light] = builtinThemes;
     if (!dark || !light) throw new Error("missing built-in themes");
