@@ -22,9 +22,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-10-02 · Cost rollup
 
 - **Goal:** Totals by tool, by result and by hour.
-- **Files touched:** `packages/viz/src/views/WaterfallView/rollup.ts`
+- **Files touched:** `packages/viz/src/views/WaterfallView/rollup.ts`, `packages/viz/test/rollup.test.ts`
 - **Depends on:** BW-10-01
-- **Acceptance:** Totals row equals sum over file (test). Plus the Definition of Done.
+- **Acceptance:** Totals row equals sum over file (test); a call with no known price is counted as unpriced, never as free. Plus the Definition of Done.
 - **Out of scope:** Billing integration
 - **Estimate:** S
 
