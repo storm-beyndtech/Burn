@@ -1,0 +1,44 @@
+/* A thin track in the raised surface, what is done in the accent. The bar is scaled, so it moves
+   without laying the page out again. */
+.root {
+  position: relative;
+  inline-size: 100%;
+  block-size: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+}
+
+.bar {
+  position: absolute;
+  inset: var(--space-0);
+  background: var(--accent);
+  transform: scaleX(var(--done));
+  transform-origin: left;
+  transition: transform var(--motion-base) var(--ease);
+}
+
+/* Nobody knows how much is left: a third of the bar travels. */
+.root[data-state="loading"] .bar {
+  inline-size: 33%;
+  transform: none;
+  animation: travel 1.6s var(--ease) infinite;
+}
+
+@keyframes travel {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* With less motion it stands still in the middle, which no known amount looks like. */
+@media (prefers-reduced-motion: reduce) {
+  .root[data-state="loading"] .bar {
+    inset-inline-start: 33%;
+    animation: none;
+  }
+}
