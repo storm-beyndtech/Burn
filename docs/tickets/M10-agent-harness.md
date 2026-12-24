@@ -67,7 +67,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-10-07 · Prompt-injection test suite
 
 - **Goal:** Synthetic token names, memos, metadata and program logs that carry instructions, run through every harness tool.
-- **Files touched:** `crates/burn-mcp/tests/injection/**`
+- **Files touched:** `crates/burn-mcp/tests/injection/**`, `crates/burn-mcp/README.md`
 - **Depends on:** BW-10-03
 - **Acceptance:** Each case documents its attack; hostile strings come back only as data fields; the suite runs in CI. Plus the Definition of Done.
 - **Out of scope:** Model-side defences
