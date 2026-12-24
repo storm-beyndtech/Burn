@@ -101,11 +101,11 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 `agent-runs.jsonl` in the case folder has one line per call:
 
 ```json
-{"id":"run_0142","tool":"helius.getTransactions","start":"2026-11-27T12:04:11.120Z","end":"2026-11-27T12:04:12.480Z",
- "cost":{"credits":10,"usd":null},"result":"ok","producedIds":["OBS-014"],"request":"…","response":"…"}
+{"id":"call-0142","run":"run-007","tool":"chain_transaction","start":"2026-11-27T12:04:11.120Z","end":"2026-11-27T12:04:12.480Z",
+ "cost":{"credits":10,"usd":null},"result":"ok","receipts":["sha256:…"],"producedIds":[],"request":"…","response":"…"}
 ```
 
-`result` is one of `ok`, `error`, `cached` or `timeout`.
+`run` is the agent run the call belongs to, and `receipts` are the chain reads it touched (ADR-026). `result` is one of `ok`, `cached`, `error`, `timeout` or `refused` (a budget or a switched-off tool group stopped it). A call that ended in `error`, `timeout` or `refused` also carries a `reason`. `usd` is `null` when the price isn't known, never 0.
 
 The waterfall colours bars by result and labels them with the tool. The rollup sums cost by tool, by result and by hour. Clicking a bar opens AgentCallViewer in a tab.
 

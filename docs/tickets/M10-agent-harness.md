@@ -12,10 +12,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-10-01 · agent-runs.jsonl schema
 
-- **Goal:** AgentRun schema: id, tool, start, end, cost {credits, usd}, result, producedIds.
-- **Files touched:** `packages/case-model/src/schema/agent-run.ts`
+- **Goal:** AgentRun schema: one tool call of an agent run, with id, run, tool, start, end, cost {credits, usd}, result, reason, receipts, producedIds, request and response. It replaces the first shape from ADR-021, and everything that reads a run moves with it.
+- **Files touched:** `packages/case-model/src/schema/agent-run.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/schema.test.ts`, `packages/case-model/test/schema-conformance.test.ts`, `packages/fixtures/scripts/generate.ts`, `packages/fixtures/test/generate.test.ts`, `packages/viz/src/projections/timeline.ts`, `packages/viz/test/timeline.test.ts`, `packages/viz/src/views/TimelineView/{TimelineView.tsx,TimelineView.module.css,TimelineView.test.tsx,README.md}`
 - **Depends on:** M4
-- **Acceptance:** Fixture generator emits a realistic runs file; tests. Plus the Definition of Done.
+- **Acceptance:** Fixture generator emits a realistic runs file; a call that failed, timed out or was refused says why; the timeline draws the new shape; tests. Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** S
 
