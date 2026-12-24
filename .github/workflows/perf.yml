@@ -3,8 +3,8 @@ name: Perf
 # The index benchmarks (BW-04-16, packages/case-model/bench/README.md) and the viz projections'
 # (BW-06-16, packages/viz/bench/README.md), and the views in a browser (BW-06-14, BW-06-16,
 # apps/web/e2e/perf/README.md). A pull request measures its base branch first, on the same
-# machine, and fails when a number is more than 10% slower than the base's. Every run posts its
-# numbers as an artifact.
+# machine, and fails when a number is more than 10% slower than the base's, and by more than one
+# commit differs from itself (the READMEs say how much). Every run posts its numbers as an artifact.
 
 on:
   pull_request:
@@ -154,7 +154,7 @@ jobs:
             import { appendFileSync, existsSync, readFileSync } from "node:fs";
             const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).metrics : {});
             const rows = ["| View | Metric | ms | Base (ms) | Change |", "| --- | --- | ---: | ---: | ---: |"];
-            for (const view of ["graph", "map"]) {
+            for (const view of ["graph", "map", "desk-graph", "desk-map"]) {
               const head = read(`apps/web/test-results/perf/${view}.json`);
               const base = read(`apps/web/test-results/perf-base/${view}.json`);
               for (const [name, value] of Object.entries(head)) {

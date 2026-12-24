@@ -359,28 +359,54 @@ export function inOnePass(sigma: Sigma, graph: Graph, apply: () => void) {
   sigma.setGraph(graph as never);
 }
 
+/** At most this many items take new flags in one frame. */
+export const MARK_SLICE = 2_000;
+
 /**
  * Gives sigma the flags of every item whose flags changed since `known` (by id, absent for none),
- * and records them there. Items with the same new flags go in one call to `set`.
+ * and records them there. Items with the same new flags go in one call to `set`. sigma reads each
+ * item's style again, a third of a second for a hub with twenty thousand links, so past
+ * `MARK_SLICE` the rest follow a slice a frame. Returns what stops them: `known` holds only what
+ * sigma was told, so the next call picks up from there.
  */
 export function markItems<T>(
   each: (callback: (id: string, attributes: T) => void) => void,
   flags: StageFlags<T>,
   known: Map<string, number>,
   set: (ids: string[], state: Record<string, boolean>) => void,
-) {
+): () => void {
   const changed = new Map<number, string[]>();
   each((id, attributes) => {
     const code = flags.of(attributes);
     if ((known.get(id) ?? 0) === code) return;
-    if (code === 0) known.delete(id);
-    else known.set(id, code);
     const ids = changed.get(code);
     if (ids) ids.push(id);
     else changed.set(code, [id]);
   });
-  for (const [code, ids] of changed)
-    set(ids, Object.fromEntries(flags.names.map((name, bit) => [name, (code & (1 << bit)) !== 0])));
+  const queue = [...changed];
+  let frame = 0;
+  const slice = () => {
+    let room = MARK_SLICE;
+    while (room > 0) {
+      const next = queue[0];
+      if (!next) return;
+      const [code, left] = next;
+      const ids = left.length > room ? left.splice(0, room) : left;
+      if (ids === left) queue.shift();
+      room -= ids.length;
+      for (const id of ids) {
+        if (code === 0) known.delete(id);
+        else known.set(id, code);
+      }
+      set(
+        ids,
+        Object.fromEntries(flags.names.map((name, bit) => [name, (code & (1 << bit)) !== 0])),
+      );
+    }
+    if (queue.length > 0) frame = requestAnimationFrame(slice);
+  };
+  slice();
+  return () => cancelAnimationFrame(frame);
 }
 
 /** This many nodes a frame have their label read again, after a theme switch or a filter. */
@@ -449,6 +475,40 @@ function useFontReady(font: string, size: number) {
   return ready;
 }
 
+/** A hidden view's sigma waits for the analyst to be still this long. */
+export const START_QUIET_MS = 1_000;
+const INPUTS = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
+
+/**
+ * Whether sigma may start: at once in a view that shows. Starting compiles shaders and fills
+ * buffers, which stops the page for a second on a large case, so a view behind another tab waits
+ * for a pause in the analyst's work, or for its tab.
+ */
+function useDue(paused: boolean) {
+  const [due, setDue] = useState(!paused);
+  useEffect(() => {
+    if (due) return;
+    if (!paused) {
+      setDue(true);
+      return;
+    }
+    let timer = 0;
+    const wait = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setDue(true), START_QUIET_MS);
+    };
+    wait();
+    for (const input of INPUTS) {
+      window.addEventListener(input, wait, { capture: true, passive: true });
+    }
+    return () => {
+      window.clearTimeout(timer);
+      for (const input of INPUTS) window.removeEventListener(input, wait, { capture: true });
+    };
+  }, [due, paused]);
+  return due;
+}
+
 /** Draws the nodes that follow a drag where the pull has them; sigma places the held ones. */
 function drawPlaces(graph: unknown, { places, fixed }: Pull) {
   const drawn = graph as Graph<StageNode>;
@@ -508,6 +568,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
   const paletteRef = useRef(palette);
   paletteRef.current = palette;
   const fontReady = useFontReady(skin.label.font, skin.label.size);
+  const due = useDue(paused);
   const masked = palette !== undefined;
   const look = useMemo(() => (masked ? withParking(styles) : styles), [masked, styles]);
   const stylesRef = useRef(look);
@@ -584,8 +645,9 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     }
     setDrawn((count) => count + 1);
     // sigma starts once there is something to frame, so its first fit holds every node, and once
-    // the label font has loaded, since sigma rasterises labels when it first draws them.
-    if (!renderer.current && container.current && graph.order > 0 && fontReady) {
+    // the label font has loaded, since sigma rasterises labels when it first draws them. In a view
+    // behind another tab it also waits for a quiet moment.
+    if (!renderer.current && container.current && graph.order > 0 && fontReady && due) {
       installed.current = stylesRef.current;
       const options = {
         primitives: primitivesRef.current,
@@ -610,7 +672,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
       renderer.current = new Sigma(graph as never, container.current, options as never);
       setReady(true);
     }
-  }, [scene, graph, fontReady, held, store]);
+  }, [scene, graph, fontReady, due, held, store]);
 
   useEffect(
     () => () => {
@@ -636,6 +698,29 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     });
     observer.observe(element);
     return () => observer.disconnect();
+  }, [ready]);
+
+  // As a drag or a pan ends, sigma rebuilds the whole graph to show the labels it hid meanwhile, a
+  // fifth of a second on a large case. It does so a moment after the release, if anything moved:
+  // told first that nothing did, it leaves the graph alone, and one draw brings the labels back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when sigma starts, to watch its pointer
+  useEffect(() => {
+    if (!ready) return;
+    let timer = 0;
+    const release = () => {
+      const captor = renderer.current?.getMouseCaptor();
+      if (!captor || captor.draggedEvents === 0) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        captor.draggedEvents = 0;
+        renderer.current?.scheduleRender();
+      }, 0);
+    };
+    window.addEventListener("pointerup", release, { capture: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerup", release, { capture: true });
+    };
   }, [ready]);
 
   // New colours (a theme switch): the palette, then the labels. A scene change part way through
@@ -673,7 +758,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     const sigma = renderer.current;
     if (!sigma || paused || !nodeFlags) return;
     if (nodeFlags.none && known.current.nodes.size === 0) return;
-    markItems<N>(
+    return markItems<N>(
       (callback) => {
         for (const node of scene?.nodes ?? []) callback(node.id, node);
       },
@@ -687,7 +772,7 @@ export function useSigmaStage<N extends StageNode, E extends StageEdge>({
     const sigma = renderer.current;
     if (!sigma || paused || !edgeFlags) return;
     if (edgeFlags.none && known.current.edges.size === 0) return;
-    markItems<E>(
+    return markItems<E>(
       (callback) => {
         for (const edge of scene?.edges ?? []) callback(edge.id, edge);
       },

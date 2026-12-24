@@ -1,6 +1,7 @@
 import type { Tier } from "@burn/case-model";
 import type { SigmaSkin } from "@burn/themes";
 import { JOB_LABEL, type JobKind } from "../../projections/jobs";
+import { FLOATS_A_LINE, type LinkCanvas, type LinkRun, line, loop } from "./links";
 import type { MapEdge, OperationLayer, Ribbon, Scene, SceneGroup, SceneNode } from "./scene";
 
 /**
@@ -129,25 +130,20 @@ const ahead = (first: number | null, cursor: number | null) =>
 
 type Point = { x: number; y: number };
 /**
- * A link's control points: the replay's, level at both ends and turning halfway. Between two
- * wallets in one column it bows out to the right, so it isn't drawn through what stands between.
+ * Where a link bends, the x both its control points share: the replay's, level at both ends and
+ * turning halfway. Between two wallets in one column it bows out to the right, so it isn't drawn
+ * through what stands between.
  */
-function controls(a: Point, b: Point): [number, number] {
+function bendOf(a: Point, b: Point): number {
   const middle = (a.x + b.x) / 2;
-  if (Math.abs(a.x - b.x) > 30) return [middle, middle];
-  const bow = middle + Math.min(140, 24 + Math.abs(a.y - b.y) * 0.35);
-  return [bow, bow];
-}
-function trace(path: Path2D, a: Point, b: Point) {
-  const [c1, c2] = controls(a, b);
-  path.moveTo(a.x, a.y);
-  path.bezierCurveTo(c1, a.y, c2, b.y, b.x, b.y);
+  if (Math.abs(a.x - b.x) > 30) return middle;
+  return middle + Math.min(140, 24 + Math.abs(a.y - b.y) * 0.35);
 }
 function along(a: Point, b: Point, s: number): Point {
-  const [c1, c2] = controls(a, b);
+  const bend = bendOf(a, b);
   const u = 1 - s;
   return {
-    x: u * u * u * a.x + 3 * u * u * s * c1 + 3 * u * s * s * c2 + s * s * s * b.x,
+    x: u * u * u * a.x + 3 * u * u * s * bend + 3 * u * s * s * bend + s * s * s * b.x,
     y: u * u * u * a.y + 3 * u * u * s * a.y + 3 * u * s * s * b.y + s * s * s * b.y,
   };
 }
@@ -196,26 +192,20 @@ export function hitTest(
   return { node: null, group: group ?? null };
 }
 
-/** One look, and everything drawn in it: a frame costs a stroke a look, however many links. */
-interface Look {
-  path: Path2D;
-  colour: string;
-  alpha: number;
-  width: number;
-  dash: readonly number[];
-}
+/** Links by look: a frame costs a stroke a look, however many links. */
 function looks() {
-  const all = new Map<string, Look>();
+  const all = new Map<string, LinkRun>();
   return {
-    all,
-    path(colour: string, alpha: number, width: number, dash: readonly number[] = []) {
+    runs: () => all.values(),
+    /** The lines in one look, to add to. */
+    lines(colour: string, alpha: number, width: number, dash: readonly number[] = []) {
       const key = `${colour}|${alpha}|${width}|${dash.join()}`;
       let look = all.get(key);
       if (!look) {
-        look = { path: new Path2D(), colour, alpha, width, dash };
+        look = { colour, alpha, width, dash, lines: [] };
         all.set(key, look);
       }
-      return look.path;
+      return look.lines;
     },
   };
 }
@@ -252,11 +242,18 @@ const COMET = [0, 1, 2, 3, 4].map((dot) => ({
   radius: 2.2 - dot * 0.35,
   alpha: 1 - dot * 0.19,
 }));
+/** Dots a frame stamps for comets at most: past it their trails are shorter, never fewer comets. */
+const COMET_DOTS = 600;
 const CALM = { lag: 0, radius: 1.5, alpha: 0.7 };
 type Dot = typeof CALM;
 const sprites = { key: "", dots: new Map<Dot, HTMLCanvasElement | null>() };
-/** A crowd's wallets, likewise: a dot a wallet, by colour and size, for the zoom on screen. */
-const crowdDots = { key: "", dots: new Map<string, HTMLCanvasElement | null>() };
+/**
+ * A crowd's wallets, likewise: a dot a wallet, by colour and size. Sizes go in steps of 2%, too
+ * small to see, so a zoom reuses them instead of drawing new ones every frame.
+ */
+const crowdDots = new Map<string, HTMLCanvasElement | null>();
+const CROWD_DOTS = 256;
+const stepped = (r: number) => 2 ** (Math.round(Math.log2(r) * 32) / 32);
 
 const words = (count: number) =>
   count === 0 ? "start" : count === 1 ? "1 step" : `${count} steps`;
@@ -268,6 +265,7 @@ export function drawMap(
   scene: Scene,
   state: MapState,
   skin: SigmaSkin,
+  links: LinkCanvas | null = null,
 ): boolean {
   const { camera, layers, focus, cursor, window: brushed, now } = state;
   const width = context.canvas.width / ratio;
@@ -316,15 +314,30 @@ export function drawMap(
       : tier === null || tier === "observed"
         ? skin.edge.active
         : skin.tier[tier];
-  const stroke = (set: ReturnType<typeof looks>) => {
-    for (const look of set.all.values()) {
+  const curve = (lines: number[], a: Point, b: Point) =>
+    line(lines, a.x, a.y, b.x, b.y, bendOf(a, b));
+  /** Every link of the frame, in the order they are drawn. */
+  const runs: LinkRun[] = [];
+  /** On the 2D canvas, where there is no WebGL (`links.ts`). */
+  const stroke = () => {
+    for (const look of runs) {
+      const path = new Path2D();
+      for (let from = 0; from < look.lines.length; from += FLOATS_A_LINE) {
+        const [ax = 0, ay = 0, bx = 0, by = 0, bend = 0, radius = 0] = look.lines.slice(
+          from,
+          from + FLOATS_A_LINE,
+        );
+        path.moveTo(ax + radius, ay);
+        if (radius > 0) path.arc(ax, ay, radius, 0, Math.PI * 2);
+        else path.bezierCurveTo(bend, ay, bend, by, bx, by);
+      }
       context.globalAlpha = look.alpha;
       context.strokeStyle = look.colour;
       context.lineWidth = look.width * ink;
       context.setLineDash(look.dash.map((each) => each * ink));
       // A wide ribbon ends flat against its crowd; only dots need the round end.
       context.lineCap = look.dash.length > 0 ? "round" : "butt";
-      context.stroke(look.path);
+      context.stroke(path);
     }
     context.setLineDash([]);
   };
@@ -333,20 +346,23 @@ export function drawMap(
    * An arrowhead where a link lands. Money reads left to right, so only a link that runs back, or
    * one in focus, needs to say which way it went.
    */
-  const head = (a: Point, b: Point, gap: number, colour: string, alpha: number) => {
+  const headsOf = (colour: string, alpha: number) => {
     const key = `${colour}|${alpha}`;
     let each = heads.get(key);
     if (!each) {
       each = { path: new Path2D(), colour, alpha };
       heads.set(key, each);
     }
-    const from = Math.sign(controls(a, b)[1] - b.x) || -1;
+    return each.path;
+  };
+  const head = (path: Path2D, a: Point, b: Point, gap: number) => {
+    const from = Math.sign(bendOf(a, b) - b.x) || -1;
     const tip = b.x + from * gap;
     const size = 6 * ink;
-    each.path.moveTo(tip, b.y);
-    each.path.lineTo(tip + from * size, b.y - size * 0.55);
-    each.path.lineTo(tip + from * size, b.y + size * 0.55);
-    each.path.closePath();
+    // A fill closes it.
+    path.moveTo(tip, b.y);
+    path.lineTo(tip + from * size, b.y - size * 0.55);
+    path.lineTo(tip + from * size, b.y + size * 0.55);
   };
 
   // ── Ribbons: every link zoomed out; the quiet layers, and a dense case's funds, at any zoom ──
@@ -382,58 +398,80 @@ export function drawMap(
       const wide = role ? Math.min(6, 0.75 + count * 0.6) : Math.min(18, 0.75 + count * 1.25);
       const dash = dashes || bundled ? TIER_DASH[ribbon.tier ?? "observed"] : [];
       const set = lit ? litRibbons : ribbons;
-      trace(set.path(colour, alpha * fade, Math.round(wide * 2) / 2, dash), ribbon.a, ribbon.b);
+      curve(set.lines(colour, alpha * fade, Math.round(wide * 2) / 2, dash), ribbon.a, ribbon.b);
       const back = ribbon.b.x - ribbon.a.x <= 30;
       if (!role && many > 0 && (lit || (back && !focus && dashes))) {
-        head(ribbon.a, ribbon.b, endGap(ribbon.to, bundled, ink), colour, alpha * fade);
+        const path = headsOf(colour, alpha * fade);
+        head(path, ribbon.a, ribbon.b, endGap(ribbon.to, bundled, ink));
       }
     }
   }
-  stroke(ribbons);
-  stroke(litRibbons);
+  runs.push(...ribbons.runs(), ...litRibbons.runs());
 
   // ── Single links ─────────────────────────────────────────────────────
-  const link = (set: ReturnType<typeof looks>, edge: MapEdge, lit: boolean) => {
-    const from = scene.node.get(edge.from);
-    const to = scene.node.get(edge.to);
-    if (!from || !to || !visible(from, to) || !inWindow(edge.id)) return;
-    const [a, b] = [standsAt(from, mix), standsAt(to, mix)];
-    const late = ahead(edge.first, cursor);
-    const colour = colourOf(edge.layer, edge.tier);
-    const alpha = (late ? FUTURE_LINK : lit ? 0.95 : focus ? 0.1 : 0.45) * (lit ? 1 : detail);
-    const path = set.path(
-      colour,
-      alpha,
-      lit && !late ? 2 : 1.25,
-      dashes ? TIER_DASH[edge.tier ?? "observed"] : [],
-    );
-    if (from === to) {
-      // A wallet that paid itself: a loop above it.
-      const r = radiusOf(from, ink);
-      path.moveTo(a.x + r * 0.9, a.y - r * 1.7);
-      path.arc(a.x, a.y - r * 1.7, r * 0.9, 0, Math.PI * 2);
-      return;
-    }
-    trace(path, a, b);
-    if (edge.layer === "funds" && !late && (lit || (b.x - a.x <= 30 && !focus && dashes))) {
-      head(a, b, radiusOf(to, ink) + 2 * ink, colour, alpha);
-    }
+  /** Draws links, lit or not. Their looks are few, so each is worked out once a frame. */
+  const drawLinks = (lit: boolean) => {
+    const set = looks();
+    type Look = { colour: string; alpha: number; lines: number[]; heads: Path2D | null };
+    const known = new Map<OperationLayer, Map<Tier | null, Look>>();
+    const knownLate = new Map<OperationLayer, Map<Tier | null, Look>>();
+    const lookOf = ({ layer, tier }: MapEdge, late: boolean): Look => {
+      const layers = late ? knownLate : known;
+      let tiers = layers.get(layer);
+      if (!tiers) {
+        tiers = new Map();
+        layers.set(layer, tiers);
+      }
+      let look = tiers.get(tier);
+      if (!look) {
+        const colour = colourOf(layer, tier);
+        const alpha = (late ? FUTURE_LINK : lit ? 0.95 : focus ? 0.1 : 0.45) * (lit ? 1 : detail);
+        const wide = lit && !late ? 2 : 1.25;
+        const lines = set.lines(colour, alpha, wide, dashes ? TIER_DASH[tier ?? "observed"] : []);
+        look = { colour, alpha, lines, heads: null };
+        tiers.set(tier, look);
+      }
+      return look;
+    };
+    const add = (edge: MapEdge) => {
+      const from = scene.node.get(edge.from);
+      const to = scene.node.get(edge.to);
+      if (!from || !to || !visible(from, to) || !inWindow(edge.id)) return;
+      const a = standsAt(from, mix);
+      const b = standsAt(to, mix);
+      const late = ahead(edge.first, cursor);
+      const look = lookOf(edge, late);
+      if (from === to) {
+        // A wallet that paid itself: a loop above it.
+        const r = radiusOf(from, ink);
+        loop(look.lines, a.x, a.y - r * 1.7, r * 0.9);
+        return;
+      }
+      curve(look.lines, a, b);
+      if (edge.layer === "funds" && !late && (lit || (b.x - a.x <= 30 && !focus && dashes))) {
+        look.heads ??= headsOf(look.colour, look.alpha);
+        head(look.heads, a, b, radiusOf(to, ink) + 2 * ink);
+      }
+    };
+    return { add, runs: set.runs };
   };
   if (single && layers.funds && detail > 0.01) {
-    const rest = looks();
+    const rest = drawLinks(false);
     for (const edge of scene.edges) {
-      if (edge.layer === "funds" && !isLit(edge.id)) link(rest, edge, false);
+      if (edge.layer === "funds" && !isLit(edge.id)) rest.add(edge);
     }
-    stroke(rest);
+    runs.push(...rest.runs());
   }
   if (focus && !bundled) {
-    const lit = looks();
+    const lit = drawLinks(true);
     for (const id of focus.edges) {
       const edge = scene.edge.get(id);
-      if (edge && layers[edge.layer]) link(lit, edge, true);
+      if (edge && layers[edge.layer]) lit.add(edge);
     }
-    stroke(lit);
+    runs.push(...lit.runs());
   }
+  if (links?.ready) links.draw(runs, camera, ratio, context.canvas.width, context.canvas.height);
+  else stroke();
   for (const { path, colour, alpha } of heads.values()) {
     context.globalAlpha = alpha;
     context.fillStyle = colour;
@@ -475,11 +513,7 @@ export function drawMap(
   }
 
   // ── Wallets: a mark for the job a lone one does; a crowd's are dots ──
-  const dotKey = `${camera.k} ${ratio}`;
-  if (crowdDots.key !== dotKey) {
-    crowdDots.key = dotKey;
-    crowdDots.dots.clear();
-  }
+  if (crowdDots.size > CROWD_DOTS) crowdDots.clear();
   const crowds: { node: SceneNode; fill: string; alpha: number }[] = [];
   const marks = new Map<
     string,
@@ -527,11 +561,18 @@ export function drawMap(
     }
   }
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  let dots = { r: 0, of: new Map<string, HTMLCanvasElement | null>() };
   for (const { node, fill, alpha } of crowds) {
     const at = standsAt(node, mix);
     const r = Math.max(node.r * camera.k, leastOf(node));
-    if (!crowdDots.dots.has(fill)) crowdDots.dots.set(fill, dotSprite(r, 1, fill, ratio));
-    const sprite = crowdDots.dots.get(fill);
+    if (r !== dots.r) dots = { r, of: new Map() };
+    let sprite = dots.of.get(fill);
+    if (sprite === undefined) {
+      const key = `${fill} ${stepped(r)} ${ratio}`;
+      sprite = crowdDots.get(key) ?? dotSprite(stepped(r), 1, fill, ratio);
+      crowdDots.set(key, sprite);
+      dots.of.set(fill, sprite);
+    }
     if (!sprite) continue;
     const side = sprite.width / ratio;
     context.globalAlpha = alpha;
@@ -619,22 +660,8 @@ export function drawMap(
     sprites.key = key;
     sprites.dots.clear();
   }
-  const stamp = (pair: readonly [Point, Point], s: number, dot: Dot) => {
-    if (!sprites.dots.has(dot)) {
-      sprites.dots.set(dot, dotSprite(dot.radius, dot.alpha, skin.edge.active, ratio));
-    }
-    const sprite = sprites.dots.get(dot);
-    if (!sprite) return;
-    const at = along(...pair, Math.max(0, s - dot.lag));
-    const side = sprite.width / ratio;
-    context.drawImage(
-      sprite,
-      at.x * camera.k + camera.x - side / 2,
-      at.y * camera.k + camera.y - side / 2,
-      side,
-      side,
-    );
-  };
+  /** The comets of this frame: the link each rides and how far along it is. */
+  const comets: { pair: readonly [Point, Point]; s: number; flame: boolean }[] = [];
   // Comets keep to what is drawn: a case too dense for single lines sends them down its ribbons.
   const riding = bundled || !single;
   const rings = [0, 1, 2, 3].map(() => new Path2D());
@@ -683,10 +710,30 @@ export function drawMap(
     const cell = `${Math.floor((at.x * camera.k) / 5)} ${Math.floor((at.y * camera.k) / 5)}`;
     if (taken.has(cell)) return true;
     taken.add(cell);
-    if (spark.flame) for (const dot of COMET) stamp(pair, s, dot);
-    else stamp(pair, s, CALM);
+    comets.push({ pair, s, flame: spark.flame });
     return true;
   });
+  // Stamped dot by dot, not comet by comet: a change of sprite at every stamp costs the GPU a draw.
+  const trail = COMET.slice(0, Math.max(1, Math.floor(COMET_DOTS / Math.max(1, comets.length))));
+  for (const dot of [...trail, CALM]) {
+    if (!sprites.dots.has(dot)) {
+      sprites.dots.set(dot, dotSprite(dot.radius, dot.alpha, skin.edge.active, ratio));
+    }
+    const sprite = sprites.dots.get(dot);
+    if (!sprite) continue;
+    const side = sprite.width / ratio;
+    for (const { pair, s, flame } of comets) {
+      if (flame === (dot === CALM)) continue;
+      const at = along(...pair, Math.max(0, s - dot.lag));
+      context.drawImage(
+        sprite,
+        at.x * camera.k + camera.x - side / 2,
+        at.y * camera.k + camera.y - side / 2,
+        side,
+        side,
+      );
+    }
+  }
   if (ringing) {
     world();
     context.strokeStyle = skin.edge.active;

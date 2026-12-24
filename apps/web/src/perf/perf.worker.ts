@@ -1,14 +1,15 @@
 import { buildIndex, type IndexSnapshot, snapshotIndex } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
-import { SAMPLE_SEED } from "../case";
-import { GRAPH_EDGES, GRAPH_NODES, type PerfMessage, type PerfView } from "./case";
+import { deskSlice, SAMPLE_SEED } from "../case";
+import { DESK, GRAPH_EDGES, GRAPH_NODES, type PerfMessage, type PerfView } from "./case";
 
 /**
  * Builds the perf harness's case off the page's thread and posts a snapshot of its index. The map
  * gets the whole launch desk; the graph gets the desk cut to 08-guardrails' 20,000 nodes and 60,000
  * edges: its best-connected nodes and the first edges between them, so the shape stays the desk's.
+ * `desk` is the case as the app opens it, for either view.
  */
-// The view comes in the worker's name, not a message: importing @burn/case-model registers its
+// Which case comes in the worker's name, not a message: importing @burn/case-model registers its
 // index host's message handler in every worker (graph/index.worker.ts), which would answer one.
 const scope = globalThis as unknown as { name: string; postMessage(message: PerfMessage): void };
 
@@ -61,10 +62,11 @@ function hubOf(snapshot: IndexSnapshot): string {
   return hub;
 }
 
-async function load(view: PerfView): Promise<PerfMessage> {
+async function load(which: PerfView | typeof DESK): Promise<PerfMessage> {
   try {
-    const whole = snapshotIndex(buildIndex(await generateLaunchDesk(SAMPLE_SEED)));
-    const snapshot = view === "graph" ? cut(whole, GRAPH_NODES, GRAPH_EDGES) : whole;
+    const files = await generateLaunchDesk(SAMPLE_SEED);
+    const whole = snapshotIndex(buildIndex(which === DESK ? deskSlice(files) : files));
+    const snapshot = which === "graph" ? cut(whole, GRAPH_NODES, GRAPH_EDGES) : whole;
     return { type: "loaded", snapshot, hub: hubOf(snapshot) };
   } catch (error) {
     return {
@@ -74,4 +76,6 @@ async function load(view: PerfView): Promise<PerfMessage> {
   }
 }
 
-void load(scope.name === "map" ? "map" : "graph").then((message) => scope.postMessage(message));
+void load(scope.name === "map" || scope.name === DESK ? scope.name : "graph").then((message) =>
+  scope.postMessage(message),
+);

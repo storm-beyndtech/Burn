@@ -59,6 +59,9 @@ vi.mock("sigma", () => ({
       this.styles = options.styles;
       sigmas.push(this as unknown as FakeSigma);
     }
+    getMouseCaptor() {
+      return { draggedEvents: 0 };
+    }
     scheduleRender() {}
     setSetting() {}
     getNodeDisplayedLabels() {
@@ -119,7 +122,7 @@ vi.mock("sigma/rendering", () => ({
   layerDashed: () => ({ name: "dashed", glsl: "", uniforms: [], attributes: [] }),
   sdfCircle: () => ({ name: "circle" }),
   pathLine: () => ({}),
-  pathLoop: () => ({}),
+  pathLoop: () => ({ glsl: "", attributes: [] }),
 }));
 
 /** The real layout, answering in this thread a tick later, as the worker would. */

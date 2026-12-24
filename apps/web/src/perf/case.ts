@@ -1,5 +1,8 @@
 import type { IndexSnapshot } from "@burn/case-model";
 
+/** `?case=desk`: the case as the app opens it (case.ts), not the sizes 08-guardrails names. */
+export const DESK = "desk";
+
 /** Which view the perf page mounts: `?view=graph` or `?view=map`. */
 export type PerfView = "graph" | "map";
 
