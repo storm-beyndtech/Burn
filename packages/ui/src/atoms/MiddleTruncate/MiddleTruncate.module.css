@@ -1,0 +1,11 @@
+/* One press selects the whole value, the hidden middle with it. */
+.root {
+  position: relative;
+  white-space: nowrap;
+  user-select: all;
+}
+
+/* Drawn, not written: a copied value never holds the ellipsis, and it is never read out. */
+.tail::before {
+  content: "…" / "";
+}
