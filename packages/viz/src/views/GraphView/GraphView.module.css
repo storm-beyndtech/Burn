@@ -1,5 +1,5 @@
 /* The view fills its panel: the canvas underneath, the replay's floating map toolbar top right
-   (`.ws-layers`), the legend and counts bottom left, the camera bottom right. The panel that
+   (`.ws-layers`), the key and counts under it when asked for, the camera bottom right. The panel that
    holds the view is its positioned box. */
 .root {
   position: absolute;
@@ -89,20 +89,35 @@
   background: var(--surface-1);
 }
 
-/* The key opens under the toolbar, so it covers the map only when asked for. */
-.legend {
+/* The key and the counts open under the toolbar, so they cover the graph only when asked for. */
+.about {
   position: absolute;
   top: calc(var(--space-2) + var(--control-md) + var(--space-3));
   right: var(--space-2);
   z-index: var(--z-sticky);
+  display: flex;
   flex-direction: column;
+  gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid var(--border);
   background: var(--surface-1);
 }
 
-/* The counts share the toolbar's line, clear of the drawing. */
-.footer {
+.legend {
+  flex-direction: column;
+}
+
+.counts {
+  margin: var(--space-0);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: var(--numeric);
+  line-height: var(--leading-ui);
+}
+
+/* What the drawing alone would hide shares the toolbar's line, clear of the drawing. */
+.gaps {
   position: absolute;
   top: var(--space-4);
   right: 55%;

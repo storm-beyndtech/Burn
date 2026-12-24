@@ -8,7 +8,7 @@ The knowledge graph, Obsidian-style (09-visualization): the whole index (**Globa
 
 The shape should show before any name does (BW-06-38). Nodes are sized by their links, so hubs stand out. Wallets have their job's colour, as on the map, and a transaction has the colour of the wallet it hangs from, so a burst is one colour (BW-06-46). Money is the ember, and so is a wallet with money both ways and no single job. Another observed link has the job colour of the wallet it is about, green for money in and purple where it gathers or stops, and is neutral otherwise (BW-06-41). They are quieter the more of them there are; derived and hypothesis links keep their tier's colour. A hovered node keeps its own colour while the rest goes quiet.
 
-Every case is laid out one way, at every size (BW-06-45, `backbone.ts`). Each node hangs from one other: the least busy of the nodes busier than itself, by money first, then what was signed, then paperwork. Bridges then join the bursts, so each part of the case is one tree, and closeness says only which hub a node was drawn beside. The other links are faint. Past 4,000 links (`DENSE_LINKS`) they aren't drawn until a node of theirs is hovered or picked, and the counts line says so.
+Every case is laid out one way, at every size (BW-06-45, `backbone.ts`). Each node hangs from one other: the least busy of the nodes busier than itself, by money first, then what was signed, then paperwork. Bridges then join the bursts, so each part of the case is one tree, and closeness says only which hub a node was drawn beside. The other links are faint. Past 4,000 links (`DENSE_LINKS`) they aren't drawn until a node of theirs is hovered or picked, and a line top left says so.
 
 Names fit the room there is (BW-06-48, `names.ts`). The busiest nodes in sight are tried first: whole where nothing is near, cut to ten characters where there is less room, and left out where the name would lie on another. Zoomed out there are a few short ones; closer in there are more, and they are whole. While a node is hovered only it and its neighbours have names, and its own is always whole. Past 2,000 nodes only the largest can have one.
 
@@ -18,7 +18,7 @@ It is drawn by sigma.js (ADR-009) from the graph projection (BW-06-10), and it r
 
 Positions are per-view state. A case with no positions yet gets the full layout, as Re-layout does. After that only nodes without a position are placed (the layout worker, BW-06-08), and only a drag and **Re-layout** move the rest. Dragging a node runs the layout's own forces on what is near (BW-06-47): a burst trails its hub and closes round it, bursts across a bridge lean after it, what is in the way makes room, and the rest stays exactly where it was. Dragging one of several selected nodes takes them all. Nothing recentres on a selection; **Focus** does that when asked (09-visualization, Spatial continuity). Positions are presentation, never evidence: they are not written to the case.
 
-Money no signature backs is reported, not proved (ADR-031, amendment 12): the ember, fainter and in short dashes, with its own line in the key and its own filter, and the count beside the nodes and links.
+Money no signature backs is reported, not proved (ADR-031, amendment 12): the ember, fainter and in short dashes, with its own line in the key and its own filter, and a line top left counts it. The number of nodes and links waits in the key: only what the drawing alone would hide is written on the graph (BW-06-53).
 
 ## Props
 
@@ -42,7 +42,7 @@ In the global graph a filter hides items rather than dropping them, and a theme 
 
 | State   | Looks like                                                                                                        | Story     |
 | ------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
-| default | The graph, counts top left, toolbar and Key top right, camera bottom right                                        | `Default` |
+| default | The graph, toolbar top right with the key and counts behind a button, camera bottom right                         | `Default` |
 | loading | "Loading the case…", busy                                                                                         | `Loading` |
 | empty   | Local with nothing selected: a prompt and "Show the whole graph". Filters that match nothing: "Clear the filters" | `Empty`   |
 | error   | Why the case couldn't be read, or why the layout failed                                                           | `Error`   |

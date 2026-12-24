@@ -1005,6 +1005,12 @@ export function GraphView({
       0,
     [drawable],
   );
+  const gaps = [
+    ...(reported > 0 ? [reportedWords(reported)] : []),
+    ...(dense ? ["key links, hover for all"] : []),
+    ...(hidden > 0 ? [`${hidden} hidden: no confidence or no date`] : []),
+    ...(projection?.truncated ? ["more beyond the limit"] : []),
+  ];
 
   return (
     // A group, not a landmark: a layout can hold several graphs, and the panel names the view.
@@ -1063,9 +1069,9 @@ export function GraphView({
           </span>
           <IconButton
             icon="info"
-            label="Key"
+            label="Key and counts"
             pressed={keyOpen}
-            disabled={legend.length === 0}
+            disabled={status !== "default"}
             onClick={() => {
               setKeyOpen(!keyOpen);
               if (!keyOpen) update({ panelOpen: false });
@@ -1104,17 +1110,21 @@ export function GraphView({
 
       {status === "default" && (
         <>
-          {keyOpen && !state.panelOpen && legend.length > 0 && (
-            <Legend items={legend} className={styles.legend ?? ""} />
+          {keyOpen && !state.panelOpen && (
+            <div className={styles.about} data-testid="graph-about">
+              <p className={styles.counts}>
+                {nodeCount} {nodeCount === 1 ? "node" : "nodes"} · {edgeCount}{" "}
+                {edgeCount === 1 ? "link" : "links"}
+              </p>
+              {legend.length > 0 && <Legend items={legend} className={styles.legend ?? ""} />}
+            </div>
           )}
-          <p className={styles.footer}>
-            {nodeCount} {nodeCount === 1 ? "node" : "nodes"} · {edgeCount}{" "}
-            {edgeCount === 1 ? "link" : "links"}
-            {reported > 0 && ` · ${reportedWords(reported)}`}
-            {dense && " · key links, hover for all"}
-            {hidden > 0 && ` · ${hidden} hidden: no confidence or no date`}
-            {projection?.truncated && " · more beyond the limit"}
-          </p>
+          {/* Only what the drawing alone would hide: the rest waits in the key (BW-06-53). */}
+          {gaps.length > 0 && (
+            <p className={styles.gaps} data-testid="graph-gaps">
+              {gaps.join(" · ")}
+            </p>
+          )}
           <CameraControls actions={camera} selection={selectedIds} />
         </>
       )}
