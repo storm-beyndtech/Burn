@@ -502,11 +502,14 @@ describe("GraphView", () => {
 
     it("writes names once the graph is drawn, with nothing moved or hovered (BW-06-48)", async () => {
       setup();
+      // With the first frame, which sigma draws before anyone can listen, and not a wait later.
+      const waits = vi.spyOn(window, "setTimeout");
       const sigma = await drawn();
-      act(() => sigma.handlers.get("afterRender")?.({} as never));
       await waitFor(() =>
         expect([...sigma.nodeStates.values()].some(({ named }) => named)).toBe(true),
       );
+      expect(waits.mock.calls.filter(([, wait]) => wait === 120)).toEqual([]);
+      waits.mockRestore();
     });
 
     it("tells sigma only about the items a hover changes once something is lit", async () => {

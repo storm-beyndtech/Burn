@@ -48,6 +48,7 @@ export function useNames({
   const stage = useRef<{ sigma: Sigma; graph: NamedGraph }>(undefined);
   const view = useRef("");
   const timer = useRef(0);
+  const fitted = useRef(false);
 
   const fit = useCallback(() => {
     if (!stage.current || !shown) return;
@@ -87,6 +88,7 @@ export function useNames({
       // Mounted again, it has to be able to wait again.
       timer.current = 0;
       view.current = "";
+      fitted.current = false;
     },
     [],
   );
@@ -99,6 +101,12 @@ export function useNames({
     const now = [graph.order, a.x, a.y, b.x, b.y].join();
     if (now === view.current) return;
     view.current = now;
+    // The first names come with the first frame: on a slow machine a wait would end long after it.
+    if (!fitted.current && graph.order > 0) {
+      fitted.current = true;
+      latest.current();
+      return;
+    }
     if (timer.current) return;
     timer.current = window.setTimeout(() => {
       timer.current = 0;
