@@ -32,6 +32,9 @@ vi.mock("./renderer", async (original) => {
 
 const HUB = "3QzMrcyf5TTH4U9wSvgaq9F379qyFA6eY5utGdju3QKe";
 const HUB_ID = `wallet:solana:${HUB}`;
+/** Opens the key and the counts, or closes them. */
+const openKey = () => fireEvent.click(screen.getByRole("button", { name: "Key and counts" }));
+
 /** Three hours into the sample: some flows have happened, some haven't. */
 const MIDWAY = Date.parse("2026-06-01T03:00:00Z");
 
@@ -218,7 +221,6 @@ describe("OperationMap", () => {
     it("names the jobs and the layers on show in the key, once it is opened", async () => {
       setup({ index: promoterIndex });
       expect(screen.queryByTestId("legend")).not.toBeInTheDocument();
-      const openKey = () => fireEvent.click(screen.getByRole("button", { name: "Key" }));
       openKey();
       const token = (label: string) =>
         screen
@@ -245,7 +247,7 @@ describe("OperationMap", () => {
       expect(tiers.filter((tier) => tier === "reported")).toHaveLength(25);
       expect(tiers.filter((tier) => tier === "observed")).toHaveLength(92);
       expect(screen.getByText(/25 transfers reported, no signature/)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      fireEvent.click(screen.getByRole("button", { name: "Key and counts" }));
       expect(screen.getByText("Reported, no signature")).toBeInTheDocument();
       cleanup();
       setup({ index: promoterIndex });
@@ -315,6 +317,7 @@ describe("OperationMap", () => {
     it("draws to the shared clock, and counts the flows it has reached", async () => {
       setup({}, [], "harness", MIDWAY);
       expect((await drawn()).state.cursor).toBe(MIDWAY);
+      openKey();
       expect(screen.getByText(/of 60 flows by the cursor/)).toBeInTheDocument();
     });
 
@@ -326,7 +329,7 @@ describe("OperationMap", () => {
       const content = `${[header, cells.join(","), ...rest].join("\n")}\n`;
       setup({ index: buildIndex([{ path: table?.path ?? "", content }, ...notes]) });
       await drawn();
-      expect(screen.getByText(/117 links · 1 with no date, always shown/)).toBeInTheDocument();
+      expect(screen.getByText(/^1 with no date, always shown$/)).toBeInTheDocument();
     });
 
     it("a step moves the shared clock forward, and keeps no clock in the view's state", async () => {
@@ -434,7 +437,26 @@ describe("OperationMap", () => {
       expect(state.focus?.nodes.has(wallet("FUNDER"))).toBe(true);
       expect(state.focus?.nodes.has(wallet("EXCHANGE"))).toBe(true);
       expect(state.focus?.nodes.has(wallet("PROMOTER"))).toBe(false);
+      openKey();
       expect(screen.getByText(/traced back to 28 wallets, on to 1 wallet/)).toBeInTheDocument();
+    });
+
+    it("keeps its counts in the key, and writes on the map only what the drawing would hide", async () => {
+      setup({ index: promoterIndex }, [wallet("COLLECTOR")]);
+      await drawn();
+      expect(screen.queryByTestId("map-gaps")).not.toBeInTheDocument();
+      expect(screen.queryByText(/wallets? · |traced back/)).not.toBeInTheDocument();
+      openKey();
+      expect(screen.getByTestId("map-about")).toHaveTextContent(/72 wallets · 117 links/);
+      openKey();
+      expect(screen.queryByTestId("map-about")).not.toBeInTheDocument();
+      cleanup();
+
+      setup({ index: buildIndex(promoterCase(true).files) });
+      await drawn();
+      expect(screen.getByTestId("map-gaps")).toHaveTextContent(
+        /^25 transfers reported, no signature$/,
+      );
     });
 
     it("hover goes to the store, and the tooltip gives the job and its rule", async () => {

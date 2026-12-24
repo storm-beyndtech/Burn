@@ -565,13 +565,18 @@ export function OperationMap({
     (sum, layer) => sum + (state.layers[layer] ? census[layer] : 0),
     0,
   );
-  // Nothing says when these happened, so the clock can't hide them: the footer says how many.
+  // Nothing says when these happened, so the clock can't hide them: the map says how many.
   const undated = useMemo(
     () =>
       scene?.edges.filter(({ layer, first }) => layer === "funds" && first === null).length ?? 0,
     [scene],
   );
   const flowsShown = cursor === null ? (data?.flowCount ?? 0) : flowReplay.shownAt(at);
+  const gaps = [
+    ...(data && data.reported > 0 ? [reportedWords(data.reported)] : []),
+    ...(undated > 0 ? [`${undated} with no date, always shown`] : []),
+    ...(trail?.tooMany ? ["too many links to trace: its own are lit"] : []),
+  ];
 
   return (
     // A group, not a landmark: a layout can hold several maps, and the panel names the view.
@@ -609,9 +614,9 @@ export function OperationMap({
         <ToolbarGroup>
           <IconButton
             icon="info"
-            label="Key"
+            label="Key and counts"
             pressed={keyOpen}
-            disabled={legend.length === 0}
+            disabled={status !== "default"}
             onClick={() => setKeyOpen(!keyOpen)}
           />
           <IconButton
@@ -649,17 +654,30 @@ export function OperationMap({
 
       {status === "default" && (
         <>
-          {keyOpen && legend.length > 0 && (
-            <Legend items={legend} className={styles.legend ?? ""} />
+          {keyOpen && (
+            <div className={styles.about} data-testid="map-about">
+              <p className={styles.counts}>
+                {plural(walletCount, "wallet")} · {plural(linkCount, "link")}
+              </p>
+              {cursor !== null && (
+                <p className={styles.counts}>
+                  {flowsShown} of {plural(data?.flowCount ?? 0, "flow")} by the cursor
+                </p>
+              )}
+              {trail && !trail.tooMany && (
+                <p className={styles.counts}>
+                  traced back to {plural(trail.back, "wallet")}, on to {plural(trail.on, "wallet")}
+                </p>
+              )}
+              {legend.length > 0 && <Legend items={legend} className={styles.legend ?? ""} />}
+            </div>
           )}
-          <p className={styles.footer}>
-            {plural(walletCount, "wallet")} · {plural(linkCount, "link")}
-            {data && data.reported > 0 && ` · ${reportedWords(data.reported)}`}
-            {undated > 0 && ` · ${undated} with no date, always shown`}
-            {cursor !== null &&
-              ` · ${flowsShown} of ${plural(data?.flowCount ?? 0, "flow")} by the cursor`}
-            {trail && <Trail {...trail} />}
-          </p>
+          {/* Only what the drawing alone would hide: the rest waits in the key (BW-06-50). */}
+          {gaps.length > 0 && (
+            <p className={styles.gaps} data-testid="map-gaps">
+              {gaps.join(" · ")}
+            </p>
+          )}
           <CameraControls
             actions={stage.camera}
             selection={selectedIds}
@@ -711,16 +729,5 @@ export function OperationMap({
         />
       )}
     </div>
-  );
-}
-
-/** Where a selected wallet's money could have come from and gone, by the dates. */
-function Trail({ back, on, tooMany }: { back: number; on: number; tooMany: boolean }) {
-  return (
-    <span className={styles.trail}>
-      {tooMany
-        ? " · too many links to trace: its own are lit"
-        : ` · traced back to ${plural(back, "wallet")}, on to ${plural(on, "wallet")}`}
-    </span>
   );
 }
