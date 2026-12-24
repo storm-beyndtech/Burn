@@ -473,6 +473,33 @@ BW-06-48 and BW-06-49 come from Storm's review on 2026-12-24: zoomed out the nam
 - **Out of scope:** A new layout for large cases; amounts as widths; the graph
 - **Estimate:** S
 
+### BW-06-50 · A map with nothing written over it
+
+- **Goal:** The map wrote its counts, and how far a picked wallet's trail runs, in its top left corner all the time. The panes describe the case, so these now wait behind the key's button. Only what the drawing alone would hide stays on the map: transfers with no signature, links with no date, and a trail too long to light.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `apps/web/e2e/views.spec.ts`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-49
+- **Acceptance:** A case with no gaps has no words in the corner, picked or not (test); the counts, the flows by the cursor and the trail's reach open with the key, and close with it (tests); reported transfers, undated links and a trail too long to light are still said without asking (tests); the canvas's own name still gives the counts to a screen reader (test). Plus the Definition of Done.
+- **Out of scope:** The graph and the timeline, which keep theirs; the headings over the columns
+- **Estimate:** XS
+
+### BW-06-51 · A warmer current
+
+- **Goal:** The dots along a picked path read as too bright and too cold on the ember. On the dark themes `--map-current` leans a little to the ember; how strong the dots are is the map's (BW-06-52).
+- **Files touched:** `packages/tokens/src/**`, `packages/themes/src/**`, `docs/04-design-tokens.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-49
+- **Acceptance:** On both dark themes `--map-current` is its off-white moved 15% to the ember, and the tokens, the themes and docs/04 agree (tests); it keeps 3:1 on the canvas and surface-2 (the generator checks it); the light theme is unchanged. Plus the Definition of Done.
+- **Out of scope:** Any other colour
+- **Estimate:** XS
+
+### BW-06-52 · A steady current
+
+- **Goal:** Close up the current jerked: the dots ran faster the closer the zoom, and each of their steps drew the whole map again. They keep one pace on screen, on a canvas of their own, and are fainter where many paths are lit.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `packages/viz/test/**`, `docs/09-visualization.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-50, BW-06-51
+- **Acceptance:** The dots run no faster on screen the closer the zoom, and a zoom while they run moves none of them along (tests); while only they move, the map is not drawn again (test); a late frame slows them and never makes them jump (test); the more paths are lit, the fainter they are (test); without WebGL they still show over the links, and go when they rest (test); they keep their spacing on screen close up (test). Plus the Definition of Done.
+- **Out of scope:** The comets of a replay; the graph's own motion
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
