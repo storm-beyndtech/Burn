@@ -115,6 +115,30 @@ describe("CampaignView", () => {
     expect(summary()).toHaveTextContent("No wallet that counts stands behind more than one of 3");
   });
 
+  it("shows the day alone when that is all the case gives", () => {
+    const [creator, funder] = ["B", "C"].map((letter) => letter.repeat(43)) as [string, string];
+    const mints = ["D", "E"].map((letter) => letter.repeat(43));
+    setup({
+      index: buildIndex([
+        {
+          path: "launches.json",
+          content: JSON.stringify(mints.map((mint) => ({ mint, creator, created: "2026-06-02" }))),
+        },
+        {
+          path: "transfers.csv",
+          content: `date_time,source,target,sol\n2026-06-01,${funder},${creator},1`,
+        },
+      ]),
+    });
+    expect(rows()[0]).toHaveTextContent("2026-06-02");
+    const mark = marks().find((each) => each.textContent === "1") as HTMLElement;
+    fireEvent.click(mark);
+    const reason = screen.getByRole("region", { name: "Transfers behind the mark" });
+    expect(reason).toHaveTextContent("on 2026-06-01, no time given");
+    expect(reason).toHaveTextContent("on 2026-06-02, no time given");
+    expect(reason).not.toHaveTextContent("UTC");
+  });
+
   it("opens a mark's transfers in order, and selects the wallets on the path in every view", () => {
     const store = setup();
     const mark = marks()[0] as HTMLElement;

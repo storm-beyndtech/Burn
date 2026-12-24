@@ -16,11 +16,13 @@ import { VizAxis } from "../../parts/VizAxis";
 import { VizTooltip } from "../../parts/VizTooltip";
 import { clockScale, createCaseClock } from "../../projections/clock";
 import {
+  countBetween,
   firstAtOrAfter,
   pastLastAtOrBefore,
   projectTimeline,
   type TimelineEvent,
 } from "../../projections/timeline";
+import { whenText } from "../../projections/when";
 import {
   type SelectionStore,
   selection as sessionSelection,
@@ -278,8 +280,7 @@ export function TimelineView({
   const inWindow = useMemo(() => {
     if (!timeWindow || !timeline) return null;
     const [from, to] = timeWindow;
-    const count = (events: readonly TimelineEvent[]) =>
-      pastLastAtOrBefore(events, to) - firstAtOrAfter(events, from);
+    const count = (events: readonly TimelineEvent[]) => countBetween(events, from, to);
     return {
       transfers: count(groups.transfers),
       observations: count(groups.observations),
@@ -369,7 +370,7 @@ export function TimelineView({
       y: top.observations + lane.observations,
       rows: [
         { label: "Observation", value: labelOf(event.id) },
-        { label: "Time", value: `${second(event.time)} UTC` },
+        { label: "Time", value: whenText(event.time, !!event.day) },
       ],
     });
   // As the replay's markers: picking one selects it and moves the clock to it.
@@ -695,7 +696,7 @@ export function TimelineView({
                       }}
                       role="button"
                       tabIndex={place === focusAt ? 0 : -1}
-                      aria-label={`${label}, ${second(event.time)} UTC`}
+                      aria-label={`${label}, ${whenText(event.time, !!event.day)}`}
                       aria-pressed={selected.has(event.id)}
                       className={styles.marker}
                       data-active={active ? "" : undefined}

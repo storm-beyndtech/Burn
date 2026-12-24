@@ -7,6 +7,7 @@ import {
   type IndexedNode,
   nodeId,
 } from "@burn/case-model";
+import { createWhen, type When } from "./when";
 
 /**
  * BW-06-03: the operation projection (09-visualization). Wallet, token, tx and program nodes,
@@ -38,6 +39,8 @@ export interface OperationFlow {
   tx: string | null;
   /** When it was first seen, in milliseconds since the epoch; null when the case has no time. */
   time: number | null;
+  /** The first and last moment it can have been, when the case gives only its day (ADR-031). */
+  day?: When["day"];
   tier: GraphEdge["tier"];
   confidence: GraphEdge["confidence"];
 }
@@ -108,12 +111,6 @@ const ROLE_EDGE_KINDS = new Set<string>(["pays-fee-for", "signs", "cosigns"]);
 
 /** The chain a node id names: `wallet:solana:…` gives `solana`. */
 const chainOf = (id: string) => (id.split(":", 2)[1] ?? "solana") as Chain;
-const timeOf = (seen: string | null) => {
-  if (seen === null) return null;
-  const time = Date.parse(seen);
-  return Number.isNaN(time) ? null : time;
-};
-
 /** Tracks which ids a change touched and whether each existed before it. */
 class Touched {
   private readonly before = new Map<string, boolean>();
@@ -176,16 +173,7 @@ export function projectOperation(index: CaseIndex): LiveOperation {
     }
     return id;
   };
-  const times = new Map<string, number | null>();
-  const timeAt = (seen: string | null) => {
-    if (seen === null) return null;
-    let time = times.get(seen);
-    if (time === undefined) {
-      time = timeOf(seen);
-      times.set(seen, time);
-    }
-    return time;
-  };
+  const whenAt = createWhen();
   /** Totals by sender, receiver and asset, so finding a flow's total builds no key. */
   const totalsByPair = new Map<string, Map<string, Map<string, OperationTotal>>>();
   const removeFrom = (map: Map<string, Set<string>>, key: string, value: string) => {
@@ -248,6 +236,7 @@ export function projectOperation(index: CaseIndex): LiveOperation {
 
   function addFlow(edge: GraphEdgeOf<"funds">) {
     const tx = edge.tx === null ? null : txId(edge.amount.chain, edge.tx);
+    const when = whenAt(edge);
     const flow: OperationFlow = {
       id: edge.id,
       from: edge.from,
@@ -257,7 +246,8 @@ export function projectOperation(index: CaseIndex): LiveOperation {
       units: edge.amount.units,
       decimals: edge.amount.decimals,
       tx,
-      time: timeAt(edge.firstSeen),
+      time: when?.time ?? null,
+      ...(when?.day && { day: when.day }),
       tier: edge.tier,
       confidence: edge.confidence,
     };

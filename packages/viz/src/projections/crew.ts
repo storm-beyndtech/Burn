@@ -1,4 +1,5 @@
 import type { CaseIndex, GraphEdgeOf } from "@burn/case-model";
+import { createWhen, type When } from "./when";
 
 /**
  * BW-06-33: who stands behind each launch (ADR-045). A crew can use a fresh creator, paid by a
@@ -41,6 +42,8 @@ export interface CrewLaunch {
   label: string;
   /** Milliseconds since the epoch, or null when the case has no time for it. */
   time: number | null;
+  /** The case gives only its day: `time` is that day's start in UTC. */
+  dayOnly: boolean;
   /** Node ids. Two when two files name different creators. */
   creators: readonly string[];
   /** True when the case only says "creator or fee payer". */
@@ -88,10 +91,12 @@ export interface CrewProjection {
 const NEVER = Number.NEGATIVE_INFINITY;
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const timeOf = (seen: string | null) => {
-  const time = seen === null ? Number.NaN : Date.parse(seen);
-  return Number.isNaN(time) ? null : time;
-};
+
+/** The earliest of the times a case gives. */
+const earliest = (all: readonly (When | null)[]) =>
+  all.reduce((first, when) => (first && (!when || first.time <= when.time) ? first : when), null);
+/** The last moment something can have been. */
+const latestOf = (when: When | null) => (when ? (when.day?.[1] ?? when.time) : NEVER);
 
 /** A dated transfer, its ends by number. */
 interface Payment {
@@ -99,6 +104,8 @@ interface Payment {
   from: number;
   to: number;
   time: number;
+  /** The last moment it can have been: later than `time` when the case gives only the day. */
+  until: number;
   units: bigint;
 }
 
@@ -128,40 +135,38 @@ export function projectCrew(index: CaseIndex): CrewProjection {
   };
 
   const payments: Payment[] = [];
-  /** Many legs share a time, so each is read once. */
-  const times = new Map<string, number | null>();
+  const whenAt = createWhen();
   const undated: { from: number; to: number }[] = [];
   graph.forEachEdge((id, edge) => {
     if (edge.kind !== "funds") return;
-    const { amount, firstSeen } = edge;
+    const { amount } = edge;
     if (edge.tier !== "observed" || amount.asset !== "SOL" || amount.units === 0n) return;
     if (edge.from === edge.to) return;
     const from = numberOf(edge.from);
     if (!wallets[from]) return;
     const to = numberOf(edge.to);
-    let time = firstSeen === null ? null : times.get(firstSeen);
-    if (time === undefined) {
-      time = timeOf(firstSeen);
-      times.set(firstSeen as string, time);
+    const when = whenAt(edge);
+    if (when === null) undated.push({ from, to });
+    else {
+      const [time, until] = when.day ?? [when.time, when.time];
+      payments.push({ edge: id, from, to, time, until, units: amount.units });
     }
-    if (time === null) undated.push({ from, to });
-    else payments.push({ edge: id, from, to, time, units: amount.units });
   });
   const paidUndated = new Set(undated.map(({ to }) => to));
   payments.sort((a, b) => a.time - b.time || byText(a.edge, b.edge));
 
   // A token's launches: one per creator the case names, at the earliest time it gives.
-  const byToken = new Map<string, Map<string, { time: number | null; unsure: boolean }>>();
+  type Launched = { when: When | null; unsure: boolean };
+  const byToken = new Map<string, Map<string, Launched>>();
   for (const id of index.edgesByKind.get("launches") ?? []) {
     const edge = graph.getEdgeAttributes(id) as GraphEdgeOf<"launches">;
     const creators = byToken.get(edge.to) ?? new Map();
     byToken.set(edge.to, creators);
     const known = creators.get(edge.from);
-    const time = timeOf(edge.firstSeen);
+    const when = whenAt(edge);
     const unsure = edge.role === "creator-or-fee-payer";
     creators.set(edge.from, {
-      time:
-        known && known.time !== null && (time === null || known.time < time) ? known.time : time,
+      when: known ? earliest([known.when, when]) : when,
       unsure: known ? known.unsure && unsure : unsure,
     });
   }
@@ -176,13 +181,15 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     first[at + 1] = (first[at + 1] as number) + (first[at] as number);
   const ordered = new Int32Array(payments.length);
   const timeAt = new Float64Array(payments.length);
+  const untilAt = new Float64Array(payments.length);
   const fromAt = new Int32Array(payments.length);
   const next = first.slice();
-  payments.forEach(({ to, from, time }, payment) => {
+  payments.forEach(({ to, from, time, until }, payment) => {
     const at = next[to] as number;
     next[to] = at + 1;
     ordered[at] = payment;
     timeAt[at] = time;
+    untilAt[at] = until;
     fromAt[at] = from;
   });
 
@@ -253,8 +260,9 @@ export function projectCrew(index: CaseIndex): CrewProjection {
         const limit = below[to] as number;
         const end = first[to + 1] as number;
         for (let at = first[to] as number; at < end; at++) {
-          const time = timeAt[at] as number;
-          if (time > limit) break;
+          if ((timeAt[at] as number) > limit) break;
+          // A payment known only by its day can have been as late as the launch, or the next one on.
+          const time = Math.min(untilAt[at] as number, limit);
           const from = fromAt[at] as number;
           const known = latest[from] as number;
           if (time < known) continue;
@@ -275,24 +283,23 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     }
   };
 
-  const startsOf = (creators: ReadonlyMap<string, { time: number | null }>, time: number | null) =>
+  const startsOf = (creators: ReadonlyMap<string, Launched>, launched: When | null) =>
     [...creators].flatMap(([id, each]): Start[] => {
       const wallet = numbers.get(id);
       return wallet === undefined || !wallets[wallet]
         ? []
-        : [{ wallet, by: each.time ?? time ?? NEVER }];
+        : [{ wallet, by: latestOf(each.when ?? launched) }];
     });
 
   const launches: CrewLaunch[] = [];
   const startsByLaunch = new Map<string, readonly Start[]>();
   for (const [token, creators] of byToken) {
-    const dated = [...creators.values()].flatMap(({ time }) => (time === null ? [] : [time]));
-    const time = dated.length ? Math.min(...dated) : null;
-    const starts = startsOf(creators, time);
+    const when = earliest([...creators.values()].map((each) => each.when));
+    const starts = startsOf(creators, when);
     startsByLaunch.set(token, starts);
     let trace: LaunchTrace = "no-funds";
     if (starts.length === 0) trace = "unknown-creator";
-    else if (time === null) trace = "undated-launch";
+    else if (when === null) trace = "undated-launch";
     else if (
       starts.some(({ wallet, by: limit }) => {
         const at = first[wallet] as number;
@@ -305,7 +312,8 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     launches.push({
       id: token,
       label: graph.getNodeAttribute(token, "label"),
-      time,
+      time: when?.time ?? null,
+      dayOnly: when?.day !== undefined,
       creators: [...creators.keys()].sort(byText),
       creatorUnsure: [...creators.values()].some(({ unsure }) => unsure),
       trace,

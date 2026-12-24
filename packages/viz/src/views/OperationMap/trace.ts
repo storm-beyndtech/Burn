@@ -8,7 +8,8 @@ import type { MapEdge, Scene } from "./scene";
  * The replay followed every link both ways. Here the dates count: money can't leave a wallet before
  * it arrived, so the trail onward takes only links with a flow at or after the money's arrival, and
  * the trail back only those at or before it left. A link with no date is followed, since nothing
- * rules it out. It says money could have run this way, not that the same money did.
+ * rules it out, and a flow known only by its day may have been at any moment of it. It says money could
+ * have run this way, not that the same money did.
  */
 export interface Trail extends Focus {
   /** Wallets it leads back to, and on to. */
@@ -21,12 +22,25 @@ export interface Trail extends Focus {
 /** A trail over more links than this lights most of the case, which says nothing. */
 export const TRAIL_LINKS = 2_000;
 
-/** The last of `times` (sorted) at or before `now`. */
-function lastBy(times: readonly number[], now: number): number | undefined {
-  for (let at = times.length - 1; at >= 0; at--) {
-    if ((times[at] as number) <= now) return times[at];
+/** The earliest moment from `now` on that one of the link's flows can have been. */
+function firstFrom({ times, days }: MapEdge, now: number): number | undefined {
+  let earliest = times.find((time) => time >= now);
+  for (const [first, last] of days ?? []) {
+    if (last >= now) earliest = Math.min(earliest ?? last, Math.max(first, now));
   }
-  return undefined;
+  return earliest;
+}
+
+/** The latest moment up to `now` that one of the link's flows can have been. */
+function lastBy({ times, days }: MapEdge, now: number): number | undefined {
+  let latest: number | undefined;
+  for (let at = times.length - 1; at >= 0 && latest === undefined; at--) {
+    if ((times[at] as number) <= now) latest = times[at];
+  }
+  for (const [first, last] of days ?? []) {
+    if (first <= now) latest = Math.max(latest ?? first, Math.min(last, now));
+  }
+  return latest;
 }
 
 type Walk = { nodes: Set<string>; edges: Set<string> };
@@ -45,8 +59,8 @@ function walk(scene: Scene, start: string, onward: boolean): Walk | null {
       if (edge.layer !== "funds" || (onward ? edge.from : edge.to) !== next) continue;
       const far = onward ? edge.to : edge.from;
       let moment: number | undefined = now;
-      if (edge.times.length > 0) {
-        moment = onward ? edge.times.find((time) => time >= now) : lastBy(edge.times, now);
+      if (edge.times.length > 0 || edge.days) {
+        moment = onward ? firstFrom(edge, now) : lastBy(edge, now);
         if (moment === undefined) continue;
       }
       edges.add(edge.id);

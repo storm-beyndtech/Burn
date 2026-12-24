@@ -19,6 +19,8 @@ const COLUMNS = {
   token: ["token"],
   mint: ["token_address"],
   time: ["block_time", "date_time", "datetime", "timestamp"],
+  /** Days in the zone the column names. */
+  dayWat: ["date_wat"],
   feePayer: ["fee_payer"],
   err: ["err"],
   kind: ["kind"],
@@ -103,11 +105,31 @@ export function isTransferTable(header: string): boolean {
   return readable(roles(header));
 }
 
-/** A row's time: ISO 8601 as written, or Unix seconds; anything else (a bare date) is undated. */
-export function timeOf(value: string | undefined): string | null {
-  if (!value) return null;
-  if (/^\d{9,11}$/.test(value)) return new Date(Number(value) * 1000).toISOString();
-  return Timestamp.safeParse(value).success ? value : null;
+/** When something was seen: the first and last moment it can have been. */
+export interface Seen {
+  firstSeen: string | null;
+  lastSeen: string | null;
+}
+
+/**
+ * When a row was seen: ISO 8601 as written, or Unix seconds. A whole day (`2026-09-13`) is known no
+ * closer than that. Cases are written in WAT or UTC and a bare day doesn't say which, so it was seen
+ * from the day's first moment in WAT to its last in UTC (ADR-031, amendment 11), or to its last in
+ * WAT when the column says WAT. Anything else is undated.
+ */
+export function seenOf(value: string | undefined, zone?: "WAT"): Seen {
+  if (!value) return { firstSeen: null, lastSeen: null };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const day = new Date(`${value}T00:00:00Z`);
+    if (!Number.isNaN(day.getTime()) && day.toISOString().startsWith(value))
+      return {
+        firstSeen: `${value}T00:00:00+01:00`,
+        lastSeen: `${value}T23:59:59.999${zone ? "+01:00" : "Z"}`,
+      };
+  }
+  const time = /^\d{9,11}$/.test(value) ? new Date(Number(value) * 1000).toISOString() : value;
+  const seen = Timestamp.safeParse(time).success ? time : null;
+  return { firstSeen: seen, lastSeen: seen };
 }
 
 /**
@@ -265,8 +287,8 @@ export function extractTransfers(
       }
     }
 
-    const seenAt = cell("time")?.value.trim();
-    const seen = seenAt ? timeOf(seenAt) : null;
+    const time = cell("time")?.value.trim();
+    const seen = time ? seenOf(time) : seenOf(cell("dayWat")?.value.trim(), "WAT");
     const tx = signature?.value ?? null;
     if (tx && !transactions.has(tx)) {
       transactions.add(tx);
@@ -293,8 +315,7 @@ export function extractTransfers(
           tx,
           confidence: 1,
           tier: "observed",
-          firstSeen: seen,
-          lastSeen: seen,
+          ...seen,
           source: at(path, line, source.column),
         });
       continue;
@@ -309,8 +330,7 @@ export function extractTransfers(
       tx,
       confidence: 1,
       tier: "observed",
-      firstSeen: seen,
-      lastSeen: seen,
+      ...seen,
       source: at(path, line, source.column),
     };
     // Where in the transaction, when the table says: what makes two identical legs two transfers.
@@ -369,8 +389,7 @@ export function extractTransfers(
         tx,
         confidence: 1,
         tier: "observed",
-        firstSeen: seen,
-        lastSeen: seen,
+        ...seen,
         source: at(path, line, fee.column),
       });
   }

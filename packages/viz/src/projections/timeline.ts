@@ -1,11 +1,13 @@
 import { type AgentRun, type CaseIndex, type IndexChange, nodeId } from "@burn/case-model";
+import { createWhen, DAY, type When } from "./when";
 
 /**
  * BW-06-04: the event timeline (09-visualization). Transfers, observations and agent runs in
  * time order, each with the knowledge-graph node ids it involves, for TimelineView, the replay
  * and the waterfall. Searching by time is a binary search.
  *
- * - A transfer is a funds edge, at the time it was first seen.
+ * - A transfer is a funds edge, at the time it was first seen. One the case gives only the day of
+ *   sits at that day's start, and says so.
  * - An observation has no time of its own in the index, so it sits at the earliest transfer of
  *   the transactions its note links to or its claims cite; one with none is undated, listed
  *   apart, never guessed.
@@ -23,6 +25,8 @@ export interface TimelineEvent {
   time: number;
   /** When an agent run ended; other events are instants. */
   end?: number;
+  /** The first and last moment it can have been, when the case gives only the day (ADR-031). */
+  day?: When["day"];
   /** The node ids it involves: a transfer's wallets and transaction, an observation itself and the transactions it is placed by, a run's notes. */
   nodes: readonly string[];
 }
@@ -75,6 +79,18 @@ export function eventsBetween(timeline: Timeline, from: number, to: number): Tim
   return events.slice(firstAtOrAfter(events, from), pastLastAtOrBefore(events, to));
 }
 
+/** How many events can have been from `from` to `to`: one known only by its day, if the day touches it. */
+export function countBetween(events: readonly TimelineEvent[], from: number, to: number): number {
+  let count = 0;
+  const end = pastLastAtOrBefore(events, to + DAY);
+  for (let at = firstAtOrAfter(events, from - DAY); at < end; at++) {
+    const { time, day } = events[at] as TimelineEvent;
+    const [first, last] = day ?? [time, time];
+    if (first <= to && last >= from) count++;
+  }
+  return count;
+}
+
 /** The first and last event times, or null for an empty timeline. */
 export function timelineRange(timeline: Timeline): [number, number] | null {
   const { events } = timeline;
@@ -85,6 +101,7 @@ export function timelineRange(timeline: Timeline): [number, number] | null {
 
 const sameEvent = (a: TimelineEvent, b: TimelineEvent) =>
   a.time === b.time &&
+  a.day?.[0] === b.day?.[0] &&
   a.nodes.length === b.nodes.length &&
   a.nodes.every((node, i) => node === b.nodes[i]);
 
@@ -103,6 +120,7 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
   let runEvents: TimelineEvent[] = [];
   /** Each transaction's dated transfers, for placing observations. */
   const transfersByTx = new Map<string, Set<string>>();
+  const whenAt = createWhen();
   const listeners = new Set<(timeline: Timeline) => void>();
   const current = { events: [] as TimelineEvent[], undated: [] as string[] };
 
@@ -110,13 +128,13 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     if (!graph.hasEdge(id)) return null;
     const edge = graph.getEdgeAttributes(id);
     if (edge.kind !== "funds") return null;
-    const time = timeOf(edge.firstSeen);
+    const when = whenAt(edge);
     const tx = edge.tx === null ? null : nodeId.tx(edge.amount.chain, edge.tx);
-    if (time === null) return tx;
+    if (when === null) return tx;
     transfers.set(id, {
       id,
       kind: "transfer",
-      time,
+      ...when,
       nodes: tx ? [edge.from, edge.to, tx] : [edge.from, edge.to],
     });
     if (tx) {
@@ -140,13 +158,14 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     return tx;
   }
 
-  const txTime = (tx: string) => {
-    let earliest: number | null = null;
+  /** The transaction's earliest dated transfer. */
+  const firstTransfer = (tx: string) => {
+    let first: TimelineEvent | null = null;
     for (const id of transfersByTx.get(tx) ?? []) {
-      const time = transfers.get(id)?.time;
-      if (time !== undefined && (earliest === null || time < earliest)) earliest = time;
+      const event = transfers.get(id);
+      if (event && (first === null || event.time < first.time)) first = event;
     }
-    return earliest;
+    return first;
   };
 
   /** The note each observation is written in, to re-place it when that file changes. */
@@ -175,16 +194,20 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     const node = graph.getNodeAttributes(id);
     if (node.kind !== "observation") return;
     observationFiles.set(id, node.source.file);
-    let time: number | null = null;
+    let first: TimelineEvent | null = null;
     const by: string[] = [];
     for (const tx of observationTxs(node.source.file)) {
-      const at = txTime(tx);
+      const at = firstTransfer(tx);
       if (at === null) continue;
       by.push(tx);
-      if (time === null || at < time) time = at;
+      if (first === null || at.time < first.time) first = at;
     }
-    if (time === null) undated.add(id);
-    else observations.set(id, { id, kind: "observation", time, nodes: [id, ...by.sort()] });
+    if (first === null) undated.add(id);
+    else {
+      const { time, day } = first;
+      const nodes = [id, ...by.sort()];
+      observations.set(id, { id, kind: "observation", time, ...(day && { day }), nodes });
+    }
   }
 
   function runEventsFor(list: readonly AgentRun[]) {

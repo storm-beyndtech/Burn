@@ -106,6 +106,24 @@ describe("TimelineView", () => {
       expect(screen.getByText("This case has no dated events yet.")).toBeInTheDocument();
     });
 
+    it("names an observation's day alone when the case gives no time", () => {
+      const [from, to, tx] = ["B".repeat(43), "C".repeat(43), "5".repeat(87)];
+      const days = buildIndex([
+        {
+          path: "transfers.csv",
+          content: `signature,block_time,source,target,lamports\n${tx},2026-06-01,${from},${to},5`,
+        },
+        {
+          path: "observations/OBS-001.md",
+          content: `---\ntype: observation\nid: OBS-001\nstatus: verified\n---\n[[${tx}]]\n`,
+        },
+      ]);
+      setup({ index: days });
+      expect(screen.getByTestId("timeline-marker")).toHaveAccessibleName(
+        /2026-06-01, no time given$/,
+      );
+    });
+
     it("counts the transfers, observations and undated events, and draws the density", () => {
       setup();
       const { events, undated } = timeline();

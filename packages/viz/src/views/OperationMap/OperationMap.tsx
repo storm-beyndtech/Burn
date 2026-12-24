@@ -119,6 +119,7 @@ const day = (time: number) => new Date(time).toISOString().slice(0, 10);
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
+type Day = readonly [number, number];
 interface MapData {
   wallets: { id: string; label: string; first: number | null }[];
   edges: MapEdge[];
@@ -134,9 +135,9 @@ function mapData(operation: OperationProjection): MapData {
   const wallets = [...operation.entities.values()]
     .filter((entity) => entity.kind === "wallet")
     .map((entity) => ({ id: entity.id, label: entity.label }));
-  const funds = new Map<string, MapEdge & { times: number[] }>();
+  const funds = new Map<string, MapEdge & { times: number[]; days?: Day[] }>();
   const edgeOfFlow = new Map<string, string>();
-  const txTime = new Map<string, number>();
+  const txWhen = new Map<string, { time: number; day: Day | undefined }>();
   const flowEvents: ReplayEvent[] = [];
   for (const flow of operation.flows.values()) {
     const id = `funds:${flow.from}->${flow.to}:${flow.asset}`;
@@ -156,29 +157,31 @@ function mapData(operation: OperationProjection): MapData {
     edgeOfFlow.set(flow.id, id);
     if (TIER_RANK[flow.tier] < TIER_RANK[edge.tier as Tier]) edge.tier = flow.tier;
     if (flow.time === null) continue;
-    edge.times.push(flow.time);
+    if (flow.day) {
+      edge.days ??= [];
+      edge.days.push(flow.day);
+    } else edge.times.push(flow.time);
     if (edge.first === null || flow.time < edge.first) edge.first = flow.time;
     flowEvents.push({ id: flow.id, from: flow.from, to: flow.to, time: flow.time });
     if (flow.tx !== null) {
-      const seen = txTime.get(flow.tx);
-      if (seen === undefined || flow.time < seen) txTime.set(flow.tx, flow.time);
+      const seen = txWhen.get(flow.tx);
+      if (!seen || flow.time < seen.time) txWhen.set(flow.tx, { time: flow.time, day: flow.day });
     }
   }
   for (const edge of funds.values()) edge.times.sort((a, b) => a - b);
   const roles: MapEdge[] = [];
   for (const role of operation.roles.values()) {
-    const times = role.txs
-      .map((tx) => txTime.get(tx))
-      .filter((time): time is number => time !== undefined)
-      .sort((a, b) => a - b);
+    const seen = role.txs.flatMap((tx) => txWhen.get(tx) ?? []).sort((a, b) => a.time - b.time);
+    const days = seen.flatMap(({ day }) => (day ? [day] : []));
     roles.push({
       id: role.id,
       layer: role.role,
       from: role.from,
       to: role.to,
       tier: null,
-      first: times[0] ?? null,
-      times,
+      first: seen[0]?.time ?? null,
+      times: seen.flatMap(({ time, day }) => (day ? [] : [time])),
+      ...(days.length > 0 && { days }),
     });
   }
   const edges = [...funds.values(), ...roles];
@@ -202,7 +205,7 @@ function mapData(operation: OperationProjection): MapData {
 
 /** The link has a flow inside the shared time window, or no dated flow to judge by. */
 function inWindow(edge: MapEdge, window: readonly [number, number] | null) {
-  if (!window || edge.times.length === 0) return true;
+  if (!window || (edge.times.length === 0 && !edge.days)) return true;
   const [from, to] = window;
   // Binary search for the first time at or after the window's start.
   let low = 0;
@@ -212,7 +215,8 @@ function inWindow(edge: MapEdge, window: readonly [number, number] | null) {
     if ((edge.times[middle] as number) < from) low = middle + 1;
     else high = middle;
   }
-  return low < edge.times.length && (edge.times[low] as number) <= to;
+  if (low < edge.times.length && (edge.times[low] as number) <= to) return true;
+  return edge.days?.some(([first, last]) => first <= to && last >= from) ?? false;
 }
 
 /** The same places, value for value, so the scene isn't built again for them. */

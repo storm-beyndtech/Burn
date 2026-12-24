@@ -128,6 +128,30 @@ describe("projectCrew's rules", () => {
     expect(found(project(table(rows), launches()))).toEqual([[wallet(backer), [2, 1]]]);
   });
 
+  it("counts a payment known only by its day as before a launch that day, and says so", () => {
+    const paid = (day: string): CaseFile => ({
+      path: "transfers.csv",
+      content: `date_time,source,target,sol\n${day},${backer},${one},1\n${day},${backer},${two},1`,
+    });
+    expect(found(project(paid("2026-06-01"), launches()))).toEqual([[wallet(backer), [1, 1]]]);
+    expect(found(project(paid("2026-06-02"), launches()))).toEqual([]);
+
+    const days = launches([
+      { mint: mintA, creator: one, created: "2026-06-01" },
+      { mint: mintB, creator: two, created: "2026-06-02" },
+    ]);
+    const rows: Row[] = [
+      [backer, one, 23],
+      [backer, two, 23],
+    ];
+    const crew = project(table(rows), days);
+    expect(found(crew)).toEqual([[wallet(backer), [1, 1]]]);
+    expect(crew.launches.map(({ time, dayOnly }) => [time, dayOnly])).toEqual([
+      [Date.UTC(2026, 5, 1), true],
+      [Date.UTC(2026, 5, 2), true],
+    ]);
+  });
+
   it("counts a payment in the launch's own second, and stops after three transfers, nearest first", () => {
     const rows: Row[] = [
       [top, backer, 1],

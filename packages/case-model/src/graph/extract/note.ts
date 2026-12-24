@@ -1,16 +1,11 @@
 import { mentionLines, parseClaimBlocks, parseWikilinks } from "../../links/parse";
 import { decimalToUnits, SolanaAddress, SolanaSignature } from "../../schema/chain";
 import { HypothesisStatus } from "../../schema/hypothesis";
-import {
-  Confidence,
-  ConfidenceWord,
-  type StatedConfidence,
-  Tier,
-  Timestamp,
-} from "../../schema/primitives";
+import { Confidence, ConfidenceWord, type StatedConfidence, Tier } from "../../schema/primitives";
 import { type EdgeKind, type GraphEdge, nodeId, ObservationStatus } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
 import { type FrontmatterField, type FrontmatterItem, parseFrontmatter, text } from "./frontmatter";
+import { seenOf } from "./transfers";
 
 /**
  * Fields with a meaning of their own. Any other field's `[[links]]` are wikilinks from the note,
@@ -313,8 +308,7 @@ function transaction(
 
   const tier = tierOf(fields) ?? "observed";
   const confidence = confidenceOf(fields.get("confidence")) ?? 1;
-  const time = text(fields.get("timestamp"));
-  const seen = time && Timestamp.safeParse(time).success ? time : null;
+  const seen = seenOf(text(fields.get("timestamp")));
   const wallet = (entry: FrontmatterItem) => {
     const named = parseWikilinks(entry.value)[0]?.target;
     if (named) return nodeId.unresolved(named);
@@ -389,8 +383,7 @@ function transaction(
         tx: signature,
         confidence,
         tier,
-        firstSeen: seen,
-        lastSeen: seen,
+        ...seen,
         source: at(path, written.line, written.column),
       });
     }
@@ -414,8 +407,7 @@ function transaction(
         tx: signature,
         confidence,
         tier,
-        firstSeen: seen,
-        lastSeen: seen,
+        ...seen,
         source: at(path, entry.line, entry.column),
       });
     }

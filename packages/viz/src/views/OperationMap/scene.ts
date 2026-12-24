@@ -19,8 +19,10 @@ export interface MapEdge {
   tier: Tier | null;
   /** Its first flow's time; null when none is dated. */
   first: number | null;
-  /** Every dated flow's time, sorted, for the shared time window. */
+  /** The time of every flow that has one, sorted, for the shared time window. */
   times: readonly number[];
+  /** The first and last moment of each flow the case gives only the day of. */
+  days?: readonly (readonly [number, number])[];
 }
 
 export interface SceneNode {

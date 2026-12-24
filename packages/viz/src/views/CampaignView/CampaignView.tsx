@@ -18,6 +18,7 @@ import {
   type LaunchTrace,
   projectCrew,
 } from "../../projections/crew";
+import { whenOf, whenText } from "../../projections/when";
 import {
   type SelectionStore,
   selection as sessionSelection,
@@ -71,7 +72,6 @@ const TRACE: Record<LaunchTrace, string> = {
 const number = (n: number) => n.toLocaleString("en-US");
 const count = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
 const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
-const utc = (time: number) => `${new Date(time).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 
 /** Lamports as SOL, cut (never rounded up) to three decimals. */
 function sol(units: bigint): string {
@@ -265,9 +265,9 @@ const Row = memo(function Row({
             <time
               className={styles.date}
               dateTime={new Date(launch.time).toISOString()}
-              title={utc(launch.time)}
+              title={whenText(launch.time, launch.dayOnly)}
             >
-              {utc(launch.time).slice(0, 10)}
+              {new Date(launch.time).toISOString().slice(0, 10)}
             </time>
           )}
         </span>
@@ -383,11 +383,12 @@ function Reason({
         <li>{wallet(mark.wallet)}</li>
         {reason.path.map((id) => {
           const edge = index.graph.getEdgeAttributes(id) as GraphEdgeOf<"funds">;
+          const when = whenOf(edge);
           return (
             <li key={id} data-testid="campaign-transfer">
               <span className={styles.aside}>
                 paid {sol(edge.amount.units)}
-                {edge.firstSeen !== null && ` at ${utc(Date.parse(edge.firstSeen))}`} to
+                {when && ` ${when.day ? "on" : "at"} ${whenText(when.time, !!when.day)}`} to
               </span>
               {wallet(edge.to)}
             </li>
@@ -396,7 +397,11 @@ function Reason({
         <li>
           <span className={styles.aside}>launched</span>
           {wallet(launch.id)}
-          {launch.time !== null && <span className={styles.aside}>at {utc(launch.time)}</span>}
+          {launch.time !== null && (
+            <span className={styles.aside}>
+              {launch.dayOnly ? "on" : "at"} {whenText(launch.time, launch.dayOnly)}
+            </span>
+          )}
         </li>
       </ol>
     </section>
