@@ -53,20 +53,20 @@ Idle must paint nothing, on any machine: that check always holds.
 
 ## Where the views stand
 
-Measured on 2026-12-23 on an Intel Iris Xe (`PERF_GPU=d3d11`), on mains power, after BW-06-44. Every
+Measured on 2026-12-24 on an Intel Iris Xe (`PERF_GPU=d3d11`), on mains power, after BW-06-47. Every
 budget holds.
 
 | Metric                               |       Now | Budget |
 | ------------------------------------ | --------: | -----: |
 | GraphView pan and zoom, p95 frame    |    16.7ms | 16.7ms |
-| GraphView pan and zoom, p95 lag      |      25ms |   50ms |
-| GraphView local depth 2              |      57ms |  100ms |
-| GraphView filter on / off            | 61 / 62ms |  100ms |
+| GraphView pan and zoom, p95 lag      |      29ms |   50ms |
+| GraphView local depth 2              |      56ms |  100ms |
+| GraphView filter on / off            | 58 / 76ms |  100ms |
 | GraphView theme switch               |      15ms |  100ms |
 | OperationMap open                    |      0.6s |     1s |
 | OperationMap pan and zoom, p95 frame |    16.7ms | 16.7ms |
-| OperationMap pan and zoom, p95 lag   |      28ms |   50ms |
-| OperationMap theme switch            |      18ms |  100ms |
+| OperationMap pan and zoom, p95 lag   |      29ms |   50ms |
+| OperationMap theme switch            |      13ms |  100ms |
 | OperationMap replay, p95 frame       |    16.7ms |   33ms |
 
 The desk as the app opens it, before BW-06-42 (`f79b9b3`, measured with this harness) and now. It
@@ -74,21 +74,21 @@ failed five of the budgets then:
 
 | Step                    | Lag before | Lag now | Freeze before | Freeze now |
 | ----------------------- | ---------: | ------: | ------------: | ---------: |
-| GraphView, hover        |      213ms |    98ms |         117ms |       67ms |
-| GraphView, pan, zoom    |      103ms |    25ms |         200ms |       17ms |
-| GraphView, hub drag     |      344ms |   119ms |         283ms |      117ms |
-| OperationMap, hover     |      165ms |    29ms |         133ms |       17ms |
-| OperationMap, pan, zoom |      438ms |    27ms |         133ms |       17ms |
-| OperationMap, drag      |      520ms |    27ms |         150ms |       17ms |
-| OperationMap, Play      |      473ms |    27ms |         133ms |       17ms |
+| GraphView, hover        |      213ms |   120ms |         117ms |       50ms |
+| GraphView, pan, zoom    |      103ms |    28ms |         200ms |       17ms |
+| GraphView, hub drag     |      344ms |    51ms |         283ms |       33ms |
+| OperationMap, hover     |      165ms |    50ms |         133ms |       17ms |
+| OperationMap, pan, zoom |      438ms |    33ms |         133ms |       17ms |
+| OperationMap, drag      |      520ms |    33ms |         150ms |       17ms |
+| OperationMap, Play      |      473ms |    44ms |         133ms |       17ms |
 
 Numbers before BW-06-43 said 16.8ms for all of these: they timed how often the page was asked for a
 frame, not when the GPU had drawn it. On battery the same laptop is two to four times as slow, so
 measure on mains power. Chromium rounds frame times to 0.1ms, so a frame on a 60Hz display's beat
 reads 16.7 or 16.8; the budget check allows that step.
 
-A hub drag still lags past 50ms; BW-06-47 takes that on. Until then nothing holds its lag, only its
-freeze.
+The hub drag read 47 to 56ms over four runs, so its budget is 60ms: most of the case moves with that
+hub, and sigma writes each moved node again. Nothing holds hover's lag.
 
 Three names changed because what they measured was wrong. `hubDrag` pressed the middle of the stage
 after zooming, where there was no hub, and timed a pan. `filter` and `filterOff` came out near 1ms on

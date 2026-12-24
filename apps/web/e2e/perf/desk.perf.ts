@@ -37,6 +37,8 @@ for (const { view, empty } of VIEWS) {
     if (view === "map") await results.measureFrames("replay", () => replay(page));
     results.write();
     for (const name of ["panZoom", "drag"]) results.budget(`${name}LagP95`, 50);
+    // Most of the case moves with the hub, so a frame more than the rest.
+    results.budget("hubPullLagP95", 60);
     for (const name of ["hover", "panZoom", "drag", "hubPull"])
       results.budget(`${name}Freeze`, 200);
     if (view === "map") results.budget("replayFrameP95", 33);

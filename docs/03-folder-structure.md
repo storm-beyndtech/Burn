@@ -155,7 +155,7 @@ packages/
 │   └── src/
 │       ├── projections/{graph.ts, operation.ts, timeline.ts}
 │       ├── store/selection.ts
-│       ├── layout/layout.worker.ts  # ForceAtlas2, shared by GraphView and OperationMap
+│       ├── layout/                # GraphView's worker, and the forces it shares with a drag
 │       ├── parts/<Part>/          # VizAxis, VizTooltip, Scrubber, Camera
 │       └── views/<View>/          # GraphView, OperationMap, TimelineView,
 │                                  # HeatmapView, SankeyView, WaterfallView

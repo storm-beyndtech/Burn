@@ -140,10 +140,10 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--role-signer` | Role link: signed for another wallet | `#e85eb4` | `#e85eb4` | `#8b184a` |
 | `--role-cosigner` | Role link: co-signed with another wallet | `#8048e4` | `#8048e4` | `#c43df5` |
 | `--job-money-in` | Job: money in | `#3ecf6a` | `#3ecf6a` | `#18792b` |
-| `--job-pays-out` | Job: pays out | `#ffb693` | `#ffb693` | `#82301f` |
+| `--job-pays-out` | Job: pays out | `#ff8f7a` | `#ff8f7a` | `#82301f` |
 | `--job-passes-on` | Job: passes on | `#ff751a` | `#ff751a` | `#d9501a` |
-| `--job-collects` | Job: collects | `#e2bdff` | `#e2bdff` | `#5f17b0` |
-| `--job-end-of-trail` | Job: end of the trail | `#b583f2` | `#b583f2` | `#7f679c` |
+| `--job-collects` | Job: collects | `#b583f2` | `#b583f2` | `#5f17b0` |
+| `--job-end-of-trail` | Job: end of the trail | `#b43caa` | `#b43caa` | `#7f679c` |
 | `--map-label` | Node labels | `#c8c2b9` | `#b8babe` | `#404042` |
 | `--kind-note` | Default node colour: note | `#b0aaa1` | `#a2a4a8` | `#5c5c5d` |
 | `--kind-wallet` | wallet | `#56b4e9` | `#56b4e9` | `#0072b2` |

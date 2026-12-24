@@ -1,6 +1,6 @@
 # SigmaStage
 
-**Layer:** viz · **Tickets:** BW-06-21, BW-06-23, BW-06-24, BW-06-25, BW-06-29, BW-06-41, BW-06-42 · **Milestone:** M6
+**Layer:** viz · **Tickets:** BW-06-21, BW-06-23, BW-06-24, BW-06-25, BW-06-29, BW-06-41, BW-06-42, BW-06-47 · **Milestone:** M6
 
 ## Purpose
 
@@ -18,7 +18,8 @@ GraphView's sigma plumbing, in one hook, so the view keeps only what it draws: i
 - A paused stage (the view behind another tab) holds new styles and flags and applies those in force when it shows, so a hover or a selection in another view costs a hidden canvas nothing.
 - The pointer reads and writes the shared selection (BW-06-05): a click selects (Shift adds, Ctrl or Cmd toggles), the empty canvas clears, hover lights the node in every view and places the tooltip.
 - The keyboard cursor, as the replay's map has it: the arrows move between nodes on screen, Enter selects the cursor, Escape clears the selection, and the camera's keys (BW-06-09) zoom, fit and focus.
-- A dragged node pulls on what it is linked to (`pull.ts`, BW-06-41). Links are springs that keep the length and direction they had; what hangs from the dragged node alone follows it, the rest leans back to where it stood, and nodes in the way are pushed aside. A node with more than 400 links (`HEAVY`) stays, and takes its own leaves along as a block when it is dragged itself. At most 1,500 nodes follow. It runs only during a drag and while it settles; under reduced motion the end result shows at the drop.
+- A drag runs the layout's forces on what is near (`pull.ts` and `layout/forces.ts`, BW-06-47). In a case of up to 1,000 nodes (`PULL_MOST`) that is all that is linked to the dragged node; in a larger one, the nearest by home links. What they run into joins them. A node with more than 400 home links (`HEAVY`) stays, unless it is the one dragged: then its burst trails it and closes round it in the shape it had, a burst across a bridge goes part of the way (`LEAN`), and what is a bridge further stays. Nothing leans back to where it was. It runs only during a drag and while it settles; under reduced motion the end result shows at the drop.
+- A drag redraws only the nodes that moved (`drawMoved`, BW-06-47). Told that places changed, sigma sorts and indexes every node again, most of a large case's frame. The scene that follows the drop brings its index up to date. When a burst of more than 3,000 nodes (`SMALL`) moves, it is drawn every third frame and the dragged node every frame, so the pointer never waits for the crowd.
 - Every shape a link can take is one segment (`loop.ts`, BW-06-42). sigma gives each link the vertices of the most detailed shape registered, so one curved shape multiplies the cost of every straight link: sigma's own loop, 32 segments, made a frame of the launch desk 1.9 million vertices. `cutLoops` cuts a link from a node to itself into 24 pieces, and `pathLoopPiece` draws one of them; the pieces are one length, so the dashes that say its tier run on.
 - Past 4,000 links the names step aside while the view moves and come back when it stops (BW-06-38), which keeps a pan on the display's beat.
 - The camera actions do nothing until sigma has started.
