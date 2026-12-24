@@ -4,6 +4,7 @@ export * from "./Callout";
 export * from "./ColorGroupRow";
 export * from "./CopyableValue";
 export * from "./EmptyState";
+export * from "./EntityChip";
 export * from "./ErrorState";
 export * from "./FilterChip";
 export * from "./FilterGroup";
