@@ -1,0 +1,38 @@
+/* As tall with a toolbar as without, so a pane doesn't jump when its buttons come. */
+.root {
+  --row: calc(var(--control-md) + var(--space-2));
+
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--row);
+  padding: var(--space-1) var(--pane-pad-x);
+  border-block-end: var(--border-width) solid var(--border);
+}
+
+.words {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The title gives way last: a long path is cut first. */
+.title {
+  flex: none;
+  max-inline-size: 100%;
+  margin: var(--space-0);
+}
+
+.subtitle {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar {
+  flex: none;
+}
