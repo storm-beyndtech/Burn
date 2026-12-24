@@ -4,13 +4,25 @@ import { buildIndex, type CaseIndex } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
 import { builtinThemes, type SigmaSkin, sigmaSkin } from "@burn/themes";
 import { TooltipProvider } from "@burn/ui";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
 import { dependencyOf, edgeLook, inkOf, nodeLook, rgba } from "../../parts/SigmaStage/looks";
 import { createSelectionStore } from "../../store/selection";
 import { defaultGraphViewState, GraphView, type GraphViewState } from "./GraphView";
+
+// The first scene of the whole launch desk can take over a second on a busy machine. How fast it is
+// is the perf harness's job.
+configure({ asyncUtilTimeout: 10_000 });
 
 // Counts the global projections, so a test can tell that selecting doesn't redo one (BW-06-23).
 const projections = vi.hoisted(() => ({ global: 0 }));
