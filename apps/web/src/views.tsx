@@ -1,6 +1,7 @@
 import {
   createViewsRegistry,
   defaultArrangement,
+  Inspector,
   placeholderViews,
   useViewState,
   type ViewEntry,
@@ -93,18 +94,24 @@ function TimelinePanel(_: ViewProps) {
   return <TimelineView index={index} error={error} {...(runs && { runs })} />;
 }
 
-/** The views BW-06-19 puts in the default arrangement's slots. The selection store is the session's. */
+function InspectorPanel(_: ViewProps) {
+  const { index, error } = useCase();
+  return <Inspector index={index} error={error} />;
+}
+
+/** The views BW-06-19 and BW-09-07 put in the default arrangement's slots. The selection store is the session's. */
 const real: Record<string, ComponentType<ViewProps>> = {
   campaign: CampaignPanel,
   graph: GraphPanel,
+  inspector: InspectorPanel,
   map: MapPanel,
   proof: ProofPanel,
   timeline: TimelinePanel,
 };
 
 /**
- * The app's views: the graph, the map, the proof, the campaign and the timeline in their slots, and
- * a placeholder for each view still to come. The two canvases stay mounted while their tab is hidden, and rest there.
+ * The app's views: the graph, the map, the proof, the campaign, the timeline and the Inspector in
+ * their slots, and a placeholder for each view still to come. The two canvases stay mounted while their tab is hidden, and rest there.
  */
 export function caseViews(): ViewsRegistry {
   return createViewsRegistry(
