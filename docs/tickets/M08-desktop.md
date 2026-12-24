@@ -88,9 +88,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-08-C04 · ReceiptsSection (organism)
 
-- **Goal:** Inspector section: receipts behind the selection, with missing receipts shown as gaps.
+- **Goal:** Inspector section: receipts behind the selection, with missing receipts shown as gaps. None, nothing drawn.
 - **Files touched:** `packages/ui/src/organisms/ReceiptsSection/{ReceiptsSection.tsx,ReceiptsSection.module.css,ReceiptsSection.test.tsx,ReceiptsSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** SectionHeader (BW-06-C06), ReceiptChip (BW-08-C03), Callout (BW-08-C02), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, empty, error, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Depends on:** SectionHeader (BW-06-C06), ReceiptChip (BW-08-C03), Button (BW-07-C05), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, error, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S

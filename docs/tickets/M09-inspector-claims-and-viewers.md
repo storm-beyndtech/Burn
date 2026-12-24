@@ -4,7 +4,7 @@ Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06, BW-09-07, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23 and BW-09-C24. Everything else is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-09, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -75,6 +75,26 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** Opening a receipt or a note in a tab (part 2); popout windows (BW-07-08)
 - **Estimate:** XS
 
+BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Inspector on 2026-12-24: it was cluttered, its order and its colours were weak, placeholders took room, and it stood empty. The bar is to be far better than the replay. They were built on top of M10, so BW-09-09 also sets the agents side by side in their tab.
+
+### BW-09-08 · Hue is money, light is proof
+
+- **Goal:** The dark theme and the small parts give a pane one clear order: a name, a figure, then what is quiet. Green, coral and purple stay with money and jobs, as on the map. How a thing is known is told by light and by line: observed is brightest and solid, derived is sand and dashed, a hypothesis is amber and dotted. Nothing supporting is blue.
+- **Files touched:** `packages/tokens/src/{color.ts,size.ts}`, `packages/tokens/test/**`, `packages/themes/src/themes/burn-dark.json`, `packages/themes/test/**`, `packages/ui/src/atoms/{Amount,EvidenceTag}/**`, `packages/ui/src/molecules/{CopyableValue,ListRow,PropertyRow,SectionHeader}/**`, `packages/ui/src/atoms/IconButton/IconButton.stories.tsx` (its picture waits for the tooltip), `apps/workshop/__vis__/**`
+- **Depends on:** BW-09-C02, BW-09-C04, BW-09-C07, BW-09-C10
+- **Acceptance:** Every contrast pair of the generator passes in the three themes (test); a brief amount is cut, never rounded, and its title has all of it (test); every value is a token. Plus the Definition of Done.
+- **Out of scope:** The Rugburn themes, which mirror the replay
+- **Estimate:** S
+
+### BW-09-09 · The pane is there while something is selected
+
+- **Goal:** The Inspector is redone against the drawer of the replay, and opens only with a selection. It leads with the name and the job, then the money and who with, then what the case claims by tier, then where it is written. It never shows an empty part. The placeholders for Explorer, Search, Entities and the sample note leave the workspace until they are built, and so does the room they took.
+- **Files touched:** `packages/shell/src/views/Inspector/**`, `packages/ui/src/molecules/ClaimRow/**`, `packages/ui/src/organisms/{BacklinksSection,ClaimsSection,PropertiesSection,ReceiptsSection}/**`, `packages/viz/src/index.ts` (the jobs of the map), `packages/shell/src/Frame.tsx`, `packages/shell/src/chrome/Workspace/**`, `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/test/views-registry.test.ts`, `apps/web/src/{App.tsx,App.test.tsx,views.tsx,views.module.css}`, `apps/web/e2e/*.spec.ts`, `apps/web/e2e/{frame,theme-picker}.spec.ts-snapshots/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-09-08, BW-09-C27, BW-09-C28, BW-09-07
+- **Acceptance:** With nothing selected there is no right side, and Ctrl+Alt+B opens none (e2e); a selection opens it beside the views and closing gives all the room back (e2e); on a phone it joins as a tab without leaving the view (e2e); totals are exact, one asset is never added to another, and a transfer two files disagree on or with no signature is left out and counted in words (tests); pointing at a party lights it in the other views (test); no placeholder is on screen (test, e2e). Plus the Definition of Done.
+- **Out of scope:** Dragging or popping out the pane (BW-07-08); Explorer, Search and Entities themselves (part 2)
+- **Estimate:** L
+
 ## Component tickets
 
 ### BW-09-C01 · Address (molecule)
@@ -106,7 +126,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-09-C04 · EvidenceTag (atom)
 
-- **Goal:** Marks a claim as observed, derived or hypothesis. Colour plus a letter, so it's never colour-only.
+- **Goal:** Marks a claim as observed, derived or hypothesis, in a word or its first letter, so it's never colour-only. The border is the line its links have in the graph.
 - **Files touched:** `packages/ui/src/atoms/EvidenceTag/{EvidenceTag.tsx,EvidenceTag.module.css,EvidenceTag.test.tsx,EvidenceTag.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
@@ -133,7 +153,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-09-C07 · CopyableValue (molecule)
 
-- **Goal:** A value plus a copy button with an inline "Copied" confirmation for `--feedback-duration` (1200ms).
+- **Goal:** A value plus a copy button with an inline "Copied" confirmation for `--feedback-duration` (1200ms). The button shows with the pointer or the keyboard. `CopyButton` is the button alone.
 - **Files touched:** `packages/ui/src/molecules/CopyableValue/{CopyableValue.tsx,CopyableValue.module.css,CopyableValue.test.tsx,CopyableValue.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** IconButton (BW-06-C02), Mono (BW-02-C03); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
@@ -178,9 +198,9 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-09-C12 · ClaimRow (molecule)
 
-- **Goal:** One claim: EvidenceTag, text, Confidence, ReceiptChips. Missing receipt shows as a gap.
+- **Goal:** One claim, whole and pressable: its words, then one quiet line with its name, how sure it is and how many receipts it has. A missing one is counted in red.
 - **Files touched:** `packages/ui/src/molecules/ClaimRow/{ClaimRow.tsx,ClaimRow.module.css,ClaimRow.test.tsx,ClaimRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** EvidenceTag (BW-09-C04), Confidence (BW-09-C05), ReceiptChip (BW-08-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Depends on:** Confidence (BW-09-C05), Mono (BW-02-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -196,19 +216,19 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-09-C14 · PropertiesSection (organism)
 
-- **Goal:** Inspector section: the selected item's properties.
+- **Goal:** Inspector section: the selected item's properties. None, nothing drawn.
 - **Files touched:** `packages/ui/src/organisms/PropertiesSection/{PropertiesSection.tsx,PropertiesSection.module.css,PropertiesSection.test.tsx,PropertiesSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** SectionHeader (BW-06-C06), PropertyRow (BW-09-C10), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Depends on:** SectionHeader (BW-06-C06), PropertyRow (BW-09-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
 ### BW-09-C15 · BacklinksSection (organism)
 
-- **Goal:** Inspector section: notes and entities linking to the selection.
+- **Goal:** Inspector section: notes and entities linking to the selection. None, nothing drawn.
 - **Files touched:** `packages/ui/src/organisms/BacklinksSection/{BacklinksSection.tsx,BacklinksSection.module.css,BacklinksSection.test.tsx,BacklinksSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** SectionHeader (BW-06-C06), ListRow (BW-07-C08), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Depends on:** SectionHeader (BW-06-C06), ListRow (BW-07-C08), Button (BW-07-C05), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
@@ -223,10 +243,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-09-C17 · ClaimsSection (organism)
 
-- **Goal:** Inspector section listing claims about the selection, in three separate groups: Observed, Derived, Hypothesis.
+- **Goal:** Inspector section listing claims about the selection, in three separate groups: Observed, Derived, Hypothesis. A tier with none, and a section with none, is not drawn.
 - **Files touched:** `packages/ui/src/organisms/ClaimsSection/{ClaimsSection.tsx,ClaimsSection.module.css,ClaimsSection.test.tsx,ClaimsSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** SectionHeader (BW-06-C06), ClaimRow (BW-09-C12), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, empty, loading, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Depends on:** SectionHeader (BW-06-C06), EvidenceTag (BW-09-C04), ClaimRow (BW-09-C12), Button (BW-07-C05), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
@@ -286,10 +306,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-09-C24 · Inspector (view)
 
-- **Goal:** Properties, Claims, Receipts, Backlinks and Outline for the current selection. A normal view: it can be moved, stacked, hidden or popped out.
+- **Goal:** What the case says about the current selection: what it is, its money and who with, the claims about it by tier, where it is written. Nothing selected, no pane; a part with nothing to say is not drawn.
 - **Files touched:** `packages/shell/src/views/Inspector/{Inspector.tsx,Inspector.module.css,Inspector.test.tsx,Inspector.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/shell/src/views/Inspector/inspect.ts` (what it reads from the index), `packages/shell/src/index.ts` (its export line), `packages/viz/src/index.ts` (how the views write a day with no time), and `packages/shell/package.json` for the workspace packages it reads and its stories and tests use
-- **Depends on:** PropertiesSection (BW-09-C14), ClaimsSection (BW-09-C17), ReceiptsSection (BW-08-C04), BacklinksSection (BW-09-C15), OutlineSection (BW-09-C16); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, empty, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Selecting in Explorer, a tab, a link, GraphView or the map updates it; works inside a popout window. Plus the Definition of Done.
+- **Depends on:** SubjectHeader (BW-09-C27), FlowSection (BW-09-C28), PropertiesSection (BW-09-C14), ClaimsSection (BW-09-C17), ReceiptsSection (BW-08-C04), BacklinksSection (BW-09-C15), OutlineSection (BW-09-C16); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Selecting in Explorer, a tab, a link, GraphView or the map updates it; works inside a popout window. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
@@ -308,5 +328,23 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Files touched:** `packages/shell/src/views/Unresolved/{Unresolved.tsx,Unresolved.module.css,Unresolved.test.tsx,Unresolved.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** ListRow (BW-07-C08), Callout (BW-08-C02), BW-04-15; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Creating a missing note removes its entry live. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C27 · SubjectHeader (molecule)
+
+- **Goal:** What a pane is about: its kind, one large name, a line of marks and a line of why, with copy and close.
+- **Files touched:** `packages/ui/src/molecules/SubjectHeader/{SubjectHeader.tsx,SubjectHeader.module.css,SubjectHeader.test.tsx,SubjectHeader.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `apps/workshop/__vis__/**`
+- **Depends on:** IconButton (BW-06-C02), CopyableValue (BW-09-C07), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C28 · FlowSection (organism)
+
+- **Goal:** The money of a wallet or a transaction: what came in and what went out as figures to compare, then with whom, the largest first. It draws no list it has nothing for.
+- **Files touched:** `packages/ui/src/organisms/FlowSection/{FlowSection.tsx,FlowSection.module.css,FlowSection.test.tsx,FlowSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/ui/src/organisms/{useCapped.ts,useCapped.test.ts}` (the first few of a long list, and more when asked), `apps/workshop/__vis__/**`
+- **Depends on:** SectionHeader (BW-06-C06), Amount (BW-09-C02), MiddleTruncate (BW-08-C01), Button (BW-07-C05); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
