@@ -44,3 +44,9 @@ Each call adds one line to the case's `agent-runs.jsonl`: the tool, its argument
 ```
 
 How MCP is spoken, and why there's no SDK, is in `docs/intake/mcp-server.md`.
+
+## Hostile text
+
+Token names, memos, metadata and program logs are written by whoever pays for the transaction. `tests/injection/` holds attacks of each kind, with what each one tries, and runs them through every tool from every place an attacker can write. The suite shows that Burn keeps them as marked data and never repeats one in its own words. It can't show that a model won't follow one it reads, so a person still reviews what an agent proposes.
+
+One limit: an address is shown plainly when it decodes to 32 bytes, and a vanity address can spell a short word.
