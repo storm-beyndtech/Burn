@@ -19,6 +19,10 @@ Set `BURN_RPC_URL` to your Solana endpoint to let the agent fetch. Without it th
 | Analyse | `analyse_funders`, `analyse_common_funders` | nothing |
 | Propose | `propose_finding` | `proposals/` |
 
+## What a run may do
+
+A run is one start of the server. It has 200 requests to the endpoint unless `--max-requests` says otherwise, and `--max-credits` limits what they cost at `--credits-per-request`. The request that would pass a limit isn't sent: the tool stops, the call is `refused`, and its reason names the budget. Reads the receipt cache can answer still work. `--without <group>` switches a group of tools off: they aren't listed, and a call to one is refused.
+
 ## Rules it keeps
 
 - **No tool creates an observed record.** Only the core does, from a chain read. A proposal is derived or a hypothesis, and cites at least one receipt that the case holds and that still matches its files. A test runs every tool and checks which files appear, and that no file already there changes.

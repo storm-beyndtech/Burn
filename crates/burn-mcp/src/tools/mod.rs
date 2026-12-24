@@ -13,6 +13,7 @@ use burn_core::case::CaseError;
 use burn_core::chain::AdapterError;
 use burn_core::receipt::Json;
 
+use crate::budget::Capabilities;
 use crate::server::{RunResult, Server};
 use crate::value::{list, object, text, untrusted};
 use args::Args;
@@ -27,6 +28,19 @@ pub enum Group {
     Analyse,
     /// Leave a finding for a person to review.
     Propose,
+}
+
+impl Group {
+    pub const ALL: [Group; 4] = [Group::Read, Group::Fetch, Group::Analyse, Group::Propose];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Group::Read => "read",
+            Group::Fetch => "fetch",
+            Group::Analyse => "analyse",
+            Group::Propose => "propose",
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -245,9 +259,10 @@ pub fn find(name: &str) -> Option<&'static Tool> {
     ALL.iter().find(|tool| tool.name == name)
 }
 
-/// The tools as `tools/list` gives them.
-pub fn definitions() -> Json {
-    list(TOOLS.iter().map(|tool| {
+/// The tools a run has, as `tools/list` gives them.
+pub fn definitions(capabilities: &Capabilities) -> Json {
+    let on = TOOLS.iter().filter(|tool| capabilities.allows(tool.group));
+    list(on.map(|tool| {
         let properties = tool
             .arguments
             .iter()

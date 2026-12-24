@@ -6,6 +6,7 @@ mod common;
 use std::fs;
 
 use burn_core::receipt::{Json, parse};
+use burn_mcp::budget::Capabilities;
 use burn_mcp::tools::{Group, TOOLS, definitions};
 use burn_mcp::{RunResult, Server};
 use common::*;
@@ -371,7 +372,7 @@ fn no_tool_can_create_an_observed_record() {
 
 #[test]
 fn every_tool_describes_its_arguments() {
-    let definitions = definitions();
+    let definitions = definitions(&Capabilities::default());
     let tools = items(&definitions);
     assert_eq!(tools.len(), TOOLS.len());
     for tool in tools {

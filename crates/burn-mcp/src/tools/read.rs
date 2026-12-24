@@ -8,6 +8,7 @@ use burn_core::receipt::{Json, Receipt, parse};
 
 use super::args::Args;
 use super::{Outcome, ToolError, transfers as tables};
+use crate::budget::Metered;
 use crate::server::Server;
 use crate::value::{
     count, is_address, is_signature, list, method, network, object, text, time, untrusted,
@@ -28,6 +29,9 @@ fn found(value: Json) -> Result<Outcome, ToolError> {
 pub fn overview<T: Transport>(server: &Server<T>) -> Result<Outcome, ToolError> {
     let tables = tables::read(&server.config.case)?;
     let dated: Vec<_> = tables.rows.iter().filter(|r| r.when().is_some()).collect();
+    let can_fetch =
+        server.transport.is_some() && server.config.capabilities.allows(super::Group::Fetch);
+    let left = server.transport.as_ref().map_or(0, Metered::left);
     let edge = |row: Option<&&tables::Row>| row.map_or(Json::Null, |r| time(&r.time));
     found(object([
         ("run", text(&server.config.run)),
@@ -42,7 +46,15 @@ pub fn overview<T: Transport>(server: &Server<T>) -> Result<Outcome, ToolError> 
             "proposals",
             count(super::propose::saved(&server.config.case)?),
         ),
-        ("can_fetch", Json::Bool(server.transport.is_some())),
+        ("can_fetch", Json::Bool(can_fetch)),
+        (
+            "requests_left",
+            if can_fetch {
+                Json::Number(left.to_string())
+            } else {
+                Json::Null
+            },
+        ),
     ]))
 }
 

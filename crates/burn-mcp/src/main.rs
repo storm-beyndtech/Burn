@@ -43,6 +43,8 @@ fn serve(args: ServeArgs) -> Result<(), String> {
     let mut config = Config::new(case);
     config.network = args.network;
     config.finality = args.finality;
+    config.limits = args.limits;
+    config.capabilities = args.capabilities;
     config.cache = default_cache_dir().filter(|_| !args.no_cache);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

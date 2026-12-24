@@ -155,7 +155,10 @@ async fn respond<T: Transport>(
             ("cacheScope", text("private")),
         ]),
         "tools/list" => {
-            let mut fields = BTreeMap::from([("tools".to_string(), tools::definitions())]);
+            let mut fields = BTreeMap::from([(
+                "tools".to_string(),
+                tools::definitions(&server.config.capabilities),
+            )]);
             if modern {
                 fields.insert("ttlMs".into(), Json::Number("3600000".into()));
                 fields.insert("cacheScope".into(), text("private"));

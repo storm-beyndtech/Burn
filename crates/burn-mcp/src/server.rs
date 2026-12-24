@@ -1,6 +1,5 @@
 //! One agent run on one case: the case folder, the way to the chain, and what each call did.
 
-use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -10,6 +9,7 @@ use burn_core::cache::{CachePolicy, ReceiptCache};
 use burn_core::case::CaseFolder;
 use burn_core::receipt::{Json, Sha256Digest};
 
+use crate::budget::{Capabilities, Limits, Metered};
 use crate::clock;
 use crate::tools::{self, Outcome, Tool, ToolError};
 
@@ -23,6 +23,8 @@ pub struct Config {
     pub cache: Option<PathBuf>,
     /// The id every call and proposal of this run carries.
     pub run: String,
+    pub limits: Limits,
+    pub capabilities: Capabilities,
     /// The longest one call may take.
     pub deadline: Duration,
     /// Stamps calls and proposals.
@@ -38,6 +40,8 @@ impl Config {
             finality: "finalized".into(),
             cache: None,
             run: run_id(&now, std::process::id()),
+            limits: Limits::default(),
+            capabilities: Capabilities::default(),
             deadline: Duration::from_secs(120),
             clock: clock::now,
         }
@@ -101,25 +105,14 @@ pub struct Report {
     pub produced: Vec<String>,
     /// Requests sent to the endpoint.
     pub requests: u64,
-}
-
-/// Counts the requests that go out, so a call answered from the cache can say so.
-pub(crate) struct Counted<T> {
-    inner: T,
-    sent: Cell<u64>,
-}
-
-impl<T: Transport> Transport for Counted<T> {
-    async fn post(&self, body: &[u8]) -> Result<Vec<u8>, String> {
-        self.sent.set(self.sent.get() + 1);
-        self.inner.post(body).await
-    }
+    /// What those requests cost, in the provider's credits.
+    pub credits: u64,
 }
 
 pub struct Server<T> {
     pub(crate) config: Config,
     pub(crate) folder: CaseFolder,
-    pub(crate) transport: Option<Counted<T>>,
+    pub(crate) transport: Option<Metered<T>>,
     /// The cluster, once the endpoint has named it.
     network: Option<String>,
     /// Whether a client of an earlier revision has sent `initialize`.
@@ -131,10 +124,7 @@ impl<T: Transport> Server<T> {
     pub fn new(config: Config, transport: Option<T>) -> Self {
         Self {
             folder: CaseFolder::new(&config.case),
-            transport: transport.map(|inner| Counted {
-                inner,
-                sent: Cell::new(0),
-            }),
+            transport: transport.map(|inner| Metered::new(inner, config.limits)),
             config,
             network: None,
             shook_hands: false,
@@ -142,22 +132,22 @@ impl<T: Transport> Server<T> {
     }
 
     fn sent(&self) -> u64 {
-        self.transport.as_ref().map_or(0, |t| t.sent.get())
+        self.transport.as_ref().map_or(0, Metered::sent)
     }
 
     /// Runs one tool. It always reports: a failure is a result too.
     pub async fn call(&mut self, tool: &'static Tool, arguments: Json) -> Report {
         let start = (self.config.clock)();
         let before = self.sent();
-        let deadline = self.config.deadline;
-        let ran = tokio::time::timeout(deadline, tools::run(self, tool, arguments.clone())).await;
-        let requests = self.sent() - before;
-        let outcome = ran.unwrap_or_else(|_| {
-            Err(ToolError::Timeout(format!(
-                "The call took longer than {} s.",
-                deadline.as_secs()
+        let outcome = if self.config.capabilities.allows(tool.group) {
+            self.run(tool, arguments.clone()).await
+        } else {
+            Err(ToolError::Refused(format!(
+                "The {} tools are switched off for this run.",
+                tool.group.as_str()
             )))
-        });
+        };
+        let requests = self.sent() - before;
         let end = (self.config.clock)();
         let (result, reason, value, receipts, produced) = match outcome {
             Ok(Outcome {
@@ -192,12 +182,29 @@ impl<T: Transport> Server<T> {
             receipts,
             produced,
             requests,
+            credits: requests.saturating_mul(self.config.limits.credits_per_request),
         }
+    }
+
+    /// Runs a tool inside the deadline and the budget.
+    async fn run(&mut self, tool: &Tool, arguments: Json) -> Result<Outcome, ToolError> {
+        let deadline = self.config.deadline;
+        let ran = tokio::time::timeout(deadline, tools::run(self, tool, arguments)).await;
+        // A request held back makes the read fail; the budget is the reason, not the endpoint.
+        if let Some(why) = self.transport.as_ref().and_then(Metered::take_stop) {
+            return Err(ToolError::Refused(why));
+        }
+        ran.unwrap_or_else(|_| {
+            Err(ToolError::Timeout(format!(
+                "The call took longer than {} s.",
+                deadline.as_secs()
+            )))
+        })
     }
 
     /// The chain, read through the cache. The first use asks the endpoint which cluster it serves,
     /// so no receipt is ever labelled with the wrong one.
-    pub(crate) async fn chain(&mut self) -> Result<SolanaAdapter<&Counted<T>>, ToolError> {
+    pub(crate) async fn chain(&mut self) -> Result<SolanaAdapter<&Metered<T>>, ToolError> {
         let Some(transport) = &self.transport else {
             return Err(ToolError::Refused(
                 "No RPC endpoint is set up, so nothing can be fetched.".into(),
