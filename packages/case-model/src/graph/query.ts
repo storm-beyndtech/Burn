@@ -144,9 +144,14 @@ function compareTimes(a: string, b: string): number {
   return byText(below(a), below(b));
 }
 
+/** Looked up once: a query judges thousands of edges, and only money and co-signing can be reported. */
+const standing = standingOf;
+const tierOf = (edge: GraphEdge) =>
+  edge.kind === "funds" || edge.kind === "cosigns" ? standing(edge) : edge.tier;
+
 function judge(edge: GraphEdge, filter: EdgeFilter): Verdict {
   if (filter.kinds && !filter.kinds.includes(edge.kind)) return "fail";
-  if (filter.tiers && !filter.tiers.includes(standingOf(edge))) return "fail";
+  if (filter.tiers && !filter.tiers.includes(tierOf(edge))) return "fail";
   const least = filter.minConfidence;
   if (least !== undefined) {
     const stated = edge.confidence;
