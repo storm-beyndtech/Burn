@@ -1,0 +1,52 @@
+/* A chip at the small control height: the replay's hairline box, filled on hover. */
+.root {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--icon-gap);
+  height: var(--control-sm);
+  padding: var(--space-0) var(--space-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon {
+  color: var(--text-muted);
+}
+
+.root:hover {
+  border-color: var(--border-strong);
+  background: var(--hover-bg);
+}
+
+.root:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* `data-active` is for the workshop: a story cannot hold a button down. */
+.root:active,
+.root[data-active] {
+  border-color: var(--border-strong);
+  background: var(--active-bg);
+}
+
+/* The dashes say it is missing; the colour only says it louder. */
+.root[data-missing] {
+  border-color: var(--receipt-missing);
+  border-style: dashed;
+}
+
+.root[data-missing] .icon {
+  color: var(--receipt-missing);
+}
+
+/* The whole signature, on as many lines as it takes. */
+.full {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

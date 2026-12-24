@@ -3,7 +3,7 @@ import { afterEach, expect } from "vitest";
 import { page } from "vitest/browser";
 
 type StoryContext = {
-  story?: { tags: readonly string[]; parameters: { hover?: string } };
+  story?: { tags: readonly string[]; parameters: { hover?: string; opens?: string } };
 };
 
 // Stories tagged `snapshot` that pass their play function and a11y check are compared with
@@ -30,6 +30,17 @@ afterEach(async (context) => {
       })
       .not.toBeNull();
     await page.elementLocator(root.querySelector(hover) as HTMLElement).hover();
+    // `parameters.opens` names what the hover opens after its delay, a tooltip say: without the
+    // wait, the capture has it on one machine and not on another.
+    const { opens } = story.parameters;
+    if (opens) {
+      await expect
+        .poll(() => document.querySelector(opens), {
+          timeout: 5000,
+          message: `parameters.opens matched nothing: ${opens}`,
+        })
+        .not.toBeNull();
+    }
   }
   await expect.element(page.elementLocator(root)).toMatchScreenshot();
 

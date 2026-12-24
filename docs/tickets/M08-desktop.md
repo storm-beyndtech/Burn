@@ -80,8 +80,8 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 ### BW-08-C03 · ReceiptChip (molecule)
 
 - **Goal:** A source reference (OBS-014, a tx signature, a URL). The missing state is dashed and shown in the danger tone.
-- **Files touched:** `packages/ui/src/molecules/ReceiptChip/{ReceiptChip.tsx,ReceiptChip.module.css,ReceiptChip.test.tsx,ReceiptChip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** Icon (BW-03-C03), Mono (BW-02-C03), MiddleTruncate (BW-08-C01); scaffolder BW-02-06; workshop BW-02-05
+- **Files touched:** `packages/ui/src/molecules/ReceiptChip/{ReceiptChip.tsx,ReceiptChip.module.css,ReceiptChip.test.tsx,ReceiptChip.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `apps/workshop/.storybook/vitest.setup.ts` to wait for the tooltip a hover opens, so every machine captures it
+- **Depends on:** Icon (BW-03-C03), Mono (BW-02-C03), MiddleTruncate (BW-08-C01), Tooltip (BW-03-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -90,7 +90,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 - **Goal:** Inspector section: receipts behind the selection, with missing receipts shown as gaps.
 - **Files touched:** `packages/ui/src/organisms/ReceiptsSection/{ReceiptsSection.tsx,ReceiptsSection.module.css,ReceiptsSection.test.tsx,ReceiptsSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** SectionHeader (BW-06-C06), ReceiptChip (BW-08-C03), Callout (BW-08-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Depends on:** SectionHeader (BW-06-C06), ReceiptChip (BW-08-C03), Callout (BW-08-C02), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, empty, error, loading plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S

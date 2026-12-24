@@ -3,6 +3,7 @@ export * from "./Badge";
 export * from "./Button";
 export * from "./Icon";
 export * from "./IconButton";
+export * from "./MiddleTruncate";
 export * from "./Mono";
 export * from "./ScrollArea";
 export * from "./Separator";
