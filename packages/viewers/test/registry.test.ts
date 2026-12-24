@@ -29,4 +29,13 @@ describe("viewers registry", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(viewerOpeners().map(({ viewerId }) => viewerId)).toEqual(ids);
   });
+
+  it("opens a receipt's file as a receipt, and not the response beside it", () => {
+    const first = (item: ViewerItem) =>
+      viewerOpeners().find((opener) => opener.canOpen(item))?.viewerId;
+    const digest = "2".repeat(64);
+
+    expect(first(file(`receipts/${digest}.json`))).toBe("receipt");
+    expect(first(file(`receipts/${digest}.response.json`))).not.toBe("receipt");
+  });
 });

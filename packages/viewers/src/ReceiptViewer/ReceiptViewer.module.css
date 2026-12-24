@@ -1,0 +1,59 @@
+/* The viewer fills its panel, and its body scrolls. */
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.scroll {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--pane-pad-x);
+}
+
+.fields,
+.entities {
+  margin: var(--space-0);
+  padding: var(--space-0);
+}
+
+.entities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+}
+
+.entity,
+.response {
+  display: flex;
+  min-width: 0;
+}
+
+.note {
+  margin: var(--space-0);
+}
+
+.heading {
+  margin: var(--space-0);
+  margin-block-start: var(--space-3);
+}
+
+.params {
+  margin: var(--space-0);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
