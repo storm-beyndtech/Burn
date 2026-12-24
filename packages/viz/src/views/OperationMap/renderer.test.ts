@@ -55,8 +55,11 @@ const scene = build();
 class Path {
   curves = 0;
   arcs: [number, number, number][] = [];
+  starts: [number, number][] = [];
   rects = 0;
-  moveTo() {}
+  moveTo(x: number, y: number) {
+    this.starts.push([x, y]);
+  }
   lineTo() {}
   closePath() {}
   bezierCurveTo() {
@@ -226,6 +229,78 @@ describe("levels of detail", () => {
   });
 });
 
+describe("a tangled case (BW-06-49)", () => {
+  // 13 wallets that each pay 13 others: 169 ribbons, the one across from each the widest.
+  const side = (name: string) => Array.from({ length: 13 }, (_, at) => `${name}${at}`);
+  const [payers, paid] = [side("a"), side("b")];
+  const edges: MapEdge[] = payers.flatMap((from, i) =>
+    paid.flatMap((to, j) =>
+      Array.from({ length: i === j ? 4 : 1 }, (_, n) => ({
+        id: `${from}>${to}#${n}`,
+        layer: "funds" as const,
+        from,
+        to,
+        tier: "observed" as const,
+        first: 1,
+        times: [1],
+      })),
+    ),
+  );
+  const ids = [...payers, ...paid];
+  const jobs = jobsOf(ids, edges);
+  const blocks = ids.map((each) => ({
+    id: each,
+    crowd: false,
+    job: jobs.get(each)?.kind ?? ("unknown" as const),
+    column: payers.includes(each) ? 0 : 1,
+    members: [each],
+  }));
+  const places = Object.fromEntries(
+    ids.map((each, at) => [each, { x: payers.includes(each) ? 0 : 900, y: (at % 13) * 60 }]),
+  );
+  const tangled = buildScene(
+    ids.map((each) => ({ id: each, label: each, first: 1 })),
+    edges,
+    blocks,
+    places,
+    jobs,
+  );
+  const runsOf = (more: Partial<MapState> = {}) => {
+    const runs: LinkRun[] = [];
+    const links = {
+      ready: true,
+      draw: (each: readonly LinkRun[]) => runs.push(...each),
+      kill() {},
+    };
+    const given = state({ camera: far, ...more });
+    drawMap(paper().context, 1, tangled, given, skin, links as unknown as LinkCanvas);
+    return runs.map(({ alpha, width, lines }) => ({
+      alpha,
+      width,
+      count: lines.length / FLOATS_A_LINE,
+    }));
+  };
+
+  it("draws each block's widest ways in full, the rest as threads, and leaves none out", () => {
+    const [threads, main, ...more] = runsOf();
+    expect(more).toEqual([]);
+    expect(threads).toMatchObject({ width: 1, count: 156 });
+    expect(main?.count).toBe(13);
+    expect(main?.alpha).toBeGreaterThan((threads?.alpha as number) * 3);
+  });
+
+  it("gets thinner as the columns draw together", () => {
+    const wide = runsOf().at(-1)?.width as number;
+    expect(runsOf({ camera: { ...far, k: 0.05 } }).at(-1)?.width).toBeLessThan(wide);
+  });
+
+  it("draws a picked path in full, thread or not", () => {
+    const focus = trailOf(tangled, "a3", () => true);
+    const lit = runsOf({ focus }).filter(({ alpha }) => alpha > 0.5);
+    expect(lit.reduce((sum, { count }) => sum + count, 0)).toBe(13);
+  });
+});
+
 describe("looks", () => {
   it("draws a link by its tier: solid observed, dashed derived, dotted hypothesis", () => {
     const tiered = (tier: MapEdge["tier"]) => {
@@ -254,13 +329,30 @@ describe("looks", () => {
     expect(curves(({ alpha }) => alpha < 0.2)).toBe(117 - focus.edges.size);
   });
 
-  it("runs a current of the money's own colour along a lit path (BW-06-48)", () => {
+  it("runs flames along a lit path: a yellow tip that cools to the ember (BW-06-49)", () => {
+    const rgb = (hex: string) =>
+      `rgb(${[1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ")})`;
     const flow = scene.edges.filter(({ from }) => from === id("COLLECTOR"));
+    const still = draw().marks.length;
     const { marks, moving } = draw({ flow });
-    const dots = marks.filter(({ kind, path }) => kind === "fill" && path.arcs.length > 0).at(-1);
-    expect(dots?.colour).toBe(skin.edge.active);
-    expect(dots?.alpha).toBe(1);
+    const flame = marks.slice(-6);
+    expect(marks).toHaveLength(still + 6);
+    // Drawn from the tail to the tip, each wider and stronger than the last.
+    expect(flame[0]?.colour).toBe(rgb(skin.edge.active));
+    expect(flame[5]).toMatchObject({ colour: rgb(skin.edge.tip), alpha: 1 });
+    for (let at = 1; at < 6; at++) {
+      expect(flame[at]?.width).toBeGreaterThan(flame[at - 1]?.width as number);
+      expect(flame[at]?.alpha).toBeGreaterThan(flame[at - 1]?.alpha as number);
+    }
     expect(moving).toBe(true);
+  });
+
+  it("doesn't burn the links of one wallet in step", () => {
+    const flow = scene.edges.filter(({ from }) => from === id("STAGE-1"));
+    const tips = draw({ flow })
+      .marks.at(-1)
+      ?.path.starts.map(([x]) => Math.round(x));
+    expect(new Set(tips).size).toBeGreaterThan(flow.length / 2);
   });
 
   it("draws reported money solid and fainter from afar, where dashes would be all gaps", () => {

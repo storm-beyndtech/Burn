@@ -27,6 +27,7 @@ export const colors = {
   info: "#6fb1f0",
   infoBg: "#142838",
   ember: "#ff751a",
+  emberTip: "#ffab55",
   evidenceObserved: "#e6e6e6",
   evidenceDerived: "#9bacbf",
   evidenceHypothesis: "#e4ba58",

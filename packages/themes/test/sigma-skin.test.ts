@@ -105,6 +105,7 @@ describe("sigma skin", () => {
     const skin = sigmaSkin(theme);
     expect(skin.node.selected).toBe(theme.colors["map-node-selected"]);
     expect(skin.edge.active).toBe(theme.colors["map-edge-active"]);
+    expect(skin.edge.tip).toBe(theme.colors["ember-tip"]);
     expect(skin.kind.wallet).toBe(theme.colors["kind-wallet"]);
     expect(skin.groups[0]).toBe(theme.colors["viz-group-1"]);
     expect(skin.tier.hypothesis).toBe(theme.colors["evidence-hypothesis"]);

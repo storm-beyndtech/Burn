@@ -72,6 +72,8 @@ export interface Ribbon {
   firsts: Float64Array;
   /** The surest tier it carries. */
   tier: Standing | null;
+  /** The money's main way into or out of one of its blocks: no ribbon there carries more links. */
+  main: boolean;
 }
 
 export interface Scene {
@@ -145,6 +147,21 @@ function spreadPorts(ribbons: readonly Ribbon[]) {
         before += share(ribbon);
       }
     }
+  }
+}
+
+/** Marks each block's widest funds ribbon in and its widest out, so a dense case has a shape. */
+function markMain(ribbons: readonly Ribbon[]) {
+  for (const end of ["from", "to"] as const) {
+    const widest = new Map<string, Ribbon>();
+    for (const ribbon of ribbons) {
+      const best = widest.get(ribbon[end].id);
+      const more = ribbon.edges.length - (best?.edges.length ?? 0);
+      if (!best || more > 0 || (more === 0 && ribbon.id < best.id)) {
+        widest.set(ribbon[end].id, ribbon);
+      }
+    }
+    for (const ribbon of widest.values()) ribbon.main = true;
   }
 }
 
@@ -257,7 +274,7 @@ export function buildScene(
     if (!ribbon) {
       const { layer, first, tier } = edge;
       const empty = { edges: [], ids: new Set<string>(), firsts: new Float64Array() };
-      ribbon = { id: key, layer, from, to, a: from, b: to, ...empty, first, tier };
+      ribbon = { id: key, layer, from, to, a: from, b: to, ...empty, first, tier, main: false };
       ribbons.set(key, ribbon);
     }
     ribbon.edges.push(edge);
@@ -271,6 +288,9 @@ export function buildScene(
   spreadPorts([...ribbons.values()]);
   const byLayer = (layer: OperationLayer) =>
     [...ribbons.values()].filter((ribbon) => ribbon.layer === layer);
+
+  const funds = byLayer("funds");
+  markMain(funds);
 
   const spread = new Map<number, number[]>();
   for (const { column, x } of groups) {
@@ -302,7 +322,7 @@ export function buildScene(
       .sort((a, b) => a.step - b.step),
     ribbons: [...ribbons.values()],
     ribbonsBy: {
-      funds: byLayer("funds"),
+      funds,
       payer: byLayer("payer"),
       signer: byLayer("signer"),
       cosigner: byLayer("cosigner"),

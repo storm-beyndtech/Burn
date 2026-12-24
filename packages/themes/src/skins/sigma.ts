@@ -23,6 +23,8 @@ export interface SigmaSkin {
     rest: string;
     /** The active trace, and edges of the selection. */
     active: string;
+    /** The hot tip of what moves along it, as in the Burn mark (BW-06-49). */
+    tip: string;
   };
   /** Edge colour by tier, drawn with the line style 09-visualization gives each tier. */
   tier: { observed: string; derived: string; hypothesis: string };
@@ -90,7 +92,7 @@ export function sigmaSkin(theme: Theme): SigmaSkin {
       selected: token("map-node-selected"),
       hovered: token("ember"),
     },
-    edge: { rest: token("map-edge"), active: token("map-edge-active") },
+    edge: { rest: token("map-edge"), active: token("map-edge-active"), tip: token("ember-tip") },
     tier: {
       observed: token("evidence-observed"),
       derived: token("evidence-derived"),
