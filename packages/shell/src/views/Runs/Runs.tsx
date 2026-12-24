@@ -192,9 +192,9 @@ export function Runs({ runs, error = null, store = sessionSelection, className }
     body = (
       <>
         <p className={styles.total} data-testid="runs-total">
-          <span>
+          <strong>
             {count(total.calls)} {total.calls === 1 ? "call" : "calls"}
-          </span>
+          </strong>
           <span>{tookWords(total.time)}</span>
           <Credits value={total.credits} />
         </p>

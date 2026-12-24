@@ -38,7 +38,7 @@ A group named `Runs`. Each tool is a named group with a level 3 heading. Tools a
 
 ## Tokens used
 
-`--space-0`, `--space-2`, `--space-3`, `--space-4`, `--pane-pad-x`, `--text`, `--text-muted`, `--text-sm`.
+`--text`, `--space-6`, `--space-5`, `--space-0`, `--space-3`, `--text-muted`, `--text-sm`, `--leading-ui`, `--text-h1`, `--weight-semibold`, `--leading-h1`, `--space-2`.
 
 ## Do / don't
 
