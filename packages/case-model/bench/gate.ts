@@ -11,8 +11,11 @@ import { type BaselineData, type Bench, expect } from "vitest";
 
 /** The most a run may slow down before it fails: the median, against the baseline's. */
 const TOLERANCE = 1.1;
-/** How many times a benchmark over the limit is measured, on both sides, before it fails. */
-const ATTEMPTS = 3;
+/**
+ * How many times a benchmark over the limit is measured, on both sides, before it fails. After
+ * three, code that hadn't changed still failed now and then: the noisiest differ by a fifth.
+ */
+const ATTEMPTS = 7;
 const RESULTS = "test-results/bench";
 
 /** Slow work (builds) runs a fixed number of times; quick work runs for a second. */

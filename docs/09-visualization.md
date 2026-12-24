@@ -43,9 +43,11 @@ A case opens on the map. Every view answers one question, and a new view needs a
 
 - **Colour carries meaning.** Money is the ember, on the map and in the graph, so a case reads as the burn moving through a pipeline. The wallets it runs through have the colour of their job (`--job-*`): green where money comes in, the ember and its tint where it moves on, purple where it gathers or stops. A job without a rule stays neutral, and so does a link that isn't money, unless it is about a wallet where money comes in (green) or gathers or stops (purple).
 - **Size carries weight.** Busy wallets and hubs are drawn larger, so the shape of a case shows before any name does.
-- **A crowd is drawn by its hubs.** Past 4,000 links the graph draws only each node's link to the hub it belongs to, and says so; hovering or picking a node draws all of its own.
+- **One kind of graph, at every size** (BW-06-45). Each node hangs from the hub it belongs to, by money before paperwork, so a case reads as bursts joined by bridges, whether it has 200 nodes or 10,000. Links across that shape are faint; past 4,000 links they aren't drawn at all, and the graph says so. Hovering or picking a node draws all of its own. What nothing links to stands in a small block under the rest.
+- **No white in the graph** (BW-06-46). On a dark theme a near-white mark outshines the money, and a crowd of them blurs. Every job colour keeps its hue at a size of two pixels. A transaction has its wallet's colour, so a burst is one colour.
+- **Not a bubble map.** Small dots, burst trees and ember trails: no large bubbles, no colour per cluster, and no depth or turning, which would hide links behind links.
 - **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them.
-- **The analyst can rearrange it.** Wallets, crowds and graph nodes drag, and stay where they are put until Re-layout. In the graph a dragged node pulls on what it is linked to: what hangs from it alone follows, the rest bends and leans back (BW-06-41). A place is presentation, never evidence.
+- **The analyst can rearrange it.** Wallets, crowds and graph nodes drag, and stay where they are put until Re-layout. In the graph the forces that laid the case out answer the drag (BW-06-47): a burst trails its hub and closes round it again, bursts across a bridge lean after it, what is in the way makes room, and what the drag doesn't reach stays exactly where it was. Nothing leans back. A place is presentation, never evidence.
 - **Nothing stands over the picture unasked.** The key opens from a button, and a control appears only when the case has something for it.
 
 ## Spatial continuity

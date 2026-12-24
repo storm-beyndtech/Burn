@@ -242,7 +242,7 @@ Each library is fenced to one place by lint, so swapping one later touches one p
 | shiki | MIT | `packages/viewers`, `themes/syntax` |
 | unified, remark-*, rehype-* | MIT | `viewers/MarkdownViewer` |
 | sigma | MIT | `packages/viz` |
-| graphology (+ graphology-layout-forceatlas2) | MIT | `case-model/src/graph` (index), `packages/viz` |
+| graphology | MIT | `case-model/src/graph` (index), `packages/viz` |
 | @visx/*, d3-* | MIT / ISC | `packages/viz` |
 | zustand | MIT | `viz/store`, `shell/state` |
 | zod | MIT | `case-model`, `themes/schema.ts`, `shell/layout/envelope.ts` |

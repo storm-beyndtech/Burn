@@ -8,7 +8,10 @@ export type Positions = Readonly<Record<string, Point>>;
 /** What a layout needs from a projection: the nodes, and the links that pull them together. */
 export interface LayoutInput {
   nodes: readonly string[];
+  /** The links that hold the picture together: a tree for each part (GraphView's backbone). */
   edges: readonly (readonly [string, string])[];
+  /** The other links, which only lean. */
+  weak?: readonly (readonly [string, string])[];
 }
 
 /** The re-layout command's result: a named action and the positions that undo it. */
@@ -57,7 +60,8 @@ export function createLayoutClient(spawn: () => LayoutWorker = spawnLayoutWorker
       });
     }
     const id = ++next;
-    const request: LayoutRequest = { id, type, nodes: input.nodes, edges: input.edges, kept };
+    const { nodes, edges, weak = [] } = input;
+    const request: LayoutRequest = { id, type, nodes, edges, weak, kept };
     return new Promise<Positions>((resolve, reject) => {
       pending.set(id, { resolve, reject });
       worker?.postMessage(request);

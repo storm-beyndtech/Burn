@@ -4,13 +4,25 @@ import { buildIndex, type CaseIndex } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
 import { builtinThemes, type SigmaSkin, sigmaSkin } from "@burn/themes";
 import { TooltipProvider } from "@burn/ui";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
 import { dependencyOf, edgeLook, inkOf, nodeLook, rgba } from "../../parts/SigmaStage/looks";
 import { createSelectionStore } from "../../store/selection";
 import { defaultGraphViewState, GraphView, type GraphViewState } from "./GraphView";
+
+// The first scene of the whole launch desk can take over a second on a busy machine. How fast it is
+// is the perf harness's job.
+configure({ asyncUtilTimeout: 10_000 });
 
 // Counts the global projections, so a test can tell that selecting doesn't redo one (BW-06-23).
 const projections = vi.hoisted(() => ({ global: 0 }));
@@ -310,6 +322,37 @@ describe("GraphView", () => {
         expect(inkOf(sigma.primitives, colour(node))).toBe(rgba(skin.job[job]));
       }
       expect(nodeStyle(sigma, "labelColor")(attributesOf(sigma, other))).toBe(skin.label.color);
+    });
+
+    it("gives a transaction its wallet's colour, and money both ways the ember", async () => {
+      setup({ state: { ...local, mode: "global" } }, []);
+      const sigma = await drawn();
+      const graph = sigma.graph as unknown as {
+        nodes(): string[];
+        neighbors(id: string): string[];
+      };
+      const nodes = graph.nodes().map((id) => {
+        const { kind, paint } = attributesOf(sigma, id);
+        return { id, kind, paint };
+      });
+      const jobs = nodes.filter(
+        ({ kind, paint }) => kind === "tx" && String(paint).startsWith("job-"),
+      );
+      expect(jobs.length).toBeGreaterThan(0);
+      for (const { id, paint } of jobs.slice(0, 200)) {
+        expect(graph.neighbors(id).map((other) => attributesOf(sigma, other).paint)).toContain(
+          paint,
+        );
+      }
+      const colour = nodeStyle(sigma, "color");
+      const both = nodes.find(({ kind, paint }) => kind === "wallet" && paint === "money");
+      expect(both).toBeDefined();
+      expect(inkOf(sigma.primitives, colour(attributesOf(sigma, both?.id ?? "")))).toBe(
+        rgba(skin.edge.active),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      expect(screen.getByText("Money both ways")).toBeVisible();
+      expect(screen.getByText("Transaction, in its wallet's colour")).toBeVisible();
     });
 
     it("doesn't project the global graph again when the selection or the hover changes", async () => {

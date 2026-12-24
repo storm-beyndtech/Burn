@@ -22,7 +22,7 @@ Generating and indexing the desk takes a few seconds; a full run takes about hal
 
 ## The regression gate
 
-The index benchmarks' own gate (`packages/case-model/bench/gate.ts`, explained in the README beside it): with `BENCH_BASELINE` naming a folder of results from another run, each benchmark fails when its median is more than 10% slower than the result of the same name, after up to three attempts that measure both sides again. `.github/workflows/perf.yml` runs both packages' benchmarks on every pull request against its base branch and posts the numbers as the `bench-<commit>` artifact. The local depth-2 projection is also held to its 100ms budget, and the case layout and the crew projection to their 200ms.
+The index benchmarks' own gate (`packages/case-model/bench/gate.ts`, explained in the README beside it): with `BENCH_BASELINE` naming a folder of results from another run, each benchmark fails when its median is more than 10% slower than the result of the same name, after up to seven attempts that measure both sides again. `.github/workflows/perf.yml` runs both packages' benchmarks on every pull request against its base branch and posts the numbers as the `bench-<commit>` artifact. The local depth-2 projection is also held to its 100ms budget, and the case layout and the crew projection to their 200ms.
 
 ## What it doesn't check
 
