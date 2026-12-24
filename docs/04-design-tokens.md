@@ -58,7 +58,7 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--info` | Information | `#6fb1f0` | `#6fb1f0` | `#1f60a3` |
 | `--info-bg` | Fill behind info text | `#142838` | `#142838` | `#e1edf9` |
 | `--ember` | Brand. Active traces and navigation marks only | `#ff751a` | `#ff751a` | `#d9501a` |
-| `--ember-tip` | The hot tip of what moves along an active trace; never text or a fill | `#ffab55` | `#ffab55` | `#ee9a2b` |
+| `--ember-tip` | The hot tip of what moves along an active trace; never text or a fill | `#ff9e46` | `#ff9e46` | `#e98827` |
 
 **Evidence**
 
