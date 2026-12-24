@@ -6,7 +6,8 @@ import {
   judgeEdge,
   type NodeKind,
   type QueryApi,
-  type Tier,
+  type Standing,
+  standingOf,
 } from "@burn/case-model";
 
 /**
@@ -33,7 +34,7 @@ export interface GraphViewEdge {
   kind: EdgeKind;
   from: string;
   to: string;
-  tier: Tier;
+  tier: Standing;
 }
 
 export interface GraphProjection {
@@ -70,7 +71,7 @@ export function projectGlobal(index: CaseIndex, filter: GraphFilter = {}): Graph
     if (!shown.has(edge.from) || !shown.has(edge.to)) return;
     const verdict = judgeEdge(edge, edgeFilter);
     if (verdict === "pass")
-      edges.push({ id, kind: edge.kind, from: edge.from, to: edge.to, tier: edge.tier });
+      edges.push({ id, kind: edge.kind, from: edge.from, to: edge.to, tier: standingOf(edge) });
     else if (verdict !== "fail") hidden[verdict]++;
   });
   return { nodes, edges, hidden, truncated: false };
@@ -119,7 +120,7 @@ export function projectLocal(
   for (const id of edgeIds) {
     const edge = graph.getEdgeAttributes(id);
     if (shown.has(edge.from) && shown.has(edge.to)) {
-      edges.push({ id, kind: edge.kind, from: edge.from, to: edge.to, tier: edge.tier });
+      edges.push({ id, kind: edge.kind, from: edge.from, to: edge.to, tier: standingOf(edge) });
     }
   }
   return { nodes, edges, hidden, truncated };

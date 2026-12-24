@@ -1,4 +1,4 @@
-import type { CaseIndex, Tier } from "@burn/case-model";
+import type { CaseIndex, Standing } from "@burn/case-model";
 import type { SigmaSkin } from "@burn/themes";
 import {
   IconButton,
@@ -25,6 +25,7 @@ import { VizTooltip } from "../../parts/VizTooltip";
 import { createCaseClock } from "../../projections/clock";
 import { JOB_KEY, JOB_LABEL, jobsOf } from "../../projections/jobs";
 import { type OperationProjection, projectOperation } from "../../projections/operation";
+import { reportedWords } from "../../projections/standing";
 import {
   type SelectionStore,
   selection as sessionSelection,
@@ -34,7 +35,7 @@ import { layoutCase, type Places, placeCase } from "./columns";
 import styles from "./OperationMap.module.css";
 import { crowdLabel, type Focus, type Spark, type WindowView } from "./renderer";
 import { createReplay, type ReplayEvent } from "./replay";
-import { buildScene, firstsOf, type MapEdge, type OperationLayer, TIER_RANK } from "./scene";
+import { buildScene, firstsOf, type MapEdge, type OperationLayer, surer } from "./scene";
 import { nearby, trailOf } from "./trace";
 import { useCaseCanvas } from "./useCaseCanvas";
 
@@ -95,13 +96,15 @@ const ROLE_TOKEN: Record<Role, ColorToken> = {
   signer: "roleSigner",
   cosigner: "roleCosigner",
 };
-const TIER_LINK: Record<Tier, string> = {
+const TIER_LINK: Record<Standing, string> = {
   observed: "Money",
+  reported: "Reported, no signature",
   derived: "Derived funds",
   hypothesis: "Hypothesis funds",
 };
-const TIER_TOKEN: Record<Tier, ColorToken> = {
+const TIER_TOKEN: Record<Standing, ColorToken> = {
   observed: "mapEdgeActive",
+  reported: "mapEdgeActive",
   derived: "evidenceDerived",
   hypothesis: "evidenceHypothesis",
 };
@@ -128,6 +131,8 @@ interface MapData {
   /** Dated flows, for the clock and the comets. */
   flowEvents: ReplayEvent[];
   flowCount: number;
+  /** How many of them name no transaction. */
+  reported: number;
 }
 
 /** Turns the operation projection into the map's wallets and links. */
@@ -139,6 +144,7 @@ function mapData(operation: OperationProjection): MapData {
   const edgeOfFlow = new Map<string, string>();
   const txWhen = new Map<string, { time: number; day: Day | undefined }>();
   const flowEvents: ReplayEvent[] = [];
+  let reported = 0;
   for (const flow of operation.flows.values()) {
     const id = `funds:${flow.from}->${flow.to}:${flow.asset}`;
     let edge = funds.get(id);
@@ -155,7 +161,8 @@ function mapData(operation: OperationProjection): MapData {
       funds.set(id, edge);
     }
     edgeOfFlow.set(flow.id, id);
-    if (TIER_RANK[flow.tier] < TIER_RANK[edge.tier as Tier]) edge.tier = flow.tier;
+    if (flow.tier === "reported") reported++;
+    if (surer(flow.tier, edge.tier)) edge.tier = flow.tier;
     if (flow.time === null) continue;
     if (flow.day) {
       edge.days ??= [];
@@ -178,7 +185,7 @@ function mapData(operation: OperationProjection): MapData {
       layer: role.role,
       from: role.from,
       to: role.to,
-      tier: null,
+      tier: role.txs.length === 0 ? "reported" : null,
       first: seen[0]?.time ?? null,
       times: seen.flatMap(({ time, day }) => (day ? [] : [time])),
       ...(days.length > 0 && { days }),
@@ -200,6 +207,7 @@ function mapData(operation: OperationProjection): MapData {
     edgeOfFlow,
     flowEvents,
     flowCount: operation.flows.size,
+    reported,
   };
 }
 
@@ -502,20 +510,20 @@ export function OperationMap({
 
   const legend: LegendItem[] = useMemo(() => {
     if (!data || !scene) return [];
-    const tiers = new Set<Tier>();
-    for (const edge of data.edges) if (edge.tier) tiers.add(edge.tier);
+    const tiers = new Set<Standing>();
+    for (const { layer, tier } of data.edges) if (layer === "funds" && tier) tiers.add(tier);
     return [
       // A mark and a crowd have the job's colour; the money between them is the ember.
       ...JOB_KEY.filter(({ kind }) => scene.groups.some((group) => group.job === kind)).map(
         ({ kind, token, shape }) => ({ label: JOB_LABEL[kind], token, shape }),
       ),
       ...(state.layers.funds
-        ? (["observed", "derived", "hypothesis"] as const)
+        ? (["observed", "reported", "derived", "hypothesis"] as const)
             .filter((tier) => tiers.has(tier))
             .map((tier) => ({
               label: TIER_LINK[tier],
               token: TIER_TOKEN[tier],
-              shape: "line" as const,
+              shape: tier === "reported" ? ("dashes" as const) : ("line" as const),
             }))
         : []),
       ...(["payer", "signer", "cosigner"] as const)
@@ -646,6 +654,7 @@ export function OperationMap({
           )}
           <p className={styles.footer}>
             {plural(walletCount, "wallet")} · {plural(linkCount, "link")}
+            {data && data.reported > 0 && ` · ${reportedWords(data.reported)}`}
             {undated > 0 && ` · ${undated} with no date, always shown`}
             {cursor !== null &&
               ` · ${flowsShown} of ${plural(data?.flowCount ?? 0, "flow")} by the cursor`}

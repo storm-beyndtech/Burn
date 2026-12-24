@@ -1,4 +1,4 @@
-import type { ConfidenceWord, EdgeKind, NodeKind, Tier } from "@burn/case-model";
+import type { ConfidenceWord, EdgeKind, NodeKind, Standing } from "@burn/case-model";
 import type { GraphFilter } from "../../projections/graph";
 
 /**
@@ -9,7 +9,7 @@ import type { GraphFilter } from "../../projections/graph";
 export interface GraphFilters {
   nodeKinds: readonly NodeKind[] | null;
   edgeKinds: readonly EdgeKind[] | null;
-  tiers: readonly Tier[] | null;
+  tiers: readonly Standing[] | null;
   /** A number from 0 to 1 or a word; ADR-031 never turns one into the other. */
   minConfidence: number | ConfidenceWord | null;
   /** The view's own window, milliseconds, both ends included. The shared window applies when null. */

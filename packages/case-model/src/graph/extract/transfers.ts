@@ -215,7 +215,7 @@ export function extractTransfers(
     const target = cell("to");
     const amount = cell("lamports") ?? cell("sol") ?? cell("amount");
     const signature = cell("signature");
-    if (!source || !target || !amount || (columns.signature >= 0 && !signature?.value)) {
+    if (!source || !target || !amount || (columns.signature >= 0 && !signature)) {
       out.problems.push({ source: at(path, line), message: "row is missing a column" });
       continue;
     }
@@ -227,7 +227,8 @@ export function extractTransfers(
       });
       continue;
     }
-    if (signature && !once(signature.value, isSignature)) {
+    // A blank one is a transfer the case only reports (ADR-031, amendment 12).
+    if (signature?.value.trim() && !once(signature.value, isSignature)) {
       out.problems.push({
         source: at(path, line, signature.column),
         message: "not a Solana signature",
@@ -289,7 +290,7 @@ export function extractTransfers(
 
     const time = cell("time")?.value.trim();
     const seen = time ? seenOf(time) : seenOf(cell("dayWat")?.value.trim(), "WAT");
-    const tx = signature?.value ?? null;
+    const tx = signature?.value.trim() || null;
     if (tx && !transactions.has(tx)) {
       transactions.add(tx);
       out.nodes.push({

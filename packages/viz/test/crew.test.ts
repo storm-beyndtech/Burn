@@ -128,6 +128,38 @@ describe("projectCrew's rules", () => {
     expect(found(project(table(rows), launches()))).toEqual([[wallet(backer), [2, 1]]]);
   });
 
+  it("says when a mark can't do without a transfer that names no transaction", () => {
+    const signed = (digit: string) => digit.repeat(87);
+    const rows = (
+      ...all: [signature: string, from: string, to: string, hour: number][]
+    ): CaseFile => ({
+      path: "transfers.csv",
+      content: [
+        "signature,block_time,source,target,lamports",
+        ...all.map(([signature, from, to, hour]) =>
+          [signature, at(hour), from, to, "5000000"].join(","),
+        ),
+      ].join("\n"),
+    });
+    const marked = (projection: CrewProjection) =>
+      projection.backers.map(({ marks }) => marks.map(({ reported }) => reported));
+    const some = project(
+      rows([signed("5"), backer, one, 8], [signed("6"), backer, mid, 7], ["", mid, two, 8]),
+      launches(),
+    );
+    expect(some.reported).toBe(1);
+    expect(marked(some)).toEqual([[false, true]]);
+    expect(some.reason(wallet(backer), token(mintB))?.reported).toBe(1);
+
+    // As near by a signed payment: that one is the reason, though the other left later.
+    const both = project(
+      rows([signed("5"), backer, one, 8], [signed("6"), backer, two, 7], ["", backer, two, 8]),
+      launches(),
+    );
+    expect(marked(both)).toEqual([[false, false]]);
+    expect(both.reason(wallet(backer), token(mintB))?.reported).toBe(0);
+  });
+
   it("counts a payment known only by its day as before a launch that day, and says so", () => {
     const paid = (day: string): CaseFile => ({
       path: "transfers.csv",
@@ -181,7 +213,11 @@ describe("projectCrew's rules", () => {
     expect(projection.backers).toMatchObject([
       { id: wallet(one), marks: [{ steps: 0 }, { steps: 0 }] },
     ]);
-    expect(projection.reason(wallet(one), token(mintA))).toEqual({ path: [], least: null });
+    expect(projection.reason(wallet(one), token(mintA))).toEqual({
+      path: [],
+      least: null,
+      reported: 0,
+    });
     expect(projection.reason(wallet(two), token(mintA))).toBeNull();
     expect(projection.launches.map(({ time }) => time)).toEqual([Date.parse(at(20)), null]);
     expect(traces(projection)).toEqual(["no-funds", "undated-launch"]);

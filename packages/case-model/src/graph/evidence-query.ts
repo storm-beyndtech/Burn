@@ -2,7 +2,7 @@ import { sha256Hex } from "../import/prepared-case-v2";
 import type { CoverageRecord } from "../schema/coverage";
 import type { ConfidenceWord, StatedConfidence } from "../schema/primitives";
 import type { CaseIndex } from "./index";
-import type { EdgeKind, GraphEdge } from "./types";
+import { type EdgeKind, type GraphEdge, isReported } from "./types";
 
 /**
  * Evidence queries (ADR-032, BW-05-14): for workflows, `burn verify` and agents, not for drawing.
@@ -13,6 +13,7 @@ import type { EdgeKind, GraphEdge } from "./types";
  * - **skipped rows:** rows the transfer tables hold that the index couldn't read;
  * - **confidence it couldn't judge:** a word against a number, or a number against a word;
  * - **undated:** transfers with no time, against a time window;
+ * - **reported:** transfers that name no transaction, so they are no evidence (ADR-031);
  * - **stopped:** the run reached its budget before it finished.
  *
  * "No path" is said within its scope: the network, window, roles and coverage it searched. A
@@ -71,6 +72,8 @@ export interface EvidenceAnswer {
   excluded: {
     /** Rows the case's transfer tables hold that weren't read, by reason. */
     skippedRows: { reason: string; count: number }[];
+    /** Transfers and co-signings that name no transaction: nobody can check them. */
+    reported: number;
     /** Edges whose confidence couldn't be compared with the filter. */
     confidence: number;
     /** Transfers with no time, against the window. */
@@ -181,7 +184,7 @@ export async function evidenceQuery(
     window,
     ...(request.minConfidence !== undefined && { minConfidence: request.minConfidence }),
   };
-  const excluded = { confidence: 0, undated: 0, network: 0, identity: 0 };
+  const excluded = { reported: 0, confidence: 0, undated: 0, network: 0, identity: 0 };
   const counted = new Set<string>();
   const budget = request.budget?.edges ?? Number.POSITIVE_INFINITY;
   let examined = 0;
@@ -195,9 +198,9 @@ export async function evidenceQuery(
       counted.add(id);
       return false;
     };
-    if (verdict === "confidence") return once("confidence");
-    if (verdict === "undated") return once("undated");
     if (verdict === "fail") return false;
+    if (isReported(edge)) return once("reported");
+    if (verdict !== "pass") return once(verdict);
     if (network !== null && edge.kind === "funds" && (edge.network ?? null) !== network)
       return once("network");
     return true;
@@ -298,6 +301,7 @@ export async function evidenceQuery(
     `coverage ${state}${gaps.length ? ` (${gaps.length} gap${gaps.length > 1 ? "s" : ""})` : ""}`,
   ].join(", ");
   const left = [
+    excluded.reported && `${excluded.reported} reported with no signature`,
     excluded.undated && `${excluded.undated} undated`,
     excluded.confidence && `${excluded.confidence} with confidence it couldn't compare`,
     excluded.network && `${excluded.network} on another or no network`,

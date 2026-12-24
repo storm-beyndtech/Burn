@@ -5,7 +5,8 @@ import { addressMaker, seeded, signature } from "@burn/fixtures";
  * promoter, then two days later stages 24 buyers through three wallets, who all buy within ten
  * seconds; 40 members of the public follow; the buyers send their proceeds to one collector, which
  * cashes out six hours on. Bursts of seconds between waits of days, a crowd, and one way out.
- * Every wallet, time and amount is synthetic.
+ * Every wallet, time and amount is synthetic. With `reported`, what follows the buyers' trades names
+ * no transaction, as in a case whose investigator kept no signatures for it.
  */
 export const PROMOTER_NAMES = [
   "FUNDER",
@@ -25,7 +26,7 @@ const START = Date.parse("2026-05-01T12:00:00Z");
 /** The staging starts two days after the promoter is paid. */
 export const PROMOTER_LAUNCH = START + 48 * HOUR;
 
-export function promoterCase() {
+export function promoterCase(reported = false) {
   const random = seeded(44);
   const address = addressMaker(random);
   const named = Object.fromEntries(PROMOTER_NAMES.map((name) => [name, address()])) as Record<
@@ -35,10 +36,12 @@ export function promoterCase() {
   const buyers = Array.from({ length: 24 }, address);
   const crowd = Array.from({ length: 40 }, address);
   const rows: string[] = [];
-  const pay = (time: number, from: string, to: string, sol: number) =>
+  let unsigned = false;
+  const pay = (time: number, from: string, to: string, sol: number) => {
+    const signed = signature(random);
     rows.push(
       [
-        signature(random),
+        unsigned ? "" : signed,
         new Date(time).toISOString(),
         from,
         to,
@@ -46,6 +49,7 @@ export function promoterCase() {
         String(Math.round(sol * 1e9)),
       ].join(","),
     );
+  };
   const stages = [named["STAGE-1"], named["STAGE-2"], named["STAGE-3"]];
 
   pay(START, named.FUNDER, named.PROMOTER, 40);
@@ -61,6 +65,7 @@ export function promoterCase() {
   crowd.forEach((person, at) => {
     pay(PROMOTER_LAUNCH + 660 * SECOND + at * 7 * SECOND, person, named.POOL, 0.5);
   });
+  unsigned = reported;
   buyers.forEach((buyer, at) => {
     pay(PROMOTER_LAUNCH + 900 * SECOND + at * 2 * SECOND, buyer, named.COLLECTOR, 3);
   });

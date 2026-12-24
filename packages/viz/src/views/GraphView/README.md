@@ -16,6 +16,8 @@ It is drawn by sigma.js (ADR-009) from the graph projection (BW-06-10), and it r
 
 Positions are per-view state. A case with no positions yet gets the full layout, as Re-layout does. After that only nodes without a position are placed (the layout worker, BW-06-08), and only a drag and **Re-layout** move the rest. Dragging a node runs the layout's own forces on what is near (BW-06-47): a burst trails its hub and closes round it, bursts across a bridge lean after it, what is in the way makes room, and the rest stays exactly where it was. Dragging one of several selected nodes takes them all. Nothing recentres on a selection; **Focus** does that when asked (09-visualization, Spatial continuity). Positions are presentation, never evidence: they are not written to the case.
 
+Money no signature backs is reported, not proved (ADR-031, amendment 12): the ember, fainter and in short dashes, with its own line in the key and its own filter, and the count beside the nodes and links.
+
 ## Props
 
 | Prop            | Type                | Default             | Notes                                                        |

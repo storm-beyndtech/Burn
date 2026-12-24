@@ -6,6 +6,7 @@ import { type GeneratedCrew, generateCrew } from "@burn/fixtures/crew";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type ContractView, readMarked, selectionContract } from "../../../test/contract";
+import { unsignedTransfers } from "../../../test/unsigned";
 import { createSelectionStore, type SelectionStore, selection } from "../../store/selection";
 import { CampaignView, type CampaignViewProps, defaultCampaignViewState } from "./CampaignView";
 
@@ -228,6 +229,24 @@ describe("CampaignView", () => {
     expect(screen.getAllByTestId("campaign-wallet")).toHaveLength(21);
     expect(marks()[0]).toHaveAccessibleName(/0 steps: the creator of/);
   }, 30_000);
+
+  it("draws a mark that rests on a transfer with no signature hollow, and says which it is", () => {
+    const unsigned = buildIndex(unsignedTransfers(crew.files));
+    setup({ index: unsigned });
+    expect(summary()).toHaveTextContent(/transfers reported, no signature/);
+    const mark = marks().find(
+      (each) => each.dataset.reported === "true" && each.textContent === "2",
+    );
+    expect(mark).toHaveAccessibleName(/by a transfer with no signature$/);
+    fireEvent.click(mark as HTMLElement);
+    const reason = screen.getByRole("region", { name: "Transfers behind the mark" });
+    expect(reason).toHaveTextContent("2 transfers reported, no signature");
+    expect(within(reason).getAllByText(/, no signature, to/)).toHaveLength(2);
+    cleanup();
+    setup();
+    expect(marks().every((each) => each.dataset.reported === "false")).toBe(true);
+    expect(summary()).not.toHaveTextContent("no signature");
+  });
 
   it("never says who owns a wallet", () => {
     setup();

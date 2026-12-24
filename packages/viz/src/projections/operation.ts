@@ -6,6 +6,8 @@ import {
   type IndexChange,
   type IndexedNode,
   nodeId,
+  type Standing,
+  standingOf,
 } from "@burn/case-model";
 import { createWhen, type When } from "./when";
 
@@ -41,7 +43,8 @@ export interface OperationFlow {
   time: number | null;
   /** The first and last moment it can have been, when the case gives only its day (ADR-031). */
   day?: When["day"];
-  tier: GraphEdge["tier"];
+  /** Its tier, or reported when it names no transaction. */
+  tier: Standing;
   confidence: GraphEdge["confidence"];
 }
 
@@ -248,7 +251,7 @@ export function projectOperation(index: CaseIndex): LiveOperation {
       tx,
       time: when?.time ?? null,
       ...(when?.day && { day: when.day }),
-      tier: edge.tier,
+      tier: standingOf(edge),
       confidence: edge.confidence,
     };
     touched.flows.touch(edge.id);

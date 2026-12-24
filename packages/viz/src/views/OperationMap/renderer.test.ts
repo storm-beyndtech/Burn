@@ -238,6 +238,11 @@ describe("looks", () => {
     expect(observed.dash).toEqual([]);
     expect(tiered("derived").colour).toBe(skin.tier.derived);
     expect(tiered("derived").dash).toHaveLength(2);
+    // Money that names no transaction keeps the ember, in dashes and fainter (BW-07-23).
+    const reported = tiered("reported");
+    expect(reported.colour).toBe(skin.edge.active);
+    expect(reported.dash).toHaveLength(2);
+    expect(reported.alpha).toBeLessThan(observed.alpha);
     expect(tiered("hypothesis").colour).toBe(skin.tier.hypothesis);
   });
 

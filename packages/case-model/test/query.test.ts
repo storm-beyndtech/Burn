@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createIncrementalIndex } from "../src/graph/incremental";
 import { buildIndex } from "../src/graph/index";
 import { createQueryApi } from "../src/graph/query";
-import { nodeId } from "../src/graph/types";
+import { type GraphEdge, nodeId, type Standing, standingOf } from "../src/graph/types";
 
 // BW-04-14: the query API over a small case with every kind of edge it filters on: links, a
 // supports edge stated as a word, a contradicts edge stated as a number, and transfers on two
@@ -113,6 +113,32 @@ describe("neighbours", () => {
     expect(ids(hypothesis)).toEqual([hyp, obs2]);
     expect(kinds(hypothesis.edges)).toEqual(["contradicts"]);
     expect(ids(api.neighbours(hyp, { tiers: ["derived"] }))).toEqual([hyp]);
+  });
+
+  it("tells a transfer with no signature apart from an observed one", () => {
+    const table = (signature: string) =>
+      buildIndex([
+        {
+          path: "transfers.csv",
+          content: [
+            "signature,from_address,to_address,kind,lamports",
+            `${signature},${A},${B},transfer,5`,
+            `${signature},${A},${C},cosign,`,
+          ].join("\n"),
+        },
+      ]);
+    const kindsOf = (from: ReturnType<typeof table>, tier: Standing) =>
+      createQueryApi(from)
+        .neighbours(a, { tiers: [tier] })
+        .edges.map((id) => from.graph.getEdgeAttribute(id, "kind"))
+        .sort();
+    expect(kindsOf(table(""), "reported")).toEqual(["cosigns", "funds"]);
+    expect(kindsOf(table(""), "observed")).toEqual([]);
+    expect(kindsOf(table(s1), "reported")).toEqual([]);
+    expect(kindsOf(table(s1), "observed")).toEqual(["cosigns", "funds"]);
+    // Only what is observed is reported: a weaker tier keeps its own name.
+    const [edge] = table("").graph.mapEdges((_, each) => each);
+    expect(standingOf({ ...edge, tier: "hypothesis" } as GraphEdge)).toBe("hypothesis");
   });
 
   it("compares a numeric minimum with numbers only, and counts the words it can't judge", () => {

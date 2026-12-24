@@ -82,6 +82,17 @@ describe("a transfer the case gives only the day of", () => {
     expect(event).toMatchObject({ time: start, day: [start - 3_600_000, start + 82_800_000 - 1] });
   });
 
+  it("is marked as reported when it names no transaction", () => {
+    const row = (signature: string) =>
+      `signature,source,target,sol,date_time\n${signature},${from},${to},1,2026-09-13`;
+    const marked = (signature: string) =>
+      projectTimeline(
+        buildIndex([{ path: "edges.csv", content: row(signature) }]),
+      ).current.events.map(({ reported }) => reported);
+    expect(marked("")).toEqual([true]);
+    expect(marked(tx)).toEqual([undefined]);
+  });
+
   it("counts in any window its day touches", () => {
     const within = (from: string, to: string) =>
       countBetween(events("2026-09-13"), Date.parse(from), Date.parse(to));

@@ -15,6 +15,7 @@ import {
 } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { promoterCase } from "../../../test/promoter-case";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
 import { dependencyOf, edgeLook, inkOf, nodeLook, rgba } from "../../parts/SigmaStage/looks";
 import { createSelectionStore } from "../../store/selection";
@@ -353,6 +354,28 @@ describe("GraphView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Key" }));
       expect(screen.getByText("Money both ways")).toBeVisible();
       expect(screen.getByText("Transaction, in its wallet's colour")).toBeVisible();
+    });
+
+    it("draws the money no signature backs in its own colour, dashed and fainter, and counts it", async () => {
+      const reported = buildIndex(promoterCase(true).files);
+      setup({ index: reported, state: { ...defaultGraphViewState, mode: "global" } });
+      const sigma = await drawn();
+      const { graph } = sigma as unknown as {
+        graph: { mapEdges<T>(each: (id: string, edge: Record<string, unknown>) => T): T[] };
+      };
+      const funds = graph.mapEdges((_, edge) => edge).filter(({ paint }) => paint === "money");
+      const looks = (tier: string) =>
+        funds.filter((edge) => edge.tier === tier).map((edge) => edgeLook(sigma.styles, edge));
+      expect(looks("reported")).toHaveLength(25);
+      expect(looks("observed")).toHaveLength(92);
+      expect(looks("reported")[0]).toMatchObject({ gapFill: 0 });
+      expect(looks("observed")[0]).toMatchObject({ gapFill: 1 });
+      const strongest = (tier: string) =>
+        Math.max(...looks(tier).map(({ opacity }) => opacity as number));
+      expect(strongest("reported")).toBeLessThan(strongest("observed"));
+      expect(screen.getByText(/25 transfers reported, no signature/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      expect(screen.getByText("Reported, no signature")).toBeVisible();
     });
 
     it("doesn't project the global graph again when the selection or the hover changes", async () => {

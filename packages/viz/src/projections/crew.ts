@@ -1,4 +1,4 @@
-import type { CaseIndex, GraphEdgeOf } from "@burn/case-model";
+import { type CaseIndex, type GraphEdgeOf, isReported } from "@burn/case-model";
 import { createWhen, type When } from "./when";
 
 /**
@@ -9,6 +9,7 @@ import { createWhen, type When } from "./when";
  * What it finds is derived, never "same owner": one wallet's money reached both creators, by the
  * transfers listed. Money only counts when it could have paid for the launch: every transfer is
  * dated, observed and more than zero, and none is later than the one it feeds or than the launch.
+ * One that names no transaction counts, and a mark that can't do without it says so (ADR-031).
  */
 
 /** How many transfers upstream of the creator it looks. */
@@ -56,6 +57,8 @@ export interface CrewMark {
   launch: string;
   /** Transfers between the wallet and the creator; 0 when the wallet is the creator. */
   steps: number;
+  /** Every way this short takes a transfer that names no transaction. */
+  reported: boolean;
 }
 
 /** Why a wallet stands behind a launch. */
@@ -64,6 +67,8 @@ export interface CrewReason {
   path: readonly string[];
   /** The smallest transfer on the path, in lamports: dust says little. Null with no transfers. */
   least: bigint | null;
+  /** How many of them name no transaction. */
+  reported: number;
 }
 
 export interface Backer {
@@ -83,6 +88,8 @@ export interface CrewProjection {
   launches: readonly CrewLaunch[];
   /** Wallets behind two launches or more: most launches first, then the nearest, likely services last. */
   backers: readonly Backer[];
+  /** How many of the transfers it reads name no transaction. */
+  reported: number;
   /** The transfers behind one mark, or null when the wallet doesn't stand behind the launch. */
   reason(wallet: string, launch: string): CrewReason | null;
 }
@@ -107,6 +114,7 @@ interface Payment {
   /** The last moment it can have been: later than `time` when the case gives only the day. */
   until: number;
   units: bigint;
+  reported: boolean;
 }
 
 /** A launch as the search reads it: its creators' wallets, and the latest each could be paid. */
@@ -137,6 +145,7 @@ export function projectCrew(index: CaseIndex): CrewProjection {
   const payments: Payment[] = [];
   const whenAt = createWhen();
   const undated: { from: number; to: number }[] = [];
+  let unsigned = 0;
   graph.forEachEdge((id, edge) => {
     if (edge.kind !== "funds") return;
     const { amount } = edge;
@@ -145,11 +154,13 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     const from = numberOf(edge.from);
     if (!wallets[from]) return;
     const to = numberOf(edge.to);
+    const reported = isReported(edge);
+    if (reported) unsigned++;
     const when = whenAt(edge);
     if (when === null) undated.push({ from, to });
     else {
       const [time, until] = when.day ?? [when.time, when.time];
-      payments.push({ edge: id, from, to, time, until, units: amount.units });
+      payments.push({ edge: id, from, to, time, until, units: amount.units, reported });
     }
   });
   const paidUndated = new Set(undated.map(({ to }) => to));
@@ -183,14 +194,16 @@ export function projectCrew(index: CaseIndex): CrewProjection {
   const timeAt = new Float64Array(payments.length);
   const untilAt = new Float64Array(payments.length);
   const fromAt = new Int32Array(payments.length);
+  const reportedAt = new Uint8Array(payments.length);
   const next = first.slice();
-  payments.forEach(({ to, from, time, until }, payment) => {
+  payments.forEach(({ to, from, time, until, reported }, payment) => {
     const at = next[to] as number;
     next[to] = at + 1;
     ordered[at] = payment;
     timeAt[at] = time;
     untilAt[at] = until;
     fromAt[at] = from;
+    reportedAt[at] = reported ? 1 : 0;
   });
 
   // How many wallets each pays: the payments come by receiver, so a new one is a new receiver.
@@ -232,8 +245,9 @@ export function projectCrew(index: CaseIndex): CrewProjection {
   /**
    * Up from the creators one transfer at a time. At each step a wallet keeps its latest payment
    * that was still in time: the one that leaves the most room for the money that paid for it.
+   * With `signed`, only transfers that name their transaction count.
    */
-  const search = (starts: readonly Start[]) => {
+  const search = (starts: readonly Start[], signed = false) => {
     levels.forEach((level, step) => {
       for (const wallet of level) (by[step] as Float64Array)[wallet] = NEVER;
       level.length = 0;
@@ -261,6 +275,7 @@ export function projectCrew(index: CaseIndex): CrewProjection {
         const end = first[to + 1] as number;
         for (let at = first[to] as number; at < end; at++) {
           if ((timeAt[at] as number) > limit) break;
+          if (signed && reportedAt[at]) continue;
           // A payment known only by its day can have been as late as the launch, or the next one on.
           const time = Math.min(untilAt[at] as number, limit);
           const from = fromAt[at] as number;
@@ -327,9 +342,17 @@ export function projectCrew(index: CaseIndex): CrewProjection {
 
   const marksOf = new Map<number, CrewMark[]>();
   for (const { id: launch } of launches) {
-    search(startsByLaunch.get(launch) ?? []);
+    const starts = startsByLaunch.get(launch) ?? [];
+    const signed = new Map<number, number>();
+    if (unsigned > 0) {
+      search(starts, true);
+      for (const wallet of reached) signed.set(wallet, steps[wallet] as number);
+    }
+    search(starts);
     for (const wallet of reached) {
-      const mark = { launch, steps: steps[wallet] as number };
+      const step = steps[wallet] as number;
+      const reported = unsigned > 0 && signed.get(wallet) !== step;
+      const mark = { launch, steps: step, reported };
       const marks = marksOf.get(wallet);
       if (marks) marks.push(mark);
       else marksOf.set(wallet, [mark]);
@@ -371,19 +394,27 @@ export function projectCrew(index: CaseIndex): CrewProjection {
     const from = numbers.get(id);
     if (!starts || from === undefined) return null;
     search(starts);
+    const nearest = steps[from] as number;
+    if (nearest === -1) return null;
+    // As near by transfers that all name their transaction: those are the better reason.
+    if (unsigned > 0) {
+      search(starts, true);
+      if (steps[from] !== nearest) search(starts);
+    }
     let wallet = from;
-    if (steps[from] === -1) return null;
+    let reported = 0;
     const path: string[] = [];
     let least: bigint | null = null;
-    for (let step = steps[from] as number; step > 0; step--) {
+    for (let step = nearest; step > 0; step--) {
       const through = (sent[step] as Int32Array)[wallet] as number;
       const payment: Payment | undefined = payments[ordered[through] as number];
       if (!payment) return null;
       path.push(payment.edge);
+      if (payment.reported) reported++;
       if (least === null || payment.units < least) least = payment.units;
       wallet = payment.to;
     }
-    return { path, least };
+    return { path, least, reported };
   };
-  return { launches, backers, reason };
+  return { launches, backers, reported: unsigned, reason };
 }

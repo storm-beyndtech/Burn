@@ -1,4 +1,4 @@
-import type { Tier } from "@burn/case-model";
+import type { Standing } from "@burn/case-model";
 import type { Job } from "../../projections/jobs";
 import type { Block, Places, Point } from "./columns";
 
@@ -15,8 +15,8 @@ export interface MapEdge {
   layer: OperationLayer;
   from: string;
   to: string;
-  /** For funds: the surest tier among its flows. Roles have none. */
-  tier: Tier | null;
+  /** For funds: the surest among its flows. A role has none, or is reported with no transaction. */
+  tier: Standing | null;
   /** Its first flow's time; null when none is dated. */
   first: number | null;
   /** The time of every flow that has one, sorted, for the shared time window. */
@@ -71,7 +71,7 @@ export interface Ribbon {
   /** Its links' first moments, sorted, so the clock's share of them is one search; undated first. */
   firsts: Float64Array;
   /** The surest tier it carries. */
-  tier: Tier | null;
+  tier: Standing | null;
 }
 
 export interface Scene {
@@ -93,7 +93,15 @@ export interface Scene {
 }
 
 /** The surest tier first: a link is as sure as the surest flow it carries. */
-export const TIER_RANK: Record<Tier, number> = { observed: 0, derived: 1, hypothesis: 2 };
+const TIER_RANK: Record<Standing, number> = {
+  observed: 0,
+  derived: 1,
+  reported: 2,
+  hypothesis: 3,
+};
+/** Whether one is surer than another; a role that names its transactions has no tier, and is sure. */
+export const surer = (a: Standing | null, b: Standing | null) =>
+  TIER_RANK[a ?? "observed"] < TIER_RANK[b ?? "observed"];
 
 const CROWD_R = 3.4;
 const LONE_R = 6;
@@ -255,9 +263,7 @@ export function buildScene(
     ribbon.edges.push(edge);
     ribbon.ids.add(edge.id);
     ribbon.first = earlier(ribbon.first, edge.first);
-    if (edge.tier && TIER_RANK[edge.tier] < TIER_RANK[ribbon.tier ?? "hypothesis"]) {
-      ribbon.tier = edge.tier;
-    }
+    if (surer(edge.tier, ribbon.tier)) ribbon.tier = edge.tier;
     ribbonOf.set(edge.id, ribbon);
   }
 

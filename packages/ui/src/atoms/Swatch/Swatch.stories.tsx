@@ -28,7 +28,7 @@ const row = { display: "flex", gap: "var(--space-2)", alignItems: "center" } as 
 export const AllStates: Story = {
   render: () => (
     <div style={{ display: "grid", gap: "var(--space-4)" }}>
-      {(["square", "circle", "line"] as const).map((shape) =>
+      {(["square", "circle", "line", "dashes"] as const).map((shape) =>
         (["sm", "md"] as const).map((size) => (
           <div key={`${shape}-${size}`} style={row}>
             {tokens.map((token) => (

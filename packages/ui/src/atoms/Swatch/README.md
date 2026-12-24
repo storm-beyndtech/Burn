@@ -8,11 +8,11 @@ A colour sample for the theme picker and legends.
 
 ## Props
 
-| Prop    | Type                             | Default    | Notes                                                                 |
-| ------- | -------------------------------- | ---------- | --------------------------------------------------------------------- |
-| `token` | `ColorToken`                     | required   | Any colour token from `@burn/tokens`; the swatch reads `var(--token)` |
-| `size`  | `'sm' \| 'md'`                   | `'md'`     | `--icon-sm` (14px) or `--icon-md` (16px)                              |
-| `shape` | `'square' \| 'circle' \| 'line'` | `'square'` | `line` is a 2px legend stroke                                         |
+| Prop    | Type                                         | Default    | Notes                                                                 |
+| ------- | -------------------------------------------- | ---------- | --------------------------------------------------------------------- |
+| `token` | `ColorToken`                                 | required   | Any colour token from `@burn/tokens`; the swatch reads `var(--token)` |
+| `size`  | `'sm' \| 'md'`                               | `'md'`     | `--icon-sm` (14px) or `--icon-md` (16px)                              |
+| `shape` | `'square' \| 'circle' \| 'line' \| 'dashes'` | `'square'` | `line` is a 2px legend stroke, `dashes` a broken one                  |
 
 ## States
 

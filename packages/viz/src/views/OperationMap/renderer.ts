@@ -1,4 +1,4 @@
-import type { Tier } from "@burn/case-model";
+import type { Standing } from "@burn/case-model";
 import type { SigmaSkin } from "@burn/themes";
 import { JOB_LABEL, type JobKind } from "../../projections/jobs";
 import { FLOATS_A_LINE, type LinkCanvas, type LinkRun, line, loop } from "./links";
@@ -211,11 +211,16 @@ function looks() {
 }
 
 /** 09-visualization: solid observed, dashed derived, dotted hypothesis. In CSS pixels. */
-const TIER_DASH: Record<Tier, readonly number[]> = {
+const TIER_DASH: Record<Standing, readonly number[]> = {
   observed: [],
+  reported: [3, 4],
   derived: [5, 4],
   hypothesis: [1, 4],
 };
+
+/** What names no transaction keeps its colour, fainter than what does (ADR-031). */
+const REPORTED_FAINTER = 0.8;
+const strength = (tier: Standing | null) => (tier === "reported" ? REPORTED_FAINTER : 1);
 
 /**
  * A comet's dot drawn once, in one colour at one pixel ratio, to be stamped where each comet is:
@@ -308,10 +313,10 @@ export function drawMap(
   const inWindow = (id: string) => brushed === null || brushed.edges.has(id);
   const jobColour = (job: JobKind) => (job === "unknown" ? skin.node.rest : skin.job[job]);
   /** Observed money is the ember, whoever sent it; a weaker tier keeps its own colour. */
-  const colourOf = (layer: OperationLayer, tier: Tier | null) =>
+  const colourOf = (layer: OperationLayer, tier: Standing | null) =>
     layer !== "funds"
       ? skin.role[layer]
-      : tier === null || tier === "observed"
+      : tier === null || tier === "observed" || tier === "reported"
         ? skin.edge.active
         : skin.tier[tier];
   const curve = (lines: number[], a: Point, b: Point) =>
@@ -382,7 +387,8 @@ export function drawMap(
       const lit = bundled && focus !== null && litRibbon(ribbon, focus);
       const colour = colourOf(layer, ribbon.tier);
       const alpha =
-        many === 0
+        strength(ribbon.tier) *
+        (many === 0
           ? FUTURE_LINK * 1.7
           : lit
             ? 0.85
@@ -392,13 +398,17 @@ export function drawMap(
                 ? 0.35
                 : scene.funds > SINGLE_LINKS
                   ? 0.3
-                  : 0.42;
+                  : 0.42);
       // Its width says how many links it carries so far, in half-pixel steps so looks are shared.
       const count = Math.sqrt(many || firsts.length);
       const wide = role ? Math.min(6, 0.75 + count * 0.6) : Math.min(18, 0.75 + count * 1.25);
-      const dash = dashes || bundled ? TIER_DASH[ribbon.tier ?? "observed"] : [];
+      const width = Math.round(wide * 2) / 2;
+      const [on = 0, off = 0] = TIER_DASH[ribbon.tier ?? "observed"];
+      // A dash's round ends reach half the ribbon's width: a wide one needs a wider gap to show.
+      const gap = ribbon.tier === "reported" ? off + width : off;
+      const dash = on > 0 && (dashes || bundled) ? [on, gap] : [];
       const set = lit ? litRibbons : ribbons;
-      curve(set.lines(colour, alpha * fade, Math.round(wide * 2) / 2, dash), ribbon.a, ribbon.b);
+      curve(set.lines(colour, alpha * fade, width, dash), ribbon.a, ribbon.b);
       const back = ribbon.b.x - ribbon.a.x <= 30;
       if (!role && many > 0 && (lit || (back && !focus && dashes))) {
         const path = headsOf(colour, alpha * fade);
@@ -413,8 +423,8 @@ export function drawMap(
   const drawLinks = (lit: boolean) => {
     const set = looks();
     type Look = { colour: string; alpha: number; lines: number[]; heads: Path2D | null };
-    const known = new Map<OperationLayer, Map<Tier | null, Look>>();
-    const knownLate = new Map<OperationLayer, Map<Tier | null, Look>>();
+    const known = new Map<OperationLayer, Map<Standing | null, Look>>();
+    const knownLate = new Map<OperationLayer, Map<Standing | null, Look>>();
     const lookOf = ({ layer, tier }: MapEdge, late: boolean): Look => {
       const layers = late ? knownLate : known;
       let tiers = layers.get(layer);
@@ -425,7 +435,10 @@ export function drawMap(
       let look = tiers.get(tier);
       if (!look) {
         const colour = colourOf(layer, tier);
-        const alpha = (late ? FUTURE_LINK : lit ? 0.95 : focus ? 0.1 : 0.45) * (lit ? 1 : detail);
+        const alpha =
+          strength(tier) *
+          (late ? FUTURE_LINK : lit ? 0.95 : focus ? 0.1 : 0.45) *
+          (lit ? 1 : detail);
         const wide = lit && !late ? 2 : 1.25;
         const lines = set.lines(colour, alpha, wide, dashes ? TIER_DASH[tier ?? "observed"] : []);
         look = { colour, alpha, lines, heads: null };

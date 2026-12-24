@@ -1,4 +1,10 @@
-import { type AgentRun, type CaseIndex, type IndexChange, nodeId } from "@burn/case-model";
+import {
+  type AgentRun,
+  type CaseIndex,
+  type IndexChange,
+  isReported,
+  nodeId,
+} from "@burn/case-model";
 import { createWhen, DAY, type When } from "./when";
 
 /**
@@ -27,6 +33,8 @@ export interface TimelineEvent {
   end?: number;
   /** The first and last moment it can have been, when the case gives only the day (ADR-031). */
   day?: When["day"];
+  /** A transfer that names no transaction (ADR-031). */
+  reported?: true;
   /** The node ids it involves: a transfer's wallets and transaction, an observation itself and the transactions it is placed by, a run's notes. */
   nodes: readonly string[];
 }
@@ -135,6 +143,7 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
       id,
       kind: "transfer",
       ...when,
+      ...(isReported(edge) && { reported: true }),
       nodes: tx ? [edge.from, edge.to, tx] : [edge.from, edge.to],
     });
     if (tx) {

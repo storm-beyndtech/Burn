@@ -80,6 +80,11 @@
   fill: var(--map-node);
 }
 
+/* Transfers that name no transaction, fainter than those that do. */
+.reported {
+  opacity: var(--opacity-disabled);
+}
+
 /* A busy wallet's lane: received above its line, sent below, in the map's job colours. */
 .received {
   stroke: var(--job-money-in);

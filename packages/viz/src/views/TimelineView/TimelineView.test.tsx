@@ -124,6 +124,17 @@ describe("TimelineView", () => {
       );
     });
 
+    it("counts the transfers no signature backs, and draws them fainter", () => {
+      setup({ index: buildIndex(promoterCase(true).files) });
+      expect(screen.getByText(/117 transfers.*25 transfers reported, no signature/)).toBeVisible();
+      const shape = (id: string) => screen.getByTestId(id).getAttribute("d");
+      expect(shape("timeline-reported")).not.toBe(shape("timeline-density"));
+      cleanup();
+      setup();
+      expect(screen.queryByTestId("timeline-reported")).not.toBeInTheDocument();
+      expect(screen.queryByText(/no signature/)).not.toBeInTheDocument();
+    });
+
     it("counts the transfers, observations and undated events, and draws the density", () => {
       setup();
       const { events, undated } = timeline();

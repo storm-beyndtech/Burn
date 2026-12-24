@@ -6,8 +6,8 @@ export type LegendItem = {
   label: string;
   /** The colour the view draws this item in. */
   token: ColorToken;
-  /** A node is a circle or square; an edge or tier is a line. */
-  shape: "square" | "circle" | "line";
+  /** A node is a circle or square; an edge or tier is a line, and one only reported is dashes. */
+  shape: "square" | "circle" | "line" | "dashes";
 };
 
 export type LegendProps = {
