@@ -77,6 +77,14 @@ describe("extractLaunches", () => {
     expect(out.nodes[0]?.label).toBe("61A7…Y3An");
   });
 
+  it("reads a launch given only a day as some time that day", () => {
+    const out = read(list([{ mint, creator: desk, created: "2026-06-01" }]));
+    expect(out.edges[0]).toMatchObject({
+      firstSeen: "2026-06-01T00:00:00+01:00",
+      lastSeen: "2026-06-01T23:59:59.999Z",
+    });
+  });
+
   it("leaves a launch with no launch time undated, whatever other time its row has", () => {
     const out = read(list([{ mint, creator: desk, ff_time: "2026-06-01T00:00:00Z" }]));
     expect(out.edges[0]).toMatchObject({ firstSeen: null, lastSeen: null });

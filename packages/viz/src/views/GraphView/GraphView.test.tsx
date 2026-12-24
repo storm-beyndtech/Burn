@@ -15,6 +15,7 @@ import {
 } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { promoterCase } from "../../../test/promoter-case";
 import type { LayoutClient, LayoutInput, Positions } from "../../layout/layout";
 import { dependencyOf, edgeLook, inkOf, nodeLook, rgba } from "../../parts/SigmaStage/looks";
 import { createSelectionStore } from "../../store/selection";
@@ -136,6 +137,7 @@ vi.mock("sigma/rendering", () => ({
   pathLoop: () => ({ name: "loop", segments: 32, glsl: "", uniforms: [], attributes: [] }),
 }));
 
+type Point = { x: number; y: number };
 const CENTRE = "hypothesis:HYP-001";
 
 /**
@@ -355,6 +357,28 @@ describe("GraphView", () => {
       expect(screen.getByText("Transaction, in its wallet's colour")).toBeVisible();
     });
 
+    it("draws the money no signature backs in its own colour, dashed and fainter, and counts it", async () => {
+      const reported = buildIndex(promoterCase(true).files);
+      setup({ index: reported, state: { ...defaultGraphViewState, mode: "global" } });
+      const sigma = await drawn();
+      const { graph } = sigma as unknown as {
+        graph: { mapEdges<T>(each: (id: string, edge: Record<string, unknown>) => T): T[] };
+      };
+      const funds = graph.mapEdges((_, edge) => edge).filter(({ paint }) => paint === "money");
+      const looks = (tier: string) =>
+        funds.filter((edge) => edge.tier === tier).map((edge) => edgeLook(sigma.styles, edge));
+      expect(looks("reported")).toHaveLength(25);
+      expect(looks("observed")).toHaveLength(92);
+      expect(looks("reported")[0]).toMatchObject({ gapFill: 0 });
+      expect(looks("observed")[0]).toMatchObject({ gapFill: 1 });
+      const strongest = (tier: string) =>
+        Math.max(...looks(tier).map(({ opacity }) => opacity as number));
+      expect(strongest("reported")).toBeLessThan(strongest("observed"));
+      expect(screen.getByText(/25 transfers reported, no signature/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Key" }));
+      expect(screen.getByText("Reported, no signature")).toBeVisible();
+    });
+
     it("doesn't project the global graph again when the selection or the hover changes", async () => {
       const { store } = setup({ state: { ...defaultGraphViewState, mode: "global" } });
       await drawn();
@@ -455,9 +479,37 @@ describe("GraphView", () => {
         timeout: 5_000,
       });
       expect(own.every((link) => shown(link) === "visible")).toBe(true);
-      // Too many neighbours to name them all: the hub alone is sure of its name.
+      // Its name is written whole, and only it and its neighbours have one meanwhile (BW-06-48).
+      // The fake layout is one long row: the panel has to be where the hub is.
+      const { x, y } = attributesOf(sigma, hub) as unknown as { x: number; y: number };
+      vi.spyOn(
+        sigma as unknown as { graphToViewport(point: Point): Point },
+        "graphToViewport",
+      ).mockImplementation((point) => ({
+        x: (point.x - x) * 10 + 200,
+        y: (point.y - y) * 10 + 150,
+      }));
+      act(() => sigma.handlers.get("afterRender")?.({} as never));
+      await waitFor(() => expect(sigma.nodeStates.get(hub)?.named).toBe(true));
+      expect(sigma.nodeStates.get(hub)?.brief).toBeFalsy();
+      const near = new Set([
+        hub,
+        ...(graph as unknown as { neighbors(id: string): string[] }).neighbors(hub),
+      ]);
       const named = graph.nodes().filter((id) => sigma.nodeStates.get(id)?.named);
-      expect(named).toEqual([hub]);
+      expect(named.filter((id) => !near.has(id))).toEqual([]);
+    });
+
+    it("writes names once the graph is drawn, with nothing moved or hovered (BW-06-48)", async () => {
+      setup();
+      // With the first frame, which sigma draws before anyone can listen, and not a wait later.
+      const waits = vi.spyOn(window, "setTimeout");
+      const sigma = await drawn();
+      await waitFor(() =>
+        expect([...sigma.nodeStates.values()].some(({ named }) => named)).toBe(true),
+      );
+      expect(waits.mock.calls.filter(([, wait]) => wait === 120)).toEqual([]);
+      waits.mockRestore();
     });
 
     it("tells sigma only about the items a hover changes once something is lit", async () => {

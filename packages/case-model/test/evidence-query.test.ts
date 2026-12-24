@@ -111,6 +111,32 @@ describe("evidence queries", () => {
     );
   });
 
+  it("never match a transfer that names no transaction, and say how many there are", async () => {
+    // B paid C on record; A paid B by a row nobody can check.
+    const reported = buildIndex([
+      {
+        path: "transfers/all.csv",
+        content: [
+          "signature,block_time,from_address,to_address,lamports",
+          `,2026-07-01T02:00:00Z,${A},${B},2500000000`,
+          `,,${A},${B},1`,
+          `${S2},2026-07-02T02:00:00Z,${B},${C},1000000000`,
+        ].join("\n"),
+      },
+    ]);
+    const ask = (predicate: Parameters<typeof evidenceQuery>[1]["predicate"]) =>
+      evidenceQuery(reported, { predicate, window, coverage: full });
+    const path = await ask({ type: "path", from: w(A), to: w(C) });
+    expect(path.path).toBeNull();
+    expect(path.excluded.reported).toBe(2);
+    const transfers = await ask({ type: "transfers", wallet: w(B) });
+    expect(transfers.matched).toHaveLength(1);
+    expect(transfers.total).toBe("1000000000");
+    // One with no date either is counted once, as reported.
+    expect(transfers.excluded).toMatchObject({ reported: 2, undated: 0 });
+    expect(transfers.summary).toContain("left out: 2 reported with no signature");
+  });
+
   it("leave other networks out, and count them", async () => {
     const answer = await evidenceQuery(index, {
       predicate: { type: "transfers", wallet: w(A) },

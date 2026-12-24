@@ -337,8 +337,8 @@ describe("real transfer tables", () => {
     expect(
       ofKind(out.edges, "funds").map((edge) => [edge.amount.units, edge.tx, edge.firstSeen]),
     ).toEqual([
-      [20_000_000_000n, null, null],
-      [2_202_000_000n, null, null],
+      [20_000_000_000n, null, "2025-08-13T00:00:00+01:00"],
+      [2_202_000_000n, null, "2025-08-13T00:00:00+01:00"],
     ]);
     expect(ofKind(out.edges, "cosigns").map((edge) => [edge.from, edge.to, edge.tx])).toEqual([
       [nodeId.wallet("solana", payer), nodeId.wallet("solana", hub), null],

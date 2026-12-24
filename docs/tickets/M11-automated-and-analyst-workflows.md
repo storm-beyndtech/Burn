@@ -127,6 +127,15 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** New workflows
 - **Estimate:** S
 
+### BW-11-14 · From reported to observed
+
+- **Goal:** Give a reported transfer a way up. For a row with no signature, Burn searches the chain for transactions that fit its wallets, amount and day, and shows each beside the row with what agrees and what doesn't. The investigator confirms one, and the row gets its signature and receipt. A case from another investigator can then be brought to Burn's standard.
+- **Files touched:** `packages/case-model/src/audit/reported.ts`, `packages/case-model/test/**`, `packages/shell/src/commands/audit.ts`
+- **Depends on:** BW-07-23, BW-11-01, BW-11-02, BW-11-08, BW-11-09
+- **Acceptance:** Nothing is confirmed without the investigator, one match or many (test); a match states the wallets, the amount to the lamport and the time against what the row says, and a failed transaction is never one (tests); finding none says which wallets and days were searched and what wasn't covered (test); confirming writes the signature into the row and saves the receipt, so the row and the receipt's own transfer are one transfer, now observed (test); each confirmation is in the analyst log with its reason (test); the claim audit counts what is still reported (test). Plus the Definition of Done.
+- **Out of scope:** Guessing a wallet or an amount the row leaves out; confirming in bulk; launches
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-11-C01 · Dialog (molecule)

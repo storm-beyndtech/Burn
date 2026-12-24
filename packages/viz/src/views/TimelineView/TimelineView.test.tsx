@@ -106,6 +106,35 @@ describe("TimelineView", () => {
       expect(screen.getByText("This case has no dated events yet.")).toBeInTheDocument();
     });
 
+    it("names an observation's day alone when the case gives no time", () => {
+      const [from, to, tx] = ["B".repeat(43), "C".repeat(43), "5".repeat(87)];
+      const days = buildIndex([
+        {
+          path: "transfers.csv",
+          content: `signature,block_time,source,target,lamports\n${tx},2026-06-01,${from},${to},5`,
+        },
+        {
+          path: "observations/OBS-001.md",
+          content: `---\ntype: observation\nid: OBS-001\nstatus: verified\n---\n[[${tx}]]\n`,
+        },
+      ]);
+      setup({ index: days });
+      expect(screen.getByTestId("timeline-marker")).toHaveAccessibleName(
+        /2026-06-01, no time given$/,
+      );
+    });
+
+    it("counts the transfers no signature backs, and draws them fainter", () => {
+      setup({ index: buildIndex(promoterCase(true).files) });
+      expect(screen.getByText(/117 transfers.*25 transfers reported, no signature/)).toBeVisible();
+      const shape = (id: string) => screen.getByTestId(id).getAttribute("d");
+      expect(shape("timeline-reported")).not.toBe(shape("timeline-density"));
+      cleanup();
+      setup();
+      expect(screen.queryByTestId("timeline-reported")).not.toBeInTheDocument();
+      expect(screen.queryByText(/no signature/)).not.toBeInTheDocument();
+    });
+
     it("counts the transfers, observations and undated events, and draws the density", () => {
       setup();
       const { events, undated } = timeline();

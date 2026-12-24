@@ -6,7 +6,7 @@ export type SwatchProps = {
   /** The colour token to show. The swatch reads it from the theme in scope. */
   token: ColorToken;
   size?: "sm" | "md";
-  shape?: "square" | "circle" | "line";
+  shape?: "square" | "circle" | "line" | "dashes";
   className?: string;
 };
 

@@ -3,6 +3,7 @@ import { generateLaunchDesk } from "@burn/fixtures";
 import { generateCrew } from "@burn/fixtures/crew";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
+import { unsignedTransfers } from "../../../test/unsigned";
 import { createSelectionStore } from "../../store/selection";
 import { CampaignView, type CampaignViewState, defaultCampaignViewState } from "./CampaignView";
 
@@ -110,6 +111,27 @@ export const Reason: Story = {
         index={crew}
         state={{ mark: { wallet: backer, launch } }}
         selected={[backer]}
+      />
+    );
+  },
+};
+
+/** Every third transfer names no transaction: a mark that rests on one is hollow (BW-07-23). */
+export const Reported: Story = {
+  loaders: [
+    async () => ({
+      reported: buildIndex(
+        unsignedTransfers((await generateCrew(1)).files, (row) => row % 3 === 0),
+      ),
+    }),
+  ],
+  render: (args, { loaded }) => {
+    const { backer, launch } = loaded.cases as Cases;
+    return (
+      <Demo
+        {...args}
+        index={loaded.reported as CaseIndex}
+        state={{ mark: { wallet: backer, launch } }}
       />
     );
   },

@@ -2,6 +2,7 @@ import { AgentRun, buildIndex, type CaseFile, createIncrementalIndex } from "@bu
 import { generateLaunchDesk } from "@burn/fixtures";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  countBetween,
   eventsBetween,
   firstAtOrAfter,
   pastLastAtOrBefore,
@@ -31,6 +32,74 @@ describe("searching by time", () => {
     expect(eventsBetween(timeline, 11, 19)).toEqual([]);
     expect(timelineRange(timeline)).toEqual([10, 30]);
     expect(timelineRange({ events: [], undated: [] })).toBeNull();
+  });
+});
+
+describe("a transfer the case gives only the day of", () => {
+  const [from, to, tx] = [
+    "6fc6XBh5fpoFXDAwvMPakBt8w9U13L7VxrSce2uFpi39",
+    "2b5NhFxybtLo5w4mPEqbx5CsfrA861cBYumvWnJ2uCoo",
+    "5".repeat(87),
+  ];
+  const events = (time: string) =>
+    projectTimeline(
+      buildIndex([
+        {
+          path: "transfers.csv",
+          content: `signature,block_time,source,target,lamports\n${tx},${time},${from},${to},5`,
+        },
+        {
+          path: "observations/OBS-001.md",
+          content: `---\ntype: observation\nid: OBS-001\nstatus: verified\n---\nSeen in [[${tx}]].\n`,
+        },
+      ]),
+    ).current.events;
+
+  const placed = (time: string) =>
+    events(time)
+      .map(({ kind, time: at, day }) => [kind, at, day])
+      .sort();
+
+  it("sits at the day's start in UTC, says so, and so does the observation it places", () => {
+    const start = Date.UTC(2026, 8, 13);
+    const day = [start - 3_600_000, start + 86_400_000 - 1];
+    expect(placed("2026-09-13")).toEqual([
+      ["observation", start, day],
+      ["transfer", start, day],
+    ]);
+    // The day's first moment written as a time is that moment.
+    const moment = "2026-09-13T00:00:00+01:00";
+    expect(placed(moment)).toEqual([
+      ["observation", Date.parse(moment), undefined],
+      ["transfer", Date.parse(moment), undefined],
+    ]);
+  });
+
+  it("is the same day in a column that says WAT", () => {
+    const content = `source,target,kind,sol,date_wat\n${from},${to},transfer,1,2026-09-13`;
+    const [event] = projectTimeline(buildIndex([{ path: "edges.csv", content }])).current.events;
+    const start = Date.UTC(2026, 8, 13);
+    expect(event).toMatchObject({ time: start, day: [start - 3_600_000, start + 82_800_000 - 1] });
+  });
+
+  it("is marked as reported when it names no transaction", () => {
+    const row = (signature: string) =>
+      `signature,source,target,sol,date_time\n${signature},${from},${to},1,2026-09-13`;
+    const marked = (signature: string) =>
+      projectTimeline(
+        buildIndex([{ path: "edges.csv", content: row(signature) }]),
+      ).current.events.map(({ reported }) => reported);
+    expect(marked("")).toEqual([true]);
+    expect(marked(tx)).toEqual([undefined]);
+  });
+
+  it("counts in any window its day touches", () => {
+    const within = (from: string, to: string) =>
+      countBetween(events("2026-09-13"), Date.parse(from), Date.parse(to));
+    expect(within("2026-09-13T15:00:00Z", "2026-09-13T16:00:00Z")).toBe(2);
+    expect(within("2026-09-12T23:00:00Z", "2026-09-12T23:30:00Z")).toBe(2);
+    expect(within("2026-09-12T20:00:00Z", "2026-09-12T22:59:59Z")).toBe(0);
+    expect(within("2026-09-14T00:00:00Z", "2026-09-14T01:00:00Z")).toBe(0);
   });
 });
 

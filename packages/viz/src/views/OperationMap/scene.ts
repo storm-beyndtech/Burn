@@ -1,4 +1,4 @@
-import type { Tier } from "@burn/case-model";
+import type { Standing } from "@burn/case-model";
 import type { Job } from "../../projections/jobs";
 import type { Block, Places, Point } from "./columns";
 
@@ -15,12 +15,14 @@ export interface MapEdge {
   layer: OperationLayer;
   from: string;
   to: string;
-  /** For funds: the surest tier among its flows. Roles have none. */
-  tier: Tier | null;
+  /** For funds: the surest among its flows. A role has none, or is reported with no transaction. */
+  tier: Standing | null;
   /** Its first flow's time; null when none is dated. */
   first: number | null;
-  /** Every dated flow's time, sorted, for the shared time window. */
+  /** The time of every flow that has one, sorted, for the shared time window. */
   times: readonly number[];
+  /** The first and last moment of each flow the case gives only the day of. */
+  days?: readonly (readonly [number, number])[];
 }
 
 export interface SceneNode {
@@ -69,7 +71,9 @@ export interface Ribbon {
   /** Its links' first moments, sorted, so the clock's share of them is one search; undated first. */
   firsts: Float64Array;
   /** The surest tier it carries. */
-  tier: Tier | null;
+  tier: Standing | null;
+  /** The money's main way into or out of one of its blocks: no ribbon there carries more links. */
+  main: boolean;
 }
 
 export interface Scene {
@@ -91,7 +95,15 @@ export interface Scene {
 }
 
 /** The surest tier first: a link is as sure as the surest flow it carries. */
-export const TIER_RANK: Record<Tier, number> = { observed: 0, derived: 1, hypothesis: 2 };
+const TIER_RANK: Record<Standing, number> = {
+  observed: 0,
+  derived: 1,
+  reported: 2,
+  hypothesis: 3,
+};
+/** Whether one is surer than another; a role that names its transactions has no tier, and is sure. */
+export const surer = (a: Standing | null, b: Standing | null) =>
+  TIER_RANK[a ?? "observed"] < TIER_RANK[b ?? "observed"];
 
 const CROWD_R = 3.4;
 const LONE_R = 6;
@@ -135,6 +147,21 @@ function spreadPorts(ribbons: readonly Ribbon[]) {
         before += share(ribbon);
       }
     }
+  }
+}
+
+/** Marks each block's widest funds ribbon in and its widest out, so a dense case has a shape. */
+function markMain(ribbons: readonly Ribbon[]) {
+  for (const end of ["from", "to"] as const) {
+    const widest = new Map<string, Ribbon>();
+    for (const ribbon of ribbons) {
+      const best = widest.get(ribbon[end].id);
+      const more = ribbon.edges.length - (best?.edges.length ?? 0);
+      if (!best || more > 0 || (more === 0 && ribbon.id < best.id)) {
+        widest.set(ribbon[end].id, ribbon);
+      }
+    }
+    for (const ribbon of widest.values()) ribbon.main = true;
   }
 }
 
@@ -247,15 +274,13 @@ export function buildScene(
     if (!ribbon) {
       const { layer, first, tier } = edge;
       const empty = { edges: [], ids: new Set<string>(), firsts: new Float64Array() };
-      ribbon = { id: key, layer, from, to, a: from, b: to, ...empty, first, tier };
+      ribbon = { id: key, layer, from, to, a: from, b: to, ...empty, first, tier, main: false };
       ribbons.set(key, ribbon);
     }
     ribbon.edges.push(edge);
     ribbon.ids.add(edge.id);
     ribbon.first = earlier(ribbon.first, edge.first);
-    if (edge.tier && TIER_RANK[edge.tier] < TIER_RANK[ribbon.tier ?? "hypothesis"]) {
-      ribbon.tier = edge.tier;
-    }
+    if (surer(edge.tier, ribbon.tier)) ribbon.tier = edge.tier;
     ribbonOf.set(edge.id, ribbon);
   }
 
@@ -263,6 +288,9 @@ export function buildScene(
   spreadPorts([...ribbons.values()]);
   const byLayer = (layer: OperationLayer) =>
     [...ribbons.values()].filter((ribbon) => ribbon.layer === layer);
+
+  const funds = byLayer("funds");
+  markMain(funds);
 
   const spread = new Map<number, number[]>();
   for (const { column, x } of groups) {
@@ -294,7 +322,7 @@ export function buildScene(
       .sort((a, b) => a.step - b.step),
     ribbons: [...ribbons.values()],
     ribbonsBy: {
-      funds: byLayer("funds"),
+      funds,
       payer: byLayer("payer"),
       signer: byLayer("signer"),
       cosigner: byLayer("cosigner"),

@@ -1,4 +1,4 @@
-import type { CaseIndex, GraphEdgeOf } from "@burn/case-model";
+import { type CaseIndex, type GraphEdgeOf, isReported } from "@burn/case-model";
 import { ScrollArea } from "@burn/ui";
 import {
   type KeyboardEvent,
@@ -18,6 +18,8 @@ import {
   type LaunchTrace,
   projectCrew,
 } from "../../projections/crew";
+import { reportedWords } from "../../projections/standing";
+import { whenOf, whenText } from "../../projections/when";
 import {
   type SelectionStore,
   selection as sessionSelection,
@@ -71,7 +73,6 @@ const TRACE: Record<LaunchTrace, string> = {
 const number = (n: number) => n.toLocaleString("en-US");
 const count = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
 const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
-const utc = (time: number) => `${new Date(time).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 
 /** Lamports as SOL, cut (never rounded up) to three decimals. */
 function sol(units: bigint): string {
@@ -123,19 +124,21 @@ interface Drawn extends Column {
 interface Picture {
   columns: readonly Column[];
   drawn: readonly Drawn[];
-  /** Per launch, the steps of each drawn wallet's mark. */
-  cells: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** Per launch, each drawn wallet's mark. */
+  cells: ReadonlyMap<string, ReadonlyMap<string, CrewMark>>;
   /** Per launch, the nearest link that counts, or failing that one set aside. */
-  links: ReadonlyMap<string, { label: string; steps: number; aside: boolean }>;
+  links: ReadonlyMap<string, Link>;
 }
+
+type Link = { label: string; steps: number; aside: boolean; reported: boolean };
 
 function picture(projection: CrewProjection, state: CampaignViewState): Picture {
   const columns = columnsWithin(projection, state);
   const rows = new Map(projection.launches.map(({ id }, at) => [id, at]));
-  const links = new Map<string, { label: string; steps: number; aside: boolean }>();
+  const links = new Map<string, Link>();
   for (const { backer, marks, aside } of columns)
-    for (const { launch, steps } of marks)
-      if (!links.has(launch)) links.set(launch, { label: backer.label, steps, aside });
+    for (const { launch, steps, reported } of marks)
+      if (!links.has(launch)) links.set(launch, { label: backer.label, steps, aside, reported });
   const drawn = [
     ...columns.filter(({ aside }) => !aside).slice(0, COUNTED),
     ...columns.filter(({ aside }) => aside).slice(0, ASIDE),
@@ -144,11 +147,11 @@ function picture(projection: CrewProjection, state: CampaignViewState): Picture 
     const row = (mark: CrewMark | undefined) => (mark && rows.get(mark.launch)) ?? -1;
     return { ...column, first: row(column.marks[0]), last: row(column.marks.at(-1)) };
   });
-  const cells = new Map<string, Map<string, number>>();
+  const cells = new Map<string, Map<string, CrewMark>>();
   for (const { backer, marks } of drawn)
-    for (const { launch, steps } of marks) {
-      const row = cells.get(launch) ?? new Map<string, number>();
-      cells.set(launch, row.set(backer.id, steps));
+    for (const mark of marks) {
+      const row = cells.get(mark.launch) ?? new Map<string, CrewMark>();
+      cells.set(mark.launch, row.set(backer.id, mark));
     }
   return { columns, drawn, cells, links };
 }
@@ -221,7 +224,7 @@ type RowProps = {
   /** Each creator's label, in the launch's order. */
   creators: readonly string[];
   drawn: readonly Drawn[];
-  cells: ReadonlyMap<string, number> | undefined;
+  cells: ReadonlyMap<string, CrewMark> | undefined;
   link: string;
   linked: boolean;
   /** This row's selected nodes, joined, so the row only changes when they do. */
@@ -265,15 +268,16 @@ const Row = memo(function Row({
             <time
               className={styles.date}
               dateTime={new Date(launch.time).toISOString()}
-              title={utc(launch.time)}
+              title={whenText(launch.time, launch.dayOnly)}
             >
-              {utc(launch.time).slice(0, 10)}
+              {new Date(launch.time).toISOString().slice(0, 10)}
             </time>
           )}
         </span>
       </th>
       {drawn.map(({ backer, aside, first, last }, column) => {
-        const steps = cells?.get(backer.id);
+        const mark = cells?.get(backer.id);
+        const steps = mark?.steps;
         const line =
           at < first || at > last || first === last
             ? undefined
@@ -289,12 +293,13 @@ const Row = memo(function Row({
                 type="button"
                 className={styles.mark}
                 data-mark
+                data-reported={mark?.reported}
                 data-column={column}
                 aria-pressed={open === backer.id}
                 aria-label={
                   steps === 0
                     ? `${backer.label}, 0 steps: the creator of ${launch.label}`
-                    : `${backer.label}, ${stepWords(steps)} behind ${launch.label}`
+                    : `${backer.label}, ${stepWords(steps)} behind ${launch.label}${mark?.reported ? ", by a transfer with no signature" : ""}`
                 }
                 tabIndex={stop === backer.id ? 0 : -1}
                 onFocus={() => actions.focus(backer.id, launch.id)}
@@ -373,6 +378,7 @@ function Reason({
             {reason.least === null
               ? " · no transfers needed"
               : ` · derived from ${count(reason.path.length, "transfer")}, smallest ${sol(reason.least)}`}
+            {reason.reported > 0 && ` · ${reportedWords(reason.reported)}`}
           </span>
         </p>
         <button type="button" className={styles.control} onClick={onClose}>
@@ -383,11 +389,13 @@ function Reason({
         <li>{wallet(mark.wallet)}</li>
         {reason.path.map((id) => {
           const edge = index.graph.getEdgeAttributes(id) as GraphEdgeOf<"funds">;
+          const when = whenOf(edge);
           return (
             <li key={id} data-testid="campaign-transfer">
               <span className={styles.aside}>
                 paid {sol(edge.amount.units)}
-                {edge.firstSeen !== null && ` at ${utc(Date.parse(edge.firstSeen))}`} to
+                {when && ` ${when.day ? "on" : "at"} ${whenText(when.time, !!when.day)}`}
+                {isReported(edge) && ", no signature,"} to
               </span>
               {wallet(edge.to)}
             </li>
@@ -396,7 +404,11 @@ function Reason({
         <li>
           <span className={styles.aside}>launched</span>
           {wallet(launch.id)}
-          {launch.time !== null && <span className={styles.aside}>at {utc(launch.time)}</span>}
+          {launch.time !== null && (
+            <span className={styles.aside}>
+              {launch.dayOnly ? "on" : "at"} {whenText(launch.time, launch.dayOnly)}
+            </span>
+          )}
         </li>
       </ol>
     </section>
@@ -533,6 +545,9 @@ export function CampaignView({
           <p className={styles.words} aria-live="polite" data-testid="campaign-summary">
             {headline(shown, launches.length)}
             {more && <span className={styles.aside}> · {more}</span>}
+            {projection.reported > 0 && (
+              <span className={styles.aside}> · {reportedWords(projection.reported)}</span>
+            )}
           </p>
           {/* biome-ignore lint/a11y/useSemanticElements: a run of toggles in a header, not a form's fieldset. */}
           <div className={styles.reach} role="group" aria-label="How far upstream to look">
@@ -614,7 +629,7 @@ export function CampaignView({
                   const own = [launch.id, ...launch.creators];
                   const link = shown.links.get(launch.id);
                   const words = link
-                    ? `${link.steps === 0 ? "launched by" : `${stepWords(link.steps)} to`} ${link.label}${link.aside ? ", set aside" : ""}`
+                    ? `${link.steps === 0 ? "launched by" : `${stepWords(link.steps)} to`} ${link.label}${link.reported ? ", reported" : ""}${link.aside ? ", set aside" : ""}`
                     : steps === 0 && launch.trace !== "unknown-creator"
                       ? "creator of no other launch"
                       : launch.trace === "funded" && steps < CREW_STEPS

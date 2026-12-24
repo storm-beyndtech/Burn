@@ -1,7 +1,7 @@
 import { SolanaAddress, SolanaSignature } from "../../schema/chain";
 import { type GraphEdgeOf, nodeId } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
-import { timeOf } from "./transfers";
+import { seenOf } from "./transfers";
 
 /**
  * Launch lists (ADR-045): a JSON list, at any depth of the file, whose items name a `mint` and who
@@ -185,7 +185,6 @@ export function extractLaunches(path: string, content: string): Extraction {
       });
     }
     const written = TIMES.map((field) => item.fields.get(field)).find(Boolean);
-    const time = timeOf(written?.text);
     out.edges.push({
       id: `launches:${path}:${mint.text}`,
       kind: "launches",
@@ -195,8 +194,7 @@ export function extractLaunches(path: string, content: string): Extraction {
       tx: signature?.text ?? null,
       confidence: 1,
       tier: "observed",
-      firstSeen: time,
-      lastSeen: time,
+      ...seenOf(written?.text),
       source: position(creator.value.offset),
     } satisfies GraphEdgeOf<"launches">);
   }

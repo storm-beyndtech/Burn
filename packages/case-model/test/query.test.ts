@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createIncrementalIndex } from "../src/graph/incremental";
 import { buildIndex } from "../src/graph/index";
 import { createQueryApi } from "../src/graph/query";
-import { nodeId } from "../src/graph/types";
+import { type GraphEdge, nodeId, type Standing, standingOf } from "../src/graph/types";
 
 // BW-04-14: the query API over a small case with every kind of edge it filters on: links, a
 // supports edge stated as a word, a contradicts edge stated as a number, and transfers on two
@@ -115,6 +115,32 @@ describe("neighbours", () => {
     expect(ids(api.neighbours(hyp, { tiers: ["derived"] }))).toEqual([hyp]);
   });
 
+  it("tells a transfer with no signature apart from an observed one", () => {
+    const table = (signature: string) =>
+      buildIndex([
+        {
+          path: "transfers.csv",
+          content: [
+            "signature,from_address,to_address,kind,lamports",
+            `${signature},${A},${B},transfer,5`,
+            `${signature},${A},${C},cosign,`,
+          ].join("\n"),
+        },
+      ]);
+    const kindsOf = (from: ReturnType<typeof table>, tier: Standing) =>
+      createQueryApi(from)
+        .neighbours(a, { tiers: [tier] })
+        .edges.map((id) => from.graph.getEdgeAttribute(id, "kind"))
+        .sort();
+    expect(kindsOf(table(""), "reported")).toEqual(["cosigns", "funds"]);
+    expect(kindsOf(table(""), "observed")).toEqual([]);
+    expect(kindsOf(table(s1), "reported")).toEqual([]);
+    expect(kindsOf(table(s1), "observed")).toEqual(["cosigns", "funds"]);
+    // Only what is observed is reported: a weaker tier keeps its own name.
+    const [edge] = table("").graph.mapEdges((_, each) => each);
+    expect(standingOf({ ...edge, tier: "hypothesis" } as GraphEdge)).toBe("hypothesis");
+  });
+
   it("compares a numeric minimum with numbers only, and counts the words it can't judge", () => {
     const numeric = api.neighbours(hyp, { minConfidence: 0.3 });
     expect(kinds(numeric.edges).sort()).toEqual(["contradicts", "wikilink"]);
@@ -147,6 +173,41 @@ describe("neighbours", () => {
     expect(
       api.neighbours(walletNote, { timeWindow: { to: "2000-01-01T00:00:00Z" } }).edges,
     ).toHaveLength(2);
+  });
+
+  it("keeps a transfer known only by its day in any window that touches the day", () => {
+    const row = (day: string) => `${s1},${day},${A},${B},5`;
+    const read = (day: string) =>
+      createQueryApi(
+        buildIndex([
+          {
+            path: "data/derived/days.csv",
+            content: `signature,block_time,from_address,to_address,lamports\n${row(day)}`,
+          },
+        ]),
+      );
+    const within = (from: string, to: string) =>
+      read("2026-06-01").neighbours(a, { timeWindow: { from, to } }).edges.length;
+    expect(within("2026-06-01T09:00:00Z", "2026-06-01T10:00:00Z")).toBe(1);
+    // Midnight on the first in WAT, and an hour before it.
+    expect(within("2026-05-31T22:30:00Z", "2026-05-31T23:00:00Z")).toBe(1);
+    expect(within("2026-05-31T21:00:00Z", "2026-05-31T22:59:59Z")).toBe(0);
+    expect(within("2026-06-02T00:00:00Z", "2026-06-03T00:00:00Z")).toBe(0);
+    // A column that names its zone gives that zone's day.
+    const wat = createQueryApi(
+      buildIndex([
+        {
+          path: "edges.csv",
+          content: `source,target,kind,sol,date_wat\n${A},${B},transfer,1,2026-06-01`,
+        },
+      ]),
+    );
+    const late = { timeWindow: { from: "2026-06-01T23:00:00Z", to: "2026-06-01T23:59:00Z" } };
+    expect(wat.neighbours(a, late).edges).toHaveLength(0);
+    expect(within(late.timeWindow.from, late.timeWindow.to)).toBe(1);
+    // No such day: undated, and counted as such.
+    const none = read("2026-02-30").neighbours(a, { timeWindow: { from: "2026-01-01T00:00:00Z" } });
+    expect(none.hidden.undated).toBeGreaterThan(0);
   });
 
   it("compares times below the millisecond", () => {

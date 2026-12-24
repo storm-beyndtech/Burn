@@ -32,3 +32,11 @@
   border: 0;
   border-radius: var(--radius-pill);
 }
+
+/* The same stroke, broken. */
+.dashes {
+  height: 0;
+  border: 0;
+  border-top: var(--space-half) dashed var(--swatch-color);
+  background: transparent;
+}

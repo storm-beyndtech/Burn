@@ -453,6 +453,26 @@ BW-06-45 to BW-06-47 come from Storm's review on 2026-12-23, of real cases: the 
 - **Out of scope:** Motion when nothing is dragged; springs on the case map
 - **Estimate:** M
 
+BW-06-48 and BW-06-49 come from Storm's review on 2026-12-24: zoomed out the names tangled and a very large case was a block of orange, and the current along a picked path was grey. Storm tried it as flames the same day, and kept those for the replay and agents.
+
+### BW-06-48 · Names that fit the room
+
+- **Goal:** Zoomed out, long names lay on each other in the graph and on the money in the map. Now a name is written whole where there is room for it, short where there is less, and not at all where it would touch another.
+- **Files touched:** `packages/viz/src/parts/SigmaStage/**`, `packages/viz/src/views/{GraphView,OperationMap}/**`, `packages/viz/test/**`, `docs/09-visualization.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-47
+- **Acceptance:** No name in the graph is written over another, but the one hovered or picked, which is always whole (tests); zoomed out names are few and short, and closer in there are more of them and they are whole (tests); the graph has its names as soon as it is drawn (test); a name on the map takes no more than the space between two columns, and says less before it is left out (test); hover, pan and zoom hold their budgets on the launch desk (perf harness). Plus the Definition of Done.
+- **Out of scope:** Turning or bending names; names of links; what a name says
+- **Estimate:** S
+
+### BW-06-49 · A calm current, and main flows first
+
+- **Goal:** The current along a picked path is a few seconds of small dots in a clear off-white, `--map-current`, not the grey of the labels. Flames, with a yellow tip as in the Burn mark, are kept for what happens: a replay, and later an agent at work. On every click they were too much. And a very large case has a shape on the map from afar: hundreds of ribbons kept their width as the map shrank, so they closed into one block of orange, and each width cost a pass over the whole canvas, which made zooming jerk. Now the main ways in and out of each block are drawn in full, and the rest as threads behind them.
+- **Files touched:** `packages/tokens/{src,test}/**`, `packages/themes/**` (`--ember-tip`, `--map-current`), `packages/viz/src/views/OperationMap/**`, `packages/viz/test/**`, `docs/{04-design-tokens,09-visualization}.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-48
+- **Acceptance:** The dots on a picked path are `--map-current` in every theme, and nothing on it burns (tests); they are as thin as the replay's, thinner close up than on the ribbons, and fewer the further off (tests); a comet of a replay has the `--ember-tip` and cools to the ember (test); in a case with more than 160 funds ribbons each block's widest way in and widest way out are drawn in full, the rest are threads, and none is left out (tests); the picked path is drawn in full whatever its size (test); such a case takes no more than one canvas pass a whole pixel of width, plus one for the threads (test); a smaller case looks as before (story images). Plus the Definition of Done.
+- **Out of scope:** A new layout for large cases; amounts as widths; the graph
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)

@@ -4,6 +4,7 @@ import { builtinThemes, defaultThemes, sigmaSkin } from "@burn/themes";
 import { TooltipProvider } from "@burn/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useMemo, useState } from "react";
+import { promoterCase } from "../../../test/promoter-case";
 import { createLayoutClient, type LayoutWorker } from "../../layout/layout";
 import { computeLayout, type LayoutReply } from "../../layout/layout.worker";
 import { createSelectionStore } from "../../store/selection";
@@ -149,6 +150,12 @@ export const Filters: Story = {
     selected: [CENTRE],
     state: { ...local, panelOpen: true, groups: [{ query: "kind:claim", colour: 3 }] },
   },
+};
+
+/** The promoter case, where the money out of the buyers names no transaction (BW-07-23). */
+export const Reported: Story = {
+  loaders: [async () => ({ index: buildIndex(promoterCase(true).files) })],
+  args: { state: { mode: "global" } },
 };
 
 /** Links from a node to itself, one of each tier, and three on one node. */

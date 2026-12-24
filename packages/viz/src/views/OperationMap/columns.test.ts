@@ -69,6 +69,33 @@ describe("layoutCase", () => {
     expect(span(all.map(({ y }) => y))).toBeLessThan(1_400);
   });
 
+  describe("links of one moment", () => {
+    const DAY = 1_000;
+    const steps = (links: FundsLink[]) => {
+      const column = columnsOf(lay([...new Set(links.flatMap((l) => [l.from, l.to]))], links));
+      return Object.fromEntries(column);
+    };
+
+    it("follows the money, not the alphabet", () => {
+      expect(steps([link("b", "a", DAY), link("c", "b", DAY), link("d", "c", DAY)])).toEqual({
+        d: 0,
+        c: 1,
+        b: 2,
+        a: 3,
+      });
+    });
+
+    it("breaks a ring at one link, the same whatever order it is given in", () => {
+      const ring = [link("a", "b", DAY), link("b", "c", DAY), link("c", "a", DAY)];
+      expect(steps(ring)).toEqual({ a: 0, b: 1, c: 2 });
+      expect(steps([...ring].reverse())).toEqual({ a: 0, b: 1, c: 2 });
+    });
+
+    it("stands a wallet paid at no known time after who paid it, not at the start", () => {
+      expect(steps([link("a", "b"), link("b", "c", DAY)])).toEqual({ a: 0, b: 1, c: 2 });
+    });
+  });
+
   it("gives the same layout whatever order the case loads in", () => {
     const { ids, links } = promoter();
     const one = lay(ids, links);

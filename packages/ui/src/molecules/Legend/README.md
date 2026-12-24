@@ -8,9 +8,9 @@ A key for the colours and shapes a viz view draws: node kinds, evidence tiers, c
 
 ## Props
 
-| Prop    | Type                                                                    | Default  | Notes                         |
-| ------- | ----------------------------------------------------------------------- | -------- | ----------------------------- |
-| `items` | `{ label, token: ColorToken, shape: 'square' \| 'circle' \| 'line' }[]` | required | Drawn in order; a Swatch each |
+| Prop    | Type                                                                                | Default  | Notes                         |
+| ------- | ----------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `items` | `{ label, token: ColorToken, shape: 'square' \| 'circle' \| 'line' \| 'dashes' }[]` | required | Drawn in order; a Swatch each |
 
 ## States
 
