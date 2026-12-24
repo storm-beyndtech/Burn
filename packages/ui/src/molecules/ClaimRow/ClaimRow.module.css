@@ -1,0 +1,79 @@
+.root {
+  --words: calc(var(--space-1) + var(--icon-sm) + var(--space-2));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block-end: var(--space-2);
+}
+
+/* The words are the button, not the whole row: a button can't hold the receipts' own. */
+.claim {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-height: var(--control-md);
+  padding: var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.claim:hover {
+  background: var(--hover-bg);
+}
+
+.claim:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* `data-active` is for the workshop: a story cannot hold a button down. */
+.claim:active,
+.claim[data-active] {
+  background: var(--active-bg);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.tier,
+.confidence {
+  min-height: var(--icon-md);
+}
+
+/* Under the words, past the letter of the tier. */
+.receipts,
+.none {
+  margin: var(--space-0);
+  margin-inline-start: var(--words);
+}
+
+.receipts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.receipt {
+  display: flex;
+  min-width: 0;
+}
+
+/* A gap is dashed as a missing receipt is; the colour only says it louder. */
+.none {
+  align-self: start;
+  padding: var(--space-half) var(--space-2);
+  border: var(--border-width) dashed var(--receipt-missing);
+  border-radius: var(--radius-control);
+}

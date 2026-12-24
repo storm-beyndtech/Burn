@@ -1,6 +1,7 @@
 // The molecules barrel. `pnpm new:component molecules <Name>` adds one export line per component.
 export * from "./Address";
 export * from "./Callout";
+export * from "./ClaimRow";
 export * from "./ColorGroupRow";
 export * from "./CopyableValue";
 export * from "./EmptyState";
