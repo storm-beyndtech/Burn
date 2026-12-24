@@ -2,6 +2,7 @@
 export * from "./BacklinksSection";
 export * from "./ClaimsSection";
 export * from "./FilterPanel";
+export * from "./FlowSection";
 export * from "./OutlineSection";
 export * from "./PropertiesSection";
 export * from "./ReceiptsSection";
