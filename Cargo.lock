@@ -92,6 +92,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "burn-mcp"
+version = "0.0.0"
+dependencies = [
+ "burn-chain-solana",
+ "burn-cli",
+ "burn-core",
+ "tokio",
+]
+
+[[package]]
 name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

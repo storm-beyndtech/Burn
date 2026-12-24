@@ -1,0 +1,38 @@
+# burn-mcp
+
+Burn's core as an MCP server over stdio (ADR-026). An MCP client starts it on one case folder, and the agent works through its tools. Burn doesn't bundle a model or prefer one.
+
+```sh
+burn-mcp --case path/to/case
+```
+
+Set `BURN_RPC_URL` to your Solana endpoint to let the agent fetch. Without it the `chain_` tools refuse. The endpoint is never printed, returned or written.
+
+**What the agent reads goes to whoever runs its model.** The case's notes and receipts are read on request. Don't point it at a case you wouldn't share with that provider.
+
+## Tools
+
+| Group | Tools | Writes to the case |
+|---|---|---|
+| Read case | `case_overview`, `case_transfers`, `case_receipts`, `case_receipt`, `case_notes`, `case_note` | nothing |
+| Fetch chain | `chain_transaction`, `chain_history`, `chain_account` | `receipts/` and `transfers/`, through the core |
+| Analyse | `analyse_funders`, `analyse_common_funders` | nothing |
+| Propose | `propose_finding` | `proposals/` |
+
+## Rules it keeps
+
+- **No tool creates an observed record.** Only the core does, from a chain read. A proposal is derived or a hypothesis, and cites at least one receipt that the case holds and that still matches its files. A test runs every tool and checks which files appear, and that no file already there changes.
+- **Text from others is marked.** Anything from the chain or a case file comes back as `{"untrusted_text": "…"}`. An address, signature, digest, time or amount is a plain string only when it has that shape. Reasons and descriptions are fixed text from this crate.
+- **Nothing outside the case.** A note is opened only if the listing gives its path, and links aren't followed.
+- **Gaps stay gaps.** An endpoint that doesn't answer is an error with its reason, never an empty result. The analyse tools say they only cover the transfers the case holds.
+
+## Proposals
+
+`proposals/<id>.json` holds one proposal (ADR-020, amended):
+
+```json
+{"confidence":"low","createdAt":"2026-12-27T12:04:11.120Z","id":"PRP-20261227T120411120-3fa1-001",
+ "receipts":["sha256:…"],"run":"run-20261227T120411120-3fa1","statement":"…","subjects":["…"],"tier":"hypothesis","version":1}
+```
+
+How MCP is spoken, and why there's no SDK, is in `docs/intake/mcp-server.md`.
