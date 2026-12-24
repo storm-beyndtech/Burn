@@ -37,9 +37,9 @@ describe("BacklinksSection", () => {
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(links[2]);
   });
 
-  it("says when there are none, and claims no count while loading", () => {
-    const { rerender } = render(<BacklinksSection links={[]} onOpen={none} />);
-    expect(screen.getByTestId("empty-state")).toHaveTextContent("No backlinks");
+  it("draws nothing when there are none, and claims no count while loading", () => {
+    const { container, rerender } = render(<BacklinksSection links={[]} onOpen={none} />);
+    expect(container).toBeEmptyDOMElement();
 
     rerender(<BacklinksSection links={[]} loading onOpen={none} />);
     expect(screen.getByTestId("loading-state")).toBeInTheDocument();

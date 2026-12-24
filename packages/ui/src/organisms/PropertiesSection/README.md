@@ -4,13 +4,13 @@
 
 ## Purpose
 
-Inspector section: the selected item's properties.
+Inspector section: the selected item's properties. None, nothing drawn.
 
 ## Props
 
 | Prop      | Type                             | Default  | Notes                                                                |
 | --------- | -------------------------------- | -------- | -------------------------------------------------------------------- |
-| `title`   | `string`                         | required | What is selected                                                     |
+| `title`   | `string`                         | –        | The section's heading. Without one the facts stand alone             |
 | `rows`    | `{ label, value, copyValue? }[]` | required | A `value` of nothing shows as "none"; `copyValue` adds a copy button |
 | `loading` | `boolean`                        | `false`  | Holds the place                                                      |
 
@@ -21,7 +21,6 @@ Labels are unique in one section. Only whether it is collapsed lives in it.
 | State   | Looks like                 | Story     |
 | ------- | -------------------------- | --------- |
 | default | A label and a value a line | `Default` |
-| empty   | `No properties`            | `Empty`   |
 | loading | Three skeleton rows        | `Loading` |
 
 ## Keyboard
@@ -34,7 +33,7 @@ A heading that is a disclosure (SectionHeader) over a description list. It is no
 
 ## Tokens used
 
-`--space-0`, `--space-1`, `--text`.
+`--space-2`, `--text`, `--space-0`.
 
 ## Do / don't
 

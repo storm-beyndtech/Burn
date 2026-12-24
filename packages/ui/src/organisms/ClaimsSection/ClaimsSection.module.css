@@ -1,8 +1,7 @@
-/* An inspector section, spaced as FilterPanel's are. */
 .root {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   color: var(--text);
 }
@@ -10,38 +9,60 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-6);
 }
 
 .body[hidden] {
   display: none;
 }
 
-.list {
-  margin: var(--space-0);
-  padding: var(--space-0);
-  list-style: none;
-}
-
+/* A tier is one block, held together by the line its links have in the graph: solid, dashed or
+   dotted, in its own light. */
 .tier {
+  --tier: var(--evidence-observed);
+
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  border-inline-start: var(--border-width) solid var(--tier);
 }
 
-.heading,
-.none {
-  /* In line with the claims' own letters. */
-  padding-inline: var(--space-1);
+.tier[data-tier="derived"] {
+  --tier: var(--evidence-derived);
+
+  border-inline-start-style: dashed;
+}
+
+.tier[data-tier="hypothesis"] {
+  --tier: var(--evidence-hypothesis);
+
+  border-inline-start-style: dotted;
 }
 
 .heading {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: space-between;
   margin: var(--space-0);
+  padding-inline-start: var(--space-3);
 }
 
-.none {
+.count {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: var(--numeric);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
   margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.more {
+  align-self: start;
 }

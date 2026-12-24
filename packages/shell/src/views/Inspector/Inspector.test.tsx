@@ -45,6 +45,7 @@ const index = buildIndex([
   },
   { path: "wallets/WAL-001.md", content: `---\nid: WAL-001\naddress: ${A}\n---\n# WAL-001\n` },
   { path: "notes/plain.md", content: "# Plain\n\nNothing about it.\n" },
+  { path: "notes/desk.md", content: "# Desk\n\nSee [[WAL-001]].\n\nThen [[WAL-001]].\n" },
   {
     path: "observations/OBS-001.md",
     content: `---
@@ -95,23 +96,25 @@ function show(selected: readonly string[], props: Partial<InspectorProps> = {}) 
 }
 const selectedOf = (store: ReturnType<typeof createSelectionStore>) => store.getState().selectedIds;
 const row = (label: string) => screen.getByText(label).closest("div") as HTMLElement;
+const figures = () => screen.queryAllByTestId("flow-figure").map((each) => each.textContent);
 
 describe("Inspector", () => {
   it("says what the selection is, and follows it", () => {
     const store = show([wallet]);
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("WAL-001");
-    expect(row("Transfers out")).toHaveTextContent("1");
+    expect(figures()).toEqual(["Sent0.000005 SOL1 transfer"]);
 
     act(() => store.getState().select([tx]));
     expect(screen.getByTestId("inspector")).toHaveAttribute("data-node", tx);
     expect(screen.getByText("Transaction")).toBeInTheDocument();
+    expect(figures()).toEqual(["Moved0.000005 SOL1 transfer"]);
   });
 
-  it("keeps a transfer with no signature out of the count, and says so", () => {
+  it("keeps a transfer with no signature out of the money, and says so", () => {
     show([wallet]);
 
-    expect(row("Transfers in")).toHaveTextContent("0");
-    expect(row("Reported, no signature")).toHaveTextContent("1");
+    expect(screen.queryByText("Received")).toBeNull();
+    expect(row("Not counted")).toHaveTextContent("1 transfer with no signature");
   });
 
   it("gives a day as a day, and never a time the case doesn't state", () => {
@@ -131,19 +134,18 @@ describe("Inspector", () => {
     show([wallet]);
     const tiers = screen.getAllByTestId("claims-tier");
 
-    expect(tiers.map((tier) => tier.dataset.tier)).toEqual(["observed", "derived", "hypothesis"]);
+    expect(tiers.map((tier) => tier.dataset.tier)).toEqual(["observed", "hypothesis"]);
     expect(tiers[0]).toHaveTextContent("First funder");
     expect(tiers[0]).toHaveTextContent("WAL-001 pays the first buyer.");
     expect(tiers[0]).toHaveTextContent("Confidence high");
-    expect(tiers[1]).toHaveTextContent("None");
-    expect(tiers[2]).toHaveTextContent("One hand");
+    expect(tiers[1]).toHaveTextContent("One hand");
   });
 
   it("counts a receipt the case doesn't hold as missing", () => {
     show(["observation:OBS-001"]);
 
     expect(
-      within(screen.getByTestId("receipts-section")).getByText("1 receipt is missing"),
+      within(screen.getByTestId("receipts-section")).getByText("1 is cited but isn't in the case"),
     ).toBeInTheDocument();
   });
 
@@ -154,10 +156,14 @@ describe("Inspector", () => {
 
     act(() => store.getState().select([wallet]));
     const links = within(screen.getByTestId("backlinks-section"));
-    fireEvent.click(links.getAllByRole("button", { name: /OBS-001/ })[0] as HTMLElement);
-    expect(selectedOf(store)).toEqual(["note:observations/OBS-001.md"]);
+    // A note that links here twice is one note, and one already told as a claim isn't here.
+    const [note, ...more] = links.getAllByTestId("list-row");
+    expect(more).toEqual([]);
+    expect(note).toHaveTextContent("Links to it, line 3, and 1 more");
+    fireEvent.click(note as HTMLElement);
+    expect(selectedOf(store)).toEqual(["note:notes/desk.md"]);
 
-    act(() => store.getState().select([tx]));
+    act(() => store.getState().select(["observation:OBS-001"]));
     const receipts = within(screen.getByTestId("receipts-section"));
     fireEvent.click(receipts.getAllByTestId("receipt-chip").at(-1) as HTMLElement);
     expect(selectedOf(store)).toEqual([`unresolved:${LOST}`]);
@@ -166,15 +172,38 @@ describe("Inspector", () => {
   it("shows the one picked last of many", () => {
     show([tx, wallet]);
 
-    expect(screen.getByText("Wallet, last of 2 selected")).toBeInTheDocument();
+    expect(screen.getByText("Wallet, last of 2")).toBeInTheDocument();
   });
 
-  it("says when nothing is selected, or the case doesn't hold it", () => {
+  it("isn't there when nothing is selected, or the case doesn't hold it", () => {
     const store = show([]);
-    expect(screen.getByTestId("empty-state")).toHaveTextContent("Nothing selected");
+    expect(screen.queryByTestId("inspector")).toBeNull();
 
     act(() => store.getState().select(["wallet:solana:none"]));
-    expect(screen.getByTestId("empty-state")).toHaveTextContent("Not in this case");
+    expect(screen.queryByTestId("inspector")).toBeNull();
+  });
+
+  it("clears the selection from its button or Escape", () => {
+    const store = show([wallet]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(selectedOf(store)).toEqual([]);
+    expect(screen.queryByTestId("inspector")).toBeNull();
+
+    act(() => store.getState().select([wallet]));
+    fireEvent.keyDown(screen.getByTestId("inspector"), { key: "Escape" });
+    expect(selectedOf(store)).toEqual([]);
+  });
+
+  it("lights who the money went to, and goes there", () => {
+    const store = show([wallet]);
+    const party = screen.getByTestId("flow-party");
+    fireEvent.pointerEnter(party);
+    expect(store.getState().hoveredId).toBe(`wallet:solana:${B}`);
+
+    fireEvent.click(party);
+    expect(selectedOf(store)).toEqual([`wallet:solana:${B}`]);
+    expect(store.getState().hoveredId).toBeNull();
+    expect(figures()).toEqual(["Received0.000005 SOL1 transfer"]);
   });
 
   it("holds the place while the case loads, and says why it couldn't be read", () => {
@@ -230,18 +259,35 @@ describe("what the Inspector reads", () => {
     ).toEqual([tx]);
   });
 
-  it("knows a transaction by its time, its transfers and its fee payer", () => {
+  it("knows a transaction by its time, its money and its fee payer", () => {
     const found = inspect(index, tx);
 
-    expect(found?.transaction).toEqual({ feePayer: null, transfers: 1 });
+    expect(found?.feePayer).toBeNull();
+    expect(found?.money?.in).toMatchObject({
+      transfers: 1,
+      total: { units: 5000n, symbol: "SOL" },
+      parties: [{ node: wallet, name: "WAL-001", transfers: 1 }],
+    });
     const time = Date.parse("2026-06-01T00:00:00Z");
     expect(found?.seen).toEqual({ first: { time }, last: { time } });
   });
 
-  it("says where something missing is named", () => {
+  it("shortens a missing signature like any other, and copies it whole", () => {
+    show([`unresolved:${LOST}`]);
+
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    const head = within(screen.getByTestId("subject-header"));
+    expect(head.getByTestId("middle-truncate")).toHaveAttribute("data-shortened");
+    expect(head.getByText("The case names it, but doesn't hold it.")).toBeInTheDocument();
+    fireEvent.click(head.getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(LOST);
+  });
+
+  it("says which claim names something missing, once", () => {
     const found = inspect(index, `unresolved:${LOST}`);
 
-    expect(found?.links.map(({ node }) => node)).toEqual(["claim:observations/OBS-001.md#^c-2"]);
+    expect(found?.links).toEqual([]);
     expect(found?.claims.map(({ id }) => id)).toContain("claim:observations/OBS-001.md#^c-2");
   });
 

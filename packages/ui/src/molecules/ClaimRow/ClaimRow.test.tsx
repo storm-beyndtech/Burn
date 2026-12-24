@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ClaimReceipt, ClaimRow, type ClaimRowProps } from "./ClaimRow";
 
@@ -15,58 +15,47 @@ const props: ClaimRowProps = {
   confidence: 0.82,
   receipts,
   onOpen: () => {},
-  onOpenReceipt: () => {},
 };
-const row = () => screen.getByTestId("claim-row");
-const claim = () => screen.getAllByRole("button")[0] as HTMLElement;
+const row = () => screen.getByRole("button");
 
 describe("ClaimRow", () => {
-  it("gives the claim with its tier and its confidence", () => {
-    render(<ClaimRow {...props} />);
+  it("gives the claim, its tier in words, its name and its confidence", () => {
+    render(<ClaimRow {...props} name="CLM-002" />);
 
-    expect(within(claim()).getByTestId("evidence-tag")).toHaveAttribute("data-kind", "derived");
-    expect(claim()).toHaveTextContent("WAL-001 paid the creator.");
-    expect(within(claim()).getByTestId("confidence")).toHaveTextContent("0.82");
+    expect(row()).toHaveAccessibleName(/^derived: WAL-001 paid the creator\./);
+    expect(row()).toHaveTextContent("CLM-002");
+    expect(screen.getByTestId("confidence")).toHaveTextContent("0.82");
     expect(row()).toHaveAttribute("data-tier", "derived");
   });
 
-  it("lists its receipts in order, with the missing one in its place as a gap", () => {
+  it("counts its receipts, and the missing ones out loud", () => {
     const { rerender } = render(<ClaimRow {...props} />);
-    const chips = within(screen.getByRole("list", { name: "Receipts" })).getAllByRole("button");
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      "observation OBS-014",
-      "Missing observation OBS-015",
-    ]);
+    expect(row()).toHaveTextContent("2 receipts1 missing");
     expect(row()).toHaveAttribute("data-gap");
 
     rerender(<ClaimRow {...props} receipts={receipts.slice(0, 1)} />);
+    expect(row()).toHaveTextContent(/1 receipt$/);
     expect(row()).not.toHaveAttribute("data-gap");
   });
 
   it("never stands without a receipt and says nothing of it", () => {
     render(<ClaimRow {...props} receipts={[]} />);
 
-    expect(row()).toHaveTextContent("No receipt. Nothing in the case backs this yet.");
+    expect(row()).toHaveTextContent("no receipt");
     expect(row()).toHaveAttribute("data-gap");
-    expect(screen.queryByRole("list")).toBeNull();
   });
 
-  it("says when the case doesn't state a confidence", () => {
+  it("leaves out a confidence the case doesn't state", () => {
     render(<ClaimRow {...props} confidence={null} />);
 
-    expect(screen.getByTestId("confidence")).toHaveTextContent("not stated");
+    expect(screen.queryByTestId("confidence")).toBeNull();
   });
 
-  it("opens the claim, or the receipt that was pressed", () => {
+  it("opens the claim from anywhere on it", () => {
     const onOpen = vi.fn();
-    const onOpenReceipt = vi.fn();
-    render(<ClaimRow {...props} onOpen={onOpen} onOpenReceipt={onOpenReceipt} />);
-    fireEvent.click(claim());
-    expect(onOpen).toHaveBeenCalledOnce();
-    expect(onOpenReceipt).not.toHaveBeenCalled();
+    render(<ClaimRow {...props} onOpen={onOpen} />);
+    fireEvent.click(screen.getByText("WAL-001 paid the creator."));
 
-    fireEvent.click(screen.getAllByTestId("receipt-chip")[1] as HTMLElement);
-    expect(onOpenReceipt).toHaveBeenCalledExactlyOnceWith(receipts[1]);
     expect(onOpen).toHaveBeenCalledOnce();
   });
 });

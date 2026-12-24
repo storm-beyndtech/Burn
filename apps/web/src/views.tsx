@@ -1,6 +1,7 @@
 import {
   createViewsRegistry,
   defaultArrangement,
+  Frame,
   Inspector,
   placeholderViews,
   Runs,
@@ -27,6 +28,7 @@ import {
 } from "@burn/viz";
 import { type ComponentType, createContext, lazy, Suspense, useContext, useMemo } from "react";
 import type { LoadedCase } from "./case";
+import styles from "./views.module.css";
 
 /** The open case as the views see it: loading, loaded, or why it couldn't be read. */
 export type CaseState =
@@ -108,24 +110,30 @@ const AgentCallViewer = lazy(() =>
 function InspectorPanel(_: ViewProps) {
   const { index, runs, error } = useCase();
   const picked = useSelection((state) => state.selectedIds.at(-1));
+  const close = useSelection((state) => state.clearSelection);
   const call = useMemo(() => runs?.find((each) => callNode(each) === picked), [runs, picked]);
   if (call)
     return (
       <Suspense fallback={<LoadingState rows={6} label="Loading the call" />}>
-        <AgentCallViewer call={call} />
+        <AgentCallViewer call={call} onClose={close} />
       </Suspense>
     );
   return <Inspector index={index} error={error} />;
 }
 
-function RunsPanel(_: ViewProps) {
-  const { runs, error } = useCase();
-  return <Runs runs={runs ?? null} error={error} />;
-}
-
+/** The agents' calls: added up at the side, and over time beside it. No calls, no side. */
 function WaterfallPanel(_: ViewProps) {
   const { runs, error } = useCase();
-  return <WaterfallView runs={runs ?? null} error={error} />;
+  const waterfall = <WaterfallView runs={runs ?? null} error={error} />;
+  if (!runs || runs.length === 0) return waterfall;
+  return (
+    <div className={styles.agents}>
+      <div className={styles.runs}>
+        <Runs runs={runs} error={error} />
+      </div>
+      <div className={styles.waterfall}>{waterfall}</div>
+    </div>
+  );
 }
 
 /** The views BW-06-19, BW-09-07 and BW-10-08 put in the default arrangement's slots. The selection store is the session's. */
@@ -135,14 +143,13 @@ const real: Record<string, ComponentType<ViewProps>> = {
   inspector: InspectorPanel,
   map: MapPanel,
   proof: ProofPanel,
-  runs: RunsPanel,
   timeline: TimelinePanel,
   waterfall: WaterfallPanel,
 };
 
 /**
- * The app's views: the graph, the map, the proof, the campaign, the agents' waterfall and Runs, the
- * timeline and the Inspector in their slots, and a placeholder for each view still to come. The two
+ * The app's views: the graph, the map, the proof, the campaign, the agents, the timeline and the
+ * Inspector in their slots. A view still to come has no slot: nothing unfinished is on screen. The two
  * canvases stay mounted while their tab is hidden, and rest there.
  */
 export function caseViews(): ViewsRegistry {
@@ -157,4 +164,14 @@ export function caseViews(): ViewsRegistry {
       };
     }),
   );
+}
+
+/** The frame on the open case: its right side is there while something the case holds is picked. */
+export function CaseFrame({ views }: { views: ViewsRegistry }) {
+  const { index, runs } = useCase();
+  const picked = useSelection((state) => state.selectedIds.at(-1));
+  const detail =
+    picked !== undefined &&
+    (index?.graph.hasNode(picked) || runs?.some((call) => callNode(call) === picked) || false);
+  return <Frame views={views} detail={detail} />;
 }

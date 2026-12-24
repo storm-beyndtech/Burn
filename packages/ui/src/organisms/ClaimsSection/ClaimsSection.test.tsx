@@ -30,9 +30,8 @@ const tiers = () =>
 
 describe("ClaimsSection", () => {
   it("keeps the tiers apart, observed first, each in the case's order", () => {
-    render(<ClaimsSection claims={claims} onOpen={none} onOpenReceipt={none} />);
+    render(<ClaimsSection claims={claims} onOpen={none} />);
 
-    expect(header()).toHaveTextContent("4");
     expect(tiers()).toEqual([
       ["observed", "observed CLM-2", "observed CLM-4"],
       ["derived", "derived CLM-3"],
@@ -42,37 +41,45 @@ describe("ClaimsSection", () => {
     expect(screen.getByRole("list", { name: /Observed/ })).toBeInTheDocument();
   });
 
-  it("says a tier has none, so a case with nothing observed shows it", () => {
-    render(<ClaimsSection claims={claims.slice(0, 1)} onOpen={none} onOpenReceipt={none} />);
+  it("draws only the tiers that have a claim, each with its count", () => {
+    render(<ClaimsSection claims={claims.slice(0, 2)} onOpen={none} />);
 
-    expect(tiers()).toEqual([["observed"], ["derived"], ["hypothesis", "hypothesis CLM-1"]]);
-    expect(screen.getAllByTestId("claims-tier")[0]).toHaveTextContent("None");
+    expect(tiers()).toEqual([
+      ["observed", "observed CLM-2"],
+      ["hypothesis", "hypothesis CLM-1"],
+    ]);
+    expect(screen.getAllByRole("heading", { level: 4 })[0]).toHaveTextContent("Observed1");
   });
 
-  it("opens the claim that was pressed, or its receipt", () => {
+  it("opens the claim that was pressed", () => {
     const onOpen = vi.fn();
-    const onOpenReceipt = vi.fn();
-    render(<ClaimsSection claims={claims} onOpen={onOpen} onOpenReceipt={onOpenReceipt} />);
+    render(<ClaimsSection claims={claims} onOpen={onOpen} />);
     fireEvent.click(screen.getByRole("button", { name: /CLM-3/ }));
-    fireEvent.click(screen.getByTestId("receipt-chip"));
 
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(claims[2]);
-    expect(onOpenReceipt).toHaveBeenCalledExactlyOnceWith(claims[1]?.receipts[0], claims[1]);
   });
 
-  it("says when there are none, and claims no count while loading", () => {
-    const { rerender } = render(<ClaimsSection claims={[]} onOpen={none} onOpenReceipt={none} />);
-    expect(screen.getByTestId("empty-state")).toHaveTextContent("No claims");
-    expect(tiers()).toEqual([]);
+  it("lists a few of a long tier, and more when asked", () => {
+    const many = Array.from({ length: 9 }, (_, index) => claim(`CLM-${index}`, "derived"));
+    render(<ClaimsSection claims={many} onOpen={none} />);
+    expect(screen.getAllByTestId("claim-row")).toHaveLength(4);
 
-    rerender(<ClaimsSection claims={[]} loading onOpen={none} onOpenReceipt={none} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show 5 more" }));
+    expect(screen.getAllByTestId("claim-row")).toHaveLength(9);
+    expect(screen.queryByRole("button", { name: /more/ })).toBeNull();
+  });
+
+  it("draws nothing when there are none, and holds the place while loading", () => {
+    const { container, rerender } = render(<ClaimsSection claims={[]} onOpen={none} />);
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<ClaimsSection claims={[]} loading onOpen={none} />);
     expect(screen.getByTestId("loading-state")).toBeInTheDocument();
-    expect(header()).toHaveTextContent(/^Claims$/);
   });
 
   it("shows an error over anything else, and tries again only when it can", () => {
     const onRetry = vi.fn();
-    const props = { claims, onOpen: none, onOpenReceipt: none, error: "EACCES" };
+    const props = { claims, onOpen: none, error: "EACCES" };
     const { rerender } = render(<ClaimsSection {...props} loading onRetry={onRetry} />);
     expect(screen.getByRole("alert")).toHaveTextContent("EACCES");
     expect(tiers()).toEqual([]);
@@ -84,7 +91,7 @@ describe("ClaimsSection", () => {
   });
 
   it("collapses", () => {
-    render(<ClaimsSection claims={claims} onOpen={none} onOpenReceipt={none} />);
+    render(<ClaimsSection claims={claims} onOpen={none} />);
     fireEvent.click(header());
 
     expect(header()).toHaveAttribute("aria-expanded", "false");

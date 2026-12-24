@@ -63,7 +63,7 @@ describe("App", () => {
 });
 
 describe("the app's views (BW-06-19)", () => {
-  it("puts the graph, the map and the timeline in their slots and keeps the other placeholders", () => {
+  it("fills every slot, so nothing unfinished is on screen", () => {
     const placeholders = placeholderViews(defaultArrangement);
     const views = caseViews().list();
 
@@ -75,20 +75,7 @@ describe("the app's views (BW-06-19)", () => {
           <View panelId={id} stateKey={stateKey} visible />
         </ThemeProvider>,
       );
-      const placeholder = screen.queryByTestId("placeholder-view") !== null;
-      expect([id, placeholder]).toEqual([
-        id,
-        ![
-          "graph",
-          "map",
-          "proof",
-          "campaign",
-          "runs",
-          "timeline",
-          "inspector",
-          "waterfall",
-        ].includes(id),
-      ]);
+      expect(screen.queryByTestId("placeholder-view"), id).toBeNull();
       cleanup();
     }
     // The canvases keep their camera and layout while their tab is hidden.

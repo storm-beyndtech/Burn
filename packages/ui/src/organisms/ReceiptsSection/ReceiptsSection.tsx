@@ -1,10 +1,11 @@
 import { useId, useState } from "react";
-import { Callout } from "../../molecules/Callout";
-import { EmptyState } from "../../molecules/EmptyState";
+import { Button } from "../../atoms/Button";
+import { Text } from "../../atoms/Text";
 import { ErrorState } from "../../molecules/ErrorState";
 import { LoadingState } from "../../molecules/LoadingState";
 import { ReceiptChip, type ReceiptChipProps } from "../../molecules/ReceiptChip";
 import { SectionHeader } from "../../molecules/SectionHeader";
+import { useCapped } from "../useCapped";
 import styles from "./ReceiptsSection.module.css";
 
 export type Receipt = {
@@ -24,25 +25,26 @@ export type ReceiptsSectionProps = {
   error?: string;
   /** Tries again after an error. Leave it out when trying again can't help. */
   onRetry?: () => void;
+  title?: string;
   className?: string;
 };
 
+const CAP = 8;
+
 function Receipts({ receipts, onOpen }: Pick<ReceiptsSectionProps, "receipts" | "onOpen">) {
   const missing = receipts.filter((receipt) => receipt.missing).length;
+  const { shown, left, next, more } = useCapped(receipts, CAP);
   return (
     <>
       {missing > 0 && (
-        <Callout
-          tone="missing"
-          title={missing === 1 ? "1 receipt is missing" : `${missing} receipts are missing`}
-        >
+        <Text as="p" size="md" tone="danger" className={styles.gap as string}>
           {missing === 1
-            ? "It is cited, but it isn't in the case. What it should prove isn't proved yet."
-            : "They are cited, but they aren't in the case. What they should prove isn't proved yet."}
-        </Callout>
+            ? "1 is cited but isn't in the case"
+            : `${missing} are cited but aren't in the case`}
+        </Text>
       )}
       <ul className={styles.list}>
-        {receipts.map((receipt, index) => (
+        {shown.map((receipt, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: one source can be cited twice
           <li key={index} className={styles.item}>
             <ReceiptChip
@@ -54,22 +56,30 @@ function Receipts({ receipts, onOpen }: Pick<ReceiptsSectionProps, "receipts" | 
           </li>
         ))}
       </ul>
+      {left > 0 && (
+        <Button variant="ghost" onClick={more} className={styles.more as string}>
+          {`Show ${next} more`}
+        </Button>
+      )}
     </>
   );
 }
 
-/** What backs the selection. A missing receipt is a gap in its place, and is counted out loud. */
+/** What backs the selection. A missing receipt is a gap in its place, and is counted out loud. No receipts, nothing drawn. */
 export function ReceiptsSection({
   receipts,
   onOpen,
   loading = false,
   error,
   onRetry,
+  title = "Receipts",
   className,
 }: ReceiptsSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
   const bodyId = useId();
   const listed = error === undefined && !loading;
+
+  if (listed && receipts.length === 0) return null;
 
   let body = <Receipts receipts={receipts} onOpen={onOpen} />;
   if (error !== undefined) {
@@ -82,8 +92,6 @@ export function ReceiptsSection({
     );
   } else if (loading) {
     body = <LoadingState rows={3} label="Loading receipts" />;
-  } else if (receipts.length === 0) {
-    body = <EmptyState icon="receipt" title="No receipts" body="Nothing here backs this yet." />;
   }
 
   return (
@@ -92,7 +100,7 @@ export function ReceiptsSection({
       className={[styles.root, className].filter(Boolean).join(" ")}
     >
       <SectionHeader
-        title="Receipts"
+        title={title}
         {...(listed && { count: receipts.length })}
         collapsed={collapsed}
         onToggle={() => setCollapsed(!collapsed)}

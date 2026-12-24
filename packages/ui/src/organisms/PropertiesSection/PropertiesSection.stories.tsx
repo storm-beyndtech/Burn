@@ -34,8 +34,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Empty: Story = { args: { rows: [] } };
-
 export const Loading: Story = {
   args: { rows: [], loading: true },
   // The label waits, so a picture must too.
@@ -48,12 +46,12 @@ export const Loading: Story = {
   },
 };
 
-/** What the case says, with one gap in it, and nothing said. */
+/** What the case says, with one gap in it, and the same without a heading. */
 export const AllStates: Story = {
   render: () => (
     <div style={{ display: "grid", gap: "var(--space-6)" }}>
       <PropertiesSection title="WAL-001" rows={rows} />
-      <PropertiesSection title="WAL-002" rows={[]} />
+      <PropertiesSection rows={rows.slice(0, 3)} />
     </div>
   ),
 };

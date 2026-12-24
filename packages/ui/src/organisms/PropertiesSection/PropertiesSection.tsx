@@ -1,5 +1,4 @@
 import { type ReactNode, useId, useState } from "react";
-import { EmptyState } from "../../molecules/EmptyState";
 import { LoadingState } from "../../molecules/LoadingState";
 import { PropertyRow } from "../../molecules/PropertyRow";
 import { SectionHeader } from "../../molecules/SectionHeader";
@@ -14,14 +13,14 @@ export type Property = {
 };
 
 export type PropertiesSectionProps = {
-  /** What is selected, or what the properties are of. */
-  title: string;
+  /** Left out, the facts stand without a heading: they are the pane's own. */
+  title?: string;
   rows: readonly Property[];
   loading?: boolean;
   className?: string;
 };
 
-/** The selected item's properties, one a line. */
+/** The selected item's properties, one a line. None, nothing drawn. */
 export function PropertiesSection({
   title,
   rows,
@@ -41,23 +40,21 @@ export function PropertiesSection({
     </dl>
   );
   if (loading) body = <LoadingState rows={3} label="Loading properties" />;
-  else if (rows.length === 0) {
-    body = (
-      <EmptyState icon="info" title="No properties" body="The case says nothing about this." />
-    );
-  }
+  else if (rows.length === 0) return null;
 
   return (
     <section
       data-testid="properties-section"
       className={[styles.root, className].filter(Boolean).join(" ")}
     >
-      <SectionHeader
-        title={title}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed(!collapsed)}
-        controls={bodyId}
-      />
+      {title !== undefined && (
+        <SectionHeader
+          title={title}
+          collapsed={collapsed}
+          onToggle={() => setCollapsed(!collapsed)}
+          controls={bodyId}
+        />
+      )}
       <div id={bodyId} className={styles.body} hidden={collapsed}>
         {body}
       </div>

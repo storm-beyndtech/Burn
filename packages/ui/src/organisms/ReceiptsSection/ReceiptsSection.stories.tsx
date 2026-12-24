@@ -34,8 +34,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Empty: Story = { args: { receipts: [] } };
-
 /** `Error` would hide the global, so the story takes that name only in the workshop. */
 export const ErrorStory: Story = { name: "Error", args: { error: detail, onRetry: open } };
 
@@ -51,13 +49,12 @@ export const Loading: Story = {
   },
 };
 
-/** All there, one missing, none, and couldn't be read. */
+/** All there, one missing, and couldn't be read. */
 export const AllStates: Story = {
   render: () => (
     <div style={{ display: "grid", gap: "var(--space-6)" }}>
       <ReceiptsSection receipts={receipts.filter(({ missing }) => !missing)} onOpen={open} />
       <ReceiptsSection receipts={receipts} onOpen={open} />
-      <ReceiptsSection receipts={[]} onOpen={open} />
       <ReceiptsSection receipts={[]} error={detail} onRetry={open} onOpen={open} />
     </div>
   ),

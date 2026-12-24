@@ -1,0 +1,33 @@
+/* The agents: their calls added up at the side, and over time beside it. */
+.agents {
+  display: grid;
+  grid-template: minmax(0, 1fr) / calc(var(--sidebar-min) + var(--space-8)) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The view inside fills its positioned box. */
+.waterfall {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.runs {
+  min-width: 0;
+  min-height: 0;
+  border-inline-end: var(--border-width) solid var(--border);
+  background: var(--surface-1);
+}
+
+/* A phone has room for one of them, and the waterfall holds every call. */
+@media (max-width: 767px) {
+  .agents {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .runs {
+    display: none;
+  }
+}

@@ -29,13 +29,24 @@ const claims: Claim[] = [
     receipts: [{ id: "OBS-015", type: "obs", missing: true }],
   },
 ];
+const many = Array.from(
+  { length: 9 },
+  (_, index): Claim => ({
+    id: `CLM-1${index}`,
+    name: `CLM-1${index}`,
+    text: `Launch ${index + 1} was paid for by WAL-001.`,
+    tier: "observed",
+    confidence: 0.9,
+    receipts: [{ id: "OBS-014", type: "obs" }],
+  }),
+);
 const detail = "CLM-002.md: line 4: a claim needs a tier";
 
 const meta = {
   title: "Organisms/ClaimsSection",
   component: ClaimsSection,
   tags: ["snapshot"],
-  args: { claims, onOpen: open, onOpenReceipt: open },
+  args: { claims, onOpen: open },
   decorators: [
     (Story) => (
       <div style={{ padding: "var(--space-4)", width: "var(--inspector-min)" }}>
@@ -53,8 +64,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Empty: Story = { args: { claims: [] } };
-
 /** `Error` would hide the global, so the story takes that name only in the workshop. */
 export const ErrorStory: Story = { name: "Error", args: { error: detail, onRetry: open } };
 
@@ -70,14 +79,16 @@ export const Loading: Story = {
   },
 };
 
-/** One in each tier, nothing observed, none, and couldn't be read. */
+/** More of a tier than are listed at first. */
+export const Long: Story = { args: { claims: many } };
+
+/** One in each tier, only a guess, and couldn't be read. */
 export const AllStates: Story = {
   render: () => (
     <div style={{ display: "grid", gap: "var(--space-6)" }}>
-      <ClaimsSection claims={claims} onOpen={open} onOpenReceipt={open} />
-      <ClaimsSection claims={claims.slice(0, 1)} onOpen={open} onOpenReceipt={open} />
-      <ClaimsSection claims={[]} onOpen={open} onOpenReceipt={open} />
-      <ClaimsSection claims={[]} error={detail} onRetry={open} onOpen={open} onOpenReceipt={open} />
+      <ClaimsSection claims={claims} onOpen={open} />
+      <ClaimsSection claims={claims.slice(0, 1)} onOpen={open} />
+      <ClaimsSection claims={[]} error={detail} onRetry={open} onOpen={open} />
     </div>
   ),
 };

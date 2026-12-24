@@ -27,6 +27,7 @@ export interface Arrangement {
    * makes it `expandedHeight`.
    */
   below: { initialHeight: number; expandedHeight: number; views: readonly ArrangedView[] };
+  /** What is selected, on its own and without a tab: there only while something is. */
   right: EdgeArrangement;
 }
 
@@ -38,16 +39,11 @@ export const defaultArrangement: Arrangement = {
     initialSize: px(sizes.sidebarMin),
     minimumSize: px(sizes.sidebarMin),
     maximumSize: px(sizes.sidebarMax),
-    views: [
-      { id: "explorer", title: "Explorer" },
-      { id: "search", title: "Search" },
-      { id: "entities", title: "Entities" },
-      { id: "runs", title: "Runs" },
-    ],
+    // Explorer, Search and Entities join here as they are built; until then there is no left side.
+    views: [],
   },
   centre: [
     { id: "map", title: "map" },
-    { id: "wal-001", title: "WAL-001.md" },
     { id: "graph", title: "graph" },
     { id: "proof", title: "proof" },
     { id: "campaign", title: "campaign" },
@@ -62,7 +58,7 @@ export const defaultArrangement: Arrangement = {
   },
   right: {
     id: "edge-right",
-    initialSize: px(sizes.inspectorMin),
+    initialSize: px(sizes.inspectorWidth),
     minimumSize: px(sizes.inspectorMin),
     maximumSize: px(sizes.inspectorMax),
     views: [{ id: "inspector", title: "Inspector" }],

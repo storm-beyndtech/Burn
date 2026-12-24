@@ -1,8 +1,7 @@
-import { Frame } from "@burn/shell";
 import { TooltipProvider } from "@burn/ui";
 import { useEffect, useState } from "react";
 import { type LoadedCase, loadSampleCase } from "./case";
-import { CaseContext, type CaseState, caseViews } from "./views";
+import { CaseContext, CaseFrame, type CaseState, caseViews } from "./views";
 
 const views = caseViews();
 
@@ -32,7 +31,7 @@ export function App({ load = loadSampleCase }: AppProps) {
   return (
     <CaseContext.Provider value={open}>
       <TooltipProvider>
-        <Frame views={views} />
+        <CaseFrame views={views} />
       </TooltipProvider>
     </CaseContext.Provider>
   );

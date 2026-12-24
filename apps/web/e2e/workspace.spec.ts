@@ -14,24 +14,17 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   await expect(page.getByRole("contentinfo")).toBeVisible();
 
   const tabsOf = (tab: string) => group(page, tab).locator(".dv-tab");
-  await expect(tabsOf("Explorer")).toHaveText(["Explorer", "Search", "Entities", "Runs"]);
-  await expect(tabsOf("map")).toHaveText([
-    "map",
-    "WAL-001.md",
-    "graph",
-    "proof",
-    "campaign",
-    "agents",
-  ]);
+  await expect(tabsOf("map")).toHaveText(["map", "graph", "proof", "campaign", "agents"]);
   await expect(tabsOf("timeline")).toHaveText(["timeline"]);
-  await expect(tabsOf("Inspector")).toHaveText(["Inspector"]);
+  // Nothing is selected, so there is no right side; nothing unbuilt stands anywhere.
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(2);
+  await expect(page.getByTestId("placeholder-view")).toHaveCount(0);
 
   const box = async (testId: string) => page.getByTestId(testId).boundingBox();
   expect((await box("workspace"))?.y).toBe(0);
   expect((await box("workspace"))?.x).toBe(0);
   expect((await box("statusbar"))?.height).toBe(24);
-  expect((await group(page, "Explorer").boundingBox())?.width).toBe(240);
-  expect((await group(page, "Inspector").boundingBox())?.width).toBe(280);
+  expect((await group(page, "map").boundingBox())?.width).toBe(1440);
 });
 
 test("no view covers the tabs of its group", async ({ page }) => {
@@ -105,8 +98,9 @@ test("the timeline expands to its lanes, fills the window, and goes back", async
   await expect.poll(height).toBe(900 - 24);
   expect((await own.boundingBox())?.width).toBe(1440);
   await own.getByRole("button", { name: "Exit full screen" }).click();
-  await expect(group(page, "Explorer")).toBeVisible();
-  await expect(group(page, "Inspector")).toBeVisible();
+  await expect(group(page, "map")).toBeVisible();
+  // Nothing is selected, so leaving full screen brings no empty side with it.
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(2);
 
   await own.getByRole("button", { name: "Shrink" }).click();
   await expect.poll(height).toBe(strip);
@@ -146,8 +140,7 @@ test("drags a view's tab into another group", async ({ page }) => {
   await mapTab.dragTo(timeline.locator(".dv-content-container"));
 
   await expect(timeline.locator(".dv-tab")).toHaveText(["timeline", "map"]);
-  await expect(group(page, "WAL-001.md").locator(".dv-tab")).toHaveText([
-    "WAL-001.md",
+  await expect(group(page, "proof").locator(".dv-tab")).toHaveText([
     "graph",
     "proof",
     "campaign",

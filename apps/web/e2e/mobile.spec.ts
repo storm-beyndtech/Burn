@@ -2,11 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
+/** Every view that is always there; the Inspector comes with a selection. */
+const VIEWS = ["map", "graph", "proof", "campaign", "agents", "timeline"];
 
 const group = (page: Page, tab: string) =>
   page.locator(".dv-groupview").filter({ has: page.locator(".dv-tab", { hasText: tab }) });
-const counter = (page: Page, view: string) =>
-  page.locator(`[data-view-id="${view}"]`).getByTestId("placeholder-counter");
 const map = (page: Page) => page.getByTestId("operation-map");
 const tabs = (page: Page) =>
   page
@@ -37,28 +37,34 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
 
   // One group, every view a tab in it, the centre view still in front.
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(1);
-  expect((await tabs(page)).sort()).toEqual(
-    [
-      "Entities",
-      "Explorer",
-      "Inspector",
-      "Runs",
-      "Search",
-      "WAL-001.md",
-      "graph",
-      "proof",
-      "campaign",
-      "agents",
-      "map",
-      "timeline",
-    ].sort(),
-  );
+  expect((await tabs(page)).sort()).toEqual([...VIEWS].sort());
   await expect(map(page)).toBeVisible();
 
   // The group's own tab strip switches views until ActivityBarItem lands.
-  await page.locator(".dv-tab", { hasText: "Inspector" }).click();
-  await expect(page.getByTestId("inspector")).toBeVisible();
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  await expect(page.getByTestId("proof-view")).toBeVisible();
   await expect(map(page)).toBeHidden();
+});
+
+test("on a phone a selection adds a tab without leaving the view, and clearing it takes it away", async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await page.goto("/");
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  await page
+    .getByTestId("proof-view")
+    .getByRole("button", { name: /^HYP-001/ })
+    .click({ timeout: 30_000 });
+  const inspector = page.getByTestId("inspector");
+  await expect.poll(() => tabs(page)).toContain("Inspector");
+  await expect(page.getByTestId("proof-view")).toBeVisible();
+
+  await page.locator(".dv-tab", { hasText: "Inspector" }).click();
+  await expect(inspector).toBeVisible();
+  await inspector.getByRole("button", { name: "Close" }).click();
+  await expect(inspector).toHaveCount(0);
+  await expect.poll(async () => (await tabs(page)).sort()).toEqual([...VIEWS].sort());
 });
 
 test("widening back to 1440px restores the arrangement without remounting a view", async ({
@@ -66,22 +72,14 @@ test("widening back to 1440px restores the arrangement without remounting a view
 }) => {
   await page.setViewportSize(desktop);
   await page.goto("/");
-  await expect(group(page, "Explorer")).toBeVisible();
+  await expect(group(page, "map")).toBeVisible();
   const before = await arrangement(page);
-
-  await counter(page, "explorer").click();
-  await counter(page, "explorer").click();
   // A remount would build new elements, so a mark on the old ones tells.
-  await counter(page, "explorer").evaluate((element) => element.setAttribute("data-mark", "kept"));
   await map(page).evaluate((element) => element.setAttribute("data-mark", "kept"));
 
   await page.setViewportSize(phone);
   await expect(page.getByTestId("frame")).toHaveAttribute("data-layout", "mobile");
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(1);
-  // The view clicked last stays in front; dockview leaves the other tabs' content out of the page.
-  await expect(page.locator('[data-view-id="explorer"]')).toBeVisible();
-  await expect(counter(page, "explorer")).toHaveText("Count: 2");
-  await expect(counter(page, "explorer")).toHaveAttribute("data-mark", "kept");
   await page.locator(".dv-tab", { hasText: "map" }).click();
   await expect(map(page)).toHaveAttribute("data-mark", "kept");
 
@@ -89,32 +87,29 @@ test("widening back to 1440px restores the arrangement without remounting a view
   await expect(page.getByTestId("frame")).not.toHaveAttribute("data-layout");
   await expect(page.getByTestId("statusbar")).toBeVisible();
   await expect.poll(() => arrangement(page)).toEqual(before);
-  await expect(counter(page, "explorer")).toHaveText("Count: 2");
-  await expect(counter(page, "explorer")).toHaveAttribute("data-mark", "kept");
   await expect(map(page)).toHaveAttribute("data-mark", "kept");
   // Every view comes back once: none lost, none rebuilt beside the original.
-  expect(new Set(await tabs(page)).size).toBe(12);
-  await expect(page.locator(".dv-tab")).toHaveCount(12);
+  expect((await tabs(page)).sort()).toEqual([...VIEWS].sort());
 });
 
-test("views in a hidden edge group stay out of the mobile group and stay hidden after", async ({
-  page,
-}) => {
+test("what was picked on a phone is beside the views once it is wide again", async ({ page }) => {
   await page.setViewportSize(desktop);
   await page.goto("/");
-  const right = group(page, "Inspector");
-  await expect(right).toBeVisible();
-  await page.keyboard.press("Control+Alt+b");
-  await expect(right).toBeHidden();
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  await page
+    .getByTestId("proof-view")
+    .getByRole("button", { name: /^HYP-001/ })
+    .click({ timeout: 30_000 });
+  const inspector = page.getByTestId("inspector");
+  await expect(inspector).toBeVisible();
 
   await page.setViewportSize(phone);
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(1);
-  expect(await tabs(page)).not.toContain("Inspector");
+  expect(await tabs(page)).toContain("Inspector");
 
   await page.setViewportSize(desktop);
-  // Left, centre and timeline come back; the right group stays hidden.
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
-  await expect(right).toBeHidden();
-  await page.keyboard.press("Control+Alt+b");
-  await expect(right).toBeVisible();
+  await expect(inspector).toBeVisible();
+  await inspector.getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(2);
 });

@@ -27,16 +27,12 @@ test("opens the sample case in the graph, map and timeline slots", async ({ page
   await expect(page.locator('[data-view-id="map"]')).toHaveCount(0);
   await expect(page.locator('[data-view-id="graph"]')).toHaveCount(0);
   await expect(page.locator('[data-view-id="timeline"]')).toHaveCount(0);
-  // The map is on top until WAL-001.md's tab covers it.
   await expect(map(page)).not.toContainText(/\d+ wallets · \d+ links/);
   await map(page).getByRole("button", { name: "Key and counts" }).click();
   await expect(map(page)).toContainText(/\d+ wallets · \d+ links/);
-  // The other views stay placeholders; WAL-001.md's renders when its tab is shown.
-  await expect(page.locator('[data-view-id="explorer"]')).toHaveCount(1);
-  await expect(page.locator('[data-view-id="inspector"]')).toHaveCount(0);
-  await expect(inspector(page)).toContainText("Nothing selected");
-  await page.locator(".dv-tab", { hasText: "WAL-001.md" }).click();
-  await expect(page.locator('[data-view-id="wal-001"]')).toBeVisible();
+  // Nothing is a placeholder, and nothing picked means no Inspector.
+  await expect(page.locator("[data-view-id]")).toHaveCount(0);
+  await expect(inspector(page)).toHaveCount(0);
 
   await expect(timeline(page).getByTestId("timeline-density")).toBeVisible();
 });
@@ -72,7 +68,7 @@ test("a wallet selected on the map is selected in the graph and the timeline", a
   await page.getByTestId("graph-stage").focus();
   await page.keyboard.press("Escape");
   await expect(focusSelection(map(page))).toBeDisabled();
-  await expect(inspector(page)).toContainText("Nothing selected");
+  await expect(inspector(page)).toHaveCount(0);
   await expect(timeline(page).getByTestId("timeline-mark")).toHaveCount(0);
 });
 
@@ -110,7 +106,7 @@ test("a claim pressed in the Inspector is selected in the graph", async ({ page 
   await proof.getByRole("button", { name: /^HYP-001/ }).click();
   await expect(inspector(page)).toHaveAttribute("data-node", "hypothesis:HYP-001");
 
-  await inspector(page).getByTestId("claim-row").first().getByRole("button").first().click();
+  await inspector(page).getByTestId("claim-row").first().click();
   await expect(inspector(page)).not.toHaveAttribute("data-node", "hypothesis:HYP-001");
   await expect(inspector(page)).toHaveAttribute("data-node", /^(observation|claim|hypothesis):/);
   await expect(focusSelection(graph(page))).toBeEnabled();
@@ -123,7 +119,6 @@ test("a call picked in Runs shows its bar in the waterfall and what it asked", a
   await expect(waterfall).toHaveAttribute("data-state", "default");
   await expect(waterfall.getByTestId("waterfall-totals")).toContainText("2,000 calls");
 
-  await page.locator(".dv-tab", { hasText: "Runs" }).click();
   const runs = page.getByTestId("runs");
   await runs
     .getByRole("button", { name: /^Timed out/ })
