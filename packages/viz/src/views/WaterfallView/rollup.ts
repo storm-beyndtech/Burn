@@ -71,3 +71,22 @@ export function rollup(calls: readonly AgentRun[]): Rollup {
     byHour: rows(hours).sort((a, b) => a.key - b.key),
   };
 }
+
+/** The node a call has in the shared selection: calls aren't in the knowledge graph (ADR-021). */
+export const callNode = (call: Pick<AgentRun, "id">) => `run:${call.id}`;
+
+/** The calls that ran in the shared time window, all of them with none set, in the order they started. */
+export function callsBetween(
+  calls: readonly AgentRun[],
+  window: readonly [number, number] | null,
+): AgentRun[] {
+  const timed = calls.map((call) => ({
+    call,
+    start: Date.parse(call.start),
+    end: Date.parse(call.end),
+  }));
+  return timed
+    .filter(({ start, end }) => !window || (start <= window[1] && end >= window[0]))
+    .sort((a, b) => a.start - b.start || a.end - b.end)
+    .map(({ call }) => call);
+}

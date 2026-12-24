@@ -1,7 +1,7 @@
 import { AgentRun } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
 import { describe, expect, it } from "vitest";
-import { type RollupSum, rollup } from "../src/views/WaterfallView/rollup";
+import { callNode, callsBetween, type RollupSum, rollup } from "../src/views/WaterfallView/rollup";
 
 const call = (change: Partial<AgentRun> = {}): AgentRun => ({
   id: "call-1",
@@ -71,5 +71,24 @@ describe("rollup", () => {
         expect(rows.reduce((sum, row) => sum + row[field], 0)).toBeCloseTo(total[field], 6);
       }
     }
+  });
+});
+
+describe("callsBetween", () => {
+  const early = call({ id: "early", start: "2026-11-27T10:00:00Z", end: "2026-11-27T10:05:00Z" });
+  const late = call({ id: "late" });
+  const at = (time: string) => Date.parse(`2026-11-27T${time}Z`);
+
+  it("puts every call in the order it started when there is no window", () => {
+    expect(callsBetween([late, early], null)).toEqual([early, late]);
+  });
+
+  it("keeps a call that was still running when the window opened", () => {
+    expect(callsBetween([late, early], [at("10:04:00"), at("11:00:00")])).toEqual([early]);
+    expect(callsBetween([late, early], [at("10:06:00"), at("11:00:00")])).toEqual([]);
+  });
+
+  it("names a call as the timeline does", () => {
+    expect(callNode(late)).toBe("run:late");
   });
 });
