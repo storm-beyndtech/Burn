@@ -1,0 +1,12 @@
+/* The view fills its panel, and the tree scrolls. */
+.root {
+  block-size: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--text);
+}
+
+/* Until there is a tree, what is said stands where its first row will. */
+.root > :not([role="tree"]) {
+  padding: var(--space-3) var(--space-4);
+}
