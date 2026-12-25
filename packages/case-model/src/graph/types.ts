@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { Amount, Chain, SolanaAddress, SolanaSignature } from "../schema/chain";
+import {
+  addressFits,
+  Chain,
+  ChainAddress,
+  chainKey,
+  MovedAmount,
+  TransactionId,
+  transactionFits,
+} from "../schema/chain";
 import { HypothesisStatus } from "../schema/hypothesis";
 import {
   Confidence,
@@ -68,7 +76,8 @@ export const nodeId = {
   receipt: (path: string) => `receipt:${path}`,
   /** A claim block, by the note it's in and its `^id`. */
   claim: (path: string, blockId: string) => `claim:${path}#^${blockId}`,
-  unresolved: (target: string) => `unresolved:${target}`,
+  /** A chain key links to one thing however its hex is cased (ADR-046). */
+  unresolved: (target: string) => `unresolved:${chainKey(target)}`,
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -83,11 +92,39 @@ const node = <K extends NodeKind, S extends z.ZodRawShape>(kind: K, shape: S) =>
     ...shape,
   });
 
-export const NoteNode = node("note", { path: RelativePath });
-export const WalletNode = node("wallet", { chain: Chain, address: SolanaAddress });
-export const TokenNode = node("token", { chain: Chain, address: SolanaAddress });
-export const ProgramNode = node("program", { chain: Chain, address: SolanaAddress });
-export const TxNode = node("tx", { chain: Chain, signature: SolanaSignature });
+/** An address is written as its chain writes one: `0x…` on Base, base58 on Solana. */
+const onItsChain = ({ chain, address }: { chain: Chain; address: string }) =>
+  addressFits(chain, address);
+const NOT_ON_CHAIN = { message: "must be an address of its chain", path: ["address"] };
+const addressed = { chain: Chain, address: ChainAddress };
+
+/**
+ * What someone said in public, and when (ADR-046). It is a note about their words: it has no tier,
+ * and no view shows it as an observation.
+ */
+export const Statement = z.strictObject({
+  /** null when the case doesn't say, or can't be read as a time: then it is undated. */
+  time: Timestamp.nullable(),
+  by: Text.nullable(),
+});
+export type Statement = z.infer<typeof Statement>;
+
+export const NoteNode = node("note", { path: RelativePath, statement: Statement.optional() });
+/**
+ * `part` and `stage` are what the case says of the wallet, never what Burn found: the part it plays
+ * in words, and where the case map stands it. Neither says who owns it (ADR-046).
+ */
+export const WalletNode = node("wallet", {
+  ...addressed,
+  part: Text.optional(),
+  stage: z.number().int().min(0).max(99).optional(),
+}).refine(onItsChain, NOT_ON_CHAIN);
+export const TokenNode = node("token", addressed).refine(onItsChain, NOT_ON_CHAIN);
+export const ProgramNode = node("program", addressed).refine(onItsChain, NOT_ON_CHAIN);
+export const TxNode = node("tx", { chain: Chain, signature: TransactionId }).refine(
+  ({ chain, signature }) => transactionFits(chain, signature),
+  { message: "must be a transaction of its chain", path: ["signature"] },
+);
 /** Whether an observation's reading was checked: against the chain, twice, or not yet. */
 export const ObservationStatus = z.enum(["verified", "cross-verified", "draft"]);
 export type ObservationStatus = z.infer<typeof ObservationStatus>;
@@ -155,12 +192,17 @@ const edge = <K extends EdgeKind, S extends z.ZodRawShape>(kind: K, shape: S) =>
 
 export const WikilinkEdge = edge("wikilink", {});
 /**
- * Value moved from one wallet to another: an integer in the chain's base unit (lamports on
- * Solana) with the chain, the asset and its decimals, and the transaction when there is one.
+ * Value moved from one wallet to another: an integer in the asset's base unit (lamports for
+ * SOL, wei for ETH) with the chain, the asset and its decimals, and the transaction when there is one.
  */
 export const FundsEdge = edge("funds", {
-  amount: Amount.extend({ decimals: z.number().int().min(0).max(30) }),
-  tx: SolanaSignature.nullable(),
+  amount: MovedAmount,
+  tx: TransactionId.nullable(),
+  /**
+   * The case says it is dust: sent to put a lookalike address in front of someone, not to pay
+   * them (ADR-046). It is a transfer like any other, and every view tells it from the money.
+   */
+  dust: z.literal(true).optional(),
   /**
    * Where in the transaction, when the source states it (ADR-032): `<outer>` or
    * `<outer>.<inner>`, then `#<leg>` when a leg is given.
@@ -183,21 +225,21 @@ export const FundsEdge = edge("funds", {
  * A wallet paid a transaction's fee: from the wallet to the transaction (ADR-031). Paying for a
  * wallet's transactions isn't owning or funding that wallet, so this never runs between wallets.
  */
-export const PaysFeeForEdge = edge("pays-fee-for", { tx: SolanaSignature });
+export const PaysFeeForEdge = edge("pays-fee-for", { tx: TransactionId });
 /** A wallet signed a transaction: from the wallet to the transaction. */
-export const SignsEdge = edge("signs", { tx: SolanaSignature });
+export const SignsEdge = edge("signs", { tx: TransactionId });
 /**
  * A table's `cosign` row as it states it: its sender co-signed with its receiver, in the
  * transaction when the row names one. It moves nothing.
  */
-export const CosignsEdge = edge("cosigns", { tx: SolanaSignature.nullable() });
+export const CosignsEdge = edge("cosigns", { tx: TransactionId.nullable() });
 /**
  * A wallet created a token, from the wallet to the token, in the transaction when the list names
  * one (ADR-045). `creator-or-fee-payer` is a scan that couldn't tell which: a fee payer isn't
  * always the creator.
  */
 export const LaunchesEdge = edge("launches", {
-  tx: SolanaSignature.nullable(),
+  tx: TransactionId.nullable(),
   role: z.enum(["creator", "creator-or-fee-payer"]),
 });
 export const CitesEdge = edge("cites", {});

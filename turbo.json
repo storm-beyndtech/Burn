@@ -14,7 +14,8 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/cases/*.json"]
     },
     "test:browser": {
       "dependsOn": ["^build"],

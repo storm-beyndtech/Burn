@@ -1,5 +1,12 @@
 import { mentionLines, parseClaimBlocks, parseWikilinks } from "../../links/parse";
-import { decimalToUnits, SolanaAddress, SolanaSignature } from "../../schema/chain";
+import {
+  addressFits,
+  chainKey,
+  decimalToUnits,
+  readChain,
+  SolanaAddress,
+  SolanaSignature,
+} from "../../schema/chain";
 import { HypothesisStatus } from "../../schema/hypothesis";
 import { Confidence, ConfidenceWord, type StatedConfidence, Tier } from "../../schema/primitives";
 import { type EdgeKind, type GraphEdge, nodeId, ObservationStatus } from "../types";
@@ -77,7 +84,8 @@ type EdgeMaker = (
 
 /**
  * A Markdown note: the note itself; its wikilinks, in the body and in frontmatter; its claim blocks
- * with what they cite; a wallet when its frontmatter names an `address`; a record when it says
+ * with what they cite; a wallet when its frontmatter names an `address`, on the `chain` it names;
+ * what someone said in public when it says `type: statement` (ADR-046); a record when it says
  * `type: observation` (always observed) or `type: hypothesis` with an `id`, with its supports and
  * contradicts links; and a transaction with its transfer and signers when it says
  * `type: transaction`. Its names and plain text go to the index, which finds mentions once every
@@ -94,11 +102,18 @@ export function extractNote(path: string, content: string): Extraction {
   const stem = path.replace(/^.*\//, "").replace(/\.md$/i, "");
   const note = nodeId.note(path);
   const recordId = text(fields.get("id"));
+  const type = text(fields.get("type"));
   out.nodes.push({
     id: note,
     kind: "note",
-    label: recordId ?? heading ?? stem,
+    label: (type === "statement" ? heading : undefined) ?? recordId ?? heading ?? stem,
     path,
+    ...(type === "statement" && {
+      statement: {
+        time: seenOf(text(fields.get("timestamp"))).firstSeen,
+        by: text(fields.get("author")) ?? null,
+      },
+    }),
     source: at(path, 1),
   });
   const names = [
@@ -107,7 +122,7 @@ export function extractNote(path: string, content: string): Extraction {
     ...(fields.get("aliases")?.entries.map((entry) => entry.value) ?? []),
     heading,
   ].filter((name): name is string => !!name);
-  out.names = [...new Set(names)];
+  out.names = [...new Set(names.map(chainKey))];
   const spans: NonNullable<Extraction["text"]> = [];
   out.text = spans;
 
@@ -171,14 +186,22 @@ export function extractNote(path: string, content: string): Extraction {
   const address = fields.get("address");
   const addressText = text(address);
   if (address && addressText !== undefined) {
-    if (SolanaAddress.safeParse(addressText).success) {
-      const wallet = nodeId.wallet("solana", addressText);
+    const key = chainKey(addressText);
+    // Only a 0x address needs its chain named: the same one can be on several.
+    const named = readChain(text(fields.get("chain")) ?? "");
+    const chain = key.startsWith("0x") && named ? named : "solana";
+    if (addressFits(chain, key)) {
+      const wallet = nodeId.wallet(chain, key);
+      const part = text(fields.get("map_part"));
+      const stage = Number(fields.get("map_stage")?.value ?? Number.NaN);
       out.nodes.push({
         id: wallet,
         kind: "wallet",
-        label: recordId ?? shorten(addressText),
-        chain: "solana",
-        address: addressText,
+        label: recordId ?? shorten(key),
+        chain,
+        address: key,
+        ...(part && { part }),
+        ...(Number.isInteger(stage) && stage >= 0 && stage < 100 && { stage }),
         source: at(path, address.line, address.column),
       });
       out.subject = wallet;
@@ -186,12 +209,13 @@ export function extractNote(path: string, content: string): Extraction {
     } else {
       out.problems.push({
         source: at(path, address.line, address.column),
-        message: `not a Solana address: ${addressText}`,
+        message: addressFits("base", key)
+          ? `an EVM address needs the chain it is on: ${key}`
+          : `not a Solana address: ${addressText}`,
       });
     }
   }
 
-  const type = text(fields.get("type"));
   if (type === "transaction") {
     transaction(path, fields, out, note, edge);
     return out;

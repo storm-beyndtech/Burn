@@ -1,4 +1,5 @@
 import { MultiDirectedGraph } from "graphology";
+import { type Chain, chainKey } from "../schema/chain";
 import type { CaseSource } from "../sources/CaseSource";
 import { type Extraction, extractFile, extractTransfers, isTransferTable } from "./extract";
 import { type Member, type Settled, settleGroup } from "./identity";
@@ -49,13 +50,15 @@ const fileOrder = (a: CaseFile, b: CaseFile) => compareFilePaths(a.path, b.path)
 /**
  * What a link name points at. Records by id first (`OBS-001`), then notes by path without the
  * extension (`notes/funding`), then notes by file name, case-insensitively as Obsidian does (the
- * shortest path wins a tie), then transactions by signature and wallets by address.
+ * shortest path wins a tie), then transactions by signature and wallets by address. An address that
+ * several chains use names nothing by itself: `base:0x…` says which one is meant (ADR-046).
  */
 function resolver(nodes: Map<string, IndexedNode>): (name: string) => string | undefined {
   const records = new Map<string, string>();
   const paths = new Map<string, string>();
   const stems = new Map<string, { id: string; path: string }>();
   const keys = new Map<string, string>();
+  const addresses = new Map<string, { id: string; chain: Chain } | null>();
   for (const node of nodes.values()) {
     if (node.kind === "observation" || node.kind === "hypothesis") {
       const id = node.id.slice(node.kind.length + 1);
@@ -75,7 +78,11 @@ function resolver(nodes: Map<string, IndexedNode>): (name: string) => string | u
     } else if (node.kind === "tx") {
       keys.set(node.signature, node.id);
     } else if (node.kind === "wallet" || node.kind === "token" || node.kind === "program") {
-      if (!keys.has(node.address)) keys.set(node.address, node.id);
+      const known = addresses.get(node.address);
+      if (known === undefined) addresses.set(node.address, { id: node.id, chain: node.chain });
+      else if (known && known.chain !== node.chain) addresses.set(node.address, null);
+      const qualified = qualifiedKey(node);
+      if (qualified && !keys.has(qualified)) keys.set(qualified, node.id);
     }
   }
   return (name) => {
@@ -84,10 +91,15 @@ function resolver(nodes: Map<string, IndexedNode>): (name: string) => string | u
       records.get(name) ??
       paths.get(bare.toLowerCase()) ??
       stems.get(bare.toLowerCase())?.id ??
-      keys.get(name)
+      keys.get(name) ??
+      addresses.get(name)?.id
     );
   };
 }
+
+/** An EVM address with its chain in front, which one address on several chains needs. */
+export const qualifiedKey = ({ chain, address }: { chain: Chain; address: string }) =>
+  chain === "solana" ? undefined : `${chain}:${address}`;
 
 export const UNRESOLVED = "unresolved:";
 
@@ -105,11 +117,11 @@ const WORD = /[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?/g;
 export function nameWords(name: string): string[] | undefined {
   const words = name.match(WORD) ?? [];
   if (!words[0] || words.join(" ") !== name.trim().replace(/\s+/g, " ")) return undefined;
-  return words;
+  return words.map(chainKey);
 }
 
 /** The words of a text, as mentions compare them. */
-export const textWords = (text: string): string[] => text.match(WORD) ?? [];
+export const textWords = (text: string): string[] => (text.match(WORD) ?? []).map(chainKey);
 
 /** A name mentions look for, by its words. */
 export interface MentionCandidate {
@@ -165,7 +177,7 @@ export function findMentions(
     const words = [...span.text.matchAll(WORD)];
     for (let index = 0; index < words.length; index++) {
       const word = words[index];
-      const candidates = word && table.get(word[0]);
+      const candidates = word && table.get(chainKey(word[0]));
       if (!word || !candidates) continue;
       for (const candidate of candidates) {
         const length = candidate.words.length;
@@ -177,7 +189,7 @@ export function findMentions(
             before && next
               ? span.text.slice((before.index ?? 0) + before[0].length, next.index ?? 0)
               : "";
-          fits = !!next && next[0] === candidate.words[offset] && /^\s+$/.test(gap);
+          fits = !!next && chainKey(next[0]) === candidate.words[offset] && /^\s+$/.test(gap);
         }
         if (!fits) continue;
         if (!seen.has(candidate.target)) {
@@ -211,7 +223,8 @@ export function mentionEdge(path: string, target: string, line: number, column: 
 /**
  * Finds mentions (ADR-031): plain text in a note that names a record by id, a note by its id,
  * label, alias or title, a wallet by address or a transaction by signature. Names compare word by
- * word and exactly; a name two things share is ambiguous and never matched. Each note mentions
+ * word and exactly, EVM hex in any case; a name two things share, as one address on two chains is,
+ * is ambiguous and never matched. Each note mentions
  * each thing once, at its first mention, and not at all when it already links to it.
  */
 function mentionsFinder(
@@ -237,8 +250,10 @@ function mentionsFinder(
   for (const node of nodes.values()) {
     if (node.kind === "observation" || node.kind === "hypothesis")
       add(node.id.slice(node.kind.length + 1), node.id);
-    else if (node.kind === "wallet") add(node.address, node.id);
-    else if (node.kind === "tx") add(node.signature, node.id);
+    else if (node.kind === "wallet") {
+      if (names.has(node.address)) names.set(node.address, null);
+      else add(node.address, node.id);
+    } else if (node.kind === "tx") add(node.signature, node.id);
   }
   for (const [name, target] of noteNames) {
     if (names.has(name) || !mentionable(name)) continue;

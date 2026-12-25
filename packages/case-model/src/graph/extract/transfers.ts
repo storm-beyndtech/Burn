@@ -1,4 +1,14 @@
-import { decimalToUnits, SolanaAddress, SolanaSignature } from "../../schema/chain";
+import {
+  type Chain,
+  decimalToUnits,
+  EvmAddress,
+  type EvmChain,
+  EvmTxHash,
+  readChain,
+  SolanaAddress,
+  SolanaSignature,
+  Ticker,
+} from "../../schema/chain";
 import { Timestamp } from "../../schema/primitives";
 import { type GraphEdgeOf, nodeId } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
@@ -7,7 +17,8 @@ import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
  * The columns a transfer table can use, by role, most specific name first (ADR-031). Names are
  * compared lowercased, with runs of other characters as `_`, so a wallet-history export's
  * `Token Address` is `token_address`. A table needs a sender, a receiver and an amount: whole
- * `lamports`, decimal `sol`, or an export's `amount` with its `token`.
+ * `lamports`, decimal `sol`, or an export's `amount` with its `token`. A row whose `chain` is an
+ * EVM one has a `tx_hash`, whole `units` of its `asset`, and the asset's `decimals` (ADR-046).
  */
 const COLUMNS = {
   signature: ["signature"],
@@ -28,6 +39,13 @@ const COLUMNS = {
   position: ["instruction", "position"],
   leg: ["leg"],
   network: ["network", "cluster"],
+  chain: ["chain"],
+  hash: ["tx_hash", "transaction_hash"],
+  units: ["units"],
+  decimals: ["decimals"],
+  /** `ETH`, a token's contract, or its ticker when the source gives no contract. */
+  asset: ["asset"],
+  symbol: ["symbol"],
 } as const;
 type Role = keyof typeof COLUMNS;
 
@@ -39,6 +57,9 @@ type Role = keyof typeof COLUMNS;
 const FUNDS_KINDS = new Set(["transfer", "sol_transfer", "wsol_close", "return"]);
 const movesFunds = (kind: string) => FUNDS_KINDS.has(kind) || /^[a-z]+_fund$/.test(kind);
 const COSIGN = "cosign";
+/** An EVM row's kinds: money, or dust sent to put a lookalike address in front of someone. */
+const DUST = "dust";
+const EVM_KINDS = new Set(["", "transfer", DUST]);
 /** Wrapped SOL: an export's SOL rows name it as the token. */
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 
@@ -93,12 +114,37 @@ function roles(header: string): Record<Role, number> {
   return found;
 }
 
+const evmTable = (columns: Record<Role, number>) =>
+  columns.chain >= 0 &&
+  columns.hash >= 0 &&
+  columns.units >= 0 &&
+  columns.decimals >= 0 &&
+  columns.asset >= 0;
 const readable = (columns: Record<Role, number>) =>
   columns.from >= 0 &&
   columns.to >= 0 &&
-  (columns.lamports >= 0 ||
+  (evmTable(columns) ||
+    columns.lamports >= 0 ||
     columns.sol >= 0 ||
     (columns.amount >= 0 && (columns.token >= 0 || columns.mint >= 0)));
+
+/**
+ * An EVM row's amount: whole base units with the asset's decimals, or, when the source has neither,
+ * the figure it shows, kept as written and marked as that. Otherwise why it can't be read.
+ */
+function readFigure(units: string, decimals: string, shown: { value: string } | undefined) {
+  if (!units && !decimals) {
+    const written = shown?.value.trim() ?? "";
+    const places = /^\d+(?:\.(\d{1,30}))?$/.exec(written)?.[1]?.length ?? 0;
+    const read = decimalToUnits(written, places);
+    if (read === undefined) return "transfer amount is not stated";
+    return { units: read, decimals: places, displayed: true as const };
+  }
+  if (!/^(?:0|[1-9]\d*)$/.test(units)) return "units must be a whole number of base units";
+  if (!/^\d{1,2}$/.test(decimals) || Number(decimals) > 30)
+    return "the asset's decimals are not stated";
+  return { units: BigInt(units), decimals: Number(decimals) };
+}
 
 /** Whether a CSV header names a transfer table this extractor reads. */
 export function isTransferTable(header: string): boolean {
@@ -138,6 +184,9 @@ export function seenOf(value: string | undefined, zone?: "WAT"): Seen {
  * `cosigns` edge per `cosign` row. Wallets and transactions become nodes at the first row that
  * names them. A row it can't read, a failed transaction (`err`), a token amount without its
  * decimals and a fee payer with no transaction are problems, never guesses.
+ *
+ * Rows on an EVM chain are read by that chain's rules (ADR-046): 0x keys kept lowercase, whole base
+ * units, and the same address on two chains as two wallets.
  */
 export function extractTransfers(
   path: string,
@@ -158,7 +207,7 @@ export function extractTransfers(
     out.problems.push({
       source: at(path, 1),
       message:
-        "not a transfer table: needs a sender, a receiver, and lamports, sol or an amount with its token",
+        "not a transfer table: needs a sender, a receiver, and lamports, sol, an amount with its token, or a chain with units",
     });
     return out;
   }
@@ -205,12 +254,125 @@ export function extractTransfers(
     return true;
   };
 
+  type Cell = { value: string; column: number };
+  type CellOf = (role: Role) => Cell | undefined;
+  type Funds = GraphEdgeOf<"funds">;
+  /** Where in the transaction, when the table says: what makes two identical legs two transfers. */
+  const readPosition = (funds: Funds, line: number, cell: CellOf) => {
+    const position = cell("position");
+    const written = position?.value.trim();
+    if (!position || !written) return;
+    const leg = cell("leg")?.value.trim() ?? "";
+    if (!/^\d+(\.\d+)?$/.test(written) || (leg && !/^\d+$/.test(leg))) {
+      out.problems.push({
+        source: at(path, line, position.column),
+        message: "instruction position is not <outer> or <outer>.<inner> (and a whole-number leg)",
+      });
+    } else funds.position = leg ? `${written}#${leg}` : written;
+  };
+
+  const onEvm = new Set<string>();
+  /** A row on an EVM chain (ADR-046). */
+  const readEvm = (chain: EvmChain, line: number, cell: CellOf) => {
+    const problem = (where: Cell | undefined, message: string) =>
+      out.problems.push({ source: at(path, line, where?.column ?? 1), message });
+    const [source, target, asset] = [cell("from"), cell("to"), cell("asset")];
+    const [units, decimals, hash] = [cell("units"), cell("decimals"), cell("hash")];
+    if (!source || !target || !asset || !units || !decimals || !hash)
+      return problem(undefined, "row is missing a column");
+    const failed = cell("err");
+    if (failed?.value.trim() && !/^(null|none)$/i.test(failed.value.trim()))
+      return problem(failed, "failed transaction: no funds moved");
+    const kind = cell("kind")?.value.trim().toLowerCase() ?? "";
+    if (!EVM_KINDS.has(kind)) return problem(cell("kind"), `row kind not read: ${kind}`);
+    const from = EvmAddress.safeParse(source.value.trim());
+    if (!from.success) return problem(source, "not an EVM address");
+    const to = EvmAddress.safeParse(target.value.trim());
+    if (!to.success) return problem(target, "not an EVM address");
+    // A blank one is a transfer the case only reports, as on Solana.
+    const written = hash.value.trim();
+    const tx = written ? EvmTxHash.safeParse(written) : null;
+    if (tx && !tx.success) return problem(hash, "not an EVM transaction hash");
+    const figure = readFigure(units.value.trim(), decimals.value.trim(), cell("amount"));
+    if (typeof figure === "string") return problem(units, figure);
+    const contract = EvmAddress.safeParse(asset.value.trim());
+    const ticker = Ticker.safeParse(asset.value.trim());
+    if (!contract.success && !ticker.success)
+      return problem(asset, "asset is not a contract or a ticker");
+    const symbol = Ticker.safeParse(cell("symbol")?.value.trim());
+
+    const time = cell("time")?.value.trim();
+    const txId = tx?.data ?? null;
+    const node = (id: string, make: () => Extraction["nodes"][number]) => {
+      if (onEvm.has(id)) return;
+      onEvm.add(id);
+      out.nodes.push(make());
+    };
+    if (txId) {
+      const id = nodeId.tx(chain, txId);
+      node(id, () => ({
+        id,
+        kind: "tx",
+        label: shorten(txId, 8),
+        chain,
+        signature: txId,
+        source: at(path, line, hash.column),
+      }));
+    }
+    const wallet = (address: string, column: number) => {
+      const id = nodeId.wallet(chain, address);
+      node(id, () => ({
+        id,
+        kind: "wallet",
+        label: shorten(address, 5),
+        chain,
+        address,
+        source: at(path, line, column),
+      }));
+      return id;
+    };
+    const funds: Funds = {
+      id: `funds:${path}:${line}`,
+      kind: "funds",
+      from: wallet(from.data, source.column),
+      to: wallet(to.data, target.column),
+      amount: {
+        chain,
+        asset: contract.success ? contract.data : asset.value.trim(),
+        ...figure,
+        ...(symbol.success && { symbol: symbol.data }),
+      },
+      tx: txId,
+      confidence: 1,
+      tier: "observed",
+      ...seenOf(time),
+      source: at(path, line, source.column),
+    };
+    if (kind === DUST) funds.dust = true;
+    readPosition(funds, line, cell);
+    out.edges.push(funds);
+  };
+
   for (let index = 1; index < lines.length; index++) {
     const raw = lines[index] ?? "";
     if (!raw.trim()) continue;
     const line = rowLine + index;
     const row = cells(raw);
-    const cell = (role: Role) => (columns[role] < 0 ? undefined : row[columns[role]]);
+    const cell: CellOf = (role) => (columns[role] < 0 ? undefined : row[columns[role]]);
+    // A row that names no chain is Solana's, as every table was before a case could hold another.
+    const named = cell("chain");
+    const chain: Chain | undefined = named?.value.trim() ? readChain(named.value) : "solana";
+    if (chain === undefined) {
+      out.problems.push({
+        source: at(path, line, named?.column ?? 1),
+        message: `chain not read: ${named?.value.trim()}`,
+      });
+      continue;
+    }
+    if (chain !== "solana") {
+      readEvm(chain, line, cell);
+      continue;
+    }
     const source = cell("from");
     const target = cell("to");
     const amount = cell("lamports") ?? cell("sol") ?? cell("amount");
@@ -322,7 +484,7 @@ export function extractTransfers(
       continue;
     }
     if (units === undefined) continue;
-    const funds: GraphEdgeOf<"funds"> = {
+    const funds: Funds = {
       id: `funds:${path}:${line}`,
       kind: "funds",
       from: nodeId.wallet("solana", source.value),
@@ -334,22 +496,7 @@ export function extractTransfers(
       ...seen,
       source: at(path, line, source.column),
     };
-    // Where in the transaction, when the table says: what makes two identical legs two transfers.
-    const position = cell("position");
-    const leg = cell("leg");
-    if (position?.value.trim()) {
-      const written = position.value.trim();
-      const legText = leg?.value.trim() ?? "";
-      if (!/^\d+(\.\d+)?$/.test(written) || (legText && !/^\d+$/.test(legText))) {
-        out.problems.push({
-          source: at(path, line, position.column),
-          message:
-            "instruction position is not <outer> or <outer>.<inner> (and a whole-number leg)",
-        });
-      } else {
-        funds.position = legText ? `${written}#${legText}` : written;
-      }
-    }
+    readPosition(funds, line, cell);
     const network = cell("network")?.value.trim();
     if (network) funds.network = network;
     out.edges.push(funds);
