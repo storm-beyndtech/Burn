@@ -154,11 +154,13 @@
   fill: var(--text-faint);
 }
 
-.run[data-result="ok"] {
+.run[data-result="ok"],
+.run[data-result="cached"] {
   fill: var(--success);
 }
 
-.run[data-result="error"] {
+.run[data-result="error"],
+.run[data-result="timeout"] {
   fill: var(--danger);
 }
 

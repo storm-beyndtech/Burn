@@ -1,0 +1,142 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  color: var(--text);
+}
+
+/* Two figures side by side to compare; a long amount takes the whole line. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: var(--space-0);
+}
+
+.figure {
+  --flow: var(--ember);
+
+  flex: 1 1 calc(var(--space-8) * 4);
+  min-width: 0;
+}
+
+.figure[data-flow="in"] {
+  --flow: var(--job-money-in);
+}
+
+.figure[data-flow="out"] {
+  --flow: var(--job-pays-out);
+}
+
+.label,
+.detail {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+}
+
+.value {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-0);
+}
+
+.unsure {
+  color: var(--text-muted);
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+}
+
+.bar {
+  display: grid;
+  height: var(--space-half);
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+
+.bar > span {
+  border-radius: var(--radius-pill);
+  background: var(--flow);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+}
+
+.parties {
+  margin: var(--space-0);
+  margin-inline: var(--hang);
+  padding: var(--space-0);
+  list-style: none;
+
+  --hang: calc(var(--space-2) * -1);
+}
+
+/* Replay `.ws-link`. The fill hangs into the pane's margin, so the dots stay on the text's edge. */
+.party {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-height: var(--space-8);
+  padding: var(--space-0) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.party:hover {
+  background: var(--hover-bg);
+}
+
+.party:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.party:active {
+  background: var(--active-bg);
+}
+
+.dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--dot);
+}
+
+.name,
+.address {
+  overflow: hidden;
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address {
+  font-family: var(--font-mono);
+}
+
+.end {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.times {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: var(--numeric);
+}
+
+.more {
+  margin-inline-start: var(--hang);
+
+  --hang: calc(var(--space-3) * -1);
+}

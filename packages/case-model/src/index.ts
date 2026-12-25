@@ -19,6 +19,7 @@ export * as caseDraftMachine from "./machines/case-draft-machine";
 export * as folderMachine from "./machines/folder-machine";
 export * from "./model/manifest";
 export * from "./model/references";
+export * from "./proposals";
 export * from "./schema/agent-run";
 export * from "./schema/case";
 export * from "./schema/chain";

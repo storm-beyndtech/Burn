@@ -9,6 +9,8 @@ import {
   InputManifest,
   PreparedCaseV2Evidence,
   PreparedCaseV2Manifest,
+  Proposal,
+  ProposalReview,
   Receipt,
   RecordReference,
 } from "../src";
@@ -19,6 +21,8 @@ const formats = {
   "case.json": PreparedCaseV2Manifest,
   "evidence.json": PreparedCaseV2Evidence,
   "agent-runs.jsonl line": AgentRun,
+  proposal: Proposal,
+  "proposal review": ProposalReview,
   entity: Entity,
   hypothesis: Hypothesis,
   amount: AmountRecord,
@@ -33,7 +37,8 @@ type Format = keyof typeof formats;
 const ZOD_ONLY = [
   "a base58 key or signature decodes to exactly 32 or 64 bytes",
   "record ids and claim ids are unique within evidence.json",
-  "lastSeen is not before firstSeen, and endedAt is not before startedAt",
+  "lastSeen is not before firstSeen, and end is not before start",
+  "an agent call that failed, timed out or was refused has a reason",
   "an input manifest's paths don't collide, even differing only in case",
 ];
 
@@ -113,14 +118,41 @@ const samples: Record<Format, unknown[]> = {
   "evidence.json": [fixtureJson("synthetic-launch/evidence.json")],
   "agent-runs.jsonl line": [
     {
-      id: "run-0001",
-      agent: "funding-backtrace",
-      request: `funding-backtrace on ${wallet}`,
-      startedAt: "2026-11-01T00:06:46Z",
-      endedAt: "2026-11-01T01:06:57.250+01:00",
-      credits: 30.25,
+      id: "call-0001",
+      run: "run-001",
+      tool: "analyse_funders",
+      start: "2026-11-01T00:06:46Z",
+      end: "2026-11-01T01:06:57.250+01:00",
+      cost: { credits: 30.25, usd: 0.0125 },
       result: "ok",
-      outputs: ["traces/funding-backtrace-0001.json"],
+      receipts: [`sha256:${"0f".repeat(32)}`],
+      producedIds: ["PRP-a-001"],
+      request: `{"address":"${wallet}"}`,
+      response: '{"hops":[]}',
+    },
+  ],
+  proposal: [
+    {
+      version: 1,
+      id: "PRP-20261227T120411120-3fa1-001",
+      run: "run-20261227T120411120-3fa1",
+      tier: "derived",
+      statement: "One wallet paid both creators.",
+      confidence: 0.6,
+      subjects: [wallet],
+      receipts: [`sha256:${"0f".repeat(32)}`],
+      createdAt: "2026-12-27T12:04:11.120Z",
+    },
+  ],
+  "proposal review": [
+    {
+      version: 1,
+      proposal: "PRP-20261227T120411120-3fa1-001",
+      run: "run-20261227T120411120-3fa1",
+      decision: "accepted",
+      at: "2026-12-27T12:10:00Z",
+      reason: "Checked both transactions.",
+      record: "findings/PRP-20261227T120411120-3fa1-001.md",
     },
   ],
   entity: [
@@ -280,7 +312,11 @@ describe("the case-format JSON Schema", () => {
       ],
       [
         "agent-runs.jsonl line",
-        { ...(samples["agent-runs.jsonl line"][0] as object), endedAt: "2026-10-31T00:00:00Z" },
+        { ...(samples["agent-runs.jsonl line"][0] as object), end: "2026-10-31T00:00:00Z" },
+      ],
+      [
+        "agent-runs.jsonl line",
+        { ...(samples["agent-runs.jsonl line"][0] as object), result: "refused" },
       ],
       [
         "input manifest",

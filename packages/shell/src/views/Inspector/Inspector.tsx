@@ -1,31 +1,40 @@
-import { type CaseIndex, createQueryApi, type IndexedNode } from "@burn/case-model";
+import { type CaseIndex, createQueryApi } from "@burn/case-model";
 import {
   Address,
   BacklinksSection,
   ClaimsSection,
   Confidence,
-  EmptyState,
   ErrorState,
   EvidenceTag,
+  type FlowFigure,
+  type FlowParty,
+  FlowSection,
   type Heading,
+  LoadingState,
+  MiddleTruncate,
   Mono,
   OutlineSection,
-  PaneHeader,
   PropertiesSection,
   type Property,
   ReceiptsSection,
   ScrollArea,
+  SubjectHeader,
+  tokenVar,
 } from "@burn/ui";
 import {
+  JOB_KEY,
+  JOB_LABEL,
+  type JobKind,
   type SelectionStore,
   selection as sessionSelection,
   useSelection,
   type When,
   whenText,
 } from "@burn/viz";
-import { type ReactNode, useMemo } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useMemo } from "react";
 import styles from "./Inspector.module.css";
-import { type Inspected, inspect, KIND } from "./inspect";
+import { type Inspected, inspect, KIND, named } from "./inspect";
+import { type Flow, keyOf, nameOf, type Party } from "./money";
 
 export type InspectorProps = {
   /** The case's knowledge-graph index; null while the case loads. */
@@ -43,65 +52,142 @@ export type InspectorProps = {
 /** A case that gives only the day gets only the day: no time it doesn't state. */
 const whenWords = ({ time, day }: When) => whenText(time, day !== undefined);
 const count = (n: number) => n.toLocaleString("en-US");
+const plural = (n: number, word: string) => `${count(n)} ${word}${n === 1 ? "" : "s"}`;
 
-/** What the case says about the node itself. A row the case has no answer for shows as a gap. */
-function rowsOf(
-  { node, title, seen, transfers, transaction }: Inspected,
-  index: CaseIndex,
-  selected: number,
-): Property[] {
+const JOB_TOKEN = new Map(JOB_KEY.map(({ kind, token }) => [kind, token]));
+const jobToken = (kind: JobKind) => JOB_TOKEN.get(kind) ?? "mapNode";
+
+const rowOf = ({ node, name, address, job, total, transfers }: Party): FlowParty => ({
+  id: node,
+  name,
+  address,
+  total,
+  transfers,
+  ...(job && { job: { label: JOB_LABEL[job.kind], token: jobToken(job.kind) } }),
+});
+
+/** What a figure is made of. What it leaves out is said, never folded in. */
+function madeOf({ transfers, others, uncertain }: Flow) {
+  const moved = plural(transfers, "transfer");
+  const parts = [others > 0 ? `${moved} in ${count(others + 1)} assets` : moved];
+  if (uncertain > 0) parts.push(`${count(uncertain)} not certain, left out`);
+  return parts.join(", ");
+}
+
+/** The two sides of the money, each against the larger when they are in the same asset. */
+function figuresOf({ node, money }: Inspected): FlowFigure[] {
+  if (!money) return [];
+  if (node.kind === "tx") {
+    const { total } = money.in;
+    if (money.in.transfers === 0) return [];
+    const detail = plural(money.in.transfers, "transfer");
+    return [{ label: "Moved", flow: "through", total, detail, share: null }];
+  }
+  const sides = [
+    ["Received", "in", money.in],
+    ["Sent", "out", money.out],
+  ] as const;
+  const units = sides.map(([, , { total }]) => total);
+  const [first, second] = units;
+  // Two assets, or a side nobody can add up, are not a comparison: no bars.
+  const same = first && second && first.symbol === second.symbol;
+  const most = same ? Math.max(Number(first.units), Number(second.units)) : 0;
+  return sides.flatMap(([label, flow, side]) =>
+    side.transfers === 0
+      ? []
+      : [
+          {
+            label,
+            flow,
+            total: side.total,
+            detail: madeOf(side),
+            share: most > 0 ? Number(side.total?.units ?? 0n) / most : null,
+          },
+        ],
+  );
+}
+
+/** What else the case states about it. Only what it states: a gap in the case isn't a row. */
+function factsOf({ node, seen, money }: Inspected): Property[] {
   const rows: Property[] = [];
   const row = (label: string, value: ReactNode, copyValue?: string) =>
     rows.push({ label, value, ...(copyValue !== undefined && { copyValue }) });
-  const more = selected > 1 ? `, last of ${count(selected)} selected` : "";
-  row("Kind", `${KIND[node.kind]}${more}`);
-  // The header has one line; a record's words are the point of it, so they are here in full.
-  if (node.kind === "claim") row("Says", title);
-  if (node.kind === "observation" || node.kind === "hypothesis") row("Name", title);
-  if ("address" in node)
-    row("Address", <Address kind={node.kind} value={node.address} />, node.address);
-  if ("signature" in node)
-    row("Signature", <Address kind="tx" value={node.signature} />, node.signature);
-  if (node.kind === "unresolved") row("In the case", "No, it is only named");
-  if (node.kind === "claim") row("Known as", <EvidenceTag kind={node.tier} />);
-  if (node.kind === "observation") row("Known as", <EvidenceTag kind="observed" />);
-  if (node.kind === "hypothesis") row("Known as", <EvidenceTag kind="hypothesis" />);
-  if ("status" in node) row("Status", node.status);
-  if ("confidence" in node) row("Confidence", <Confidence value={node.confidence} size="md" />);
-  if (transfers) {
-    row("Transfers in", count(transfers.in));
-    row("Transfers out", count(transfers.out));
-    // They name no transaction, so nobody can check them: never counted with the rest (ADR-031).
-    if (transfers.reported > 0) row("Reported, no signature", count(transfers.reported));
-  }
-  if (transaction) {
-    const payer = transaction.feePayer === null ? null : payerOf(index, transaction.feePayer);
-    row("Transfers", count(transaction.transfers));
-    row("Fee payer", payer && <Address kind="wallet" value={payer} />, payer ?? undefined);
-  }
-  if (transaction || transfers || node.kind === "token") {
-    const first = seen && whenWords(seen.first);
-    const last = seen && whenWords(seen.last);
-    if (first !== null && first === last) row("Seen", <Mono size="sm">{first}</Mono>);
+  if ("address" in node && !nameOf(node).address)
+    row("Address", <Address kind={node.kind} value={node.address} />);
+  if (seen) {
+    const [first, last] = [whenWords(seen.first), whenWords(seen.last)];
+    if (first === last) row("Seen", <Mono size="sm">{first}</Mono>);
     else {
-      row("First seen", first && <Mono size="sm">{first}</Mono>);
-      row("Last seen", last && <Mono size="sm">{last}</Mono>);
+      row("First seen", <Mono size="sm">{first}</Mono>);
+      row("Last seen", <Mono size="sm">{last}</Mono>);
     }
   }
+  // They name no transaction, so nobody can check them: never counted with the rest (ADR-031).
+  if (money && money.reported > 0)
+    row("Not counted", `${plural(money.reported, "transfer")} with no signature`);
   const { file, line } = node.source;
-  row("Written in", <Mono size="sm">{`${file}:${line}`}</Mono>, `${file}:${line}`);
+  row(
+    "Written in",
+    <span title={file}>{`${file.slice(file.lastIndexOf("/") + 1)}, line ${count(line)}`}</span>,
+    `${file}:${line}`,
+  );
   return rows;
 }
 
-const payerOf = (index: CaseIndex, id: string) => {
-  const payer: IndexedNode = index.graph.getNodeAttributes(id);
-  return "address" in payer ? payer.address : null;
-};
+function Head({
+  found: { node, title, job },
+  picked,
+  onClose,
+}: {
+  found: Inspected;
+  picked: number;
+  onClose: () => void;
+}) {
+  const { address } = nameOf(node);
+  const words = node.kind === "claim" || node.kind === "observation" || node.kind === "hypothesis";
+  const { name, text } = named(title);
+  const kind = words && name !== undefined ? `${KIND[node.kind]} ${name}` : KIND[node.kind];
+  const key = keyOf(node);
+  let marks: ReactNode;
+  if (words)
+    marks = (
+      <>
+        <EvidenceTag kind={node.kind === "hypothesis" ? "hypothesis" : node.tier} />
+        {"status" in node && node.status !== null && <span>{node.status}</span>}
+        {node.confidence !== null && <Confidence value={node.confidence} size="md" />}
+      </>
+    );
+  // With no job there is only the reason why, under the name.
+  else if (job && job.kind !== "unknown")
+    marks = (
+      <span
+        className={styles.job}
+        style={{ "--job": tokenVar(jobToken(job.kind)) } as CSSProperties}
+      >
+        {JOB_LABEL[job.kind]}
+      </span>
+    );
+  return (
+    <SubjectHeader
+      kind={picked > 1 ? `${kind}, last of ${count(picked)}` : kind}
+      title={address && key !== null ? <MiddleTruncate value={key} /> : text}
+      words={words}
+      mono={address}
+      marks={marks}
+      note={
+        job?.rule ??
+        (node.kind === "unresolved" ? "The case names it, but doesn't hold it." : undefined)
+      }
+      {...(key !== null && { copyValue: key })}
+      onClose={onClose}
+    />
+  );
+}
 
 /**
- * What the case says about the selection: its properties, the claims about it with their tiers
- * apart, the receipts behind those, and what links to it. Pressing any of them selects it, so
- * every view follows.
+ * What the case says about the selection: what it is, its money, who with, what is claimed about it
+ * with the tiers apart, and where that is written. A part with nothing to say isn't there, and with
+ * nothing selected neither is the pane. Pressing anything in it selects that, so every view follows.
  */
 export function Inspector({
   index,
@@ -119,70 +205,81 @@ export function Inspector({
     () => (index && api && id !== undefined ? inspect(index, id, api) : null),
     [index, api, id],
   );
-  const rows = useMemo(
-    () => (found && index ? rowsOf(found, index, selectedIds.length) : []),
-    [found, index, selectedIds.length],
-  );
-  const loading = index === null;
-  const select = (node: string) => store.getState().select([node]);
+  const { select, hover, clearSelection } = store.getState();
+  const go = (node: string) => {
+    hover(null);
+    select([node]);
+  };
+  const close = () => {
+    hover(null);
+    clearSelection();
+  };
 
-  let body: ReactNode;
+  let body: ReactNode = null;
   if (error !== null) body = <ErrorState title="The case couldn't be read" detail={error} />;
-  else if (!loading && !found) {
-    body =
-      id === undefined ? (
-        <EmptyState
-          icon="info"
-          title="Nothing selected"
-          body="Pick something in the map or the graph to see what the case says about it."
-        />
-      ) : (
-        <EmptyState
-          icon="info"
-          title="Not in this case"
-          body="The case doesn't hold what is selected."
-        />
-      );
-  } else {
+  else if (index === null) body = <LoadingState rows={6} label="Loading the case" />;
+  else if (found) {
+    const { money, launches, feePayer } = found;
+    const lists = [
+      ...(feePayer ? [{ title: "Fee paid by", parties: [rowOf(feePayer)] }] : []),
+      ...(money
+        ? [
+            { title: "From", parties: money.in.parties.map(rowOf) },
+            { title: "To", parties: money.out.parties.map(rowOf) },
+          ]
+        : []),
+      {
+        title: found.node.kind === "token" ? "Launched by" : "Launched",
+        parties: launches.map(rowOf),
+      },
+    ];
+    const figures = figuresOf(found);
+    const listed = figures.length > 0 || lists.some(({ parties }) => parties.length > 0);
+    type At = { node: string };
     body = (
-      <>
-        <PropertiesSection title="Properties" rows={rows} loading={loading} />
-        <ClaimsSection
-          claims={found?.claims ?? []}
-          loading={loading}
-          onOpen={(claim) => select(claim.id)}
-          onOpenReceipt={(receipt) => select((receipt as Inspected["receipts"][number]).node)}
-        />
+      // A new selection starts from the top, with every list short again.
+      <div key={id} className={styles.sections}>
+        <Head found={found} picked={selectedIds.length} onClose={close} />
+        {listed && (
+          <FlowSection
+            figures={figures}
+            lists={lists}
+            onOpen={(party) => go(party.id)}
+            onPoint={(party) => hover(party?.id ?? null)}
+          />
+        )}
+        <ClaimsSection title="In the case" claims={found.claims} onOpen={(claim) => go(claim.id)} />
         <ReceiptsSection
-          receipts={found?.receipts ?? []}
-          loading={loading}
-          onOpen={(receipt) => select((receipt as Inspected["receipts"][number]).node)}
+          title="Rests on"
+          receipts={found.receipts}
+          onOpen={(receipt) => go((receipt as unknown as At).node)}
         />
         <BacklinksSection
-          links={found?.links ?? []}
-          loading={loading}
-          onOpen={(link) => select((link as Inspected["links"][number]).node)}
+          title="Mentioned in"
+          links={found.links}
+          onOpen={(link) => go((link as unknown as At).node)}
         />
-      </>
+        {headings && headings.length > 0 && <OutlineSection headings={headings} onJump={onJump} />}
+        <PropertiesSection rows={factsOf(found)} className={styles.facts as string} />
+      </div>
     );
   }
+  if (body === null) return null;
 
-  const shown = error === null ? found : null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a named group of the panel, not a form's fieldset.
     <div
       role="group"
       data-testid="inspector"
-      data-node={shown?.node.id}
+      data-node={error === null ? found?.node.id : undefined}
       aria-label="Inspector"
       className={[styles.root, className].filter(Boolean).join(" ")}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === "Escape" && !event.defaultPrevented) close();
+      }}
     >
-      {shown && <PaneHeader title={shown.title} />}
-      <ScrollArea className={styles.scroll}>
-        <div className={styles.sections}>
-          {body}
-          {headings && error === null && <OutlineSection headings={headings} onJump={onJump} />}
-        </div>
+      <ScrollArea key={id} className={styles.scroll}>
+        <div className={styles.body}>{body}</div>
       </ScrollArea>
     </div>
   );

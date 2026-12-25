@@ -1,16 +1,20 @@
 import {
   createViewsRegistry,
   defaultArrangement,
+  Frame,
   Inspector,
   placeholderViews,
+  Runs,
   useViewState,
   type ViewEntry,
   type ViewProps,
   type ViewsRegistry,
 } from "@burn/shell";
 import { sigmaSkin, useTheme } from "@burn/themes";
+import { LoadingState } from "@burn/ui";
 import {
   CampaignView,
+  callNode,
   defaultCampaignViewState,
   defaultGraphViewState,
   defaultOperationMapState,
@@ -19,9 +23,12 @@ import {
   OperationMap,
   ProofView,
   TimelineView,
+  useSelection,
+  WaterfallView,
 } from "@burn/viz";
-import { type ComponentType, createContext, useContext, useMemo } from "react";
+import { type ComponentType, createContext, lazy, Suspense, useContext, useMemo } from "react";
 import type { LoadedCase } from "./case";
+import styles from "./views.module.css";
 
 /** The open case as the views see it: loading, loaded, or why it couldn't be read. */
 export type CaseState =
@@ -94,12 +101,42 @@ function TimelinePanel(_: ViewProps) {
   return <TimelineView index={index} error={error} {...(runs && { runs })} />;
 }
 
+/** Loaded with the first call picked: it brings the text editor, which nothing else here needs yet. */
+const AgentCallViewer = lazy(() =>
+  import("@burn/viewers").then((viewers) => ({ default: viewers.AgentCallViewer })),
+);
+
+/** What is selected: a call of an agent, which isn't in the index (ADR-021), or anything that is. */
 function InspectorPanel(_: ViewProps) {
-  const { index, error } = useCase();
+  const { index, runs, error } = useCase();
+  const picked = useSelection((state) => state.selectedIds.at(-1));
+  const close = useSelection((state) => state.clearSelection);
+  const call = useMemo(() => runs?.find((each) => callNode(each) === picked), [runs, picked]);
+  if (call)
+    return (
+      <Suspense fallback={<LoadingState rows={6} label="Loading the call" />}>
+        <AgentCallViewer call={call} onClose={close} />
+      </Suspense>
+    );
   return <Inspector index={index} error={error} />;
 }
 
-/** The views BW-06-19 and BW-09-07 put in the default arrangement's slots. The selection store is the session's. */
+/** The agents' calls: added up at the side, and over time beside it. No calls, no side. */
+function WaterfallPanel(_: ViewProps) {
+  const { runs, error } = useCase();
+  const waterfall = <WaterfallView runs={runs ?? null} error={error} />;
+  if (!runs || runs.length === 0) return waterfall;
+  return (
+    <div className={styles.agents}>
+      <div className={styles.runs}>
+        <Runs runs={runs} error={error} />
+      </div>
+      <div className={styles.waterfall}>{waterfall}</div>
+    </div>
+  );
+}
+
+/** The views BW-06-19, BW-09-07 and BW-10-08 put in the default arrangement's slots. The selection store is the session's. */
 const real: Record<string, ComponentType<ViewProps>> = {
   campaign: CampaignPanel,
   graph: GraphPanel,
@@ -107,11 +144,13 @@ const real: Record<string, ComponentType<ViewProps>> = {
   map: MapPanel,
   proof: ProofPanel,
   timeline: TimelinePanel,
+  waterfall: WaterfallPanel,
 };
 
 /**
- * The app's views: the graph, the map, the proof, the campaign, the timeline and the Inspector in
- * their slots, and a placeholder for each view still to come. The two canvases stay mounted while their tab is hidden, and rest there.
+ * The app's views: the graph, the map, the proof, the campaign, the agents, the timeline and the
+ * Inspector in their slots. A view still to come has no slot: nothing unfinished is on screen. The two
+ * canvases stay mounted while their tab is hidden, and rest there.
  */
 export function caseViews(): ViewsRegistry {
   return createViewsRegistry(
@@ -125,4 +164,14 @@ export function caseViews(): ViewsRegistry {
       };
     }),
   );
+}
+
+/** The frame on the open case: its right side is there while something the case holds is picked. */
+export function CaseFrame({ views }: { views: ViewsRegistry }) {
+  const { index, runs } = useCase();
+  const picked = useSelection((state) => state.selectedIds.at(-1));
+  const detail =
+    picked !== undefined &&
+    (index?.graph.hasNode(picked) || runs?.some((call) => callNode(call) === picked) || false);
+  return <Frame views={views} detail={detail} />;
 }

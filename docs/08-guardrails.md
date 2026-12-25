@@ -36,13 +36,15 @@ The timeline opens as a strip to move the clock by, so the main views keep the r
 │ t  │ [Explorer]   │ │                             │      │ [Inspector]   │
 │ i  │ [Search]     │ │  active view                │      │               │
 │ v  │ [Entities]   │ │                             │      │               │
-│ i  │ [Runs]       │ ├─────────────────────────────┤      │               │
+│ i  │              │ ├─────────────────────────────┤      │               │
 │ t  │  (stacked    │ │ timeline (split below)      │      │               │
 │ y  │   as tabs)   │ └─────────────────────────────┘      │               │
 ├────┴──────────────┴──────────────────────────────────────┴───────────────┤
 │ StatusBar: source · case clock · selection · credits · theme · sync 24px │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
+
+The right side is there only while something is selected, and closing it, or Escape, gives its room back. It is one pane without a tab strip. Ctrl+Alt+B puts it away while something stays selected. The left side comes with its views (M7), and Runs is in the agents tab. Nothing unbuilt or empty has a place on screen (BW-09-09).
 
 ### The same Workspace after the user rearranged it
 
@@ -120,13 +122,15 @@ The tokens are in [04-design-tokens](04-design-tokens.md), and they land in M2.
 
 - **Six sizes only:** 11, 12, 13, 14, 16 and 20px. **Two weights:** 400 and 600.
 - **Fixed heights:** rows 22px, tabs 35px, title bar 44px (the replay's, BW-02-13), status bar 24px, palette items 32px. Nothing changes these heights.
-- **4px grid.** Pane padding is 8px vertical and 12px horizontal, the tree indents 12px per level, and the icon-to-label gap is 6px.
+- **Room to breathe in a pane about one thing** (the Inspector, a call): 20px at the sides, 24px between parts, one large name and one large figure, and everything else quiet. A part with nothing to say isn't drawn, and neither is an empty pane.
+- **Hue is money, light is proof.** Green, coral and purple belong to money and jobs. How a thing is known is told by brightness and how whole the mark is: observed bright and full, derived sand and half full, hypothesis amber and empty (in the graph their links are solid, dashed and dotted). Red is only for what is cited and missing. Nothing supporting is blue in Burn's own theme.
+- **4px grid.** Elsewhere pane padding is 8px vertical and 12px horizontal, the tree indents 12px per level, and the icon-to-label gap is 6px.
 - **Monospace with tabular digits** for addresses, signatures, tx IDs, source IDs, amounts and timestamps. Always.
 - **Truncation:**
   - Addresses and IDs use the middle ellipsis (`GeUn…a1F3`, 4 + 4) with the full value in the tooltip and copy.
   - Labels use an end ellipsis.
   - Nothing wraps inside a row.
-- **Numbers** are right-aligned in tables. SOL shows 3 decimals in tables and full precision in the inspector, and USD shows 2. Negative flows use `--danger` and a minus sign, never colour alone.
+- **Numbers** are right-aligned in tables. SOL shows 3 decimals in tables, and USD shows 2. The Inspector cuts an amount to a glance, marks the cut with an ellipsis, never rounds, and gives all of it in the title. Negative flows use `--danger` and a minus sign, never colour alone.
 
 ## Third-party pieces wear our tokens
 

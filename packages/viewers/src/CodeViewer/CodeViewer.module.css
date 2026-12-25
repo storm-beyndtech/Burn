@@ -11,3 +11,11 @@
   flex: 1;
   min-block-size: 0;
 }
+
+/* Inside another pane: the text on the recessed surface, as tall as it is. */
+.bare {
+  block-size: auto;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}

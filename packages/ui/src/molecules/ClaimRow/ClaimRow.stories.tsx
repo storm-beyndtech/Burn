@@ -3,7 +3,7 @@ import { TooltipProvider } from "../../atoms/Tooltip";
 import { type ClaimReceipt, ClaimRow } from "./ClaimRow";
 
 const open = () => {};
-const claim = '[data-testid="claim-row"] > button';
+const claim = '[data-testid="claim-row"]';
 const backed: ClaimReceipt[] = [
   { id: "OBS-014", type: "obs" },
   { id: `5Kq9${"bT3x".repeat(20)}Zt7W`, type: "tx" },
@@ -20,11 +20,11 @@ const meta = {
   tags: ["snapshot"],
   args: {
     text,
+    name: "CLM-014",
     tier: "observed",
     confidence: 0.96,
     receipts: backed,
     onOpen: open,
-    onOpenReceipt: open,
   },
   decorators: [
     (Story) => (
@@ -62,10 +62,17 @@ export const ErrorStory: Story = { name: "Error", args: { receipts: missing } };
 /** Backed, a receipt missing, no receipt at all, and a confidence the case doesn't state. */
 export const AllStates: Story = {
   render: () => {
-    const row = { onOpen: open, onOpenReceipt: open };
+    const row = { onOpen: open };
     return (
       <>
-        <ClaimRow {...row} tier="observed" confidence={0.96} receipts={backed} text={text} />
+        <ClaimRow
+          {...row}
+          name="CLM-014"
+          tier="observed"
+          confidence={0.96}
+          receipts={backed}
+          text={text}
+        />
         <ClaimRow
           {...row}
           tier="derived"

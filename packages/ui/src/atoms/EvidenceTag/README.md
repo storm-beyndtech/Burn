@@ -4,20 +4,20 @@
 
 ## Purpose
 
-Marks a claim as observed, derived or hypothesis. Colour plus a letter, so it's never colour-only.
+Marks a claim as observed, derived or hypothesis. A mark that is full, half full or empty, and its word, so it's never colour-only.
 
 ## Props
 
-| Prop      | Type                                      | Default  | Notes                                  |
-| --------- | ----------------------------------------- | -------- | -------------------------------------- |
-| `kind`    | `'observed' \| 'derived' \| 'hypothesis'` | required | The claim's tier                       |
-| `compact` | `boolean`                                 | `false`  | The letter alone; the word is read out |
+| Prop      | Type                                      | Default  | Notes                                |
+| --------- | ----------------------------------------- | -------- | ------------------------------------ |
+| `kind`    | `'observed' \| 'derived' \| 'hypothesis'` | required | The claim's tier                     |
+| `compact` | `boolean`                                 | `false`  | The mark alone; the word is read out |
 
 ## States
 
-| State   | Looks like                                                | Story     |
-| ------- | --------------------------------------------------------- | --------- |
-| default | O, D or H in a hairline box, then the word, in one colour | `Default` |
+| State   | Looks like                                                            | Story     |
+| ------- | --------------------------------------------------------------------- | --------- |
+| default | A diamond, full, half full or empty, and the word in the tier's light | `Default` |
 
 ## Keyboard
 
@@ -25,11 +25,11 @@ None. EvidenceTag is not interactive.
 
 ## Accessibility
 
-A screen reader hears the word, once. The letter is hidden from it.
+A screen reader hears the word, once, in both forms.
 
 ## Tokens used
 
-`--evidence-observed`, `--evidence-derived`, `--evidence-hypothesis`, `--icon-sm`, `--icon-gap`, `--border-width`, `--radius-control`, `--font-ui`, `--font-mono`, `--text-sm`, `--text-xs`, `--weight-semibold`, `--leading-ui`.
+`--space-2`, `--border-width`, `--text-sm`, `--weight-semibold`, `--leading-ui`, `--evidence-observed`, `--evidence-derived`, `--evidence-hypothesis`.
 
 ## Do / don't
 

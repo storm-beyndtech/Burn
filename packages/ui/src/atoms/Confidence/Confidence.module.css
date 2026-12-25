@@ -18,6 +18,12 @@
   font-size: var(--text-sm);
 }
 
+/* A word is words, not a figure. */
+.word {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
+
 .empty {
   color: var(--text-faint);
 }

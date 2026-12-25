@@ -74,6 +74,9 @@ importers:
       '@burn/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@burn/viewers':
+        specifier: workspace:*
+        version: link:../../packages/viewers
       '@burn/viz':
         specifier: workspace:*
         version: link:../../packages/viz

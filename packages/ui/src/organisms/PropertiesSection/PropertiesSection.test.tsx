@@ -35,13 +35,20 @@ describe("PropertiesSection", () => {
     vi.unstubAllGlobals();
   });
 
-  it("says when there are none, and holds the place while loading", () => {
-    const { rerender } = render(<PropertiesSection title="WAL-001" rows={[]} />);
-    expect(screen.getByTestId("empty-state")).toHaveTextContent("No properties");
+  it("draws nothing when there are none, and holds the place while loading", () => {
+    const { container, rerender } = render(<PropertiesSection title="WAL-001" rows={[]} />);
+    expect(container).toBeEmptyDOMElement();
 
     rerender(<PropertiesSection title="WAL-001" rows={rows} loading />);
     expect(screen.getByTestId("loading-state")).toBeInTheDocument();
     expect(screen.queryByRole("term")).toBeNull();
+  });
+
+  it("stands without a heading when it has no title", () => {
+    render(<PropertiesSection rows={rows} />);
+
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getAllByRole("term")).toHaveLength(2);
   });
 
   it("collapses", () => {

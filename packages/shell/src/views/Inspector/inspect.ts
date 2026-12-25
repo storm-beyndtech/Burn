@@ -14,7 +14,8 @@ import {
   textWords,
 } from "@burn/case-model";
 import type { Backlink, Claim, ClaimReceipt } from "@burn/ui";
-import { proofLabel, type When, whenOf } from "@burn/viz";
+import { type Job, jobsOf, proofLabel, type When, whenOf } from "@burn/viz";
+import { type Flow, flowOf, keyOf, type Party, partyOf } from "./money";
 
 /** What the Inspector says about one node of the case, each part with the nodes it can go to. */
 
@@ -24,7 +25,7 @@ export type InspectedReceipt = At<ClaimReceipt>;
 export type InspectedClaim = Omit<At<Claim>, "receipts"> & {
   receipts: readonly InspectedReceipt[];
 };
-export type InspectedLink = At<Backlink>;
+export type InspectedLink = At<Required<Backlink>>;
 
 export interface Inspected {
   node: IndexedNode;
@@ -35,12 +36,19 @@ export interface Inspected {
   /** What those cite, and the node itself when it is a receipt. Each once. */
   receipts: readonly InspectedReceipt[];
   links: readonly InspectedLink[];
-  /** For a wallet: transfers in and out that name their transaction, and those that name none. */
-  transfers: { in: number; out: number; reported: number } | null;
+  /** For a wallet: its job on the map, and the rule that gave it (ADR-044). */
+  job: Job | null;
+  /**
+   * For a wallet, what came in and what went out; for a transaction, who paid and who was paid.
+   * Only transfers that name their transaction: the ones that name none are counted apart (ADR-031).
+   */
+  money: { in: Flow; out: Flow; reported: number } | null;
+  /** For a wallet, the tokens it launched; for a token, who launched it. */
+  launches: readonly Party[];
   /** The first and last time the chain reads place it at; null when none has a time. */
   seen: { first: When; last: When } | null;
-  /** For a transaction: who paid its fee, and how many transfers were read from it. */
-  transaction: { feePayer: string | null; transfers: number } | null;
+  /** For a transaction: who paid its fee. */
+  feePayer: Party | null;
 }
 
 export const KIND: Record<NodeKind, string> = {
@@ -66,15 +74,34 @@ const LINK: Partial<Record<EdgeKind, string>> = {
   "derived-from": "Derived from it",
 };
 
+/** Every wallet's job, worked out once for a case. */
+const known = new WeakMap<CaseIndex, Map<string, Job>>();
+export function jobsIn(index: CaseIndex): Map<string, Job> {
+  let jobs = known.get(index);
+  if (!jobs) {
+    const links: { from: string; to: string }[] = [];
+    index.graph.forEachEdge((_edge, { kind }, from, to) => {
+      if (kind === "funds") links.push({ from, to });
+    });
+    jobs = jobsOf([...(index.nodesByKind.get("wallet") ?? [])], links);
+    known.set(index, jobs);
+  }
+  return jobs;
+}
+
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const keyOf = (node: IndexedNode) =>
-  "address" in node ? node.address : "signature" in node ? node.signature : null;
 
 const titleOf = (node: IndexedNode) => {
   if (node.kind === "unresolved") return node.target;
   if (node.kind === "claim" || node.kind === "hypothesis") return proofLabel(node.label);
   return node.label;
 };
+
+/** `OBS-014: The desk` and `OBS-014 — The desk` are a record's name and what it says. */
+export function named(title: string): { name?: string; text: string } {
+  const [, name, text] = /^([A-Z]+-\d+[A-Z]?)(?::| [—–-]) (.+)$/s.exec(title) ?? [];
+  return name !== undefined && text !== undefined ? { name, text } : { text: title };
+}
 
 /** Whether a text says one of the names, word for word. */
 function says(text: string, names: readonly (readonly string[])[]): boolean {
@@ -123,7 +150,7 @@ export function inspect(
   }
   const claimOf = (about: string): InspectedClaim | null => {
     const made = graph.getNodeAttributes(about);
-    const base = { id: about, node: about, text: titleOf(made) };
+    const base = { id: about, node: about, ...named(titleOf(made)) };
     if (made.kind === "claim")
       return {
         ...base,
@@ -187,7 +214,9 @@ export function inspect(
       links.push({
         node: from,
         from: titleOf(graph.getNodeAttributes(from)),
-        context: `${words}, line ${at.line}`,
+        context: "",
+        at: `line ${at.line}`,
+        title: `${words}, line ${at.line}`,
         file: at.file,
         line: at.line,
       });
@@ -211,12 +240,29 @@ export function inspect(
       byText(a.node, b.node),
   );
 
+  // What is said about it is listed with its tier: a link from there is the same thing twice. A note
+  // that links to it on many lines is one note.
+  const told = new Set(claims.map((claim) => place(claim).file));
+  const once = new Map<string, InspectedLink & { more: number }>();
+  for (const { node: at, from, context, at: where, title, file } of links) {
+    if (about.has(at) || told.has(file)) continue;
+    const seenAt = once.get(at);
+    once.set(
+      at,
+      seenAt
+        ? { ...seenAt, more: seenAt.more + 1 }
+        : { node: at, from, context, at: where, title, more: 0 },
+    );
+  }
+  const linked = [...once.values()].map(({ more, ...link }) =>
+    more > 0
+      ? { ...link, at: `${link.at} +${more}`, title: `${link.title}, and ${more} more` }
+      : link,
+  );
+
   const record = claimOf(id);
-  const self = node.kind === "tx" || node.kind === "receipt" ? [receiptOf(id)] : [];
-  // A record's own receipts are the ones it rests on; anything else shows what is said about it.
-  const receipts = record
-    ? record.receipts
-    : unique([...self, ...claims.flatMap((c) => c.receipts)]);
+  // A record's receipts are what it rests on. Anything else shows them under what is said about it.
+  const receipts = record ? record.receipts : [];
 
   let seen: Inspected["seen"] = null;
   const see = (edge: GraphEdge) => {
@@ -227,33 +273,50 @@ export function inspect(
       last: seen && seen.last.time >= when.time ? seen.last : when,
     };
   };
-  const transfers = node.kind === "wallet" ? { in: 0, out: 0, reported: 0 } : null;
-  let transaction: Inspected["transaction"] = null;
+  const jobs = jobsIn(index);
+  const moved: { in: GraphEdge[]; out: GraphEdge[] } = { in: [], out: [] };
+  let reported = 0;
+  let feePayer: Party | null = null;
+  const launches: Party[] = [];
   if (node.kind === "tx") {
-    transaction = { feePayer: null, transfers: 0 };
     for (const edge of api.inTransaction(node.signature)) {
       const attributes = graph.getEdgeAttributes(edge);
-      if (attributes.kind === "funds") transaction.transfers += 1;
-      if (attributes.kind === "pays-fee-for") transaction.feePayer = graph.source(edge);
+      if (attributes.kind === "funds") {
+        moved.in.push(attributes);
+        moved.out.push(attributes);
+      }
+      if (attributes.kind === "pays-fee-for") feePayer = partyOf(index, graph.source(edge), jobs);
       see(attributes);
     }
   } else
-    graph.forEachEdge(id, (_edge, attributes, _from, to) => {
+    graph.forEachEdge(id, (_edge, attributes, from, to) => {
       if (!isChainEdge(attributes)) return;
       see(attributes);
-      if (!transfers || attributes.kind !== "funds") return;
-      if (isReported(attributes)) transfers.reported += 1;
-      else transfers[to === id ? "in" : "out"] += 1;
+      if (attributes.kind === "launches")
+        launches.push(partyOf(index, to === id ? from : to, jobs));
+      if (node.kind !== "wallet" || attributes.kind !== "funds") return;
+      if (isReported(attributes)) reported += 1;
+      else moved[to === id ? "in" : "out"].push(attributes);
     });
+  const money =
+    node.kind === "wallet" || node.kind === "tx"
+      ? {
+          in: flowOf(index, moved.in, "from", jobs),
+          out: flowOf(index, moved.out, "to", jobs),
+          reported,
+        }
+      : null;
 
   return {
     node,
     title: titleOf(node),
     claims,
     receipts,
-    links: links.map(({ node: at, from, context }) => ({ node: at, from, context })),
-    transfers,
+    links: linked,
+    job: node.kind === "wallet" ? (jobs.get(id) ?? null) : null,
+    money,
+    launches,
     seen,
-    transaction,
+    feePayer,
   };
 }

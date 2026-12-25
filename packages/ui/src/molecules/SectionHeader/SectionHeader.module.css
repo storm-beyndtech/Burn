@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--control-sm);
+  min-height: var(--control-md);
 }
 
 .heading {
@@ -19,10 +19,10 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--icon-gap);
+  gap: var(--space-2);
   min-width: 0;
-  min-height: var(--control-sm);
-  padding: var(--space-0) var(--space-1);
+  min-height: var(--control-md);
+  padding: var(--space-0);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -34,18 +34,32 @@
   cursor: pointer;
 }
 
-.chevron {
-  color: inherit;
-}
-
 .title {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   letter-spacing: 0.1em;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* Every heading folds, so an arrow on each says nothing: it comes with the pointer or the
+   keyboard, and stays on the ones that are shut. */
+.chevron {
+  color: var(--text-faint);
+  transition: opacity var(--motion-fast) var(--ease);
+}
+
+.root:not([data-collapsed]) .toggle:not(:hover, :focus-visible) .chevron {
+  opacity: 0;
+}
+
+.count {
+  flex: 1;
+  text-align: end;
+  color: var(--text-faint);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: var(--numeric);
 }
 
 .toggle:hover {
@@ -55,11 +69,6 @@
 .toggle:focus-visible {
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
-}
-
-.toggle:active {
-  background: var(--active-bg);
-  color: var(--text);
 }
 
 .actions {

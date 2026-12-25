@@ -137,6 +137,22 @@ describe("the timeline of the launch-desk fixture", () => {
     }
   }, 60_000);
 
+  it("ties a call to the finding it proposed once a person accepts it", () => {
+    const call = runs.find(({ producedIds }) => producedIds.length > 0) as AgentRun;
+    const [id = ""] = call.producedIds;
+    const nodesIn = (extra: CaseFile[]) =>
+      projectTimeline(buildIndex(extra), [call]).current.events.at(-1)?.nodes;
+    expect(nodesIn([])).toEqual([]);
+    const claim = `---\ntype: finding\nid: ${id}\n---\n\n> [!claim derived 0.6] Shared.\n> ^finding\n`;
+    expect(nodesIn([{ path: `findings/${id}.md`, content: claim }])).toEqual([
+      `claim:findings/${id}.md#^finding`,
+    ]);
+    const hypothesis = `---\ntype: hypothesis\nid: ${id}\nstatus: open\n---\n`;
+    expect(nodesIn([{ path: `findings/${id}.md`, content: hypothesis }])).toEqual([
+      `hypothesis:${id}`,
+    ]);
+  });
+
   it("places an observation at the earliest transfer of the transactions it links to", () => {
     const index = buildIndex(files);
     const { current } = projectTimeline(index);

@@ -98,6 +98,9 @@ const FUTURE_LINK = 0.035;
 const CAPSULE = 4.5;
 const LAYERS: readonly OperationLayer[] = ["cosigner", "signer", "payer", "funds"];
 
+/** How much of what is behind a name its plate hides: nearly all, so the map still reads as one. */
+const PLATE = 0.88;
+
 /** A panel shorter than this has no room for the heads of the columns. */
 export const SHORT = 320;
 
@@ -885,7 +888,9 @@ const litRibbon = (ribbon: Ribbon, focus: Focus) =>
 /**
  * Names in screen pixels, so they hold their size at any zoom. What the analyst picked comes first,
  * then lone wallets by how many they deal with, then crowds, then a crowd's own. A name that would
- * sit on another name or on a lone wallet is left out: the tooltip has it.
+ * sit on another name or on a lone wallet is left out: the tooltip has it. Each stands on a plate of
+ * the map's own ground, so what runs behind it never shows between its letters, and each is as
+ * clear as it gets or not there: off a picked path there is none (BW-06-54).
  */
 function drawLabels(
   context: CanvasRenderingContext2D,
@@ -925,45 +930,43 @@ function drawLabels(
     return true;
   };
 
-  context.font = `${skin.label.weight} ${size}px ${skin.label.font}`;
   context.textBaseline = "middle";
   context.textAlign = "left";
-  context.lineJoin = "round";
-  context.strokeStyle = skin.label.halo;
-  context.lineWidth = 4;
-  context.fillStyle = skin.label.color;
-  const write = (text: string, x: number, y: number, alpha: number) => {
-    context.globalAlpha = Math.min(1, alpha * 1.5);
-    context.strokeText(text, x, y);
-    context.globalAlpha = alpha;
+  const faces = {
+    address: `${skin.label.weight} ${size}px ${skin.label.font}`,
+    words: `${skin.label.weight} ${size + 1}px ${skin.label.words}`,
+    small: `${skin.label.weight} ${size}px ${skin.label.words}`,
+    head: `${skin.label.weight} ${size}px ${skin.label.font}`,
+  };
+  type Face = keyof typeof faces;
+  const measure = (text: string, face: Face) => {
+    context.font = faces[face];
+    return context.measureText(text).width;
+  };
+  const plate = ({ x0, y0, x1, y1 }: Box) => {
+    context.globalAlpha = PLATE;
+    context.fillStyle = skin.label.halo;
+    context.beginPath();
+    context.roundRect(x0, y0, x1 - x0, y1 - y0, 4);
+    context.fill();
+    context.globalAlpha = 1;
+  };
+  const write = (text: string, x: number, y: number, face: Face, colour: string) => {
+    context.font = faces[face];
+    context.fillStyle = colour;
     context.fillText(text, x, y);
   };
 
-  // Each column says how many steps the money took to reach it.
-  const top = Math.max(56, scene.bounds.y0 * camera.k + camera.y - 34);
-  let edge = Number.NEGATIVE_INFINITY;
-  if (height >= SHORT && top < height) {
-    for (const column of scene.columns) {
-      const text = words(column.step).toUpperCase();
-      const wide = context.measureText(text).width;
-      const x = column.x * camera.k + camera.x - wide / 2;
-      if (x < edge + 12 || x > width || x + wide < 0) continue;
-      const box = { x0: x - 4, y0: top - size, x1: x + wide + 4, y1: top + size };
-      take(box);
-      write(text, x, top, 0.75);
-      edge = x + wide;
-    }
-  }
-
-  const faint = (first: number | null, lit: boolean) =>
-    ahead(first, cursor) ? 0 : focus && !lit ? 0.25 : 1;
+  const shown = (first: number | null, lit: boolean) => !ahead(first, cursor) && (!focus || lit);
   /** What a name can say, the whole of it first: each is tried where the one before had no room. */
   type Wording = { text: string; under: string | null };
   type Name = {
     wordings: readonly Wording[];
     at: Point;
     r: number;
-    alpha: number;
+    face: Face;
+    /** The side its money doesn't leave from or come in at, where a name beside it is clear. */
+    clear: "left" | "right";
     /** Picked: written whole even where it lies on dots and wires. */
     must?: boolean;
   };
@@ -972,6 +975,8 @@ function drawLabels(
     { text: shortLabel(label), under: null },
     { text: briefLabel(label), under: null },
   ];
+  const faceOf = (label: string): Face => (label.includes("…") ? "address" : "words");
+  const clearOf = (job: JobKind) => (job === "money-in" || job === "pays-out" ? "left" : "right");
   const names: Name[] = [];
   const lone: SceneNode[] = [];
   const members: SceneNode[] = [];
@@ -990,7 +995,8 @@ function drawLabels(
         wordings: [{ text: shortLabel(node.label), under: JOB_LABEL[node.job.kind].toLowerCase() }],
         at,
         r: Math.max(node.r * camera.k, leastOf(node)) + 4,
-        alpha: 1,
+        face: faceOf(node.label),
+        clear: clearOf(node.job.kind),
         must: true,
       });
     } else if (!node.group.crowd) lone.push(node);
@@ -1004,18 +1010,37 @@ function drawLabels(
       take({ x0: a.x - 4, y0: a.y - 3, x1: b.x + 4, y1: b.y + 3 });
     }
   }
+  // Each column says how many steps the money took to reach it, but over no wallet.
+  const top = Math.max(56, scene.bounds.y0 * camera.k + camera.y - 34);
+  let edge = Number.NEGATIVE_INFINITY;
+  if (height >= SHORT && top < height) {
+    for (const column of scene.columns) {
+      const text = words(column.step).toUpperCase();
+      const wide = measure(text, "head");
+      const x = column.x * camera.k + camera.x - wide / 2;
+      if (x < edge + 12 || x > width || x + wide < 0) continue;
+      const box = { x0: x - 4, y0: top - size, x1: x + wide + 4, y1: top + size };
+      if (!free(box)) continue;
+      take(box);
+      plate(box);
+      write(text, x, top, "head", skin.label.muted);
+      edge = x + wide;
+    }
+  }
+
   const named = (node: SceneNode, under: string | null): Name => ({
     wordings: wordings(node.label, under),
     at: on(node),
     r: Math.max(node.r * camera.k, leastOf(node)),
-    alpha: faint(node.first, focus?.nodes.has(node.id) ?? false),
+    face: faceOf(node.label),
+    clear: clearOf(node.job.kind),
   });
   lone.sort((a, b) => b.partners - a.partners || (a.id < b.id ? -1 : 1));
   // From afar only the busiest have names, so the shape reads first; the rest come in with the zoom.
   const most = lone.length <= NAMES_FAR ? lone.length : namesAt(camera.k);
   lone.forEach((node, at) => {
     const lit = focus?.nodes.has(node.id) ?? false;
-    if (focus && !lit && !roomy) return;
+    if (!shown(node.first, lit)) return;
     if (at >= most && !(lit && focus !== null && focus.nodes.size <= NAMES_FAR * 2)) return;
     names.push(named(node, roomy ? JOB_LABEL[node.job.kind].toLowerCase() : null));
   });
@@ -1023,6 +1048,8 @@ function drawLabels(
     .filter((group) => group.crowd)
     .sort((a, b) => b.nodes.length - a.nodes.length || (a.id < b.id ? -1 : 1));
   for (const group of bundled ? crowds.slice(0, NAMES_FAR) : crowds) {
+    const lit = focus !== null && group.nodes.some((node) => focus.nodes.has(node.id));
+    if (!shown(group.first, lit)) continue;
     const at = on({ x: group.x, y: group.y1 });
     names.push({
       wordings: [
@@ -1032,44 +1059,54 @@ function drawLabels(
       ].map((text) => ({ text, under: null })),
       at,
       r: bundled ? CAPSULE + 1 : 3.4 * camera.k,
-      alpha:
-        0.85 * faint(group.first, focus !== null && group.nodes.some((n) => focus.nodes.has(n.id))),
+      face: "small",
+      clear: clearOf(group.job),
     });
   }
-  for (const node of members) names.push(named(node, null));
+  for (const node of members) if (shown(node.first, true)) names.push(named(node, null));
 
   // A name longer than what is between two columns lies on the money.
   const room = gapOf(scene, camera.k) * ROOM;
   /** Writes one wording of a name where it fits, and says whether it did. */
-  const place = ({ text, under }: Wording, { at, r, alpha }: Name, anywhere = false) => {
-    const wide = context.measureText(text).width;
-    const second = under ? context.measureText(under).width : 0;
+  const place = ({ text, under }: Wording, { at, r, face, clear }: Name, anywhere = false) => {
+    const wide = measure(text, face);
+    const second = under ? measure(under, "small") : 0;
     const most = Math.max(wide, second);
-    const tall = under ? size * 2.5 : size * 1.25;
-    // Under the mark first, then beside it, then above.
+    const tall = under ? size * 2.6 : size * 1.3;
+    const right = { x: at.x + r + 7, y: at.y - tall / 2, middle: false };
+    const left = { x: at.x - r - 7 - most, y: at.y - tall / 2, middle: false };
+    // Under the mark first, then on its clear side, then above, and last where its money runs.
     const spots = [
       { x: at.x - most / 2, y: at.y + r + 6, middle: true },
-      { x: at.x + r + 6, y: at.y - tall / 2, middle: false },
-      { x: at.x - r - 6 - most, y: at.y - tall / 2, middle: false },
+      clear === "left" ? left : right,
       { x: at.x - most / 2, y: at.y - r - 6 - tall, middle: true },
+      // A crowd's words aren't worth covering a line for.
+      ...(face === "small" ? [] : [clear === "left" ? right : left]),
     ];
     for (const spot of spots) {
       const box = { x0: spot.x - 4, y0: spot.y - 1, x1: spot.x + most + 4, y1: spot.y + tall + 1 };
       if (box.x0 < 2 || box.x1 > width - 2 || !(anywhere || free(box))) continue;
       take(box);
+      plate(box);
       const shift = (own: number) => (spot.middle ? (most - own) / 2 : 0);
-      write(text, spot.x + shift(wide), spot.y + size * 0.62, alpha);
-      if (under) write(under, spot.x + shift(second), spot.y + size * 1.87, alpha * 0.8);
+      const { color, muted } = skin.label;
+      write(
+        text,
+        spot.x + shift(wide),
+        spot.y + size * 0.68,
+        face,
+        face === "small" ? muted : color,
+      );
+      if (under) write(under, spot.x + shift(second), spot.y + size * 1.95, "small", muted);
       return true;
     }
     return false;
   };
   for (const name of names) {
-    if (name.alpha === 0) continue;
     const last = name.wordings.length - 1;
     const written = name.wordings.some(
       (wording, at) =>
-        (at === last || context.measureText(wording.text).width <= room) && place(wording, name),
+        (at === last || measure(wording.text, name.face) <= room) && place(wording, name),
     );
     if (!written && name.must) place(name.wordings[0] as Wording, name, true);
   }

@@ -1,0 +1,67 @@
+/* The view fills its panel, and the list scrolls. */
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.scroll {
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* It wraps to the panel: a scroll area is otherwise as wide as its longest line. */
+.body {
+  contain: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-5);
+}
+
+/* What it comes to, each part whole when the panel is too narrow for one line. */
+.total,
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-3);
+  margin: var(--space-0);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+}
+
+/* The one figure of the list, on a line of its own. */
+.total strong {
+  flex: 1 0 100%;
+  color: var(--text);
+  font-size: var(--text-h1);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-h1);
+}
+
+.sum {
+  margin-block-end: var(--space-2);
+}
+
+.results,
+.calls {
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+/* A row's fill hangs into the margin, so its words stay on the text's edge. */
+.results {
+  margin-inline: var(--hang);
+
+  --hang: calc(var(--space-2) * -1);
+}
+
+/* A result's calls stand under its word, past its chevron. */
+.calls {
+  padding-inline-start: var(--space-5);
+}

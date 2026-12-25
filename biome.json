@@ -16,6 +16,7 @@
       "!packages/case-model/schema",
       "!crates/**/tests/recordings",
       "!crates/burn-core/tests/case-folder",
+      "!crates/burn-mcp/tests/run-log",
       "!target"
     ]
   },

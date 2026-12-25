@@ -7,6 +7,8 @@ import type { ViewsRegistry } from "./registries/views";
 export interface FrameProps {
   /** The views the Workspace renders; a placeholder for each view in the default arrangement by default. */
   views?: ViewsRegistry;
+  /** Something is selected that the right side can show. Without it the right side isn't there. */
+  detail?: boolean;
 }
 
 /**
@@ -14,11 +16,11 @@ export interface FrameProps {
  * and the TitleBar join it when they have something to hold (BW-07-13, BW-07-10).
  * Under `bp-mobile` it carries `data-layout="mobile"`, which the bars read (BW-02-10).
  */
-export function Frame({ views }: FrameProps = {}) {
+export function Frame({ views, detail = false }: FrameProps = {}) {
   const mobile = useMobileLayout();
   return (
     <div className={styles.root} data-testid="frame" data-layout={mobile ? "mobile" : undefined}>
-      <Workspace {...(views && { views })} />
+      <Workspace {...(views && { views })} detail={detail} />
       <StatusBar />
     </div>
   );

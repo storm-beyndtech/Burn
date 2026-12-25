@@ -34,6 +34,8 @@ export type CodeViewerProps = {
   /** `json` has colours and folds. `text` has neither. */
   language?: CodeLanguage;
   readOnly?: boolean;
+  /** Only the text, for a few lines inside another pane: no title, line numbers or folds. */
+  bare?: boolean;
   /** Called with the whole text after an edit, when `readOnly` is false. */
   onChange?: (text: string) => void;
   loading?: boolean;
@@ -62,12 +64,14 @@ function foldInner(view: EditorView) {
   view.dispatch({ effects });
 }
 
-type EditorProps = Required<Pick<CodeViewerProps, "title" | "text" | "language" | "readOnly">> & {
+type EditorProps = Required<
+  Pick<CodeViewerProps, "title" | "text" | "language" | "readOnly" | "bare">
+> & {
   onChange: CodeViewerProps["onChange"];
   view: RefObject<EditorView | null>;
 };
 
-function Editor({ title, text, language, readOnly, onChange, view }: EditorProps) {
+function Editor({ title, text, language, readOnly, bare, onChange, view }: EditorProps) {
   const host = useRef<HTMLDivElement>(null);
   /** What the editor and its host last agreed on, so only an edit is reported. */
   const agreed = useRef("");
@@ -82,9 +86,11 @@ function Editor({ title, text, language, readOnly, onChange, view }: EditorProps
       parent,
       extensions: [
         codeSkin(),
-        lineNumbers(),
+        bare ? [] : lineNumbers(),
         EditorView.lineWrapping,
-        language === "json" ? [json(), codeFolding(), foldGutter(), keymap.of(foldKeymap)] : [],
+        language === "json"
+          ? [json(), bare ? [] : [codeFolding(), foldGutter(), keymap.of(foldKeymap)]]
+          : [],
         EditorState.readOnly.of(readOnly),
         EditorView.editable.of(!readOnly),
         EditorView.contentAttributes.of({
@@ -105,7 +111,7 @@ function Editor({ title, text, language, readOnly, onChange, view }: EditorProps
       view.current = null;
       made.destroy();
     };
-  }, [title, language, readOnly, view]);
+  }, [title, language, readOnly, bare, view]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new editor starts empty, so what makes one also fills it.
   useEffect(() => {
@@ -114,7 +120,7 @@ function Editor({ title, text, language, readOnly, onChange, view }: EditorProps
     // CodeMirror keeps every line break as one character; the file's own stay in the file.
     agreed.current = made.state.toText(text).toString();
     made.dispatch({ changes: { from: 0, to: made.state.doc.length, insert: text } });
-  }, [text, title, language, readOnly, view]);
+  }, [text, title, language, readOnly, bare, view]);
 
   return <div ref={host} className={styles.text} data-testid="code-text" />;
 }
@@ -125,6 +131,7 @@ export function CodeViewer({
   text,
   language = "text",
   readOnly = true,
+  bare = false,
   onChange,
   loading = false,
   error,
@@ -144,37 +151,39 @@ export function CodeViewer({
     );
   } else if (loading) body = <LoadingState rows={6} label="Loading the file" />;
   else if (shown) {
-    body = <Editor {...{ title, text, language, readOnly, onChange, view }} />;
+    body = <Editor {...{ title, text, language, readOnly, bare, onChange, view }} />;
   }
   return (
     <article
       data-testid="code-viewer"
       data-language={language}
       aria-label={title}
-      className={[styles.root, className].filter(Boolean).join(" ")}
+      className={[styles.root, bare && styles.bare, className].filter(Boolean).join(" ")}
     >
-      <PaneHeader
-        title={title}
-        {...(shown &&
-          language === "json" && {
-            toolbar: (
-              <Toolbar label="Folds">
-                <ToolbarGroup>
-                  <IconButton
-                    icon="chevron-right"
-                    label="Fold all"
-                    onClick={() => view.current && foldInner(view.current)}
-                  />
-                  <IconButton
-                    icon="chevron-down"
-                    label="Unfold all"
-                    onClick={() => view.current && unfoldAll(view.current)}
-                  />
-                </ToolbarGroup>
-              </Toolbar>
-            ),
-          })}
-      />
+      {!bare && (
+        <PaneHeader
+          title={title}
+          {...(shown &&
+            language === "json" && {
+              toolbar: (
+                <Toolbar label="Folds">
+                  <ToolbarGroup>
+                    <IconButton
+                      icon="chevron-right"
+                      label="Fold all"
+                      onClick={() => view.current && foldInner(view.current)}
+                    />
+                    <IconButton
+                      icon="chevron-down"
+                      label="Unfold all"
+                      onClick={() => view.current && unfoldAll(view.current)}
+                    />
+                  </ToolbarGroup>
+                </Toolbar>
+              ),
+            })}
+        />
+      )}
       {body}
     </article>
   );

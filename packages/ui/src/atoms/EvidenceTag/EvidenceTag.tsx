@@ -6,7 +6,7 @@ export type EvidenceKind = "observed" | "derived" | "hypothesis";
 export type EvidenceTagProps = {
   /** Read from the chain, worked out from what was read, or a guess to test. */
   kind: EvidenceKind;
-  /** Only the letter; the word is still read out. */
+  /** Only the mark; the word is still read out. */
   compact?: boolean;
   className?: string;
 };
@@ -17,7 +17,7 @@ const words: Record<EvidenceKind, string> = {
   hypothesis: "Hypothesis",
 };
 
-/** How a claim is known: a letter in its tier's colour, with the word beside it. */
+/** How a claim is known: a mark that is full, half full or empty, and its word. */
 export function EvidenceTag({ kind, compact = false, className }: EvidenceTagProps) {
   const word = words[kind];
   return (
@@ -26,9 +26,7 @@ export function EvidenceTag({ kind, compact = false, className }: EvidenceTagPro
       data-kind={kind}
       className={[styles.root, className].filter(Boolean).join(" ")}
     >
-      <span className={styles.letter} aria-hidden="true">
-        {word[0]}
-      </span>
+      <span className={styles.mark} aria-hidden="true" />
       {compact ? <VisuallyHidden>{word}</VisuallyHidden> : word}
     </span>
   );

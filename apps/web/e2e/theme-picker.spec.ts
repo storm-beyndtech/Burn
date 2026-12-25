@@ -83,7 +83,7 @@ test("a press outside dismisses it and puts back the theme in use", async ({ pag
   await page.keyboard.press("ArrowDown");
   await expect(html(page)).toHaveAttribute("data-theme", "rugburn-dark");
 
-  await page.locator('[data-view-id="explorer"]').click();
+  await page.getByTestId("timeline-view").click({ position: { x: 5, y: 5 } });
   await expect(picker(page)).toBeHidden();
   await expect(html(page)).toHaveAttribute("data-theme", "burn-dark");
   expect(await saved(page)).toBeNull();

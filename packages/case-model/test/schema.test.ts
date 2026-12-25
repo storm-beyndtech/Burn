@@ -3,11 +3,13 @@ import {
   AgentRun,
   Amount,
   base58ByteLength,
+  costUnits,
   Entity,
   Hypothesis,
   Note,
   SolanaAddress,
   SolanaSignature,
+  tookWords,
 } from "../src";
 
 // Synthetic keys and signatures (random bytes, base58), the same ones the fixture case cites.
@@ -140,25 +142,65 @@ describe("Note", () => {
   );
 });
 
+describe("how a call reads", () => {
+  it.each([
+    [0, 0, 0, 0],
+    [12.25, 0, 1225, 2],
+    [0.25, 2, 25, 2],
+    [0.000125, 2, 125, 6],
+    [0.1 + 0.2, 2, 30, 2],
+  ])("keeps every decimal of %s, at least %s", (cost, least, value, decimals) => {
+    expect(costUnits(cost, least)).toEqual({ value, decimals });
+  });
+
+  it.each([
+    [0, "under 1 s"],
+    [840, "840 ms"],
+    [12_400, "12.4 s"],
+    [30_000, "30 s"],
+    [59_990, "1m 0s"],
+    [185_000, "3m 5s"],
+    [7_800_000, "2h 10m"],
+  ])("says %s ms took %s", (ms, words) => {
+    expect(tookWords(ms)).toBe(words);
+  });
+});
+
 describe("AgentRun", () => {
-  const run = {
-    id: "run-0001",
-    agent: "funding-backtrace",
-    request: `Trace the funding of ${deployer} two hops back`,
-    startedAt: "2026-11-04T10:00:00Z",
-    endedAt: "2026-11-04T10:02:31.250Z",
-    credits: 12.5,
+  const call = {
+    id: "call-0001",
+    run: "run-001",
+    tool: "analyse_funders",
+    start: "2026-11-04T10:00:00Z",
+    end: "2026-11-04T10:02:31.250Z",
+    cost: { credits: 12.5, usd: null },
     result: "ok",
-    outputs: ["traces/funding-backtrace-0001.json"],
+    receipts: [`sha256:${"0f".repeat(32)}`],
+    producedIds: ["PRP-a-001"],
+    request: `{"address":"${deployer}","hops":2}`,
+    response: '{"hops":[]}',
   };
 
   it("round-trips one jsonl line", () => {
-    expect(AgentRun.parse(JSON.parse(JSON.stringify(run)))).toEqual(run);
+    expect(AgentRun.parse(JSON.parse(JSON.stringify(call)))).toEqual(call);
   });
 
-  it("refuses an end before the start, negative credits and an unknown result", () => {
-    expect(AgentRun.safeParse({ ...run, endedAt: "2026-11-04T09:59:59Z" }).success).toBe(false);
-    expect(AgentRun.safeParse({ ...run, credits: -1 }).success).toBe(false);
-    expect(AgentRun.safeParse({ ...run, result: "timeout" }).success).toBe(false);
+  it("refuses an end before the start, a negative cost and an unknown result", () => {
+    const refused = (change: object) => !AgentRun.safeParse({ ...call, ...change }).success;
+    expect(refused({ end: "2026-11-04T09:59:59Z" })).toBe(true);
+    expect(refused({ cost: { credits: -1, usd: null } })).toBe(true);
+    expect(refused({ cost: { credits: 1, usd: -0.01 } })).toBe(true);
+    expect(refused({ result: "cancelled" })).toBe(true);
+    expect(refused({ receipts: ["receipts/0f.json"] })).toBe(true);
+  });
+
+  it.each(["error", "timeout", "refused"])("needs a reason when the result is %s", (result) => {
+    const parsed = AgentRun.safeParse({ ...call, result });
+    expect(parsed.error?.issues[0]?.path).toEqual(["reason"]);
+    expect(AgentRun.safeParse({ ...call, result, reason: "budget spent" }).success).toBe(true);
+  });
+
+  it("needs no reason when a call was answered from the cache", () => {
+    expect(AgentRun.safeParse({ ...call, result: "cached" }).success).toBe(true);
   });
 });

@@ -28,7 +28,7 @@ describe("Confidence", () => {
   it.each(["high", "medium", "low"] as const)("keeps %s as the case's word", (word) => {
     render(<Confidence value={word} />);
 
-    expect(root()).toHaveTextContent(`Confidence ${word}`);
+    expect(root()).toHaveTextContent(`${word} confidence`);
     expect(root()).not.toHaveAttribute("data-empty");
     expect(root().querySelector("[aria-hidden]")).toBeNull();
   });

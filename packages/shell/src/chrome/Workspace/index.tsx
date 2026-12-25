@@ -14,8 +14,10 @@ import {
 } from "dockview-react";
 import {
   type ComponentType,
+  createContext,
   type FunctionComponent,
   type RefObject,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -40,15 +42,11 @@ import {
 import styles from "./Workspace.module.css";
 
 const placeholderIcons: Record<string, IconName> = {
-  explorer: "explorer",
-  search: "search",
-  entities: "entities",
-  runs: "agent",
   map: "flow",
-  "wal-001": "wallet",
   graph: "graph",
   proof: "receipt",
   campaign: "token",
+  waterfall: "agent",
   timeline: "timeline",
   inspector: "info",
 };
@@ -117,6 +115,9 @@ function Empty() {
   );
 }
 
+/** Whether something is selected for the right side to show. */
+const DetailContext = createContext(false);
+
 /**
  * What a group in the grid can do with its room: fill the window and come back, and, for the
  * group under the centre, open from a strip to its full lanes (BW-06-39).
@@ -139,6 +140,7 @@ function GroupActions({ api, containerApi, panels }: IDockviewHeaderActionsProps
   }, [api, containerApi]);
   const mobile = useMobileLayout();
   const hid = useRef<(typeof edges)[number][]>([]);
+  const detail = useContext(DetailContext);
   if (!inGrid || mobile) return null;
   const { views, initialHeight, expandedHeight } = defaultArrangement.below;
   const below = panels.some((panel) => views.some((view) => view.id === panel.id));
@@ -146,7 +148,8 @@ function GroupActions({ api, containerApi, panels }: IDockviewHeaderActionsProps
   const fill = () => {
     if (full) {
       containerApi.exitMaximizedGroup();
-      for (const edge of hid.current) containerApi.setEdgeGroupVisible(edge, true);
+      for (const edge of hid.current)
+        if (edge !== "right" || detail) containerApi.setEdgeGroupVisible(edge, true);
       hid.current = [];
       return;
     }
@@ -228,8 +231,15 @@ export function applyArrangement(
   }
   for (const position of ["left", "right"] as const) {
     const { views, ...edge } = arrangement[position];
-    const group = api.addEdgeGroup(position, edge);
-    addStack(api, registry, views, { referenceGroup: group.id });
+    // A side with nothing on it isn't there: no strip, no empty panel.
+    if (!views.some(({ id }) => registry.get(id))) continue;
+    const { id } = api.addEdgeGroup(position, edge);
+    const group = addStack(api, registry, views, { referenceGroup: id });
+    if (position === "left" || !group) continue;
+    // The right side is one pane, as the replay's drawer: no tab strip, and nothing docks in it.
+    group.header.hidden = true;
+    group.locked = "no-drop-target";
+    api.setEdgeGroupVisible(position, false);
   }
   centre?.activePanel?.api.setActive();
 }
@@ -276,15 +286,37 @@ function fitLayout(
   }
 }
 
+/**
+ * Shows what is selected, or puts it away. On a phone there are no sides: it joins the one group as
+ * a tab while there is something to show.
+ */
+export function showDetail(api: DockviewApi, shown: boolean, mobile: boolean) {
+  if (!mobile) {
+    if (api.isEdgeGroupVisible("right") !== shown) api.setEdgeGroupVisible("right", shown);
+    return;
+  }
+  const side = api.groups.find((group) => group.id === api.getEdgeGroup("right")?.id);
+  const target = api.groups.find((group) => group.api.location.type === "grid");
+  if (!side || !target) return;
+  for (const { id } of defaultArrangement.right.views) {
+    const panel = api.getPanel(id);
+    const to = shown ? target : side;
+    if (panel && panel.group !== to)
+      panel.api.moveTo({ group: to, position: "center", skipSetActive: shown });
+  }
+}
+
 const placeholders = createViewsRegistry(placeholderViews(defaultArrangement));
 
 export interface WorkspaceProps {
   /** The views to render. Defaults to a placeholder for each view in the default arrangement. */
   views?: ViewsRegistry;
+  /** Something is selected: the right side shows it. Without it the right side isn't there. */
+  detail?: boolean;
 }
 
 /** The one dockview instance between the bars. Every view lives in its layout tree. */
-export function Workspace({ views = placeholders }: WorkspaceProps) {
+export function Workspace({ views = placeholders, detail = false }: WorkspaceProps) {
   const registered = useSyncExternalStore(views.subscribe, views.list);
   const components = useMemo(() => componentsFor(registered), [registered]);
   const mobile = useMobileLayout();
@@ -293,25 +325,42 @@ export function Workspace({ views = placeholders }: WorkspaceProps) {
   // The toggles bind in onReady, together with the arrangement, so no key press falls between them.
   const unbind = useRef<() => void>(undefined);
   useEffect(() => () => unbind.current?.(), []);
+  // Ctrl+Alt+B puts the right side away, and it stays away while things are picked, until the keys
+  // bring it back.
+  const [away, setAway] = useState(false);
+  const wanted = useRef({ detail, away });
+  wanted.current = { detail, away };
   useEffect(() => {
-    if (dock.current) fitLayout(dock.current, mobile, desktop);
-  }, [mobile]);
+    if (!dock.current) return;
+    fitLayout(dock.current, mobile, desktop);
+    showDetail(dock.current, detail && !away, mobile);
+  }, [mobile, detail, away]);
   const onReady = ({ api }: DockviewReadyEvent) => {
     applyArrangement(api, defaultArrangement, views);
     dock.current = api;
     fitLayout(api, mobile, desktop);
     unbind.current?.();
-    unbind.current = bindEdgeToggles(api);
+    showDetail(api, wanted.current.detail && !wanted.current.away, mobile);
+    unbind.current = bindEdgeToggles({
+      isEdgeGroupVisible: (position) => api.isEdgeGroupVisible(position),
+      setEdgeGroupVisible: (position, visible) => {
+        if (position === "left") api.setEdgeGroupVisible(position, visible);
+        // Nothing selected, nothing to show: the keys never open an empty pane.
+        else if (wanted.current.detail) setAway(!visible);
+      },
+    });
   };
   return (
     <main className={styles.root} data-testid="workspace">
-      <DockviewReact
-        components={components}
-        rightHeaderActionsComponent={GroupActions}
-        watermarkComponent={Empty}
-        theme={dockviewTheme}
-        onReady={onReady}
-      />
+      <DetailContext.Provider value={detail}>
+        <DockviewReact
+          components={components}
+          rightHeaderActionsComponent={GroupActions}
+          watermarkComponent={Empty}
+          theme={dockviewTheme}
+          onReady={onReady}
+        />
+      </DetailContext.Provider>
     </main>
   );
 }

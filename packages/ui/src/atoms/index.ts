@@ -8,6 +8,7 @@ export * from "./Icon";
 export * from "./IconButton";
 export * from "./MiddleTruncate";
 export * from "./Mono";
+export * from "./ProgressBar";
 export * from "./ScrollArea";
 export * from "./Separator";
 export * from "./Skeleton";

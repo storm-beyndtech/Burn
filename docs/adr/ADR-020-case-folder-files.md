@@ -18,3 +18,8 @@ Everything an analyst did can be reviewed in a PR and replayed. It needs schema 
 
 ## Amended by ADR-042 (2026-12-18)
 A case folder also holds `receipts/`: each chain read as `<digest>.json` beside `<digest>.response.json`, the response bytes as fetched. `burn fetch` writes them; analysts never edit them.
+
+## Amended in BW-10-03 (2026-12-24)
+A case folder also holds `proposals/<id>.json`: one finding an agent left for a person to accept or reject (ADR-026). Its fields are `{ version: 1, id, run, tier: 'derived'|'hypothesis', statement, confidence (0–1), subjects: address[], receipts: digest[], createdAt }`. It cites at least one receipt. The harness writes a proposal once and never changes it.
+
+What a person decides goes in `proposals/<id>.review.json`: `{ version: 1, proposal, run, decision: 'accepted'|'rejected', at, reason|null, record|null }`. The app writes it, once. An accepted proposal also becomes the note `findings/<id>.md`, which `record` names, with its `run`. A derived one is a claim block that cites its transactions; a hypothesis is an open hypothesis record. Neither is an observation, because an observation is only read from the chain (ADR-031). A proposal can only be accepted while the case holds every receipt it cites.

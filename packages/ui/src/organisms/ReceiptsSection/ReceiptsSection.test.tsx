@@ -29,7 +29,7 @@ describe("ReceiptsSection", () => {
 
   it("counts what is missing, and says nothing when nothing is", () => {
     const { rerender } = render(<ReceiptsSection receipts={receipts} onOpen={none} />);
-    expect(screen.getByRole("note")).toHaveTextContent("1 receipt is missing");
+    expect(screen.getByText("1 is cited but isn't in the case")).toBeInTheDocument();
 
     rerender(
       <ReceiptsSection
@@ -37,10 +37,10 @@ describe("ReceiptsSection", () => {
         onOpen={none}
       />,
     );
-    expect(screen.getByRole("note")).toHaveTextContent("3 receipts are missing");
+    expect(screen.getByText("3 are cited but aren't in the case")).toBeInTheDocument();
 
     rerender(<ReceiptsSection receipts={receipts.slice(0, 1)} onOpen={none} />);
-    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.queryByText(/cited/)).toBeNull();
   });
 
   it("opens the receipt that was pressed", () => {
@@ -58,18 +58,16 @@ describe("ReceiptsSection", () => {
     expect(chips()).toHaveLength(2);
   });
 
-  it("says when there are none", () => {
-    render(<ReceiptsSection receipts={[]} onOpen={none} />);
+  it("draws nothing when there are none", () => {
+    const { container } = render(<ReceiptsSection receipts={[]} onOpen={none} />);
 
-    expect(screen.getByTestId("empty-state")).toHaveTextContent("No receipts");
-    expect(screen.queryByRole("list")).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("holds the place while loading, and claims no count", () => {
     render(<ReceiptsSection receipts={[]} loading onOpen={none} />);
 
     expect(screen.getByTestId("loading-state")).toBeInTheDocument();
-    expect(screen.queryByTestId("empty-state")).toBeNull();
     expect(header()).toHaveTextContent(/^Receipts$/);
   });
 

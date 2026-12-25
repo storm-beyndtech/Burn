@@ -13,14 +13,16 @@ A value plus a copy button with an inline "Copied" confirmation for `--feedback-
 | `value`   | `string`    | required           | What a press copies, whole              |
 | `display` | `ReactNode` | the value, in Mono | What to show for it, such as an Address |
 
+`CopyButton` is the button alone, for a header.
+
 ## States
 
-| State   | Looks like                                                             | Story     |
-| ------- | ---------------------------------------------------------------------- | --------- |
-| default | The value, then a small copy button                                    | `Default` |
-| hover   | The button's hover fill and its tooltip                                | `Hover`   |
-| focus   | The focus ring on the button; the tooltip opens                        | `Focus`   |
-| active  | Just pressed: a check, and "Copied"; "Couldn't copy" if it was blocked | `Active`  |
+| State   | Looks like                                                                                          | Story     |
+| ------- | --------------------------------------------------------------------------------------------------- | --------- |
+| default | The value; the button comes with the pointer or the keyboard, and is always there on a touch screen | `Default` |
+| hover   | The button's hover fill and its tooltip                                                             | `Hover`   |
+| focus   | The focus ring on the button; the tooltip opens                                                     | `Focus`   |
+| active  | Just pressed: a check, and "Copied"; "Couldn't copy" if it was blocked                              | `Active`  |
 
 ## Keyboard
 
@@ -35,7 +37,7 @@ The button is named "Copy". What came of it is a `status`, so it is read out wit
 
 ## Tokens used
 
-`--space-1`, `--font-ui`, `--text-xs`, `--text-muted`, `--danger`, `--leading-ui`, `--feedback-duration`.
+`--space-1`, `--motion-fast`, `--ease`, `--text-muted`, `--font-ui`, `--text-xs`, `--leading-ui`, `--danger`.
 
 ## Do / don't
 

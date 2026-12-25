@@ -1,16 +1,10 @@
-/* As tall with a copy button as without. */
+/* One column for the labels and one edge for the values, so a column of facts reads down. */
 .root {
-  box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  align-items: center;
-  gap: var(--space-2);
+  grid-template-columns: calc(var(--space-8) * 3) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
   min-height: var(--control-md);
-  padding: var(--space-half) var(--space-1);
-}
-
-.root:hover {
-  background: var(--hover-bg);
 }
 
 .label,

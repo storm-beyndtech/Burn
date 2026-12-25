@@ -14,8 +14,8 @@ export type CopyableValueProps = {
 
 const stays = Number.parseFloat(motion.feedbackDuration);
 
-/** A value with a button that copies all of it, and says so in place, or that it couldn't. */
-export function CopyableValue({ value, display, className }: CopyableValueProps) {
+/** Copies a value whole, and says so in place, or that it couldn't. */
+export function CopyButton({ value }: { value: string }) {
   const [said, setSaid] = useState<"Copied" | "Couldn't copy" | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Pressed twice, or gone before the clipboard answers: only the last press speaks.
@@ -43,17 +43,7 @@ export function CopyableValue({ value, display, className }: CopyableValueProps)
   };
 
   return (
-    <span
-      data-testid="copyable-value"
-      className={[styles.root, className].filter(Boolean).join(" ")}
-    >
-      <span className={styles.value}>{display ?? <Mono size="sm">{value}</Mono>}</span>
-      <IconButton
-        size="sm"
-        icon={said === "Copied" ? "check" : "copy"}
-        label="Copy"
-        onClick={copy}
-      />
+    <span className={styles.copy}>
       <span
         role="status"
         className={styles.said}
@@ -61,6 +51,25 @@ export function CopyableValue({ value, display, className }: CopyableValueProps)
       >
         {said}
       </span>
+      <IconButton
+        size="sm"
+        icon={said === "Copied" ? "check" : "copy"}
+        label="Copy"
+        onClick={copy}
+      />
+    </span>
+  );
+}
+
+/** A value with a button that copies all of it. The button waits until the row is pointed at. */
+export function CopyableValue({ value, display, className }: CopyableValueProps) {
+  return (
+    <span
+      data-testid="copyable-value"
+      className={[styles.root, className].filter(Boolean).join(" ")}
+    >
+      <span className={styles.value}>{display ?? <Mono size="sm">{value}</Mono>}</span>
+      <CopyButton value={value} />
     </span>
   );
 }

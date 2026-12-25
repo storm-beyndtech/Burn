@@ -682,25 +682,55 @@ export async function generateLaunchDesk(seed: number): Promise<GeneratedFile[]>
   );
 
   // ---- agent runs ----
-  const agents = ["funding-backtrace", "common-funder", "timing-cluster", "timeline-rebuild"];
-  const results = ["ok", "ok", "ok", "ok", "error", "cancelled"] as const;
+  // Runs of 25 to 75 calls of burn-mcp's tools. Only propose_finding produces anything, and it's a
+  // proposal, never an observation (ADR-026).
+  const tools = ["analyse_funders", "case_transfers", "chain_history", "propose_finding"];
+  const results = [
+    ...(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "cached"] as const),
+    ...(["error", "error", "timeout", "refused"] as const),
+  ];
+  const reasons = {
+    error: "The RPC node answered 503.",
+    timeout: "No answer within 30 s.",
+    refused: "The run's budget of 200 RPC calls is spent.",
+  };
   const runs: string[] = [];
   let runStart = LAUNCH_DESK.end;
+  let run = 0;
+  let callsLeft = 0;
   for (let index = 1; index <= LAUNCH_DESK.agentRuns; index++) {
+    if (callsLeft === 0) {
+      run++;
+      callsLeft = intIn(random, 25, 75);
+    }
+    callsLeft--;
     runStart += intIn(random, 5, 600);
-    const agent = pick(random, agents);
+    const tool = pick(random, tools);
     const subject = pick(random, [...desk, ...loaders, ...cosigned]);
     const result = pick(random, results);
+    const answered = result === "ok" || result === "cached";
+    const proposes = tool === "propose_finding";
+    const reads = tool === "chain_history";
+    const credits = reads && result === "ok" ? intIn(random, 1, 400) / 4 : 0;
+    const producedIds = proposes && result === "ok" ? [`PRP-${pad(run, 3)}-${pad(index, 4)}`] : [];
     runs.push(
       JSON.stringify({
-        id: `run-${pad(index, 4)}`,
-        agent,
-        request: `${agent} on ${subject.address}`,
-        startedAt: iso(runStart),
-        endedAt: iso(runStart + intIn(random, 1, 240)),
-        credits: intIn(random, 0, 400) / 4,
+        id: `call-${pad(index, 4)}`,
+        run: `run-${pad(run, 3)}`,
+        tool,
+        start: iso(runStart),
+        end: iso(runStart + (result === "refused" ? 0 : intIn(random, 1, 240))),
+        cost: { credits, usd: null },
         result,
-        outputs: result === "ok" ? [`traces/${agent}-${pad(index, 4)}.json`] : [],
+        ...(!answered && { reason: reasons[result] }),
+        receipts: answered ? [`sha256:${await sha256Hex(`${seed}:call:${index}`)}`] : [],
+        producedIds,
+        request: JSON.stringify({ address: subject.address }),
+        ...(answered && {
+          response: JSON.stringify(
+            proposes ? { proposed: producedIds } : { rows: intIn(random, 0, 50) },
+          ),
+        }),
       }),
     );
   }

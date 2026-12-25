@@ -29,6 +29,14 @@ describe("BacklinksSection", () => {
     expect(rows()[1]).not.toHaveAttribute("title");
   });
 
+  it("ends a row with where the link is, and has the whole of it in the title", () => {
+    const link = { from: "Timeline", context: "", at: "line 21", title: "Mentions it, line 21" };
+    render(<BacklinksSection links={[link]} onOpen={none} />);
+
+    expect(rows()[0]).toHaveTextContent("Timelineline 21");
+    expect(rows()[0]).toHaveAttribute("title", "Mentions it, line 21");
+  });
+
   it("opens the link that was pressed", () => {
     const onOpen = vi.fn();
     render(<BacklinksSection links={links} onOpen={onOpen} />);
@@ -37,9 +45,9 @@ describe("BacklinksSection", () => {
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(links[2]);
   });
 
-  it("says when there are none, and claims no count while loading", () => {
-    const { rerender } = render(<BacklinksSection links={[]} onOpen={none} />);
-    expect(screen.getByTestId("empty-state")).toHaveTextContent("No backlinks");
+  it("draws nothing when there are none, and claims no count while loading", () => {
+    const { container, rerender } = render(<BacklinksSection links={[]} onOpen={none} />);
+    expect(container).toBeEmptyDOMElement();
 
     rerender(<BacklinksSection links={[]} loading onOpen={none} />);
     expect(screen.getByTestId("loading-state")).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { briefName, fitNames, NAMES_CLOSE, type NameCandidate, namesAt } from "./names";
+import { briefName, type Dot, fitNames, NAMES_CLOSE, type NameCandidate, namesAt } from "./names";
 
 const at = (id: string, x: number, y: number, label = `${id} a long title`): NameCandidate => ({
   id,
@@ -9,8 +9,8 @@ const at = (id: string, x: number, y: number, label = `${id} a long title`): Nam
   label,
   brief: briefName(label),
 });
-const namesFor = (all: NameCandidate[], ratio = 1) =>
-  Object.fromEntries(fitNames(all, { ratio, size: 10 }));
+const namesFor = (all: NameCandidate[], ratio = 1, dots: Dot[] = []) =>
+  Object.fromEntries(fitNames(all, { ratio, size: 10, dots }));
 
 describe("fitNames", () => {
   it("writes a name whole in the open", () => {
@@ -24,6 +24,18 @@ describe("fitNames", () => {
 
   it("leaves it out where even the brief one would, the less important one", () => {
     expect(namesFor([at("a", 0, 0), at("b", 20, 4)])).toEqual({ a: "whole" });
+  });
+
+  it("covers no dot about as large as its own, and lets a smaller one go under", () => {
+    // Under the end of the whole name, and clear of the brief one.
+    const far: Dot = { id: "b", x: 90, y: 0, r: 5 };
+    expect(namesFor([at("a", 0, 0)], 1, [far])).toEqual({ a: "brief" });
+    const near: Dot = { ...far, x: 30 };
+    expect(namesFor([at("a", 0, 0)], 1, [near])).toEqual({});
+    expect(namesFor([at("a", 0, 0)], 1, [{ ...near, r: 3 }])).toEqual({ a: "whole" });
+    // Its own dot is not in its way, and the one under the pointer is always named.
+    expect(namesFor([at("a", 0, 0)], 1, [{ ...near, id: "a" }])).toEqual({ a: "whole" });
+    expect(namesFor([{ ...at("a", 0, 0), must: true }], 1, [near])).toEqual({ a: "whole" });
   });
 
   it("writes no name whole from afar, but the one under the pointer", () => {

@@ -4,43 +4,44 @@
 
 ## Purpose
 
-One claim: EvidenceTag, text, Confidence, ReceiptChips. Missing receipt shows as a gap.
+One claim, pressable: its words, three lines of them at most, then one quiet line with its name, how sure it is and how many receipts it has.
 
 ## Props
 
-| Prop            | Type                                            | Default  | Notes                                                     |
-| --------------- | ----------------------------------------------- | -------- | --------------------------------------------------------- |
-| `text`          | `string`                                        | required | The claim, in the case's own words                        |
-| `tier`          | `'observed' \| 'derived' \| 'hypothesis'`       | required | How it is known                                           |
-| `confidence`    | `number \| 'high' \| 'medium' \| 'low' \| null` | required | From 0 to 1, or the case's word; null when it doesn't say |
-| `receipts`      | `{ id, type, missing? }[]`                      | required | In the order they are cited; none is a gap                |
-| `onOpen`        | `() => void`                                    | required | Opens the claim where the case makes it                   |
-| `onOpenReceipt` | `(receipt) => void`                             | required | Also called for a missing one                             |
+| Prop         | Type                                            | Default  | Notes                                                     |
+| ------------ | ----------------------------------------------- | -------- | --------------------------------------------------------- |
+| `text`       | `string`                                        | required | The claim, in the case's own words                        |
+| `name`       | `string`                                        | –        | What the case calls it, such as `OBS-014`                 |
+| `tier`       | `'observed' \| 'derived' \| 'hypothesis'`       | required | How it is known                                           |
+| `confidence` | `number \| 'high' \| 'medium' \| 'low' \| null` | required | From 0 to 1, or the case's word; null when it doesn't say |
+| `receipts`   | `{ id, type, missing? }[]`                      | required | In the order they are cited; none is a gap                |
+| `gapSaid`    | `boolean`                                       | `false`  | The list has said that none of its claims has a receipt   |
+| `onOpen`     | `() => void`                                    | required | Opens the claim, where its receipts are                   |
 
 ## States
 
-| State   | Looks like                                                                          | Story                |
-| ------- | ----------------------------------------------------------------------------------- | -------------------- |
-| default | The tier's letter, the claim, its confidence, and its receipts under it             | `Default`            |
-| hover   | The hover fill behind the claim                                                     | `Hover`              |
-| focus   | The focus ring on the claim                                                         | `Focus`              |
-| active  | The active fill                                                                     | `Active`             |
-| error   | A missing receipt dashed in its place; with none at all, a dashed line that says so | `ErrorStory` (Error) |
+| State   | Looks like                                                         | Story                |
+| ------- | ------------------------------------------------------------------ | -------------------- |
+| default | The claim, then its name, confidence and count of receipts         | `Default`            |
+| hover   | The hover fill                                                     | `Hover`              |
+| focus   | The focus ring on the claim                                        | `Focus`              |
+| active  | The active fill                                                    | `Active`             |
+| error   | `1 missing` in red after the count. With none at all, `no receipt` | `ErrorStory` (Error) |
 
 ## Keyboard
 
-| Key            | Does                                     |
-| -------------- | ---------------------------------------- |
-| Tab            | Moves to the claim, then to each receipt |
-| Enter or Space | Opens what is focused                    |
+| Key            | Does                  |
+| -------------- | --------------------- |
+| Tab            | Moves to the claim    |
+| Enter or Space | Opens what is focused |
 
 ## Accessibility
 
-The claim is a button read as its tier, its words and its confidence. The receipts are a list beside it, not inside it.
+One button, read as its tier, its words, its name, its confidence and its receipts.
 
 ## Tokens used
 
-`--space-0`, `--space-half`, `--space-1`, `--space-2`, `--control-md`, `--icon-sm`, `--icon-md`, `--hover-bg`, `--active-bg`, `--focus-width`, `--focus-offset`, `--focus-ring`, `--border-width`, `--receipt-missing`, `--radius-control`, `--text`.
+`--space-1`, `--space-2`, `--space-3`, `--radius-control`, `--text`, `--hover-bg`, `--focus-width`, `--focus-ring`, `--focus-offset`, `--active-bg`, `--space-0`, `--text-muted`, `--text-sm`, `--leading-ui`, `--receipt-missing`.
 
 ## Do / don't
 

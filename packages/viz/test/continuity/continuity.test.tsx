@@ -109,6 +109,9 @@ vi.mock("sigma", () => ({
     getCamera() {
       return this.camera;
     }
+    scaleSize(size: number) {
+      return size;
+    }
     graphToViewport(point: { x: number; y: number }) {
       return point;
     }

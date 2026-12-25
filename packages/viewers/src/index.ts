@@ -1,3 +1,4 @@
+export * from "./AgentCallViewer";
 export * from "./CodeViewer";
 export * from "./ReceiptViewer";
 export { viewerOpeners, viewers } from "./registry";
