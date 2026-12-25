@@ -271,3 +271,31 @@ describe("statements", () => {
     expect(node).toMatchObject({ statement: { time: null, by: null } });
   });
 });
+
+describe("a note's receipts field (ADR-046)", () => {
+  const hash = `0x${"cd".repeat(32)}`;
+  const files = [
+    {
+      path: "observations/OBS-01.md",
+      content: `---\ntype: observation\nid: OBS-01\nreceipts: "[[${hash}]]"\n---\n# It moved\n`,
+    },
+  ];
+
+  it("cites the transaction, and is a gap while the case doesn't hold it", () => {
+    const cites = (index: ReturnType<typeof buildIndex>) =>
+      index.graph
+        .filterEdges((_, { kind }) => kind === "cites")
+        .map((edge) => index.graph.extremities(edge));
+    expect(cites(buildIndex(files))).toEqual([
+      ["note:observations/OBS-01.md", `unresolved:${hash}`],
+    ]);
+    const row = `base,${hash.toUpperCase().replace("0X", "0x")},0x${"11".repeat(20)},0x${"22".repeat(20)},USDC,1,6,2026-12-01T00:00:00Z`;
+    const table = {
+      path: "transfers/trace.csv",
+      content: `chain,tx_hash,from_address,to_address,asset,units,decimals,block_time\n${row}\n`,
+    };
+    expect(cites(buildIndex([...files, table]))).toEqual([
+      ["note:observations/OBS-01.md", `tx:base:${hash}`],
+    ]);
+  });
+});

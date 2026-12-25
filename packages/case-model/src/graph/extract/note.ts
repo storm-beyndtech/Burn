@@ -44,6 +44,7 @@ const OWN_FIELDS = new Set([
   "amount_total",
   "amount_observed",
   "timestamp",
+  "receipts",
 ]);
 
 /** `evidence_state` as real vaults write it, read as a tier (ADR-031). */
@@ -84,7 +85,7 @@ type EdgeMaker = (
 
 /**
  * A Markdown note: the note itself; its wikilinks, in the body and in frontmatter; its claim blocks
- * with what they cite; a wallet when its frontmatter names an `address`, on the `chain` it names;
+ * with what they cite; the `receipts` it rests on; a wallet when its frontmatter names an `address`, on the `chain` it names;
  * what someone said in public when it says `type: statement` (ADR-046); a record when it says
  * `type: observation` (always observed) or `type: hypothesis` with an `id`, with its supports and
  * contradicts links; and a transaction with its transfer and signers when it says
@@ -163,6 +164,9 @@ export function extractNote(path: string, content: string): Extraction {
     if (!claimLinks.has(`${link.line}:${link.column}`))
       edge("wikilink", note, nodeId.unresolved(link.target), link);
   }
+  // `receipts` is what the note as a whole rests on (ADR-046), as a claim's links are for the claim.
+  for (const entry of fields.get("receipts")?.entries ?? [])
+    edge("cites", note, nodeId.unresolved(targetOf(entry.value)), entry);
   for (const { line, text: words } of mentionLines(body, bodyLine)) {
     if (words.trim()) spans.push({ line, column: 1, text: words });
   }

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildIndex, buildIndexFromSource, buildIndexSliced } from "../src/graph/index";
-import { createIndexHost } from "../src/graph/index.worker";
+import { createIndexHost } from "../src/graph/index-host";
 import { nodeId } from "../src/graph/types";
 import { sha256Hex } from "../src/import/prepared-case-v2";
 import { FixtureSource } from "../src/sources/FixtureSource";
@@ -161,6 +161,21 @@ describe("buildIndexSliced and the worker host", () => {
     expect(await exported(await buildIndexFromSource(source))).toBe(
       await exported(buildIndex(files)),
     );
+  });
+
+  it("answers no message in a worker that only imports the package", async () => {
+    const listening = vi.fn();
+    vi.stubGlobal("WorkerGlobalScope", class {});
+    vi.stubGlobal("addEventListener", listening);
+    vi.resetModules();
+    try {
+      await import("../src");
+      expect(listening).not.toHaveBeenCalled();
+      await import("../src/graph/index.worker");
+      expect(listening).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("answer a build request with counts, and keep the index", () => {

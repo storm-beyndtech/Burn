@@ -147,10 +147,10 @@ describe.skipIf(!here)(`the Coinbase Christmas Day case (${FILE})`, () => {
     expect(observations).toHaveLength(11);
     for (const id of observations) {
       const note = `note:${graph.getNodeAttributes(id).source.file}`;
-      expect(
-        graph.outNeighbors(note).some((to) => to.startsWith("tx:")),
-        id,
-      ).toBe(true);
+      const cited = graph
+        .filterOutEdges(note, (_, { kind }) => kind === "cites")
+        .map((edge) => graph.getNodeAttributes(graph.target(edge)).kind);
+      expect(cited, id).toEqual(["tx"]);
     }
     const statements = graph.filterNodes((_, node) => node.kind === "note" && !!node.statement);
     expect(statements).toHaveLength(6);

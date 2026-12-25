@@ -8,7 +8,7 @@ export * from "./graph/extract";
 export * from "./graph/identity";
 export * from "./graph/incremental";
 export * from "./graph/index";
-export { createIndexHost, type IndexReply, type IndexRequest } from "./graph/index.worker";
+export { createIndexHost, type IndexReply, type IndexRequest } from "./graph/index-host";
 export * from "./graph/query";
 export * from "./graph/snapshot";
 export * from "./graph/types";

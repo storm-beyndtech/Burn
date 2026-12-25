@@ -267,9 +267,11 @@ export function importFlowCase(input: unknown): CaseFile[] {
       const tx = entry.tx ?? (others.length === 0 ? only : undefined);
       files.push({
         path: `observations/OBS-${at}.md`,
-        content: `${front({ type: "observation", id: `OBS-${at}` })}# ${entry.text}\n${
-          tx ? `\nTransaction: [[${tx}]]\n` : ""
-        }`,
+        content: `${front({
+          type: "observation",
+          id: `OBS-${at}`,
+          receipts: tx && `[[${tx}]]`,
+        })}# ${entry.text}\n`,
       });
       continue;
     }
