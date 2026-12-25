@@ -85,6 +85,7 @@ interface Mark {
 function paper(width = 1400, height = 900) {
   const marks: Mark[] = [];
   const text: string[] = [];
+  const at: { text: string; x: number }[] = [];
   const stamps: number[] = [];
   let own = new Path();
   let dash: number[] = [];
@@ -113,11 +114,14 @@ function paper(width = 1400, height = 900) {
       marks.push({ kind: "fill", path, colour, alpha, width: 0, dash: [] });
     },
     measureText: (each: string) => ({ width: each.length * 7 }),
-    fillText: (each: string) => text.push(each),
+    fillText: (each: string, x: number) => {
+      text.push(each);
+      at.push({ text: each, x });
+    },
     strokeText() {},
     drawImage: () => stamps.push(context.globalAlpha),
   };
-  return { context: context as unknown as CanvasRenderingContext2D, marks, text, stamps };
+  return { context: context as unknown as CanvasRenderingContext2D, marks, text, at, stamps };
 }
 
 const near = { x: 100, y: 450, k: 0.8 };
@@ -372,6 +376,41 @@ describe("looks", () => {
     const { text } = draw();
     for (const word of ["FUNDER", "COLLECTOR", "START", "4 STEPS"]) expect(text).toContain(word);
     expect(text).toContain("40 wallets · bring money in");
+  });
+
+  describe("a column's head", () => {
+    const name = "DAI destination, ETH destination";
+    const columns = scene.columns.map((column, step) => ({ ...column, name: `${name} ${step}` }));
+    const width = 1400;
+    /** The heads drawn, with where each starts and ends. */
+    const heads = (camera: typeof near, named = columns) =>
+      draw({ camera }, { ...scene, columns: named })
+        .at.filter(({ text }) => text.startsWith("DAI DESTINATION"))
+        .map(({ text, x }) => ({ text, x0: x, x1: x + text.length * 7 }));
+    const [first, last] = [columns[0], columns.at(-1)] as [
+      (typeof columns)[0],
+      (typeof columns)[0],
+    ];
+    /** The first column at `from` and the last at `to`, in the panel's px. */
+    const between = (from: number, to: number) => {
+      const k = (to - from) / (last.x - first.x);
+      return { x: from - first.x * k, y: 450, k };
+    };
+
+    it("moves in from the panel's edge rather than off it", () => {
+      const drawn = heads(between(20, width - 20), [first, last]);
+      expect(drawn.map(({ text }) => text)).toEqual(
+        [first.name, last.name].map((n) => n.toUpperCase()),
+      );
+      expect(drawn[0]?.x0).toBeGreaterThan(0);
+      expect(drawn[1]?.x1).toBeLessThan(width);
+    });
+
+    it("says its first part alone where two would touch, and leaves with its column", () => {
+      const drawn = heads(between(500, 720), [first, last]);
+      expect(drawn.map(({ text }) => text)).toEqual([first.name.toUpperCase(), "DAI DESTINATION"]);
+      expect(heads(between(-900, -500), [first, last])).toEqual([]);
+    });
   });
 
   it("says less of a name where the columns are close together (BW-06-48)", () => {

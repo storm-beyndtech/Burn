@@ -10,7 +10,7 @@ It reads and writes the shared selection (BW-06-05). A wallet picked here is pic
 
 **Where a wallet stands** (`columns.ts`). One column right of the wallet that first funded it, by date. The layout is computed, not simulated: the same case gives the same map. Six or more wallets with the same job and first funder stand together as a crowd. Wallets with no funds on record wait in a tray below.
 
-**Unless the case says** (ADR-046). A case can give a wallet a stage, and then the stages are the columns, each named by the busiest parts in it. No crowd is folded, the columns spread further, and a part that few wallets play has its names first. `stagedPlaces(index)` gives the same places to a view that wants to start from them.
+**Unless the case says** (ADR-046). A case can give a wallet a stage, and then the stages are the columns, each named by the busiest parts in it: the first alone where the columns are close, and always inside the panel. No crowd is folded, the columns spread further, and a part that few wallets play has its names first. `stagedPlaces(index)` gives the same places to a view that wants to start from them.
 
 **What it did** (`projections/jobs.ts`, shared with the graph). Money in, pays out, passes on, collects, end of the trail, or unknown, from the number of wallets it received from and paid. A job is derived, never observed: the tooltip gives the rule that chose it, in words.
 

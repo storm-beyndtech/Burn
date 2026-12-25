@@ -102,6 +102,8 @@ const DUST_DASH: readonly number[] = [1, 5];
 
 /** A panel shorter than this has no room for the heads of the columns. */
 export const SHORT = 320;
+/** A column's head keeps this far from the panel's edge. */
+const HEAD_EDGE = 8;
 
 /** Labels longer than this end in an ellipsis on the canvas; the tooltip has the rest. */
 const LABEL_CHARS = 22;
@@ -949,10 +951,21 @@ function drawLabels(
   let edge = Number.NEGATIVE_INFINITY;
   if (height >= SHORT && top < height) {
     for (const column of scene.columns) {
-      const text = (column.name ?? words(column.step)).toUpperCase();
-      const wide = context.measureText(text).width;
-      const x = column.x * camera.k + camera.x - wide / 2;
-      if (x < edge + 12 || x > width || x + wide < 0) continue;
+      const middle = column.x * camera.k + camera.x;
+      // Whole where it fits, and its first part where the columns are close.
+      const name = column.name ?? words(column.step);
+      const fitting = [name, ...(name.includes(",") ? [name.slice(0, name.indexOf(","))] : [])]
+        .map((each) => ({ text: each.toUpperCase(), wide: 0, x: 0 }))
+        .find((each) => {
+          each.wide = context.measureText(each.text).width;
+          each.x = middle - each.wide / 2;
+          // The outer columns stand near the panel's edge: a head there moves in, never off it.
+          if (middle >= 0 && middle <= width)
+            each.x = Math.max(HEAD_EDGE, Math.min(width - HEAD_EDGE - each.wide, each.x));
+          return each.x >= edge + 12 && each.x <= width && each.x + each.wide >= 0;
+        });
+      if (!fitting) continue;
+      const { text, wide, x } = fitting;
       const box = { x0: x - 4, y0: top - size, x1: x + wide + 4, y1: top + size };
       take(box);
       write(text, x, top, 0.75);
