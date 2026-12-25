@@ -10,7 +10,7 @@ import {
   type NodeKind,
   nameWords,
   type QueryApi,
-  SolanaSignature,
+  TransactionId,
   textWords,
 } from "@burn/case-model";
 import type { Backlink, Claim, ClaimReceipt } from "@burn/ui";
@@ -102,7 +102,7 @@ export function inspect(
     if (target.kind === "observation")
       return { node: to, id: to.slice("observation:".length), type: "obs" };
     if (target.kind !== "unresolved") return null;
-    const type = SolanaSignature.safeParse(target.target).success ? "tx" : "obs";
+    const type = TransactionId.safeParse(target.target).success ? "tx" : "obs";
     return { node: to, id: target.target, type, missing: true };
   };
   const unique = (receipts: readonly (InspectedReceipt | null)[]) => {

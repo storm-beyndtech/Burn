@@ -18,6 +18,8 @@ Properties, Claims, Receipts, Backlinks and Outline for the current selection. A
 
 `inspect(index, id)` reads one node: what is claimed about it, the receipts behind that, what links to it, and when the chain reads place it. A claim is about a node when it cites it, names it, or is in the node's own note. An observation or a hypothesis is about it when its note links to it or names it.
 
+On an EVM chain (ADR-046) it names the chain and calls a transaction's id its hash. The part a case gives a wallet shows as **In the case**: the case's own label, not a finding. A public statement says who said it and that it wasn't read from a chain.
+
 ## States
 
 | State   | Looks like                                           | Story       |

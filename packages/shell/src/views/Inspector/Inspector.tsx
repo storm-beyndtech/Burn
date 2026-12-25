@@ -1,4 +1,4 @@
-import { type CaseIndex, createQueryApi, type IndexedNode } from "@burn/case-model";
+import { type CaseIndex, CHAIN_NAME, createQueryApi, type IndexedNode } from "@burn/case-model";
 import {
   Address,
   BacklinksSection,
@@ -61,7 +61,18 @@ function rowsOf(
   if ("address" in node)
     row("Address", <Address kind={node.kind} value={node.address} />, node.address);
   if ("signature" in node)
-    row("Signature", <Address kind="tx" value={node.signature} />, node.signature);
+    row(
+      "chain" in node && node.chain !== "solana" ? "Transaction hash" : "Signature",
+      <Address kind="tx" value={node.signature} />,
+      node.signature,
+    );
+  if ("chain" in node && node.chain !== "solana") row("Chain", CHAIN_NAME[node.chain]);
+  if (node.kind === "wallet" && node.part !== undefined) row("In the case", node.part);
+  if (node.kind === "note" && node.statement) {
+    row("Known as", "A public statement, not read from a chain");
+    row("Said by", node.statement.by);
+    row("Said at", node.statement.time && whenText(Date.parse(node.statement.time), false));
+  }
   if (node.kind === "unresolved") row("In the case", "No, it is only named");
   if (node.kind === "claim") row("Known as", <EvidenceTag kind={node.tier} />);
   if (node.kind === "observation") row("Known as", <EvidenceTag kind="observed" />);
