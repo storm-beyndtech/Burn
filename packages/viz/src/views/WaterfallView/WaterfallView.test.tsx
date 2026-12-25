@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import type { AgentRun } from "@burn/case-model";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSelectionStore, selection } from "../../store/selection";
 import { WaterfallView, type WaterfallViewProps } from "./WaterfallView";
 
@@ -117,6 +117,47 @@ describe("WaterfallView", () => {
     fireEvent.scroll(scroller);
     expect(px(bar(1000).insetInlineStart)).toBeCloseTo(0);
     expect(px(bar(1000).inlineSize)).toBeCloseTo(before, 0);
+  });
+
+  it("keeps the picked call in sight when a pane takes room, and leaves other rows alone", () => {
+    let height = 560;
+    const told = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(tell: () => void) {
+          told.add(tell);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
+    const tall = vi.spyOn(HTMLElement.prototype, "clientHeight", "get");
+    tall.mockImplementation(() => height);
+    const resize = (next: number) =>
+      act(() => {
+        height = next;
+        for (const tell of told) tell();
+      });
+    try {
+      const store = setup({ runs: many(200) });
+      const scroller = screen.getByTestId("waterfall-rows");
+      act(() => store.getState().select(["run:call-60"]));
+      const before = scroller.scrollTop;
+      expect(before).toBeGreaterThan(0);
+      resize(280);
+      expect(scroller.scrollTop).toBe(before + 280);
+
+      resize(560);
+      fireEvent.scroll(scroller, { target: { scrollTop: 0 } });
+      resize(280);
+      expect(scroller.scrollTop).toBe(0);
+    } finally {
+      width.mockRestore();
+      tall.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("moves between the calls with the arrow keys, on one Tab stop", () => {

@@ -196,6 +196,18 @@ export function WaterfallView({
     reveal(last);
   }, [last]);
 
+  // The pane that opens for a pick can take room from the rows. The one picked stays in sight if it
+  // was, and rows scrolled to somewhere else stay where they are.
+  const had = useRef(size.height);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the room for the rows changes here.
+  useEffect(() => {
+    const before = had.current;
+    had.current = size.height;
+    if (last === undefined || size.height >= before) return;
+    const now = scroller.current?.scrollTop ?? 0;
+    if (last * ROW < now + before && (last + 1) * ROW > now) reveal(last);
+  }, [size.height]);
+
   // One Tab stop; the arrow keys move between the calls. The row it stands on stays drawn, so a
   // scroll never takes the focus away.
   const [focusAt, setFocusAt] = useState(0);
