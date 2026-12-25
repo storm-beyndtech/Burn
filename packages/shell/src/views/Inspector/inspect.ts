@@ -9,6 +9,7 @@ import {
   mentionable,
   type NodeKind,
   nameWords,
+  nodeId,
   type QueryApi,
   TransactionId,
   textWords,
@@ -115,7 +116,7 @@ export function inspect(
       .filterOutEdges(claim, (_edge, { kind }) => kind === "cites")
       .map((edge) => receiptOf(graph.target(edge)));
 
-  // A record is its note, and what the claims in that note cite is what the record rests on.
+  // A record is its note, and what that note and the claims in it cite is what the record rests on.
   const claimsIn = new Map<string, string[]>();
   for (const claim of every("claim")) {
     const { file } = graph.getNodeAttributes(claim).source;
@@ -132,7 +133,10 @@ export function inspect(
         receipts: unique(cited(about)),
       };
     if (made.kind === "observation") {
-      const claims = made.sources.flatMap(({ file }) => claimsIn.get(file) ?? []);
+      const claims = made.sources.flatMap(({ file }) => [
+        nodeId.note(file),
+        ...(claimsIn.get(file) ?? []),
+      ]);
       return {
         ...base,
         tier: "observed",
@@ -213,6 +217,16 @@ export function inspect(
 
   const record = claimOf(id);
   const self = node.kind === "tx" || node.kind === "receipt" ? [receiptOf(id)] : [];
+  // On an EVM chain a transfer's receipt is its transaction's hash (ADR-046), so a wallet rests on
+  // the transactions of its transfers, in the order they happened.
+  if (node.kind === "wallet" && node.chain !== "solana") {
+    const moves = graph
+      .mapEdges(id, (_edge, edge) => edge)
+      .filter((edge) => edge.kind === "funds" && edge.tx !== null)
+      .sort((a, b) => byText(a.firstSeen ?? "", b.firstSeen ?? ""));
+    for (const { amount, tx } of moves as (GraphEdge & { kind: "funds"; tx: string })[])
+      self.push(receiptOf(nodeId.tx(amount.chain, tx)));
+  }
   // A record's own receipts are the ones it rests on; anything else shows what is said about it.
   const receipts = record
     ? record.receipts

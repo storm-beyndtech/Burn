@@ -268,6 +268,10 @@ describe("Inspector on an EVM chain (ADR-046)", () => {
       content: `---\ntype: wallet\nchain: base\naddress: "${FROM}"\nmap_part: Unlabelled source\nmap_stage: 0\n---\n# One\n`,
     },
     {
+      path: "observations/OBS-01.md",
+      content: `---\ntype: observation\nid: OBS-01\nreceipts: "[[${HASH}]]"\n---\n# The first transfer from One\n`,
+    },
+    {
       path: "statements/POST-01.md",
       content:
         "---\ntype: statement\nid: POST-01\nauthor: A tracker\ntimestamp: 2026-12-01T01:00:00Z\n---\n# It moved\n",
@@ -293,6 +297,24 @@ describe("Inspector on an EVM chain (ADR-046)", () => {
 
   it("gives the part the case says a wallet plays, as the case's word", () => {
     expect(show(`wallet:base:${FROM}`)).toHaveTextContent("In the caseUnlabelled source");
+  });
+
+  it("shows an observation's transaction as its receipt, not a gap", () => {
+    const tx = [{ node: `tx:base:${HASH}`, id: HASH, type: "tx" }];
+    expect(inspect(evm, "observation:OBS-01")?.receipts).toEqual(tx);
+    const claims = inspect(evm, `tx:base:${HASH}`)?.claims;
+    expect(claims?.map(({ receipts }) => receipts)).toEqual([tx]);
+    expect(show(`tx:base:${HASH}`)).not.toHaveTextContent("No receipt");
+  });
+
+  it("lists the hash of every transfer a wallet made or got, and opens one", () => {
+    expect(inspect(evm, `wallet:base:${TO}`)?.receipts.map(({ id }) => id)).toEqual([HASH]);
+    const root = show(`wallet:base:${FROM}`);
+    expect(root).not.toHaveTextContent("No receipts");
+    const receipts = within(root).getByTestId("receipts-section");
+    fireEvent.click(within(receipts).getByTestId("receipt-chip"));
+    expect(root).toHaveAttribute("data-node", `tx:base:${HASH}`);
+    expect(root).toHaveTextContent("Transaction hash");
   });
 
   it("never shows a public statement as something observed", () => {
