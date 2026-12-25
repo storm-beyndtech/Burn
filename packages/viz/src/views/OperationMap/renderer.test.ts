@@ -3,7 +3,7 @@ import { buildIndex } from "@burn/case-model";
 import { builtinThemes, type SigmaSkin, sigmaSkin } from "@burn/themes";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type PromoterName, promoterCase } from "../../../test/promoter-case";
-import { jobsOf } from "../../projections/jobs";
+import { JOB_LABEL, jobsOf } from "../../projections/jobs";
 import { projectOperation } from "../../projections/operation";
 import { layoutCase } from "./columns";
 import { createLinkCanvas, FLOATS_A_LINE, type LinkCanvas, type LinkRun } from "./links";
@@ -388,6 +388,36 @@ describe("looks", () => {
     };
     expect(draw({ camera: far, hovered: id("COLLECTOR") }, of).text).toContain(long);
     expect(draw({ camera: far }, of).text).not.toContain(long);
+  });
+
+  it("stands every name and heading on a plate of the map's own ground (BW-06-54)", () => {
+    const { marks, text } = draw();
+    // A crowd's capsule stands on the ground too, at full strength.
+    const plates = marks.filter(
+      ({ path, colour, alpha }) => path.rects > 0 && colour === skin.label.halo && alpha < 1,
+    );
+    // A name and the job under it share one.
+    const jobs = new Set(Object.values(JOB_LABEL).map((label) => label.toLowerCase()));
+    expect(plates).toHaveLength(text.filter((each) => !jobs.has(each)).length);
+    for (const { alpha } of plates) expect(alpha).toBeGreaterThan(0.8);
+  });
+
+  it("names what is on a picked path and nothing off it, instead of fading the rest", () => {
+    const focus = trailOf(scene, id("COLLECTOR"), () => true);
+    const { text } = draw({ focus, selected: new Set([id("COLLECTOR")]) });
+    expect(text).toContain("COLLECTOR");
+    const off = scene.nodes.filter(({ id, group }) => !focus.nodes.has(id) && !group.crowd);
+    expect(off.length).toBeGreaterThan(0);
+    for (const { label } of off) expect(text).not.toContain(label);
+  });
+
+  it("leaves a heading out where a wallet has slid under it", () => {
+    const column = scene.columns[0] as { x: number };
+    const wallet = scene.nodes.find(({ x, group }) => x === column.x && !group.crowd);
+    const { x, y } = wallet as { x: number; y: number };
+    const over = (top: number) => ({ x: 300 - x * 0.8, y: top - y * 0.8, k: 0.8 });
+    expect(draw({ camera: over(450) }).text).toContain("START");
+    expect(draw({ camera: over(56) }).text).not.toContain("START");
   });
 });
 

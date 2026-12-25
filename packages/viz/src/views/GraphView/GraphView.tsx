@@ -183,6 +183,8 @@ const groupTokenName = (colour: number) => `vizGroup${colour}` as ColorToken;
 
 /** Labels longer than this end in an ellipsis on the canvas; the tooltip has the rest. */
 const LABEL_CHARS = 28;
+/** From a name to the edge of its plate, in pixels: less than from a dot to its name. */
+const PLATE_PADDING = 2;
 const shortLabel = (label: string) =>
   label.length > LABEL_CHARS ? `${label.slice(0, LABEL_CHARS - 1).trimEnd()}…` : label;
 
@@ -199,6 +201,8 @@ type NodeAttributes = {
   paint: string;
   /** Its label's colour's name in the palette. */
   ink: "label";
+  /** And its plate's. */
+  plate: "plate";
   size: number;
   /** A wallet or a token is drawn in full; what only tells of one, a transaction or a note, fainter. */
   weight: "full" | "faint";
@@ -269,6 +273,7 @@ function coloursFor(skin: SigmaSkin): Record<string, string> {
     selected: skin.label.color,
     quiet: skin.edge.rest,
     label: skin.label.color,
+    plate: skin.label.halo,
   };
 }
 const tierName = (tier: Tier) => (tier === "hypothesis" ? "tier-hypothesis" : tier);
@@ -315,6 +320,9 @@ function stylesFor(
       labelColor: { attribute: "ink", dict: labels },
       labelFont: label.font,
       labelSize: label.size,
+      // Links end at a name's plate, and none runs between its letters (BW-06-54).
+      labelBackgroundColor: { attribute: "plate", dict: labels },
+      labelBackgroundPadding: PLATE_PADDING,
       // Only the names there is room for (BW-06-48): sigma's own choice lets long ones overlap.
       labelVisibility: "hidden",
       backdropVisibility: "hidden",
@@ -719,6 +727,7 @@ export function GraphView({
               kind: node.kind,
               paint: group ? `g${group}` : (paints.get(node.id) ?? node.kind),
               ink: "label",
+              plate: "plate",
               weight: node.kind === "wallet" || node.kind === "token" ? "full" : "faint",
               size,
               sizeSelected: size + SELECTED_GROWTH,

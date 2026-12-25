@@ -2,14 +2,18 @@
  * BW-06-48: which names the graph writes, and how much of each. sigma picks names by a grid that
  * knows nothing of their length, so from afar whole titles lay on each other. Here each name is
  * tried in turn, the most important first: whole where there is room round it, brief where there is
- * less, and not at all where it would touch one already written. The tooltip always has the whole.
+ * less, and not at all where it would touch one already written or cover a dot about as large as
+ * its own (BW-06-54).
+ * The tooltip always has the whole.
  */
-export interface NameCandidate {
+export interface Dot {
   id: string;
-  /** The middle of its dot, and the dot's radius, in pixels on screen. */
+  /** Its middle and its radius, in pixels on screen. */
   x: number;
   y: number;
   r: number;
+}
+export interface NameCandidate extends Dot {
   /** The whole name and the brief one. */
   label: string;
   brief: string;
@@ -30,6 +34,13 @@ const GAP = 3;
 /** Clear space round a name, across and down: a whole one asks for more, so it shows in the open. */
 const CLEAR: Record<NameLength, readonly [number, number]> = { whole: [12, 5], brief: [4, 1] };
 
+/** A dot of this radius on screen, in pixels, is one to see: a smaller node's name keeps off it. */
+export const DOT = 4;
+/** Dots within a quarter of each other's size count as equals. */
+const NEARLY = 0.75;
+/** How far a name's plate reaches past its letters, across and down, in pixels. */
+const PLATE = [2, 4] as const;
+
 /** Seen whole, a graph has this many names; close up, as many as there is room for up to the most. */
 const NAMES_WHOLE = 14;
 export const NAMES_CLOSE = 80;
@@ -46,7 +57,7 @@ const touch = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a
 /** The names to write, from candidates in order of importance. */
 export function fitNames(
   candidates: readonly NameCandidate[],
-  { ratio, size }: { ratio: number; size: number },
+  { ratio, size, dots = [] }: { ratio: number; size: number; dots?: readonly Dot[] },
 ): Map<string, NameLength> {
   const written: Box[] = [];
   const names = new Map<string, NameLength>();
@@ -71,6 +82,10 @@ export function fitNames(
       if (!each.must) {
         const room = box(each, text, CLEAR[length]);
         if (written.some((other) => touch(room, other))) continue;
+        const plate = box(each, text, PLATE);
+        const covers = ({ id, x, y, r }: Dot) =>
+          id !== each.id && r >= each.r * NEARLY && touch(plate, [x - r, y - r, x + r, y + r]);
+        if (dots.some(covers)) continue;
       }
       written.push(box(each, text, [0, 0]));
       names.set(each.id, length);

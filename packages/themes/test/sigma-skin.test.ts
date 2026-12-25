@@ -90,11 +90,13 @@ describe("sigma skin", () => {
       for (const [where, value] of colours(colourParts)) expect(value, where).toMatch(hex);
       expect(label.color).toMatch(hex);
       expect(label.halo).toMatch(hex);
+      expect(label.muted).toMatch(hex);
       expect(Object.keys(skin.kind)).toEqual([...skinNodeKinds]);
       expect(skin.groups).toHaveLength(
         colorTokens.filter((token) => token.startsWith("viz-group-")).length,
       );
       expect(label.font).toContain("Geist Mono");
+      expect(label.words).toMatch(/^"Geist"/);
       expect(label.size).toBeGreaterThan(0);
     },
   );

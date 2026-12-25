@@ -122,6 +122,9 @@ vi.mock("sigma", () => ({
     graphToFramedGraph(point: { x: number; y: number }) {
       return point;
     }
+    scaleSize(size: number) {
+      return size;
+    }
     graphToViewport(point: { x: number; y: number }) {
       return { x: point.x * 10, y: point.y * 10 };
     }

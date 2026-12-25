@@ -8,7 +8,7 @@ import type { Theme } from "../schema";
  * through sigma's settings and reducers without rebuilding the graph.
  *
  * The roles follow the replay's map (rugburn-client `map-renderer.ts` at `33d4a49`): nodes and
- * edges at rest are quiet, the clock is ember, labels are mono.
+ * edges at rest are quiet, the clock is ember, an address is mono.
  */
 export interface SigmaSkin {
   /** The canvas behind the graph: the Workspace's base surface. */
@@ -49,9 +49,14 @@ export interface SigmaSkin {
   };
   label: {
     color: string;
-    /** Behind a label that sits over edges. */
+    /** What a name is or does, under it or beside it. */
+    muted: string;
+    /** The plate behind a label that sits over edges. */
     halo: string;
+    /** Addresses and signatures. */
     font: string;
+    /** Names and words. */
+    words: string;
     /** In CSS pixels. */
     size: number;
     weight: string;
@@ -119,8 +124,10 @@ export function sigmaSkin(theme: Theme): SigmaSkin {
     },
     label: {
       color: token("map-label"),
+      muted: token("text-muted"),
       halo: token("surface-0"),
       font: typography.fontMono,
+      words: typography.fontUi,
       size: Number.parseFloat(typography.textXs),
       weight: typography.weightRegular,
     },
