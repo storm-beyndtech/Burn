@@ -2,17 +2,17 @@
 
 ## The pitch (30 seconds)
 
-"I built the Burn Workstation, an IDE-style app for on-chain investigations. It's a React and TypeScript monorepo with a strict layer ladder from tokens to atoms, molecules, organisms, views, chrome and modes, and lint enforces every import boundary. The workspace is one fluid layout tree: every view can be dragged, split, hidden, maximised or popped out, and it's saved per case and per mode with migrations. At the core is a typed knowledge graph of notes, wallets, transactions, observations and claims, with confidence and evidence tiers on every edge. The Obsidian-style graph, the operation map, backlinks and one-click pivots are all views of that one index. It has a token-driven theme system that can import VS Code themes and skins every third-party library. Every view shares one selection, so brushing a timeline filters the graph, the map, the Sankey and the heatmap together. Analysts get repeatable traces, a credit cost meter and an append-only log, and novices get a guided Start mode on a synthetic sample case. It's tested on seeded fixtures shaped like real cases, has perf budgets in CI, ships to the web on every PR and to the desktop as signed Tauri builds. The work is split into 238 small tickets that any agent or contributor can pick up without learning the whole system."
+"Burn is the open-source, verifiable forensics workstation and agent harness for Solana, built like Cursor + Git for on-chain investigations. At the bottom is an Apache-2.0 Rust core (`burn-core`, `burn-chain-solana`, `burn-cli`, `unsafe_code = "forbid"`) that turns Solana RPC reads into canonical hashed receipts and transfer tables so anyone can independently re-check every claim locally and against live RPC with `burn verify`. Above that sits one typed knowledge graph of wallets, transactions, receipts, notes, observations, and claims with strict evidence tiers (`observed`, `derived`, `hypothesis`). Human investigators and budgeted, tier-limited MCP agents (ADR-026) trace through the exact same graph, with untrusted on-chain metadata isolated from agent instructions. Every view in the fluid React/TypeScript workspace (operation map, Obsidian-style graph, timeline, Inspector, charts) shares one index and one selection store, so nothing can disagree. The verification standard and local workstation stay Apache-2.0; commercial revenue comes from Burn Cloud (hosted archive RPC, proprietary Rugburn entity intelligence, continuous agent monitoring, and team workspaces)."
 
 ## The longer story (2 minutes, in order)
 
-1. **Problem.** Investigators juggle wallets, receipts, notes and agent output across tools. They need an IDE for evidence.
-2. **First attempt.** I forked OpenCode, and it drifted because the framework and the product shape didn't match. I measured why (01-vision) and chose to build from scratch, keeping our data models and renderer ideas.
-3. **Architecture.** Layers, registries, a framework-free case model behind `CaseSource`, and a knowledge-graph index everything reads. A fluid layout where every view goes anywhere. Same UI for fixtures, folders, desktop and API.
-4. **Design system.** Tokens first, an inventory of 118 components with their states, a Storybook workshop with visual regression, and skins for dockview, CodeMirror, sigma and visx.
-5. **Quality gates.** Boundary lint, tokens-only CSS, theme coverage and contrast tests, perf budgets, a ticket-scope check, and a Definition of Done.
-6. **Delivery.** Vercel previews per PR, a signed Tauri release pipeline, SBOMs, a licence check.
-7. **Working with agents.** I wrote the handbook so that coding agents get a fence and a ticket instead of a vibe. That's what made the work parallel and reviewable.
+1. **Problem.** On-chain forensics is stuck between closed "trust-me" enterprise dashboards behind six-figure contracts and static social threads nobody can programmatically re-verify. Meanwhile, naive AI sleuth wrappers hallucinate links and get prompt-injected by attacker-controlled token metadata.
+2. **Verification moat first.** We built a Rust receipt core (`crates/burn-core`, `crates/burn-chain-solana`, `crates/burn-cli`) so every on-chain fact in a case folder has a canonical digest and raw response bytes. Running `burn verify` re-checks local integrity and live RPC agreement; unavailable reads surface as explicit gaps, never silent passes.
+3. **One brain for humans and agents.** One typed knowledge graph (`packages/case-model`) stores entities, receipts, notes, and tiered claims. One-click analyst pivots and budgeted MCP agent tools (ADR-026) read and write the exact same index, keeping every agent claim auditable and reversible.
+4. **Workstation architecture.** Strict layer boundaries enforced by CI, a framework-free case model behind `CaseSource`, and one fluid dockview layout tree where every view shares a single selection store. The same UI runs on fixtures, local case folders, desktop builds, and Burn Cloud APIs.
+5. **Design system & quality gates.** Token-first CSS Modules (zero arbitrary Tailwind drift), Storybook 10 visual regression, boundary lint, performance budgets on 5k/20k fixtures, license allowlists, and ticket-scope checks in CI.
+6. **Open-core business model.** Open-sourcing `burn-core`, `burn verify`, and the local workstation drives bottom-up adoption and establishes Burn's case bundle as the evidence standard; Burn Cloud monetizes hosted archive RPC throughput, Rugburn's proprietary cluster/entity intelligence, continuous agent ops, and multi-analyst team rooms.
+7. **Execution discipline.** Rebuilt cleanly from an earlier SolidJS/OpenCode fork after measuring framework and product drift (01-vision). Shipped through M9 part 1 (15 merged PRs) via small, bounded tickets with automated conformance checks.
 
 ## ADRs
 
@@ -59,27 +59,19 @@
 
 ## Questions you'll get, and short answers
 
-- **Why not just fork VS Code?**
-  - You inherit a huge codebase and a merge tax forever. Void showed the cost: it was archived in June 2026.
-  - We need an evidence workstation, not a code editor, and the parts we need are about 15 well-known libraries.
-- **Why React and not Solid or Svelte?**
-  - Our existing preview is React.
-  - The dock, tree, palette and chart ecosystems are strongest there.
-  - It's the biggest contributor pool.
-- **Why CSS Modules instead of Tailwind?**
-  - Tailwind's arbitrary values (`p-[13px]`) are exactly how agents drift.
-  - CSS Modules with tokens-only stylelint make drift a lint error.
-- **How do you stop agents making a mess?**
-  - Tickets with file lists, a CI check that enforces them, boundary lint, an inventory they can't extend without a PR, and visual snapshots.
-- **What's the difference between your panels and a drawer?**
-  - A drawer slides over content and has to be opened and closed.
-  - Our views live in one layout tree. They take real space, resize against their neighbours, can go anywhere, and keep their state when hidden. A CI check bans drawers.
+- **Why should anyone trust Burn over Chainalysis, TRM, or an AI crypto sleuth?**
+  - Closed vendors sell "trust-me" labels; AI wrappers hallucinate wallet links. Burn sells verify-it-yourself case bundles: every chain fact is backed by a canonical receipt that `burn verify` re-checks locally and against your own Solana RPC.
+- **How do you stop AI agents from hallucinating or getting prompt-injected by on-chain data?**
+  - Per ADR-026, agents operate over a budgeted, tier-limited MCP harness. They cannot assert `observed` facts without a `burn-core` receipt, their inferences land as reviewable `derived` or `hypothesis` records, and attacker-controlled on-chain strings (token names, memos, metadata) are strictly isolated as untrusted data.
+- **If the workstation and `burn verify` are Apache-2.0, how does this become a real business?**
+  - Open-core. Making the verification standard and local workstation Apache-2.0 drives industry adoption and zero-trust credibility. Burn Cloud monetizes what teams cannot run cheaply themselves: hosted Solana archive RPC and historical backfill indexing, Rugburn's proprietary entity/cluster intelligence, continuous 24/7 agent monitoring, multi-analyst team rooms, and IR forensics sprints.
 - **Why a knowledge graph and not just backlinks?**
-  - Investigations are about relationships between wallets, transactions and evidence, not just notes.
-  - One typed index with tiers and confidence means the graph, the map, pivots and audits can never disagree.
-- **How do you know it's fast?**
-  - Budgets in 08-guardrails, measured in CI on a 5k/20k fixture, failing on a 10% regression.
-- **Licences?**
-  - The repo is Apache-2.0. Everything runtime is MIT, ISC, Apache-2.0, BSD, Unicode-3.0 or the Unlicense, checked in CI.
-  - Every file brought in from the fork or rugburn-client has an intake note recording where it came from and under which licence.
-  - Copyleft projects are references only, and every bundled asset is credited in NOTICE.md.
+  - Investigations are about relationships between wallets, transactions, receipts, and claims, not just Markdown notes. One typed index with evidence tiers and confidence means the graph, operation map, timeline, Inspector, pivots, and agent audits can never disagree.
+- **Why not just fork VS Code?**
+  - You inherit a massive codebase and permanent merge tax. We need an evidence workstation, not a general-purpose code editor, and the UI pieces we need are about 15 well-maintained libraries.
+- **Why React and CSS Modules instead of Solid/Svelte or Tailwind?**
+  - The interactive KYLIE replay is React, the dock/tree/graph/chart ecosystem is strongest there, and CSS Modules with tokens-only stylelint turn visual drift into a compile/lint error instead of allowing arbitrary `p-[13px]` values.
+- **How do you know it's fast and stays clean as contributors or agents add code?**
+  - Performance budgets in 08-guardrails run in CI on a 5k/20k fixture (failing on a 10% regression), alongside boundary lint, ticket-scope checks, and Storybook visual snapshots.
+- **Licences and provenance?**
+  - The repo is Apache-2.0. Every runtime dependency is MIT, ISC, Apache-2.0, BSD, Unicode-3.0, or the Unlicense, enforced in CI. Every external reference or asset has an intake note and credit in `NOTICE.md`.
