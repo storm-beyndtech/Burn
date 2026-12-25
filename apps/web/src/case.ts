@@ -6,6 +6,7 @@ import {
   type IndexSnapshot,
   restoreIndex,
 } from "@burn/case-model";
+import { type CaseStart, flowStart } from "./flow";
 
 /**
  * The sample case the app opens until a folder can be opened (Explorer in M7, FolderSource in
@@ -24,6 +25,8 @@ const RUNS = "agent-runs.jsonl";
 export interface LoadedCase {
   index: CaseIndex;
   runs: AgentRun[];
+  /** How it asks to be opened; null for a case that opens as every other does. */
+  start: CaseStart | null;
 }
 
 /** What the worker posts back. */
@@ -91,17 +94,23 @@ export const spawnCaseWorker = (): CaseWorker =>
   new Worker(new URL("./case.worker.ts", import.meta.url), { type: "module" }) as CaseWorker;
 
 /** Builds the sample case in a worker and restores its index here. */
-export function loadSampleCase(spawn: () => CaseWorker = spawnCaseWorker): Promise<LoadedCase> {
+export const loadSampleCase = (spawn: () => CaseWorker = spawnCaseWorker): Promise<LoadedCase> =>
+  readCase(spawn(), "the sample case's worker failed");
+
+/** Waits for the case a worker builds, restores its index and lets the worker go. */
+export function readCase(worker: CaseWorker, failed: string): Promise<LoadedCase> {
   return new Promise((resolve, reject) => {
-    const worker = spawn();
     worker.addEventListener("message", ({ data }) => {
       worker.terminate();
       if (data.type === "failed") reject(new Error(data.message));
-      else resolve({ index: restoreIndex(data.snapshot), runs: data.runs });
+      else {
+        const index = restoreIndex(data.snapshot);
+        resolve({ index, runs: data.runs, start: flowStart(index) });
+      }
     });
     worker.addEventListener("error", (event) => {
       worker.terminate();
-      reject(new Error(event.message || "the sample case's worker failed"));
+      reject(new Error(event.message || failed));
     });
   });
 }

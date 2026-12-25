@@ -38,6 +38,7 @@ function useCase() {
     index: open.status === "ready" ? open.index : null,
     runs: open.status === "ready" ? open.runs : undefined,
     error: open.status === "error" ? open.message : null,
+    start: open.status === "ready" ? open.start : null,
   };
 }
 
@@ -47,9 +48,15 @@ function useSkin() {
   return useMemo(() => sigmaSkin(theme), [theme]);
 }
 
-function GraphPanel({ stateKey, visible }: ViewProps) {
-  const { index, error } = useCase();
-  const [state, setState] = useViewState(stateKey, defaultGraphViewState);
+/** A case that says how it opens is a graph of its own, so it starts from that and not from empty. */
+function GraphPanel(props: ViewProps) {
+  const { start } = useCase();
+  return <CaseGraph key={start ? "start" : "default"} {...props} />;
+}
+
+function CaseGraph({ stateKey, visible }: ViewProps) {
+  const { index, error, start } = useCase();
+  const [state, setState] = useViewState(stateKey, start?.graph ?? defaultGraphViewState);
   return (
     <GraphView
       index={index}
