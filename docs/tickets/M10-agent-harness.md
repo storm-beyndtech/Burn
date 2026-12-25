@@ -82,6 +82,15 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** A tab of its own for a call (it opens as other files do, M9 part 2); accepting a proposal in the app (BW-07-05 and M11); the Agent Ops mode (M13)
 - **Estimate:** S
 
+### BW-10-09 · The speed test runs on its own
+
+- **Goal:** The 20ms limit on a depth-2 query was measured while eleven other test suites used the same cores, so on one of the slower machines of GitHub it failed twice for code that had not changed. The limit stays; the big fixture's tests now run after the others, and the timed one after those, alone.
+- **Files touched:** `package.json`, `packages/fixtures/package.json`, `packages/fixtures/test/query.test.ts`
+- **Depends on:** BW-04-14
+- **Acceptance:** `pnpm test` still runs every test of every package, once (counted before and after); no limit and no timeout is changed; the check passes on GitHub. Plus the Definition of Done.
+- **Out of scope:** The limits themselves; the benchmarks (BW-04-16)
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-10-C01 · ProgressBar (atom)
