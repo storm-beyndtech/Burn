@@ -2,7 +2,9 @@ import {
   type CaseIndex,
   type EdgeFilter,
   type EdgeKind,
+  type GraphEdge,
   type Hidden,
+  type IndexedNode,
   judgeEdge,
   type NodeKind,
   type QueryApi,
@@ -27,6 +29,8 @@ export interface GraphViewNode {
   label: string;
   /** Rings from the nearest centre in a local graph; null in the global graph. */
   depth: number | null;
+  /** The part the case says a wallet plays (ADR-046). */
+  part?: string;
 }
 
 export interface GraphViewEdge {
@@ -35,6 +39,8 @@ export interface GraphViewEdge {
   from: string;
   to: string;
   tier: Standing;
+  /** A transfer the case calls dust (ADR-046). */
+  dust?: true;
 }
 
 export interface GraphProjection {
@@ -51,6 +57,11 @@ export type LocalDepth = 1 | 2 | 3;
 /** The most edges a local graph asks for (memory budget: depth 2 holds 20ms at this cap). */
 export const LOCAL_EDGE_LIMIT = 2000;
 
+const partOf = (node: IndexedNode) =>
+  node.kind === "wallet" && node.part !== undefined ? { part: node.part } : undefined;
+const dustOf = (edge: GraphEdge) =>
+  edge.kind === "funds" && edge.dust ? ({ dust: true } as const) : undefined;
+
 const edgeFilterOf = ({ nodeKinds: _, ...edges }: GraphFilter): EdgeFilter => edges;
 
 /** The whole index, less the node kinds the filter leaves out and the edges it fails. */
@@ -63,7 +74,7 @@ export function projectGlobal(index: CaseIndex, filter: GraphFilter = {}): Graph
   graph.forEachNode((id, node) => {
     if (kinds && !kinds.has(node.kind)) return;
     shown.add(id);
-    nodes.push({ id, kind: node.kind, label: node.label, depth: null });
+    nodes.push({ id, kind: node.kind, label: node.label, depth: null, ...partOf(node) });
   });
   const edges: GraphViewEdge[] = [];
   const hidden: Hidden = { confidence: 0, undated: 0 };
@@ -76,7 +87,7 @@ export function projectGlobal(index: CaseIndex, filter: GraphFilter = {}): Graph
     if (verdict === "pass") {
       // Only money and co-signing can be reported: the rest of the links needn't be asked.
       const tier = kind === "funds" || kind === "cosigns" ? standing(edge) : edge.tier;
-      edges.push({ id, kind, from, to, tier });
+      edges.push({ id, kind, from, to, tier, ...dustOf(edge) });
     } else if (verdict !== "fail") hidden[verdict]++;
   });
   return { nodes, edges, hidden, truncated: false };
@@ -117,7 +128,7 @@ export function projectLocal(
   for (const [id, ring] of depths) {
     const node = graph.getNodeAttributes(id);
     if (kinds && !kinds.has(node.kind) && !centreSet.has(id)) continue;
-    nodes.push({ id, kind: node.kind, label: node.label, depth: ring });
+    nodes.push({ id, kind: node.kind, label: node.label, depth: ring, ...partOf(node) });
   }
   nodes.sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const shown = new Set(nodes.map((node) => node.id));
@@ -125,7 +136,8 @@ export function projectLocal(
   for (const id of edgeIds) {
     const edge = graph.getEdgeAttributes(id);
     if (shown.has(edge.from) && shown.has(edge.to)) {
-      edges.push({ id, kind: edge.kind, from: edge.from, to: edge.to, tier: standingOf(edge) });
+      const { kind, from, to } = edge;
+      edges.push({ id, kind, from, to, tier: standingOf(edge), ...dustOf(edge) });
     }
   }
   return { nodes, edges, hidden, truncated };

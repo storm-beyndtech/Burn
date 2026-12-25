@@ -4,4 +4,5 @@ export {
   OperationMap,
   operationLayers,
   REPLAY_MS,
+  stagedPlaces,
 } from "./OperationMap";

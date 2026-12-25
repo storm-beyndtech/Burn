@@ -124,7 +124,7 @@ const near = { x: 100, y: 450, k: 0.8 };
 const far = { x: 100, y: 450, k: 0.2 };
 const state = (more: Partial<MapState> = {}): MapState => ({
   camera: near,
-  layers: { funds: true, payer: true, signer: true, cosigner: true },
+  layers: { funds: true, payer: true, signer: true, cosigner: true, dust: true },
   focus: null,
   selected: new Set(),
   hovered: null,
@@ -190,7 +190,9 @@ describe("links in WebGL", () => {
   it("is told when no link is left, so the last ones go", () => {
     let told = 0;
     const links: LinkCanvas = { ready: true, draw: () => void told++, kill() {} };
-    drawWith(links, { layers: { funds: false, payer: false, signer: false, cosigner: false } });
+    drawWith(links, {
+      layers: { funds: false, payer: false, signer: false, cosigner: false, dust: false },
+    });
     expect(told).toBe(1);
   });
 

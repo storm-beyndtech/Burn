@@ -96,7 +96,9 @@ const FUTURE_NODE = 0.07;
 const FUTURE_LINK = 0.035;
 /** Half a capsule's width, in pixels. */
 const CAPSULE = 4.5;
-const LAYERS: readonly OperationLayer[] = ["cosigner", "signer", "payer", "funds"];
+const LAYERS: readonly OperationLayer[] = ["dust", "cosigner", "signer", "payer", "funds"];
+/** Bait, not money: a neutral, dotted thread that the ember never colours (ADR-046). */
+const DUST_DASH: readonly number[] = [1, 5];
 
 /** A panel shorter than this has no room for the heads of the columns. */
 export const SHORT = 320;
@@ -370,11 +372,13 @@ export function drawMap(
   const jobColour = (job: JobKind) => (job === "unknown" ? skin.node.rest : skin.job[job]);
   /** Observed money is the ember, whoever sent it; a weaker tier keeps its own colour. */
   const colourOf = (layer: OperationLayer, tier: Standing | null) =>
-    layer !== "funds"
-      ? skin.role[layer]
-      : tier === null || tier === "observed" || tier === "reported"
-        ? skin.edge.active
-        : skin.tier[tier];
+    layer === "dust"
+      ? skin.node.rest
+      : layer !== "funds"
+        ? skin.role[layer]
+        : tier === null || tier === "observed" || tier === "reported"
+          ? skin.edge.active
+          : skin.tier[tier];
   const curve = (lines: number[], a: Point, b: Point) =>
     line(lines, a.x, a.y, b.x, b.y, bendOf(a, b));
   /** Every link of the frame, in the order they are drawn. */
@@ -470,7 +474,7 @@ export function drawMap(
         : tangled && !role
           ? Math.max(1, Math.round(wide * thin))
           : Math.round(wide * 2) / 2;
-      const [on = 0, off = 0] = TIER_DASH[ribbon.tier ?? "observed"];
+      const [on = 0, off = 0] = layer === "dust" ? DUST_DASH : TIER_DASH[ribbon.tier ?? "observed"];
       // A dash's round ends reach half the ribbon's width: a wide one needs a wider gap to show.
       const gap = ribbon.tier === "reported" ? off + width : off;
       // From afar a case of reported transfers would be all gaps: there it is only fainter.
@@ -509,7 +513,8 @@ export function drawMap(
           (late ? FUTURE_LINK : lit ? LIT : focus ? 0.1 : 0.45) *
           (lit ? 1 : detail);
         const wide = lit && !late ? 2 : 1.25;
-        const lines = set.lines(colour, alpha, wide, dashes ? TIER_DASH[tier ?? "observed"] : []);
+        const dash = layer === "dust" ? DUST_DASH : dashes ? TIER_DASH[tier ?? "observed"] : [];
+        const lines = set.lines(colour, alpha, wide, dash);
         look = { colour, alpha, lines, heads: null };
         tiers.set(tier, look);
       }
@@ -939,12 +944,12 @@ function drawLabels(
     context.fillText(text, x, y);
   };
 
-  // Each column says how many steps the money took to reach it.
+  // Each column says how many steps the money took to reach it, or what the case calls it.
   const top = Math.max(56, scene.bounds.y0 * camera.k + camera.y - 34);
   let edge = Number.NEGATIVE_INFINITY;
   if (height >= SHORT && top < height) {
     for (const column of scene.columns) {
-      const text = words(column.step).toUpperCase();
+      const text = (column.name ?? words(column.step)).toUpperCase();
       const wide = context.measureText(text).width;
       const x = column.x * camera.k + camera.x - wide / 2;
       if (x < edge + 12 || x > width || x + wide < 0) continue;
@@ -1010,13 +1015,19 @@ function drawLabels(
     r: Math.max(node.r * camera.k, leastOf(node)),
     alpha: faint(node.first, focus?.nodes.has(node.id) ?? false),
   });
-  lone.sort((a, b) => b.partners - a.partners || (a.id < b.id ? -1 : 1));
+  // A part of the case that few wallets play is what a reader looks for, so those have names first.
+  const playing = new Map<string, number>();
+  for (const { part } of scene.nodes) if (part) playing.set(part, (playing.get(part) ?? 0) + 1);
+  const rare = ({ part }: SceneNode) =>
+    part !== undefined && (playing.get(part) ?? 0) <= NAMES_FAR ? 1 : 0;
+  lone.sort((a, b) => rare(b) - rare(a) || b.partners - a.partners || (a.id < b.id ? -1 : 1));
   // From afar only the busiest have names, so the shape reads first; the rest come in with the zoom.
   const most = lone.length <= NAMES_FAR ? lone.length : namesAt(camera.k);
+  const parts = lone.filter((node) => rare(node) === 1).length;
   lone.forEach((node, at) => {
     const lit = focus?.nodes.has(node.id) ?? false;
     if (focus && !lit && !roomy) return;
-    if (at >= most && !(lit && focus !== null && focus.nodes.size <= NAMES_FAR * 2)) return;
+    if (at >= most + parts && !(lit && focus !== null && focus.nodes.size <= NAMES_FAR * 2)) return;
     names.push(named(node, roomy ? JOB_LABEL[node.job.kind].toLowerCase() : null));
   });
   const crowds = scene.groups

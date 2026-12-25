@@ -9,6 +9,7 @@ import type { GraphViewNode } from "../../projections/graph";
  * A query is words separated by spaces, and a node must match every one:
  * - `kind:wallet` matches a node kind;
  * - `id:…` and `label:…` match text inside the node's id or label;
+ * - `part:…` matches text inside the part the case says a wallet plays (ADR-046);
  * - a bare word matches text inside the label or the id.
  * Matching ignores case. An empty query matches nothing.
  */
@@ -26,7 +27,7 @@ export const groupToken = (colour: GroupColour) => `--viz-group-${colour}`;
 export type GroupMatcher = (node: GraphViewNode) => boolean;
 export type ParsedQuery = { ok: true; match: GroupMatcher } | { ok: false; error: string };
 
-const KEYS = new Set(["kind", "id", "label"]);
+const KEYS = new Set(["kind", "id", "label", "part"]);
 
 export function parseGroupQuery(query: string): ParsedQuery {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -43,9 +44,10 @@ export function parseGroupQuery(query: string): ParsedQuery {
     const key = word.slice(0, colon);
     const text = word.slice(colon + 1);
     if (!KEYS.has(key))
-      return { ok: false, error: `unknown filter "${key}:"; use kind:, id: or label:` };
+      return { ok: false, error: `unknown filter "${key}:"; use kind:, id:, label: or part:` };
     if (!text) return { ok: false, error: `"${key}:" needs something to match` };
     if (key === "kind") tests.push((node) => node.kind === text);
+    else if (key === "part") tests.push((node) => node.part?.toLowerCase().includes(text) ?? false);
     else if (key === "id") tests.push((node) => node.id.toLowerCase().includes(text));
     else tests.push((node) => node.label.toLowerCase().includes(text));
   }

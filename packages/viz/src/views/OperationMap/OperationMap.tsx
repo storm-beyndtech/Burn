@@ -42,9 +42,15 @@ import { useCaseCanvas } from "./useCaseCanvas";
 /** A colour token name, as the legend takes it. */
 type ColorToken = LegendItem["token"];
 
-/** The map's layers: the value that moved, and the three roles a wallet plays for another. */
+/** The map's layers: the value that moved, the three roles a wallet plays for another, and dust. */
 export type { OperationLayer };
-export const operationLayers: readonly OperationLayer[] = ["funds", "payer", "signer", "cosigner"];
+export const operationLayers: readonly OperationLayer[] = [
+  "funds",
+  "payer",
+  "signer",
+  "cosigner",
+  "dust",
+];
 
 /** OperationMap's UI state: plain data, kept by the view state store (BW-06-02) under its stateKey. */
 export interface OperationMapState {
@@ -55,8 +61,9 @@ export interface OperationMapState {
 }
 
 export const defaultOperationMapState: OperationMapState = {
-  // The money first: a role is one key away, and thousands of them hide the money.
-  layers: { funds: true, payer: false, signer: false, cosigner: false },
+  // The money first: a role is one key away, and thousands of them hide the money. Dust shows, so
+  // the bait in a case is seen for what it is.
+  layers: { funds: true, payer: false, signer: false, cosigner: false, dust: true },
   positions: {},
 };
 
@@ -82,8 +89,9 @@ const LAYER_LABEL: Record<OperationLayer, string> = {
   payer: "Fee payers",
   signer: "Signers",
   cosigner: "Co-signers",
+  dust: "Dust",
 };
-type Role = Exclude<OperationLayer, "funds">;
+type Role = Exclude<OperationLayer, "funds" | "dust">;
 /** The legend names a role's line by what the wallet did. */
 const LAYER_LINK: Record<Role, string> = {
   payer: "Paid the fee",
@@ -124,7 +132,7 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 
 type Day = readonly [number, number];
 interface MapData {
-  wallets: { id: string; label: string; first: number | null }[];
+  wallets: { id: string; label: string; first: number | null; part?: string; stage?: number }[];
   edges: MapEdge[];
   /** The funds edge each flow belongs to. */
   edgeOfFlow: Map<string, string>;
@@ -139,19 +147,26 @@ interface MapData {
 function mapData(operation: OperationProjection): MapData {
   const wallets = [...operation.entities.values()]
     .filter((entity) => entity.kind === "wallet")
-    .map((entity) => ({ id: entity.id, label: entity.label }));
+    .map(({ id, label, part, stage }) => ({
+      id,
+      label,
+      ...(part !== undefined && { part }),
+      ...(stage !== undefined && { stage }),
+    }));
   const funds = new Map<string, MapEdge & { times: number[]; days?: Day[] }>();
   const edgeOfFlow = new Map<string, string>();
   const txWhen = new Map<string, { time: number; day: Day | undefined }>();
   const flowEvents: ReplayEvent[] = [];
   let reported = 0;
   for (const flow of operation.flows.values()) {
-    const id = `funds:${flow.from}->${flow.to}:${flow.asset}`;
+    // Dust is a link of its own, never summed with money between the same two.
+    const layer = flow.dust ? "dust" : "funds";
+    const id = `${layer}:${flow.from}->${flow.to}:${flow.asset}`;
     let edge = funds.get(id);
     if (!edge) {
       edge = {
         id,
-        layer: "funds",
+        layer,
         from: flow.from,
         to: flow.to,
         tier: flow.tier,
@@ -209,6 +224,58 @@ function mapData(operation: OperationProjection): MapData {
     flowCount: operation.flows.size,
     reported,
   };
+}
+
+/**
+ * What the map stands on: each wallet's job and place, from every funds link. A case that says where
+ * its wallets stand is laid out by that, and its columns have the names of the parts in them.
+ */
+function planOf({ wallets, edges }: MapData) {
+  const ids = wallets.map((wallet) => wallet.id);
+  const moved = edges
+    .filter(({ layer }) => layer === "funds" || layer === "dust")
+    .map((edge) => ({ ...edge, dust: edge.layer === "dust" }));
+  const jobs = jobsOf(ids, moved);
+  const linked = new Map<string, number>();
+  for (const { from, to, dust } of moved) {
+    if (dust) continue;
+    for (const end of [from, to]) linked.set(end, (linked.get(end) ?? 0) + 1);
+  }
+  const stages = new Map<number, Map<string, { links: number; wallets: number }>>();
+  const stageOf = new Map<string, number>();
+  for (const { id, stage, part } of wallets) {
+    if (stage === undefined) continue;
+    stageOf.set(id, stage);
+    const parts = stages.get(stage) ?? new Map<string, { links: number; wallets: number }>();
+    stages.set(stage, parts);
+    if (part === undefined) continue;
+    const seen = parts.get(part) ?? { links: 0, wallets: 0 };
+    parts.set(part, { links: seen.links + (linked.get(id) ?? 0), wallets: seen.wallets + 1 });
+  }
+  const names = new Map<number, string>();
+  for (const [stage, parts] of stages) {
+    const known = [...parts]
+      .map(([part, { links, wallets }]) => [part, links / wallets] as const)
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    // The two busiest parts name a column, by links to a wallet; a wallet that plays both adds no third.
+    const name = known
+      .map(([part]) => part)
+      .filter((part) => !part.includes(","))
+      .slice(0, 2)
+      .join(", ");
+    if (name) names.set(stage, name);
+  }
+  const funds = moved.filter((edge) => !edge.dust);
+  return { jobs, names, layout: layoutCase(ids, funds, jobs, stageOf) };
+}
+
+/**
+ * Where the map stands each wallet, for a view that starts from the same picture; null when the case
+ * gives no stages, and the views place it each in their own way.
+ */
+export function stagedPlaces(index: CaseIndex): Places | null {
+  const data = mapData(projectOperation(index).current);
+  return data.wallets.some(({ stage }) => stage !== undefined) ? planOf(data).layout.places : null;
 }
 
 /** The link has a flow inside the shared time window, or no dated flow to judge by. */
@@ -286,20 +353,14 @@ export function OperationMap({
     [flowReplay],
   );
   const census = useMemo(() => {
-    const counts: Record<OperationLayer, number> = { funds: 0, payer: 0, signer: 0, cosigner: 0 };
+    const counts = { funds: 0, payer: 0, signer: 0, cosigner: 0, dust: 0 };
     for (const edge of data?.edges ?? []) counts[edge.layer]++;
     return counts;
   }, [data]);
 
   // Where every wallet stands and what it did, from every funds link, whatever the clock or the
   // layers show, so neither moves anything. Computed here: the whole launch desk takes 150ms.
-  const plan = useMemo(() => {
-    if (!data) return null;
-    const ids = data.wallets.map((wallet) => wallet.id);
-    const funds = data.edges.filter((edge) => edge.layer === "funds");
-    const jobs = jobsOf(ids, funds);
-    return { jobs, layout: layoutCase(ids, funds, jobs) };
-  }, [data]);
+  const plan = useMemo(() => (data ? planOf(data) : null), [data]);
   const settled = useRef<Places>({});
   const places = useMemo(() => {
     if (!plan) return {};
@@ -315,7 +376,7 @@ export function OperationMap({
   const scene = useMemo(
     () =>
       data && plan
-        ? buildScene(data.wallets, data.edges, plan.layout.blocks, places, plan.jobs)
+        ? buildScene(data.wallets, data.edges, plan.layout.blocks, places, plan.jobs, plan.names)
         : null,
     [data, plan, places],
   );
@@ -405,7 +466,7 @@ export function OperationMap({
   const describe = (id: string) => {
     const node = scene?.node.get(id);
     return node
-      ? `${node.label}, wallet, ${JOB_LABEL[node.job.kind].toLowerCase()}. ${node.job.rule}.`
+      ? `${node.label}, ${node.part?.toLowerCase() ?? "wallet"}, ${JOB_LABEL[node.job.kind].toLowerCase()}. ${node.job.rule}.`
       : null;
   };
   // A wallet or a crowd dragged by hand: a place of the analyst's, kept as any other is.
@@ -440,7 +501,8 @@ export function OperationMap({
       let rings = 0;
       for (const crossed of flowReplay.crossed(from, to)) {
         const id = data.edgeOfFlow.get(crossed.id);
-        if (!id || seen.has(id)) continue;
+        // Dust is bait: it never burns like money.
+        if (!id || seen.has(id) || scene.edge.get(id)?.layer !== "funds") continue;
         seen.add(id);
         made.push({ kind: "edge", id, start, flame });
         // A wallet money has just reached for the first time, while playing.
@@ -464,10 +526,20 @@ export function OperationMap({
     [domain, store],
   );
 
+  // Play runs the shared time window when there is one, so a case can be shown from one moment to
+  // another; the clock itself still spans the case.
+  const run = useMemo((): readonly [number, number] | null => {
+    if (!domain || !sharedWindow) return domain;
+    const from = Math.max(domain[0], sharedWindow[0]);
+    const to = Math.min(domain[1], sharedWindow[1]);
+    return to > from ? [from, to] : domain;
+  }, [domain, sharedWindow]);
+
   // Playing runs one pass of the case in REPLAY_MS, measuring each frame on one clock. It reads
   // the cursor from the store, so a move from elsewhere carries on from where it lands.
   useEffect(() => {
-    if (!playing || !domain || !elastic) return;
+    if (!playing || !domain || !elastic || !run) return;
+    const stop = elastic.placeOf(run[1]);
     let frame = 0;
     let last = performance.now();
     const tick = () => {
@@ -479,8 +551,8 @@ export function OperationMap({
       const folded = elastic.breaks.some((wait) => place >= wait.from && place < wait.to);
       const next = place + (Math.max(0, now - last) / REPLAY_MS) * (folded ? BREAK_SPEED : 1);
       last = now;
-      seek(elastic.timeAt(next));
-      if (next >= 1) {
+      seek(next >= stop ? run[1] : elastic.timeAt(next));
+      if (next >= stop) {
         setPlaying(false);
         return;
       }
@@ -488,7 +560,7 @@ export function OperationMap({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, domain, elastic, store, seek]);
+  }, [playing, domain, elastic, run, store, seek]);
 
   const toggleLayer = (layer: OperationLayer) =>
     setState((previous) => ({
@@ -496,7 +568,7 @@ export function OperationMap({
       layers: { ...previous.layers, [layer]: !previous.layers[layer] },
     }));
 
-  // Keyboard, as the replay's map has it: 1 to 4 toggle the layers; the stage has the camera's
+  // Keyboard, as the replay's map has it: 1 to 5 toggle the layers; the stage has the camera's
   // keys, the arrows between wallets, Enter and Escape.
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const layer = operationLayers[Number(event.key) - 1];
@@ -533,6 +605,9 @@ export function OperationMap({
           token: ROLE_TOKEN[layer],
           shape: "line" as const,
         })),
+      ...(state.layers.dust && census.dust > 0
+        ? [{ label: "Dust, not money", token: "mapNode" as const, shape: "dashes" as const }]
+        : []),
     ];
   }, [data, scene, census, state.layers]);
 
@@ -636,7 +711,7 @@ export function OperationMap({
         tabIndex={0}
         role="application"
         aria-roledescription="operation map"
-        aria-label={`Operation map: ${plural(walletCount, "wallet")}, ${plural(linkCount, "link")}. Arrow keys move between wallets, Enter selects a wallet or opens a crowd, 1 to 4 toggle the layers.`}
+        aria-label={`Operation map: ${plural(walletCount, "wallet")}, ${plural(linkCount, "link")}. Arrow keys move between wallets, Enter selects a wallet or opens a crowd, 1 to ${operationLayers.length} toggle the layers.`}
         hidden={status !== "default"}
         onKeyDown={onKey}
         onBlur={() => {
@@ -695,7 +770,9 @@ export function OperationMap({
                 // Playing first, so the move it starts with already burns.
                 setPlaying(next.playing);
                 playingRef.current = next.playing;
-                seek(next.value);
+                const outside =
+                  next.playing && run && (next.value < run[0] || next.value >= run[1]);
+                seek(outside ? run[0] : next.value);
               }}
             />
           </div>
@@ -721,6 +798,8 @@ export function OperationMap({
           y={tip.y}
           rows={[
             { label: "Wallet", value: tipWallet.label },
+            // What the case says of it, beside what its links say.
+            ...(tipWallet.part ? [{ label: "In the case", value: tipWallet.part }] : []),
             { label: "Job", value: JOB_LABEL[tipWallet.job.kind] },
             { label: "Rule", value: tipWallet.job.rule },
             ...(tipWallet.first !== null

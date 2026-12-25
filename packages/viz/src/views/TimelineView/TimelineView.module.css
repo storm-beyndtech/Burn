@@ -96,6 +96,12 @@
   stroke-width: calc(var(--border-width) * 2);
 }
 
+/* Dust in a wallet's lane: short and grey, for it is bait and no money. */
+.dust {
+  stroke: var(--text-faint);
+  stroke-width: calc(var(--border-width) * 2);
+}
+
 .wallet {
   cursor: pointer;
 }
@@ -211,12 +217,25 @@
   transition: transform var(--motion-panel) var(--ease);
 }
 
+/* What someone said: the same marker with no evidence colour, for it has no tier. */
+.marker path {
+  fill: var(--surface-2);
+  stroke: var(--text-muted);
+  stroke-width: calc(var(--border-width) * 1.5);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--motion-panel) var(--ease);
+}
+
 .marker:hover circle,
+.marker:hover path,
+.marker[data-active] path,
 .marker[data-active] circle {
   stroke: var(--text);
   transform: scale(1.5);
 }
 
+.marker:focus-visible path,
 .marker:focus-visible circle {
   stroke: var(--focus-ring);
   transform: scale(1.5);

@@ -17,14 +17,16 @@ import { createWhen, DAY, type When } from "./when";
  * - An observation has no time of its own in the index, so it sits at the earliest transfer of
  *   the transactions its note links to or its claims cite; one with none is undated, listed
  *   apart, never guessed.
+ * - A statement is what someone said in public (ADR-046), at the time its note gives. It is never an
+ *   observation: nobody read it from a chain. One with no time is undated.
  * - An agent run isn't in the index: it comes from `agent-runs.jsonl` (ADR-021), at its start,
  *   with the notes it wrote as its nodes.
  */
 
-export type TimelineEventKind = "transfer" | "observation" | "agent-run";
+export type TimelineEventKind = "transfer" | "observation" | "statement" | "agent-run";
 
 export interface TimelineEvent {
-  /** The funds edge's id, the observation's node id, or `run:` and the run's id. */
+  /** The funds edge's id, the observation's or the statement's node id, or `run:` and the run's id. */
   id: string;
   kind: TimelineEventKind;
   /** Milliseconds since the epoch. */
@@ -35,6 +37,8 @@ export interface TimelineEvent {
   day?: When["day"];
   /** A transfer that names no transaction (ADR-031). */
   reported?: true;
+  /** A transfer the case says is dust: bait, not money (ADR-046). */
+  dust?: true;
   /** The node ids it involves: a transfer's wallets and transaction, an observation itself and the transactions it is placed by, a run's notes. */
   nodes: readonly string[];
 }
@@ -42,7 +46,7 @@ export interface TimelineEvent {
 export interface Timeline {
   /** Sorted by time, then id, so equal times keep one order. */
   events: readonly TimelineEvent[];
-  /** Observations with no dated transaction to place them by. */
+  /** Observations with no dated transaction to place them by, and statements with no time. */
   undated: readonly string[];
 }
 
@@ -109,6 +113,7 @@ export function timelineRange(timeline: Timeline): [number, number] | null {
 
 const sameEvent = (a: TimelineEvent, b: TimelineEvent) =>
   a.time === b.time &&
+  a.dust === b.dust &&
   a.day?.[0] === b.day?.[0] &&
   a.nodes.length === b.nodes.length &&
   a.nodes.every((node, i) => node === b.nodes[i]);
@@ -123,6 +128,7 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
   const { graph } = index;
   const transfers = new Map<string, TimelineEvent>();
   const observations = new Map<string, TimelineEvent>();
+  const statements = new Map<string, TimelineEvent>();
   const undated = new Set<string>();
   let runsNow = runs;
   let runEvents: TimelineEvent[] = [];
@@ -144,6 +150,7 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     const event: TimelineEvent = { id, kind: "transfer", time: when.time, nodes };
     if (when.day) event.day = when.day;
     if (isReported(edge)) event.reported = true;
+    if (edge.dust) event.dust = true;
     transfers.set(id, event);
     if (tx) {
       const set = transfersByTx.get(tx) ?? new Set<string>();
@@ -218,6 +225,18 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     }
   }
 
+  /** Places one statement at the time its note gives. */
+  function placeStatement(id: string) {
+    statements.delete(id);
+    undated.delete(id);
+    if (!graph.hasNode(id)) return;
+    const node = graph.getNodeAttributes(id);
+    if (node.kind !== "note" || !node.statement) return;
+    const time = timeOf(node.statement.time);
+    if (time === null) undated.add(id);
+    else statements.set(id, { id, kind: "statement", time, nodes: [id] });
+  }
+
   function runEventsFor(list: readonly AgentRun[]) {
     return list.flatMap((run): TimelineEvent[] => {
       const time = timeOf(run.startedAt);
@@ -232,8 +251,14 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     readTransfer(id);
   });
   for (const id of index.nodesByKind.get("observation") ?? []) placeObservation(id);
+  for (const id of index.nodesByKind.get("note") ?? []) placeStatement(id);
   runEvents = runEventsFor(runs);
-  current.events = [...transfers.values(), ...observations.values(), ...runEvents].sort(compare);
+  current.events = [
+    ...transfers.values(),
+    ...observations.values(),
+    ...statements.values(),
+    ...runEvents,
+  ].sort(compare);
   current.undated = [...undated].sort();
 
   /** Merges the events of `dirty` ids back into the sorted list, without sorting it all again. */
@@ -242,7 +267,8 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
     const kept = current.events.filter((event) => !dirty.has(event.id));
     const fresh: TimelineEvent[] = [];
     for (const id of dirty) {
-      const event = transfers.get(id) ?? observations.get(id) ?? runsById.get(id);
+      const event =
+        transfers.get(id) ?? observations.get(id) ?? statements.get(id) ?? runsById.get(id);
       if (event) fresh.push(event);
     }
     fresh.sort(compare);
@@ -287,9 +313,14 @@ export function projectTimeline(index: CaseIndex, runs: readonly AgentRun[] = []
       // An observation moves when its note changes, when a transaction it is placed by changes,
       // or, while undated, whenever the case changes.
       const files = new Set(change.files);
-      const replace = new Set<string>(undated);
+      const replace = new Set([...undated].filter((id) => id.startsWith("observation:")));
       for (const id of [...change.nodes.added, ...change.nodes.changed, ...change.nodes.removed]) {
         if (id.startsWith("observation:")) replace.add(id);
+        if (id.startsWith("note:")) {
+          const was = statements.has(id) || undated.has(id);
+          placeStatement(id);
+          if (was || statements.has(id) || undated.has(id)) dirty.add(id);
+        }
       }
       for (const [id, file] of observationFiles) if (files.has(file)) replace.add(id);
       for (const [id, event] of observations) {

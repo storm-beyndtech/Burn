@@ -24,6 +24,9 @@ export interface OperationEntity {
   id: string;
   kind: OperationEntityKind;
   label: string;
+  /** The part the case says a wallet plays, and the map column it asks for (ADR-046). */
+  part?: string;
+  stage?: number;
 }
 
 /** One funds edge: value moved from one wallet to another. */
@@ -32,9 +35,9 @@ export interface OperationFlow {
   from: string;
   to: string;
   chain: string;
-  /** `SOL`, or a token's mint address. */
+  /** `SOL` or `ETH`, or a token's mint, contract or ticker. */
   asset: string;
-  /** Integer base units (lamports on Solana): never a float. */
+  /** Integer base units (lamports, wei): never a float. */
   units: bigint;
   decimals: number;
   /** The transaction's node id, or null when the case names none. */
@@ -46,6 +49,8 @@ export interface OperationFlow {
   /** Its tier, or reported when it names no transaction. */
   tier: Standing;
   confidence: GraphEdge["confidence"];
+  /** The case says it is dust: bait, not money (ADR-046). */
+  dust?: true;
 }
 
 /**
@@ -167,12 +172,17 @@ export function projectOperation(index: CaseIndex): LiveOperation {
   };
   // Many legs share a transaction and a time, so each signature and time is turned into its id
   // or number once.
-  const txIds = new Map<string, string>();
+  const txIds = new Map<Chain, Map<string, string>>();
   const txId = (chain: Chain, signature: string) => {
-    let id = txIds.get(signature);
+    let ids = txIds.get(chain);
+    if (!ids) {
+      ids = new Map();
+      txIds.set(chain, ids);
+    }
+    let id = ids.get(signature);
     if (id === undefined) {
       id = nodeId.tx(chain, signature);
-      txIds.set(signature, id);
+      ids.set(signature, id);
     }
     return id;
   };
@@ -192,6 +202,8 @@ export function projectOperation(index: CaseIndex): LiveOperation {
       id: node.id,
       kind: node.kind as OperationEntityKind,
       label: node.label,
+      ...(node.kind === "wallet" && node.part !== undefined && { part: node.part }),
+      ...(node.kind === "wallet" && node.stage !== undefined && { stage: node.stage }),
     });
   }
 
@@ -254,6 +266,7 @@ export function projectOperation(index: CaseIndex): LiveOperation {
       confidence: edge.confidence,
     };
     if (when?.day) flow.day = when.day;
+    if (edge.dust) flow.dust = true;
     touched.flows.touch(edge.id);
     flows.set(edge.id, flow);
     total(flow, 1n);

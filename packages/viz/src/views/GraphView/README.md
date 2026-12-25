@@ -4,7 +4,7 @@
 
 ## Purpose
 
-The knowledge graph, Obsidian-style (09-visualization): the whole index (**Global**), or the neighbourhood of the selection 1 to 3 rings deep (**Local**). It has filters by node kind, link kind, tier and minimum confidence, colour groups, a legend and the shared camera. Links are drawn by tier: solid observed, dashed derived, dotted hypothesis.
+The knowledge graph, Obsidian-style (09-visualization): the whole index (**Global**), or the neighbourhood of the selection 1 to 3 rings deep (**Local**). It has filters by node kind, link kind, tier and minimum confidence, colour groups (`kind:`, `id:`, `label:`, or `part:` for the part a case gives a wallet, ADR-046), a legend and the shared camera. Links are drawn by tier: solid observed, dashed derived, dotted hypothesis.
 
 The shape should show before any name does (BW-06-38). Nodes are sized by their links, so hubs stand out. Wallets have their job's colour, as on the map, and a transaction has the colour of the wallet it hangs from, so a burst is one colour (BW-06-46). Money is the ember, and so is a wallet with money both ways and no single job. Another observed link has the job colour of the wallet it is about, green for money in and purple where it gathers or stops, and is neutral otherwise (BW-06-41). They are quieter the more of them there are; derived and hypothesis links keep their tier's colour. A hovered node keeps its own colour while the rest goes quiet.
 
