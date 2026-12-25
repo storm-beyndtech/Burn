@@ -4,7 +4,7 @@ Material file icons and the Explorer, the command registry, keybindings, context
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23 and BW-07-24.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -14,7 +14,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-01 · Material file-icon subset build
 
-- **Goal:** Script that reads material-icon-theme's manifest and copies the SVGs for our ~150 supported file types plus fallbacks.
+- **Goal:** Script that reads material-icon-theme's manifest and copies the SVGs for our ~150 supported file types plus fallbacks. Waits for a decision: ADR-046 proposes to drop it.
 - **Files touched:** `packages/icons/scripts/build-material-subset.ts`, `packages/icons/src/file-icons/{resolve.ts,manifest.json}`
 - **Depends on:** BW-03-08
 - **Acceptance:** Subset ≤ 300KB total; `resolve('foo.rs')` returns the Rust icon; unknown ext → generic file; NOTICE credits Material Icon Theme (MIT) and Material Design Icons (Apache-2.0). Plus the Definition of Done.
@@ -23,7 +23,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-02 · File-icon theme setting
 
-- **Goal:** Setting `fileIconTheme: 'material'|'minimal'` with a palette-free toggle in settings state.
+- **Goal:** Setting `fileIconTheme: 'material'|'minimal'` with a palette-free toggle in settings state. Waits with BW-07-01: until there is a second set there is nothing to switch.
 - **Files touched:** `packages/icons/src/file-icons/theme.ts`
 - **Depends on:** BW-07-01
 - **Acceptance:** Switching re-renders tree icons without reload. Plus the Definition of Done.
@@ -32,11 +32,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-03 · Tree keyboard parity tests
 
-- **Goal:** Arrows, Home/End, Enter, Space, type-ahead, Shift-select, like VS Code.
+- **Goal:** Arrows, Home/End, Page Up/Down, Enter, Space and type-ahead, like VS Code.
 - **Files touched:** `packages/ui/src/organisms/FileTree/FileTree.keyboard.test.tsx`
 - **Depends on:** FileTree (BW-07-C20)
 - **Acceptance:** All listed keys pass; focus never lost on collapse. Plus the Definition of Done.
-- **Out of scope:** Rename and drag-and-drop
+- **Out of scope:** Rename, drag-and-drop, and picking several files with Shift: nothing takes several yet
 - **Estimate:** S
 
 ### BW-07-04 · Command registry
@@ -223,14 +223,25 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 - **Out of scope:** Finding the transaction (BW-11-14); launches with no transaction; a new tier or a new colour
 - **Estimate:** M
 
+BW-07-24 comes from Storm on 2026-12-24 and 25: the left side had gone with the empty rail (BW-06-40), and the Explorer is the first thing to give it a use again. It is built before the rest of part 2, with BW-07-03, BW-07-C01, BW-07-C07, BW-07-C20 and BW-07-C23, on the terms ADR-046 proposes.
+
+### BW-07-24 · The Explorer in the workspace
+
+- **Goal:** The left side comes back with something in it. The Explorer takes the left edge group of the default arrangement, and a file picked in it opens as a tab beside the map in the viewer that reads it. A button in the tab strip hides the left side and brings it back, as Ctrl+B does. The sample case hands its files to the page, so they can be read.
+- **Files touched:** `packages/shell/src/chrome/Workspace/{index.tsx,Workspace.module.css}`, `packages/shell/src/{Frame.tsx,index.ts}`, `packages/shell/src/layout/{default-arrangement.ts,edge-toggles.ts}`, `packages/shell/test/**`, `packages/icons/src/{names.ts,sets/lucide.ts}` (the button's glyph), `apps/web/src/**`, `apps/web/e2e/**`
+- **Depends on:** Explorer (BW-07-C23), BW-07-09, BW-09-01, BW-06-02
+- **Acceptance:** A click on a file opens a preview tab in the centre, which the next one replaces, and a double click keeps it; the file on screen is the one marked in the Explorer; the text editor loads with the first file, not with the app; hiding the left side gives its room to the views and showing it brings it back as wide as it was; on a phone the Explorer is a tab, and a file opened there is still open when the window is wide again; nothing on the map or graph gets slower. Plus the Definition of Done.
+- **Out of scope:** The ActivityBar (BW-07-13), the tab strip of our own (BW-07-11), opening a folder (M16)
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-07-C01 · FileIcon (atom)
 
-- **Goal:** Renders the file or folder icon from the active file-icon theme.
-- **Files touched:** `packages/ui/src/atoms/FileIcon/{FileIcon.tsx,FileIcon.module.css,FileIcon.test.tsx,FileIcon.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** BW-07-01, BW-07-02; scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Goal:** The glyph for a file or a folder, by what kind of file its path says it is.
+- **Files touched:** `packages/ui/src/atoms/FileIcon/{FileIcon.tsx,FileIcon.module.css,FileIcon.test.tsx,FileIcon.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/icons/src/{names.ts,index.ts,sets/lucide.ts,file-icons/resolve.ts}` (the glyphs, and which file gets which), `packages/icons/test/**`
+- **Depends on:** Icon (BW-03-C03), BW-03-08; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
@@ -281,10 +292,10 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 
 ### BW-07-C07 · TreeRow (molecule)
 
-- **Goal:** One row of the tree: indent, twistie, FileIcon, label and trailing decorations.
+- **Goal:** One row of the tree: indent, chevron, FileIcon, the name with its ending quieter, and what stands at the end.
 - **Files touched:** `packages/ui/src/molecules/TreeRow/{TreeRow.tsx,TreeRow.module.css,TreeRow.test.tsx,TreeRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02), Badge (BW-06-C01), Spinner (BW-07-C03); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Depends on:** FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
@@ -398,10 +409,10 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 
 ### BW-07-C20 · FileTree (organism)
 
-- **Goal:** A virtualised tree (react-arborist) with keyboard parity with VS Code, a context menu and a type-ahead.
-- **Files touched:** `packages/ui/src/organisms/FileTree/{FileTree.tsx,FileTree.module.css,FileTree.test.tsx,FileTree.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** TreeRow (BW-07-C07), Menu (BW-07-C12), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Goal:** A tree of files that draws only the rows in view, moved through with the keys of VS Code and a type-ahead.
+- **Files touched:** `packages/ui/src/organisms/FileTree/{FileTree.tsx,FileTree.module.css,FileTree.test.tsx,FileTree.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/ui/src/organisms/FileTree/{rows.ts,rows.test.ts}` (the open rows, and where each key goes)
+- **Depends on:** TreeRow (BW-07-C07); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** L
 
@@ -426,9 +437,9 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 ### BW-07-C23 · Explorer (view)
 
 - **Goal:** The case's files as a tree, from the active CaseSource.
-- **Files touched:** `packages/shell/src/views/Explorer/{Explorer.tsx,Explorer.module.css,Explorer.test.tsx,Explorer.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** FileTree (BW-07-C20), BW-06-01; scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Lists the fixture case; opening a file uses the openers registry; empty state offers 'Open folder' and 'Open sample case'. Plus the Definition of Done.
+- **Files touched:** `packages/shell/src/views/Explorer/{Explorer.tsx,Explorer.module.css,Explorer.test.tsx,Explorer.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/shell/src/views/Explorer/{tree.ts,tree.test.ts}` (paths into a tree)
+- **Depends on:** FileTree (BW-07-C20), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11), BW-06-01; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Lists the fixture case, and again when a file comes or goes; a click opens a preview and a double click keeps it; which folders are open and how far it is scrolled survive the view unmounting. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 

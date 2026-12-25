@@ -71,8 +71,11 @@ This is our own set for the 42 icons people see most. It swaps in through the re
 | Layout | split-right, split-down, maximise, restore, float, popout, hide (Lucide glyphs from M7; if M20 goes ahead, add them as one more drawing batch) |
 | Ordering | move-up, move-down (Lucide glyphs from M6, for reordering colour groups; if M20 goes ahead, add them to the layout batch) |
 | Camera | zoom-in, zoom-out, fit, focus (Lucide glyphs from M6, for the graph and map camera controls; if M20 goes ahead, add them to the layout batch) |
+| Files | folder, folder-open, file, note, table, data, script, picture (Lucide glyphs from M7, for the Explorer; a receipt file takes `receipt`), sidebar (the button that hides the left side) |
 | Actions | filter, sort, copy, check, external-link, split, maximize, pin, refresh, play, pause |
 | Status | warning, error, info, step, seal, publish, agent, cost, flow, heatmap |
 | Domain | wallet, token, transaction, program, receipt, observation, hypothesis, derived, trace, replay |
+
+**Files today.** The Material subset waits for [ADR-046](adr/ADR-046-our-own-file-tree-and-glyphs.md). Until it is decided, `<FileIcon path>` draws a file by its kind from the UI set: `file-icons/resolve.ts` says which glyph a path gets.
 
 Later we could draw a Burn file-icon theme too, the way Cursor's Agents window moved from Seti to its own file icons in release 3.31. That would be a third option in `file-icons/theme.ts`.

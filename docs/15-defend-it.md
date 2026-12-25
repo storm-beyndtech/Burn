@@ -56,6 +56,7 @@
 | [043](adr/ADR-043-unlicense-allowed.md) | The Unlicense joins the allowed licences (visx needs it through `robust-predicates`) |
 | [044](adr/ADR-044-the-case-map.md) | The case map draws on the replay's own canvas, and a case opens on it |
 | [045](adr/ADR-045-launches-and-the-crew-view.md) | The index reads launch lists, and the campaign view looks upstream for the wallet that pays for a crew's launches |
+| [046](adr/ADR-046-our-own-file-tree-and-glyphs.md) | Proposed: the file tree is our own code, and files take our own glyphs (would supersede 016 and half of 006) |
 
 ## Questions you'll get, and short answers
 
