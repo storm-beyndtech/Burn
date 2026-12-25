@@ -20,3 +20,4 @@ export * from "./StatusBarItem";
 export * from "./SubjectHeader";
 export * from "./ThemeOption";
 export * from "./Toolbar";
+export * from "./TreeRow";
