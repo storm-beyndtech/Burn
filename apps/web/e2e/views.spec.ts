@@ -7,6 +7,7 @@ test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
 
 const map = (page: Page) => page.getByTestId("operation-map");
 const graph = (page: Page) => page.getByTestId("graph-view");
+const inspector = (page: Page) => page.getByTestId("inspector");
 const timeline = (page: Page) => page.getByTestId("timeline-view");
 // The graph sits behind its tab, mounted but hidden, so its controls are looked up hidden too.
 const focusSelection = (view: ReturnType<typeof map>) =>
@@ -31,9 +32,9 @@ test("opens the sample case in the graph, map and timeline slots", async ({ page
   await map(page).getByRole("button", { name: "Key and counts" }).click();
   await expect(map(page)).toContainText(/\d+ wallets · \d+ links/);
   // The other views stay placeholders; WAL-001.md's renders when its tab is shown.
-  for (const placeholder of ["explorer", "inspector"]) {
-    await expect(page.locator(`[data-view-id="${placeholder}"]`)).toHaveCount(1);
-  }
+  await expect(page.locator('[data-view-id="explorer"]')).toHaveCount(1);
+  await expect(page.locator('[data-view-id="inspector"]')).toHaveCount(0);
+  await expect(inspector(page)).toContainText("Nothing selected");
   await page.locator(".dv-tab", { hasText: "WAL-001.md" }).click();
   await expect(page.locator('[data-view-id="wal-001"]')).toBeVisible();
 
@@ -60,6 +61,7 @@ test("a wallet selected on the map is selected in the graph and the timeline", a
   await expect(focusSelection(map(page))).toBeEnabled();
   // The graph stays mounted behind its tab, and reads the same selection.
   await expect(focusSelection(graph(page))).toBeEnabled();
+  await expect(inspector(page)).toHaveAttribute("data-node", /^wallet:/);
   // The timeline marks the wallet's transfers.
   await expect(timeline(page).getByTestId("timeline-mark").first()).toBeAttached();
 
@@ -70,6 +72,7 @@ test("a wallet selected on the map is selected in the graph and the timeline", a
   await page.getByTestId("graph-stage").focus();
   await page.keyboard.press("Escape");
   await expect(focusSelection(map(page))).toBeDisabled();
+  await expect(inspector(page)).toContainText("Nothing selected");
   await expect(timeline(page).getByTestId("timeline-mark")).toHaveCount(0);
 });
 
@@ -90,12 +93,27 @@ test("a claim's proof opens in its tab, and its evidence is selected in the grap
   const evidence = proof.getByTestId("proof-evidence").first().getByRole("button").first();
   await evidence.click();
   await expect(evidence).toHaveAttribute("aria-pressed", "true");
+  const picked = (await evidence.getAttribute("data-node-id")) as string;
+  await expect(inspector(page)).toHaveAttribute("data-node", picked);
   await expect(proof.getByTestId("proof-tree")).toBeVisible();
 
   // The open proof is the view's own state: it is still there after another tab was in front.
   await page.locator(".dv-tab", { hasText: "map" }).click();
   await page.locator(".dv-tab", { hasText: "proof" }).click();
   await expect(proof.getByTestId("proof-tree")).toBeVisible();
+});
+
+test("a claim pressed in the Inspector is selected in the graph", async ({ page }) => {
+  await open(page);
+  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  const proof = page.getByTestId("proof-view");
+  await proof.getByRole("button", { name: /^HYP-001/ }).click();
+  await expect(inspector(page)).toHaveAttribute("data-node", "hypothesis:HYP-001");
+
+  await inspector(page).getByTestId("claim-row").first().getByRole("button").first().click();
+  await expect(inspector(page)).not.toHaveAttribute("data-node", "hypothesis:HYP-001");
+  await expect(inspector(page)).toHaveAttribute("data-node", /^(observation|claim|hypothesis):/);
+  await expect(focusSelection(graph(page))).toBeEnabled();
 });
 
 test("a campaign mark's wallets are selected in the map and the graph, and it stays open", async ({

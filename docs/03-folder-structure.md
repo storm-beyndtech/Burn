@@ -9,7 +9,7 @@ tokens → atoms → molecules → organisms → views → chrome → modes
 | Rung | What it is | Example | Lives in |
 |---|---|---|---|
 | Tokens | Named values. No components. | `--space-2`, `--row-height` | `packages/tokens` |
-| Atoms | One element, one job, plain props | `Button`, `Address`, `Icon` | `packages/ui/src/atoms` |
+| Atoms | One element, one job, plain props | `Button`, `Amount`, `Icon` | `packages/ui/src/atoms` |
 | Molecules | A few atoms with one job | `TreeRow`, `TabItem`, `PropertyRow` | `packages/ui/src/molecules` |
 | Organisms | A domain-free working part of a pane | `FileTree`, `DataTable`, `CommandPalette` | `packages/ui/src/organisms` |
 | Views | Anything that lives in the Workspace as a dockview panel. Movable, hideable, poppable | `CodeViewer`, `GraphView`, `Inspector`, `Explorer` | `packages/viewers`, `packages/viz/src/views`, `packages/shell/src/views` |

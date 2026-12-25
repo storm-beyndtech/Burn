@@ -33,3 +33,4 @@ export {
   type ViewProps,
   type ViewsRegistry,
 } from "./registries/views";
+export * from "./views";

@@ -1,6 +1,9 @@
 // The atoms barrel. `pnpm new:component atoms <Name>` adds one export line per component.
+export * from "./Amount";
 export * from "./Badge";
 export * from "./Button";
+export * from "./Confidence";
+export * from "./EvidenceTag";
 export * from "./Icon";
 export * from "./IconButton";
 export * from "./MiddleTruncate";

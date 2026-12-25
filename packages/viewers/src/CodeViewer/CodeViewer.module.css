@@ -1,0 +1,13 @@
+/* The viewer fills its panel, and the text scrolls inside it. */
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.text {
+  flex: 1;
+  min-block-size: 0;
+}

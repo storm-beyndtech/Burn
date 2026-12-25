@@ -20,4 +20,5 @@ export {
   themeSchema,
   tokenName,
 } from "./schema";
+export { codeSkin } from "./skins/codemirror";
 export { type SigmaSkin, type SkinNodeKind, sigmaSkin, skinNodeKinds } from "./skins/sigma";

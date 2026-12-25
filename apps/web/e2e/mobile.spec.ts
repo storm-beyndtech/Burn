@@ -56,7 +56,7 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
 
   // The group's own tab strip switches views until ActivityBarItem lands.
   await page.locator(".dv-tab", { hasText: "Inspector" }).click();
-  await expect(page.locator('[data-view-id="inspector"]')).toBeVisible();
+  await expect(page.getByTestId("inspector")).toBeVisible();
   await expect(map(page)).toBeHidden();
 });
 

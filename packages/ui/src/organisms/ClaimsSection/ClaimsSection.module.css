@@ -1,0 +1,47 @@
+/* An inspector section, spaced as FilterPanel's are. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--text);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.body[hidden] {
+  display: none;
+}
+
+.list {
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.tier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.heading,
+.none {
+  /* In line with the claims' own letters. */
+  padding-inline: var(--space-1);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-0);
+}
+
+.none {
+  margin: var(--space-0);
+}
