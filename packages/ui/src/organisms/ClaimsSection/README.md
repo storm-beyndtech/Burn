@@ -21,11 +21,11 @@ Only whether the section is collapsed, and how much of a long tier is listed, li
 
 ## States
 
-| State   | Looks like                                                                                        | Story                |
-| ------- | ------------------------------------------------------------------------------------------------- | -------------------- |
-| default | Observed, Derived, Hypothesis, each with its count. Four claims of a tier, then a button for more | `Default`            |
-| error   | `The claims couldn't be read`, the error to copy, and a retry                                     | `ErrorStory` (Error) |
-| loading | Three skeleton rows                                                                               | `Loading`            |
+| State   | Looks like                                                                                                                                                 | Story                |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| default | Observed, Derived, Hypothesis, each with its mark and count. Four claims of a tier, then a button for more. A tier of several with no receipt says so once | `Default`            |
+| error   | `The claims couldn't be read`, the error to copy, and a retry                                                                                              | `ErrorStory` (Error) |
+| loading | Three skeleton rows                                                                                                                                        | `Loading`            |
 
 ## Keyboard
 
@@ -37,9 +37,9 @@ A heading that is a disclosure (SectionHeader) over three level 4 headings, each
 
 ## Tokens used
 
-`--space-2`, `--text`, `--space-6`, `--evidence-observed`, `--space-1`, `--border-width`, `--evidence-derived`, `--evidence-hypothesis`, `--space-0`, `--space-3`, `--text-faint`, `--font-mono`, `--text-xs`, `--weight-regular`, `--numeric`.
+`--space-2`, `--text`, `--space-5`, `--space-half`, `--space-0`, `--space-3`, `--text-faint`, `--text-sm`, `--leading-ui`, `--font-mono`, `--text-xs`, `--weight-regular`, `--numeric`.
 
 ## Do / don't
 
-- Do: pass every claim. A claim with no receipt says so.
+- Do: pass every claim. A claim with no receipt says so, or its tier does.
 - Don't: sort claims of different tiers into one list, by confidence or anything else.

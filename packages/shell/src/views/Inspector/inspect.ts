@@ -25,7 +25,7 @@ export type InspectedReceipt = At<ClaimReceipt>;
 export type InspectedClaim = Omit<At<Claim>, "receipts"> & {
   receipts: readonly InspectedReceipt[];
 };
-export type InspectedLink = At<Backlink>;
+export type InspectedLink = At<Required<Backlink>>;
 
 export interface Inspected {
   node: IndexedNode;
@@ -214,7 +214,9 @@ export function inspect(
       links.push({
         node: from,
         from: titleOf(graph.getNodeAttributes(from)),
-        context: `${words}, line ${at.line}`,
+        context: "",
+        at: `line ${at.line}`,
+        title: `${words}, line ${at.line}`,
         file: at.file,
         line: at.line,
       });
@@ -242,16 +244,20 @@ export function inspect(
   // that links to it on many lines is one note.
   const told = new Set(claims.map((claim) => place(claim).file));
   const once = new Map<string, InspectedLink & { more: number }>();
-  for (const { node: at, from, context, file } of links) {
+  for (const { node: at, from, context, at: where, title, file } of links) {
     if (about.has(at) || told.has(file)) continue;
     const seenAt = once.get(at);
     once.set(
       at,
-      seenAt ? { ...seenAt, more: seenAt.more + 1 } : { node: at, from, context, more: 0 },
+      seenAt
+        ? { ...seenAt, more: seenAt.more + 1 }
+        : { node: at, from, context, at: where, title, more: 0 },
     );
   }
   const linked = [...once.values()].map(({ more, ...link }) =>
-    more > 0 ? { ...link, context: `${link.context}, and ${more} more` } : link,
+    more > 0
+      ? { ...link, at: `${link.at} +${more}`, title: `${link.title}, and ${more} more` }
+      : link,
   );
 
   const record = claimOf(id);

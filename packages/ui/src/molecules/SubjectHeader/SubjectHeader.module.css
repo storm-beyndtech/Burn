@@ -47,9 +47,10 @@
   letter-spacing: -0.03em;
 }
 
-/* A sentence at the name's size would shout. */
+/* A sentence at the name's size and weight would shout: it is there to be read. */
 .words {
   font-size: var(--text-h2);
+  font-weight: var(--weight-regular);
   line-height: var(--leading-ui);
   letter-spacing: -0.01em;
 }

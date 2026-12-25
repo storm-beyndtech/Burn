@@ -40,6 +40,17 @@ const many = Array.from(
     receipts: [{ id: "OBS-014", type: "obs" }],
   }),
 );
+// A claim as long as a paragraph, over a tier where nothing has a receipt.
+many.splice(1, 0, {
+  id: "CLM-019",
+  name: "CLM-019",
+  text: "The wallet that paid for the first launch also paid for the second, the third and the fifth, each time within an hour of the last one closing, and each time from money that had come in the same morning from the same exchange.",
+  tier: "observed",
+  confidence: "high",
+  receipts: [{ id: "OBS-014", type: "obs" }],
+});
+for (const each of ["One person runs both desks.", "The desk stopped in June."])
+  many.push({ id: each, text: each, tier: "hypothesis", confidence: "low", receipts: [] });
 const detail = "CLM-002.md: line 4: a claim needs a tier";
 
 const meta = {

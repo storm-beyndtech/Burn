@@ -21,9 +21,8 @@ export function Confidence({ value, size = "sm", className }: ConfidenceProps) {
   const classes = [styles.root, styles[size], className].filter(Boolean).join(" ");
   if (typeof value === "string") {
     return (
-      <span data-testid="confidence" className={classes}>
-        <VisuallyHidden>Confidence </VisuallyHidden>
-        {value}
+      <span data-testid="confidence" className={`${classes} ${styles.word}`}>
+        {`${value} confidence`}
       </span>
     );
   }

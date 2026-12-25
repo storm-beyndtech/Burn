@@ -11,6 +11,10 @@ export type Backlink = {
   from: string;
   /** The words around the link; empty when it stands alone. */
   context: string;
+  /** Where in it, when there are no words to show: `line 21`. It ends the row. */
+  at?: string;
+  /** All of that in words, for the row's title. */
+  title?: string;
 };
 
 export type BacklinksSectionProps = {
@@ -47,6 +51,8 @@ export function BacklinksSection({
             <ListRow
               primary={link.from}
               {...(link.context !== "" && { secondary: link.context, title: link.context })}
+              {...(link.at !== undefined && { meta: link.at })}
+              {...(link.title !== undefined && { title: link.title })}
               onClick={() => onOpen(link)}
             />
           </li>

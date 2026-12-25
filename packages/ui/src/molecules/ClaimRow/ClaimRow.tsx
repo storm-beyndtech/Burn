@@ -24,6 +24,8 @@ export type ClaimRowProps = {
   confidence: StatedConfidence | null;
   /** What it rests on. None at all is a gap, and says so. */
   receipts: readonly ClaimReceipt[];
+  /** The list it is in says already that none of its claims has a receipt. */
+  gapSaid?: boolean;
   /** Opens the claim, where its receipts are. */
   onOpen: () => void;
   className?: string;
@@ -36,6 +38,7 @@ export function ClaimRow({
   tier,
   confidence,
   receipts,
+  gapSaid = false,
   onOpen,
   className,
 }: ClaimRowProps) {
@@ -61,11 +64,13 @@ export function ClaimRow({
           </Mono>
         )}
         {confidence !== null && <Confidence value={confidence} />}
-        <span>
-          {receipts.length === 0
-            ? "no receipt"
-            : `${receipts.length} ${receipts.length === 1 ? "receipt" : "receipts"}`}
-        </span>
+        {!(gapSaid && receipts.length === 0) && (
+          <span>
+            {receipts.length === 0
+              ? "no receipt"
+              : `${receipts.length} ${receipts.length === 1 ? "receipt" : "receipts"}`}
+          </span>
+        )}
         {missing > 0 && <span className={styles.gap}>{`${missing} missing`}</span>}
       </span>
     </button>

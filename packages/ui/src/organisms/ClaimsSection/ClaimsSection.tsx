@@ -48,10 +48,12 @@ type TierProps = Pick<ClaimsSectionProps, "claims" | "onOpen"> & {
 function Tier({ tier, claims, onOpen }: TierProps) {
   const headingId = useId();
   const { shown, left, next, more } = useCapped(claims, CAP);
+  const bare = claims.length > 1 && claims.every((claim) => claim.receipts.length === 0);
   return (
     <div className={styles.tier} data-testid="claims-tier" data-tier={tier}>
       <h4 id={headingId} className={styles.heading}>
         <EvidenceTag kind={tier} />
+        {bare && <span className={styles.bare}>no receipts</span>}
         <span className={styles.count}>{claims.length}</span>
       </h4>
       <ul className={styles.list} aria-labelledby={headingId}>
@@ -63,6 +65,7 @@ function Tier({ tier, claims, onOpen }: TierProps) {
               tier={tier}
               confidence={claim.confidence}
               receipts={claim.receipts}
+              gapSaid={bare}
               onOpen={() => onOpen(claim)}
             />
           </li>
@@ -93,7 +96,7 @@ export function ClaimsSection({
 
   if (listed && claims.length === 0) return null;
 
-  // One group a tier. Its line down the side is the one its links have in the graph.
+  // One group a tier.
   let body = (
     <>
       {TIERS.map((tier) => {

@@ -37,7 +37,7 @@ The title is a level 2 heading. The close button's tooltip shows Esc.
 
 ## Tokens used
 
-`--space-2`, `--control-md`, `--text-muted`, `--font-mono`, `--text-xs`, `--weight-semibold`, `--space-half`, `--space-0`, `--text`, `--font-ui`, `--text-h1`, `--leading-h1`, `--text-h2`, `--leading-ui`, `--space-3`, `--text-md`.
+`--space-2`, `--control-md`, `--text-muted`, `--font-mono`, `--text-xs`, `--weight-semibold`, `--weight-regular`, `--space-half`, `--space-0`, `--text`, `--font-ui`, `--text-h1`, `--leading-h1`, `--text-h2`, `--leading-ui`, `--space-3`, `--text-md`.
 
 ## Do / don't
 

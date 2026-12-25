@@ -51,6 +51,22 @@ describe("ClaimsSection", () => {
     expect(screen.getAllByRole("heading", { level: 4 })[0]).toHaveTextContent("Observed1");
   });
 
+  it("says once that a tier has no receipts, instead of on each of its claims", () => {
+    const { rerender } = render(
+      <ClaimsSection claims={claims.slice(2).concat(claim("CLM-5", "derived"))} onOpen={none} />,
+    );
+    const [observed, derived] = screen.getAllByRole("heading", { level: 4 });
+    // One claim says it itself.
+    expect(observed).toHaveTextContent("Observed1");
+    expect(derived).toHaveTextContent("Derivedno receipts2");
+    expect(screen.getAllByText("no receipt")).toHaveLength(1);
+
+    // With a receipt anywhere in the tier, each claim without one says so.
+    rerender(<ClaimsSection claims={[claims[1] as Claim, claims[3] as Claim]} onOpen={none} />);
+    expect(screen.queryByText("no receipts")).toBeNull();
+    expect(screen.getAllByText("no receipt")).toHaveLength(1);
+  });
+
   it("opens the claim that was pressed", () => {
     const onOpen = vi.fn();
     render(<ClaimsSection claims={claims} onOpen={onOpen} />);

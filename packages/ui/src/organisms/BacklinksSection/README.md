@@ -8,21 +8,21 @@ Inspector section: notes and entities linking to the selection. None, nothing dr
 
 ## Props
 
-| Prop      | Type                       | Default     | Notes                                                              |
-| --------- | -------------------------- | ----------- | ------------------------------------------------------------------ |
-| `links`   | `{ from, context }[]`      | required    | In reading order; `context` is the words around the link, or empty |
-| `onOpen`  | `(link: Backlink) => void` | required    | Called with the one pressed                                        |
-| `loading` | `boolean`                  | `false`     | Holds the place; the header claims no count                        |
-| `title`   | `string`                   | `Backlinks` | The section's heading                                              |
+| Prop      | Type                               | Default     | Notes                                                                                               |
+| --------- | ---------------------------------- | ----------- | --------------------------------------------------------------------------------------------------- |
+| `links`   | `{ from, context, at?, title? }[]` | required    | In reading order; `context` is the words around the link, or empty; `at` ends the row, as `line 21` |
+| `onOpen`  | `(link: Backlink) => void`         | required    | Called with the one pressed                                                                         |
+| `loading` | `boolean`                          | `false`     | Holds the place; the header claims no count                                                         |
+| `title`   | `string`                           | `Backlinks` | The section's heading                                                                               |
 
 Only whether the section is collapsed, and how many are listed, lives in it.
 
 ## States
 
-| State   | Looks like                                                                            | Story     |
-| ------- | ------------------------------------------------------------------------------------- | --------- |
-| default | A row a link, with the words around it on a second line. Five, then a button for more | `Default` |
-| loading | Three skeleton rows                                                                   | `Loading` |
+| State   | Looks like                                                                                                                  | Story     |
+| ------- | --------------------------------------------------------------------------------------------------------------------------- | --------- |
+| default | A row a link, with the words around it on a second line, or where it is at the end of the row. Five, then a button for more | `Default` |
+| loading | Three skeleton rows                                                                                                         | `Loading` |
 
 ## Keyboard
 

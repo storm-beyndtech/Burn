@@ -137,7 +137,7 @@ describe("Inspector", () => {
     expect(tiers.map((tier) => tier.dataset.tier)).toEqual(["observed", "hypothesis"]);
     expect(tiers[0]).toHaveTextContent("First funder");
     expect(tiers[0]).toHaveTextContent("WAL-001 pays the first buyer.");
-    expect(tiers[0]).toHaveTextContent("Confidence high");
+    expect(tiers[0]).toHaveTextContent("high confidence");
     expect(tiers[1]).toHaveTextContent("One hand");
   });
 
@@ -159,7 +159,8 @@ describe("Inspector", () => {
     // A note that links here twice is one note, and one already told as a claim isn't here.
     const [note, ...more] = links.getAllByTestId("list-row");
     expect(more).toEqual([]);
-    expect(note).toHaveTextContent("Links to it, line 3, and 1 more");
+    expect(note).toHaveTextContent("line 3 +1");
+    expect(note).toHaveAttribute("title", "Links to it, line 3, and 1 more");
     fireEvent.click(note as HTMLElement);
     expect(selectedOf(store)).toEqual(["note:notes/desk.md"]);
 

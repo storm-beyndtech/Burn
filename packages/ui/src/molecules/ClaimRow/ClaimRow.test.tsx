@@ -45,6 +45,13 @@ describe("ClaimRow", () => {
     expect(row()).toHaveAttribute("data-gap");
   });
 
+  it("doesn't repeat a gap its list has said, but still marks it", () => {
+    render(<ClaimRow {...props} receipts={[]} gapSaid />);
+
+    expect(row()).not.toHaveTextContent("receipt");
+    expect(row()).toHaveAttribute("data-gap");
+  });
+
   it("leaves out a confidence the case doesn't state", () => {
     render(<ClaimRow {...props} confidence={null} />);
 

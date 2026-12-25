@@ -4,7 +4,7 @@
 
 ## Purpose
 
-One claim, whole and pressable: its words, then one quiet line with its name, how sure it is and how many receipts it has.
+One claim, pressable: its words, three lines of them at most, then one quiet line with its name, how sure it is and how many receipts it has.
 
 ## Props
 
@@ -15,6 +15,7 @@ One claim, whole and pressable: its words, then one quiet line with its name, ho
 | `tier`       | `'observed' \| 'derived' \| 'hypothesis'`       | required | How it is known                                           |
 | `confidence` | `number \| 'high' \| 'medium' \| 'low' \| null` | required | From 0 to 1, or the case's word; null when it doesn't say |
 | `receipts`   | `{ id, type, missing? }[]`                      | required | In the order they are cited; none is a gap                |
+| `gapSaid`    | `boolean`                                       | `false`  | The list has said that none of its claims has a receipt   |
 | `onOpen`     | `() => void`                                    | required | Opens the claim, where its receipts are                   |
 
 ## States

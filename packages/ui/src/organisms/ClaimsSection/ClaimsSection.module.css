@@ -9,60 +9,57 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 .body[hidden] {
   display: none;
 }
 
-/* A tier is one block, held together by the line its links have in the graph: solid, dashed or
-   dotted, in its own light. */
+/* A tier is one block: its mark and word, and its claims close under them, all on the text's edge. */
 .tier {
-  --tier: var(--evidence-observed);
-
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  border-inline-start: var(--border-width) solid var(--tier);
-}
-
-.tier[data-tier="derived"] {
-  --tier: var(--evidence-derived);
-
-  border-inline-start-style: dashed;
-}
-
-.tier[data-tier="hypothesis"] {
-  --tier: var(--evidence-hypothesis);
-
-  border-inline-start-style: dotted;
+  gap: var(--space-half);
 }
 
 .heading {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
   margin: var(--space-0);
-  padding-inline-start: var(--space-3);
+}
+
+.bare,
+.count {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-ui);
 }
 
 .count {
-  color: var(--text-faint);
+  flex: 1;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
   font-variant-numeric: var(--numeric);
+  text-align: end;
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  margin: var(--space-0);
+  margin-block: var(--space-0);
+  margin-inline: var(--hang);
   padding: var(--space-0);
   list-style: none;
+
+  --hang: calc(var(--space-2) * -1);
 }
 
 .more {
   align-self: start;
+  margin-inline-start: var(--hang);
+
+  --hang: calc(var(--space-3) * -1);
 }

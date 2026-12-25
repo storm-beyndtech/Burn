@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: var(--space-1);
   inline-size: 100%;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -30,7 +30,12 @@
   background: var(--active-bg);
 }
 
+/* A long claim is cut at three lines, so the next one is still in sight: opened, it is whole. */
 .text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
 
