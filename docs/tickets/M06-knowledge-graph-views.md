@@ -509,6 +509,15 @@ BW-06-48 and BW-06-49 come from Storm's review on 2026-12-24: zoomed out the nam
 - **Out of scope:** The timeline, which keeps its line
 - **Estimate:** XS
 
+### BW-06-54 · Names you can read
+
+- **Goal:** The names were the weakest part of the map. Each letter had an outline, so lines showed in the gaps between them and looked like dirt; names off a picked path faded to a quarter strength, which on the light theme nobody could read; and some lay on the money. The graph had nothing at all behind its names. Now each stands on one clean plate of the canvas's own colour, and a name is clear or not there.
+- **Files touched:** `packages/viz/src/views/{GraphView,OperationMap}/**`, `packages/viz/test/**`, `packages/themes/{src,test}/**`, `docs/09-visualization.md`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-48
+- **Acceptance:** Every name and heading on the map stands on a plate of `--surface-0`, in the theme's own colours, and none has an outline (tests); while a path is lit only what is on it is named, in full strength (test); a crowd's name never covers a line on the side its money runs, and a heading is left out where a wallet slides under it (test); in the graph no name covers a dot about as large as its own, but the one hovered or picked (test); words are in the UI font and addresses in mono on the map (test); pan and zoom are no slower on the launch desk (perf harness). Plus the Definition of Done.
+- **Out of scope:** What a name says; which names come first; names of links
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
