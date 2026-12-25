@@ -123,7 +123,7 @@ The tokens are in [04-design-tokens](04-design-tokens.md), and they land in M2.
 - **Six sizes only:** 11, 12, 13, 14, 16 and 20px. **Two weights:** 400 and 600.
 - **Fixed heights:** rows 22px, tabs 35px, title bar 44px (the replay's, BW-02-13), status bar 24px, palette items 32px. Nothing changes these heights.
 - **Room to breathe in a pane about one thing** (the Inspector, a call): 20px at the sides, 24px between parts, one large name and one large figure, and everything else quiet. A part with nothing to say isn't drawn, and neither is an empty pane.
-- **Hue is money, light is proof.** Green, coral and purple belong to money and jobs. How a thing is known is told by brightness and line: observed bright and solid, derived sand and dashed, hypothesis amber and dotted. Red is only for what is cited and missing. Nothing supporting is blue in Burn's own theme.
+- **Hue is money, light is proof.** Green, coral and purple belong to money and jobs. How a thing is known is told by brightness and how whole the mark is: observed bright and full, derived sand and half full, hypothesis amber and empty (in the graph their links are solid, dashed and dotted). Red is only for what is cited and missing. Nothing supporting is blue in Burn's own theme.
 - **4px grid.** Elsewhere pane padding is 8px vertical and 12px horizontal, the tree indents 12px per level, and the icon-to-label gap is 6px.
 - **Monospace with tabular digits** for addresses, signatures, tx IDs, source IDs, amounts and timestamps. Always.
 - **Truncation:**

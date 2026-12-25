@@ -4,7 +4,7 @@ Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-09, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-10, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -95,6 +95,15 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 - **Out of scope:** Dragging or popping out the pane (BW-07-08); Explorer, Search and Entities themselves (part 2)
 - **Estimate:** L
 
+### BW-09-10 · Tiers and long words at a glance
+
+- **Goal:** The pane passed, but its tiers and its long text did not read well. A box, a line down the side and an indent took each tier off the edge everything else stands on; every claim said again that it had no receipt; a bare word stood for how sure it is; and a mention took two lines to say where. Now all of it shares one edge, and says a thing once.
+- **Files touched:** `packages/ui/src/atoms/{Confidence,EvidenceTag}/**`, `packages/ui/src/molecules/{ClaimRow,EntityChip,SubjectHeader}/**`, `packages/ui/src/organisms/{BacklinksSection,ClaimsSection}/**`, `packages/shell/src/views/Inspector/**`, `apps/web/e2e/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-09-09
+- **Acceptance:** A tier is a diamond, full, half full or empty, with its word, and the word is read out where only the mark shows (test); a tier of several claims with no receipt says so once, and a mixed tier on each that lacks one (test); a stated word reads as high confidence (test); a long claim is cut at three lines in a list and whole when opened (story); a mention is one row that ends in its line, and its title says how it is mentioned (test). Plus the Definition of Done.
+- **Out of scope:** The Rugburn light theme, whose observed is green as in the replay
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-09-C01 · Address (molecule)
@@ -126,7 +135,7 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 
 ### BW-09-C04 · EvidenceTag (atom)
 
-- **Goal:** Marks a claim as observed, derived or hypothesis, in a word or its first letter, so it's never colour-only. The border is the line its links have in the graph.
+- **Goal:** Marks a claim as observed, derived or hypothesis, with a mark that is full, half full or empty, and its word, so it's never colour-only.
 - **Files touched:** `packages/ui/src/atoms/EvidenceTag/{EvidenceTag.tsx,EvidenceTag.module.css,EvidenceTag.test.tsx,EvidenceTag.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
