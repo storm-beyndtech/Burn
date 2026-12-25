@@ -25,7 +25,7 @@ describe("icon registry", () => {
   });
 
   it("refuses a name that is not a role", () => {
-    // @ts-expect-error "folder" is a glyph, not a role: an unknown name is a type error.
-    expect(() => glyphFor("folder")).toThrow();
+    // @ts-expect-error "folder-tree" is a glyph, not a role: an unknown name is a type error.
+    expect(() => glyphFor("folder-tree")).toThrow();
   });
 });

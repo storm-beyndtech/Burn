@@ -33,6 +33,15 @@ export const iconNames = [
   "refresh",
   "play",
   "pause",
+  // Files
+  "folder",
+  "folder-open",
+  "file",
+  "note",
+  "table",
+  "data",
+  "script",
+  "picture",
   // Ordering
   "move-up",
   "move-down",
