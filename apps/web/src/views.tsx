@@ -1,10 +1,14 @@
 import {
   createViewsRegistry,
   defaultArrangement,
+  Explorer,
   Frame,
   Inspector,
+  type ItemViewer,
+  type ItemViewProps,
   placeholderViews,
   Runs,
+  useItems,
   useViewState,
   type ViewEntry,
   type ViewProps,
@@ -12,6 +16,7 @@ import {
 } from "@burn/shell";
 import { sigmaSkin, useTheme } from "@burn/themes";
 import { LoadingState } from "@burn/ui";
+import type { ViewerProps } from "@burn/viewers";
 import {
   CampaignView,
   callNode,
@@ -38,10 +43,11 @@ export type CaseState =
 
 export const CaseContext = createContext<CaseState>({ status: "loading" });
 
-/** What every view takes from the open case: its index, or null while it loads, and any error. */
+/** What every view takes from the open case: its files and index, or null while it loads, and any error. */
 function useCase() {
   const open = useContext(CaseContext);
   return {
+    source: open.status === "ready" ? open.source : null,
     index: open.status === "ready" ? open.index : null,
     runs: open.status === "ready" ? open.runs : undefined,
     error: open.status === "error" ? open.message : null,
@@ -101,6 +107,50 @@ function TimelinePanel(_: ViewProps) {
   return <TimelineView index={index} error={error} {...(runs && { runs })} />;
 }
 
+/** The case's files. One picked opens beside the map, in the viewer that reads it. */
+function ExplorerPanel({ stateKey }: ViewProps) {
+  const { source, error } = useCase();
+  const { open, shown } = useItems();
+  return (
+    <Explorer
+      source={source}
+      error={error}
+      stateKey={stateKey}
+      {...(shown?.type === "file" && { shown: shown.id })}
+      onOpen={open}
+    />
+  );
+}
+
+/** Loaded with the first file opened: the viewers bring the text editor. */
+const FileViewer = lazy(async () => {
+  const { viewers } = await import("@burn/viewers");
+  return {
+    default: function FileViewer(props: ViewerProps) {
+      const View = viewers.find((viewer) => viewer.canOpen(props.item))?.component;
+      return View ? <View {...props} /> : null;
+    },
+  };
+});
+
+function FilePanel({ item }: ItemViewProps) {
+  const { source, index } = useCase();
+  const { open } = useItems();
+  const read = useMemo(() => source && ((path: string) => source.read(path)), [source]);
+  const waiting = <LoadingState rows={6} label="Loading the file" />;
+  if (!read) return waiting;
+  return (
+    <Suspense fallback={waiting}>
+      <FileViewer item={item} index={index} read={read} onOpen={(next) => open(next)} />
+    </Suspense>
+  );
+}
+
+/** One tab for every file: which viewer reads it is the viewers' to say, once they are loaded. */
+const itemViewers: readonly ItemViewer[] = [
+  { viewerId: "file", canOpen: ({ type }) => type === "file", component: FilePanel },
+];
+
 /** Loaded with the first call picked: it brings the text editor, which nothing else here needs yet. */
 const AgentCallViewer = lazy(() =>
   import("@burn/viewers").then((viewers) => ({ default: viewers.AgentCallViewer })),
@@ -139,6 +189,7 @@ function WaterfallPanel(_: ViewProps) {
 /** The views BW-06-19, BW-09-07 and BW-10-08 put in the default arrangement's slots. The selection store is the session's. */
 const real: Record<string, ComponentType<ViewProps>> = {
   campaign: CampaignPanel,
+  explorer: ExplorerPanel,
   graph: GraphPanel,
   inspector: InspectorPanel,
   map: MapPanel,
@@ -173,5 +224,5 @@ export function CaseFrame({ views }: { views: ViewsRegistry }) {
   const detail =
     picked !== undefined &&
     (index?.graph.hasNode(picked) || runs?.some((call) => callNode(call) === picked) || false);
-  return <Frame views={views} detail={detail} />;
+  return <Frame views={views} viewers={itemViewers} detail={detail} />;
 }

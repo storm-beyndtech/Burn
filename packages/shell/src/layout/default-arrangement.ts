@@ -39,8 +39,8 @@ export const defaultArrangement: Arrangement = {
     initialSize: px(sizes.sidebarMin),
     minimumSize: px(sizes.sidebarMin),
     maximumSize: px(sizes.sidebarMax),
-    // Explorer, Search and Entities join here as they are built; until then there is no left side.
-    views: [],
+    // Search and Entities join here as they are built.
+    views: [{ id: "explorer", title: "files" }],
   },
   centre: [
     { id: "map", title: "map" },

@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
 /** Every view that is always there; the Inspector comes with a selection. */
-const VIEWS = ["map", "graph", "proof", "campaign", "agents", "timeline"];
+const VIEWS = ["files", "map", "graph", "proof", "campaign", "agents", "timeline"];
 
 const group = (page: Page, tab: string) =>
   page.locator(".dv-groupview").filter({ has: page.locator(".dv-tab", { hasText: tab }) });
@@ -108,8 +108,8 @@ test("what was picked on a phone is beside the views once it is wide again", asy
   expect(await tabs(page)).toContain("Inspector");
 
   await page.setViewportSize(desktop);
-  await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(4);
   await expect(inspector).toBeVisible();
   await inspector.getByRole("button", { name: "Close" }).click();
-  await expect(page.locator(".dv-groupview:visible")).toHaveCount(2);
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
 });

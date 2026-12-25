@@ -1,4 +1,10 @@
-export { placeholderViews } from "./chrome/Workspace";
+export {
+  type Items,
+  type ItemViewer,
+  type ItemViewProps,
+  placeholderViews,
+  useItems,
+} from "./chrome/Workspace";
 export {
   PROPOSAL_KEYS,
   PROPOSAL_OPEN,

@@ -22,6 +22,7 @@ export const iconNames = [
   "float",
   "popout",
   "hide",
+  "sidebar",
   // Actions
   "filter",
   "sort",

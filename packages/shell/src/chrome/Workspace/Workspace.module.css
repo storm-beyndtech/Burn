@@ -21,11 +21,22 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
-/* A group's own buttons, at the right end of its tab strip. */
+/* A tab only looked at: the next one takes its place. */
+.root [data-preview] {
+  font-style: italic;
+}
+
+/* A group's own buttons, at an end of its tab strip. */
 .actions {
   display: flex;
   align-items: center;
   gap: var(--space-half);
   height: var(--tab-height);
   padding-inline: var(--space-1);
+}
+
+/* The line between two groups goes with either of them: a hidden side leaves none at the edge. */
+.root :global(.dv-view-container > .dv-view:not(.visible))::before,
+.root :global(.dv-view-container > .dv-view:not(.visible) + .dv-view)::before {
+  content: none;
 }

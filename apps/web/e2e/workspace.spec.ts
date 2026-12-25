@@ -16,15 +16,17 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   const tabsOf = (tab: string) => group(page, tab).locator(".dv-tab");
   await expect(tabsOf("map")).toHaveText(["map", "graph", "proof", "campaign", "agents"]);
   await expect(tabsOf("timeline")).toHaveText(["timeline"]);
+  await expect(tabsOf("files")).toHaveText(["files"]);
   // Nothing is selected, so there is no right side; nothing unbuilt stands anywhere.
-  await expect(page.locator(".dv-groupview:visible")).toHaveCount(2);
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
   await expect(page.getByTestId("placeholder-view")).toHaveCount(0);
 
   const box = async (testId: string) => page.getByTestId(testId).boundingBox();
   expect((await box("workspace"))?.y).toBe(0);
   expect((await box("workspace"))?.x).toBe(0);
   expect((await box("statusbar"))?.height).toBe(24);
-  expect((await group(page, "map").boundingBox())?.width).toBe(1440);
+  expect((await group(page, "files").boundingBox())?.width).toBe(240);
+  expect((await group(page, "map").boundingBox())?.width).toBeGreaterThanOrEqual(1199);
 });
 
 test("no view covers the tabs of its group", async ({ page }) => {
@@ -99,8 +101,8 @@ test("the timeline expands to its lanes, fills the window, and goes back", async
   expect((await own.boundingBox())?.width).toBe(1440);
   await own.getByRole("button", { name: "Exit full screen" }).click();
   await expect(group(page, "map")).toBeVisible();
-  // Nothing is selected, so leaving full screen brings no empty side with it.
-  await expect(page.locator(".dv-groupview:visible")).toHaveCount(2);
+  // Nothing is selected, so leaving full screen brings back the files and no empty side with them.
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
 
   await own.getByRole("button", { name: "Shrink" }).click();
   await expect.poll(height).toBe(strip);

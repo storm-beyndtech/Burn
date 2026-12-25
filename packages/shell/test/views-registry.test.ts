@@ -56,6 +56,7 @@ describe("views registry", () => {
   it("gives every view of the default arrangement a placeholder entry", () => {
     const ids = placeholderViews(defaultArrangement).map((view) => view.id);
     expect(ids).toEqual([
+      "explorer",
       "map",
       "graph",
       "proof",
@@ -65,7 +66,7 @@ describe("views registry", () => {
       "inspector",
     ]);
     const placements = placeholderViews(defaultArrangement).map((view) => view.defaultPlacement);
-    expect(new Set(placements)).toEqual(new Set(["centre", "below", "right"]));
+    expect(new Set(placements)).toEqual(new Set(["left", "centre", "below", "right"]));
   });
 
   it("types the entry shape", () => {

@@ -3,12 +3,14 @@ import {
   buildIndex,
   type CaseFile,
   type CaseIndex,
+  type CaseSource,
+  FixtureSource,
   type IndexSnapshot,
   restoreIndex,
 } from "@burn/case-model";
 
 /**
- * The sample case the app opens until a folder can be opened (Explorer in M7, FolderSource in
+ * The sample case the app opens until a folder can be opened (FolderSource in
  * M16): the launch desk's own wallets, every note of the desk, the transfers between the wallets
  * they name and the transfers they cite. A worker builds it (case.worker.ts), so the page never blocks while it loads.
  */
@@ -20,15 +22,23 @@ const TRANSFERS = "data/derived/transfers.csv";
 const LAUNCHES = "data/derived/desk_coins.json";
 const RUNS = "agent-runs.jsonl";
 
-/** The case and what the timeline shows beside it: agent runs aren't in the index (ADR-021). */
+/** The case, its files, and what the timeline shows beside it: agent runs aren't in the index (ADR-021). */
 export interface LoadedCase {
+  /** Lists and reads the case's files. */
+  source: CaseSource;
   index: CaseIndex;
   runs: AgentRun[];
 }
 
 /** What the worker posts back. */
 export type CaseMessage =
-  | { type: "loaded"; snapshot: IndexSnapshot; runs: AgentRun[] }
+  | {
+      type: "loaded";
+      snapshot: IndexSnapshot;
+      runs: AgentRun[];
+      /** Every file's bytes by its path, handed over and not copied. */
+      files: Record<string, Uint8Array>;
+    }
   | { type: "failed"; message: string };
 
 /**
@@ -97,7 +107,12 @@ export function loadSampleCase(spawn: () => CaseWorker = spawnCaseWorker): Promi
     worker.addEventListener("message", ({ data }) => {
       worker.terminate();
       if (data.type === "failed") reject(new Error(data.message));
-      else resolve({ index: restoreIndex(data.snapshot), runs: data.runs });
+      else
+        resolve({
+          index: restoreIndex(data.snapshot),
+          runs: data.runs,
+          source: new FixtureSource({ files: data.files }),
+        });
     });
     worker.addEventListener("error", (event) => {
       worker.terminate();

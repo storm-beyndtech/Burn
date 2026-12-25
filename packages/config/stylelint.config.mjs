@@ -25,7 +25,8 @@ export default {
         "fill",
         "stroke",
         "font",
-        "/^font-/",
+        "font-style",
+        "/^font-(?!style$)/",
         "line-height",
         "/^margin/",
         "/^padding/",
@@ -54,6 +55,7 @@ export default {
           outline: borderStyles,
           "outline-style": borderStyles,
           font: [...neutralValues, "/"],
+          "font-style": [...neutralValues, "italic"],
           transition: [
             ...neutralValues,
             "color",

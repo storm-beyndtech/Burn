@@ -200,10 +200,8 @@ function textOf(bytes: Uint8Array): string {
   }
 }
 
-/** The viewer in a tab: any file of the case, read-only. */
+/** The viewer in a tab: any file of the case, read-only. The tab has its name, so this has its path. */
 export function CodeTab({ item, read }: ViewerProps) {
   const { value, ...rest } = useFile(item.id, read, textOf);
-  return (
-    <CodeViewer title={item.title} text={value ?? ""} language={languageOf(item.id)} {...rest} />
-  );
+  return <CodeViewer title={item.id} text={value ?? ""} language={languageOf(item.id)} {...rest} />;
 }
