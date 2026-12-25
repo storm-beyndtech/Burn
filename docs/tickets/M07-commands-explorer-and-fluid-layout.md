@@ -1,10 +1,10 @@
 # M07 · Commands, Explorer and fluid layout
 
-Material file icons and the Explorer, the command registry, keybindings, context keys, Ctrl/Cmd-K and Ctrl/Cmd-P, the Search view, and the fluid layout: every view draggable, splittable, stackable, collapsible to the activity bar, maximisable, floatable and poppable, with a layout envelope per case and mode and a command for every layout action.
+File icons and the Explorer, the command registry, keybindings, context keys, Ctrl/Cmd-K and Ctrl/Cmd-P, the Search view, and the fluid layout: every view draggable, splittable, stackable, collapsible to the activity bar, maximisable, floatable and poppable, with a layout envelope per case and mode and a command for every layout action.
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23 and BW-07-24.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -12,18 +12,18 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ## Concern tickets
 
-### BW-07-01 · Material file-icon subset build
+### BW-07-01 · File icons from Seti
 
-- **Goal:** Script that reads material-icon-theme's manifest and copies the SVGs for our ~150 supported file types plus fallbacks. Waits for a decision: ADR-046 proposes to drop it.
-- **Files touched:** `packages/icons/scripts/build-material-subset.ts`, `packages/icons/src/file-icons/{resolve.ts,manifest.json}`
-- **Depends on:** BW-03-08
-- **Acceptance:** Subset ≤ 300KB total; `resolve('foo.rs')` returns the Rust icon; unknown ext → generic file; NOTICE credits Material Icon Theme (MIT) and Material Design Icons (Apache-2.0). Plus the Definition of Done.
-- **Out of scope:** Full 1,000+ icon set
+- **Goal:** A file has the glyph and the colour it has in VS Code and Cursor: 25 glyphs of Seti, for the kinds of file a case holds. The colours are tokens, so each theme sets its own and one an analyst makes can too. It takes the place of the Material subset, on the terms ADR-046 proposes.
+- **Files touched:** `packages/icons/src/file-icons/{seti.ts,resolve.ts}`, `packages/icons/src/{index.ts,names.ts,sets/lucide.ts}` (the grey glyphs go), `packages/icons/test/**`, `packages/tokens/src/color.ts`, `packages/tokens/test/**`, `packages/themes/src/themes/*.json`, `packages/ui/src/atoms/FileIcon/**`, `NOTICE.md`
+- **Depends on:** BW-03-08, BW-07-C01
+- **Acceptance:** Each kind of file in the list of the ADR has its glyph and its colour, by the ending of its name, and any other the plain file (tests); every colour is a token, and passes 3:1 on the pane in the three themes (test); a receipt keeps the receipt of Burn; NOTICE has the notice of Seti, and docs/intake says where the shapes come from. Plus the Definition of Done.
+- **Out of scope:** Icons for folders: the chevron says it is one, as in both editors; the full Seti set; tabs (BW-07-C14)
 - **Estimate:** S
 
 ### BW-07-02 · File-icon theme setting
 
-- **Goal:** Setting `fileIconTheme: 'material'|'minimal'` with a palette-free toggle in settings state. Waits with BW-07-01: until there is a second set there is nothing to switch.
+- **Goal:** Setting `fileIconTheme` with a palette-free toggle in settings state. Closes if ADR-046 is accepted: there is one set, and a theme sets its colours.
 - **Files touched:** `packages/icons/src/file-icons/theme.ts`
 - **Depends on:** BW-07-01
 - **Acceptance:** Switching re-renders tree icons without reload. Plus the Definition of Done.
@@ -234,11 +234,22 @@ BW-07-24 comes from Storm on 2026-12-24 and 25: the left side had gone with the 
 - **Out of scope:** The ActivityBar (BW-07-13), the tab strip of our own (BW-07-11), opening a folder (M16)
 - **Estimate:** M
 
+BW-07-25, BW-07-01 as it stands now, BW-09-11 and BW-09-C29 come from Storm's review of the first Explorer on 2026-12-25: the list in Cursor beat it, its icons should have colours and not be Material's, scrollbars should hide, and too many files did not open.
+
+### BW-07-25 · A file list like an editor, and scrollbars out of the way
+
+- **Goal:** The first Explorer was worse than the one in Cursor. The rows are now 22px and go edge to edge, a file's glyph stands in the column of the chevrons, the folders a row is in stay at the top while it is scrolled, lines show the depth, and a folder says how much it holds only when it is asked. Everywhere in the app a scrollbar shows only while the pointer is over what it scrolls.
+- **Files touched:** `packages/ui/src/atoms/ScrollArea/**`, `packages/ui/src/molecules/TreeRow/**`, `packages/ui/src/organisms/FileTree/**`, `packages/shell/src/views/Explorer/**`, `packages/viz/src/views/{GraphView,WaterfallView}/*.module.css` and `packages/themes/src/skins/codemirror.ts` (they scroll by themselves), `apps/web/e2e/**`
+- **Depends on:** BW-07-24, BW-07-01
+- **Acceptance:** Up to five open folders are held at the top, and a click on one goes to it (test); the row the keys go to is never under them (test); a screen reader hears each folder once (test); with the pointer elsewhere no scrollbar shows in the file list, a pane, the text of a file or the waterfall (test, e2e); ten thousand files still scroll at p95 of 16.7 ms. Plus the Definition of Done.
+- **Out of scope:** Renaming, dragging, and marks for a changed file (M11)
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-07-C01 · FileIcon (atom)
 
-- **Goal:** The glyph for a file or a folder, by what kind of file its path says it is.
+- **Goal:** The glyph for a file, in the colour of its kind, or for a folder.
 - **Files touched:** `packages/ui/src/atoms/FileIcon/{FileIcon.tsx,FileIcon.module.css,FileIcon.test.tsx,FileIcon.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/icons/src/{names.ts,index.ts,sets/lucide.ts,file-icons/resolve.ts}` (the glyphs, and which file gets which), `packages/icons/test/**`
 - **Depends on:** Icon (BW-03-C03), BW-03-08; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
@@ -292,7 +303,7 @@ BW-07-24 comes from Storm on 2026-12-24 and 25: the left side had gone with the 
 
 ### BW-07-C07 · TreeRow (molecule)
 
-- **Goal:** One row of the tree: indent, chevron, FileIcon, the name with its ending quieter, and what stands at the end.
+- **Goal:** One row of the tree: indent, a chevron or a FileIcon, the name, and what stands at the end when it is asked.
 - **Files touched:** `packages/ui/src/molecules/TreeRow/{TreeRow.tsx,TreeRow.module.css,TreeRow.test.tsx,TreeRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
@@ -409,9 +420,9 @@ BW-07-24 comes from Storm on 2026-12-24 and 25: the left side had gone with the 
 
 ### BW-07-C20 · FileTree (organism)
 
-- **Goal:** A tree of files that draws only the rows in view, moved through with the keys of VS Code and a type-ahead.
+- **Goal:** A tree of files that draws only the rows in view, moved through with the keys of VS Code and a type-ahead. The folders a row is in stay at the top.
 - **Files touched:** `packages/ui/src/organisms/FileTree/{FileTree.tsx,FileTree.module.css,FileTree.test.tsx,FileTree.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/ui/src/organisms/FileTree/{rows.ts,rows.test.ts}` (the open rows, and where each key goes), `packages/ui/vitest.config.ts` (it ran only `.test.tsx`, so `useCapped.test.ts` never ran)
-- **Depends on:** TreeRow (BW-07-C07); scaffolder BW-02-06; workshop BW-02-05
+- **Depends on:** ScrollArea (BW-02-C05), TreeRow (BW-07-C07); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** L
