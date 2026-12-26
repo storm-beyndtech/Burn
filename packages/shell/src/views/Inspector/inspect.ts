@@ -9,8 +9,9 @@ import {
   mentionable,
   type NodeKind,
   nameWords,
+  nodeId,
   type QueryApi,
-  SolanaSignature,
+  TransactionId,
   textWords,
 } from "@burn/case-model";
 import type { Backlink, Claim, ClaimReceipt } from "@burn/ui";
@@ -42,7 +43,7 @@ export interface Inspected {
    * For a wallet, what came in and what went out; for a transaction, who paid and who was paid.
    * Only transfers that name their transaction: the ones that name none are counted apart (ADR-031).
    */
-  money: { in: Flow; out: Flow; reported: number } | null;
+  money: { in: Flow; out: Flow; reported: number; dust: number } | null;
   /** For a wallet, the tokens it launched; for a token, who launched it. */
   launches: readonly Party[];
   /** The first and last time the chain reads place it at; null when none has a time. */
@@ -129,7 +130,7 @@ export function inspect(
     if (target.kind === "observation")
       return { node: to, id: to.slice("observation:".length), type: "obs" };
     if (target.kind !== "unresolved") return null;
-    const type = SolanaSignature.safeParse(target.target).success ? "tx" : "obs";
+    const type = TransactionId.safeParse(target.target).success ? "tx" : "obs";
     return { node: to, id: target.target, type, missing: true };
   };
   const unique = (receipts: readonly (InspectedReceipt | null)[]) => {
@@ -142,7 +143,7 @@ export function inspect(
       .filterOutEdges(claim, (_edge, { kind }) => kind === "cites")
       .map((edge) => receiptOf(graph.target(edge)));
 
-  // A record is its note, and what the claims in that note cite is what the record rests on.
+  // A record is its note, and what that note and the claims in it cite is what the record rests on.
   const claimsIn = new Map<string, string[]>();
   for (const claim of every("claim")) {
     const { file } = graph.getNodeAttributes(claim).source;
@@ -159,7 +160,10 @@ export function inspect(
         receipts: unique(cited(about)),
       };
     if (made.kind === "observation") {
-      const claims = made.sources.flatMap(({ file }) => claimsIn.get(file) ?? []);
+      const claims = made.sources.flatMap(({ file }) => [
+        nodeId.note(file),
+        ...(claimsIn.get(file) ?? []),
+      ]);
       return {
         ...base,
         tier: "observed",
@@ -261,8 +265,19 @@ export function inspect(
   );
 
   const record = claimOf(id);
+  // On an EVM chain a transfer's receipt is its transaction's hash (ADR-046), so a wallet rests on
+  // the transactions of its transfers, in the order they happened.
+  const hashes: (InspectedReceipt | null)[] = [];
+  if (node.kind === "wallet" && node.chain !== "solana") {
+    const moves = graph
+      .mapEdges(id, (_edge, edge) => edge)
+      .filter((edge) => edge.kind === "funds" && edge.tx !== null)
+      .sort((a, b) => byText(a.firstSeen ?? "", b.firstSeen ?? ""));
+    for (const { amount, tx } of moves as (GraphEdge & { kind: "funds"; tx: string })[])
+      hashes.push(receiptOf(nodeId.tx(amount.chain, tx)));
+  }
   // A record's receipts are what it rests on. Anything else shows them under what is said about it.
-  const receipts = record ? record.receipts : [];
+  const receipts = record ? record.receipts : unique(hashes);
 
   let seen: Inspected["seen"] = null;
   const see = (edge: GraphEdge) => {
@@ -276,12 +291,14 @@ export function inspect(
   const jobs = jobsIn(index);
   const moved: { in: GraphEdge[]; out: GraphEdge[] } = { in: [], out: [] };
   let reported = 0;
+  let dust = 0;
   let feePayer: Party | null = null;
   const launches: Party[] = [];
   if (node.kind === "tx") {
     for (const edge of api.inTransaction(node.signature)) {
       const attributes = graph.getEdgeAttributes(edge);
-      if (attributes.kind === "funds") {
+      if (attributes.kind === "funds" && attributes.dust) dust += 1;
+      else if (attributes.kind === "funds") {
         moved.in.push(attributes);
         moved.out.push(attributes);
       }
@@ -295,7 +312,9 @@ export function inspect(
       if (attributes.kind === "launches")
         launches.push(partyOf(index, to === id ? from : to, jobs));
       if (node.kind !== "wallet" || attributes.kind !== "funds") return;
-      if (isReported(attributes)) reported += 1;
+      // Bait to put a lookalike in front of someone: neither its sum nor its sender is money (ADR-046).
+      if (attributes.dust) dust += 1;
+      else if (isReported(attributes)) reported += 1;
       else moved[to === id ? "in" : "out"].push(attributes);
     });
   const money =
@@ -304,6 +323,7 @@ export function inspect(
           in: flowOf(index, moved.in, "from", jobs),
           out: flowOf(index, moved.out, "to", jobs),
           reported,
+          dust,
         }
       : null;
 

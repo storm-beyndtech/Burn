@@ -13,6 +13,7 @@ import {
   mentionable,
   mentionEdge,
   nameWords,
+  qualifiedKey,
   sortCandidates,
   textWords,
   UNRESOLVED,
@@ -90,6 +91,8 @@ interface NodeKeys {
   path?: string | undefined;
   stem?: string | undefined;
   chainKey?: string | undefined;
+  /** An EVM address with its chain in front. */
+  qualified?: string | undefined;
   mention?: string | undefined;
 }
 
@@ -146,9 +149,11 @@ function keysOf(node: GraphNode | undefined): NodeKeys {
   if (node.kind === "wallet")
     return {
       chainKey: node.address,
+      qualified: qualifiedKey(node),
       mention: mentionable(node.address) ? node.address : undefined,
     };
-  if (node.kind === "token" || node.kind === "program") return { chainKey: node.address };
+  if (node.kind === "token" || node.kind === "program")
+    return { chainKey: node.address, qualified: qualifiedKey(node) };
   return {};
 }
 
@@ -406,6 +411,7 @@ class Engine {
       // A node's position moves with its first occurrence: every table it's in re-picks.
       this.rekey(this.records, before.record, after.record, id, dirty.exact);
       this.rekey(this.chainKeys, before.chainKey, after.chainKey, id, dirty.exact);
+      this.rekey(this.chainKeys, before.qualified, after.qualified, id, dirty.exact);
       this.rekey(this.notePaths, before.path, after.path, id, dirty.lower);
       this.rekey(this.stems, before.stem, after.stem, id, dirty.lower);
       this.rekey(this.nodeNames, before.mention, after.mention, id, dirty.names);
@@ -479,12 +485,25 @@ class Engine {
     return best;
   }
 
-  /** A signature names its last transaction; an address names its first wallet, token or program. */
+  /**
+   * A signature names its last transaction; an address names its first wallet, token or program, or
+   * nothing when several chains use it.
+   */
   private chainKey(name: string) {
     const ids = this.chainKeys.get(name);
     if (!ids) return undefined;
     const txs = new Set([...ids].filter((id) => this.nodeOcc.get(id)?.[0]?.item.kind === "tx"));
-    return txs.size ? this.last(txs) : this.first(ids);
+    if (txs.size) return this.last(txs);
+    return this.onOneChain(ids) ? this.first(ids) : undefined;
+  }
+
+  private onOneChain(ids: Set<string>) {
+    const chains = new Set<string>();
+    for (const id of ids) {
+      const node = this.nodeOcc.get(id)?.[0]?.item;
+      if (node && "chain" in node) chains.add(node.chain);
+    }
+    return chains.size <= 1;
   }
 
   /** Links and note names whose resolution may have moved. */
@@ -661,7 +680,9 @@ class Engine {
 
   /** As the full build: a node's name first, then a note's name if one note has it. */
   private nameTarget(name: string): string | null | undefined {
-    const node = this.first(this.nodeNames.get(name));
+    const nodes = this.nodeNames.get(name);
+    if (nodes && !this.onOneChain(nodes)) return null;
+    const node = this.first(nodes);
     if (node) return node;
     const owners = this.noteNames.get(name);
     if (!owners || !mentionable(name)) return undefined;

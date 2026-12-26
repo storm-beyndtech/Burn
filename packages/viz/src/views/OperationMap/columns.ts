@@ -15,6 +15,9 @@ import type { Job, JobKind } from "../../projections/jobs";
  * - **Rows cross little.** Blocks are ordered by the replay's barycentre sweeps and swaps, then each
  *   stands as level with the blocks it deals with as its neighbours allow.
  *
+ * A case can say where its wallets stand instead, stage by stage (ADR-046). Then a column is a stage,
+ * each wallet is a mark of its own, and one with no stage waits in the tray under the map.
+ *
  * It is computed, not simulated: the same links give the same map, in whatever order they come.
  * Where a wallet stands is presentation, never evidence (09-visualization).
  */
@@ -59,12 +62,17 @@ const CROWD_ROWS = 12;
 /** The space between columns, stretched toward a panel's shape within these. */
 const COLUMN_LEAST = 190;
 const COLUMN_MOST = 760;
+/** A case that gives its columns has few of them, and crowds stand one by one: they spread further. */
+const STAGED_MOST = 1_400;
 const ASPECT = 2.4;
 const SWEEPS = 6;
 const SWAP_PASSES = 12;
 const LEVEL_PASSES = 8;
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The column each wallet stands in, where the case says. */
+export type Stages = ReadonlyMap<string, number>;
 
 /** Each wallet's column and first funder. */
 function stepsOf(ids: readonly string[], links: readonly FundsLink[]) {
@@ -167,6 +175,7 @@ function blocksOf(
   column: ReadonlyMap<string, number>,
   funderOf: ReadonlyMap<string, string>,
   real: readonly FundsLink[],
+  staged: boolean,
 ): Block[] {
   // A wallet nothing funded is alike another that first paid the same wallet.
   const firstPaid = new Map<string, FundsLink>();
@@ -208,7 +217,7 @@ function blocksOf(
     let groups = at === null ? [members] : group((id) => `${jobAt(id)} ${kin(id)}`);
     if (at !== null && tall(groups) > TALL_COLUMN) groups = group(jobAt);
     for (const list of groups) {
-      const crowd = list.length >= CROWD;
+      const crowd = list.length >= CROWD && !staged;
       for (const each of crowd ? [list] : list.map((id) => [id])) {
         blocks.push({
           id: crowd ? `crowd:${at ?? "none"}:${each[0]}` : (each[0] as string),
@@ -269,14 +278,17 @@ function settle(blocks: readonly Block[], wanted: readonly number[]): number[] {
 /** Sums taken in another order differ in their last digits; the layout doesn't keep them. */
 const tidy = (value: number) => Math.round(value * 100) / 100;
 
-/** Lays the whole case out. */
+/** Lays the whole case out, by the stages the case gives when it gives any. */
 export function layoutCase(
   ids: readonly string[],
   links: readonly FundsLink[],
   jobs: ReadonlyMap<string, Job>,
+  stages?: Stages,
 ): CaseLayout {
-  const { column, funderOf, real } = stepsOf(ids, links);
-  const blocks = blocksOf(ids, jobs, column, funderOf, real);
+  const { column: steps, funderOf, real } = stepsOf(ids, links);
+  const staged = stages !== undefined && stages.size > 0;
+  const column = staged ? stages : steps;
+  const blocks = blocksOf(ids, jobs, column, funderOf, real, staged);
   const blockOf = new Map<string, number>();
   blocks.forEach((block, at) => {
     for (const id of block.members) blockOf.set(id, at);
@@ -321,8 +333,10 @@ export function layoutCase(
     let sum = 0;
     let weight = 0;
     for (const [other, shared] of near[at] ?? []) {
-      const there = (blocks[other] as Block).column as number;
-      if (there === own || (side !== 0 && Math.sign(there - own) !== side)) continue;
+      const there = (blocks[other] as Block).column;
+      // A wallet in the tray has no row to be level with.
+      if (there === null || there === own || (side !== 0 && Math.sign(there - own) !== side))
+        continue;
       const pull = Math.sqrt(shared);
       sum += (row[other] as number) * pull;
       weight += pull;
@@ -402,7 +416,10 @@ export function layoutCase(
   });
   const filled = widths.reduce((sum, width) => sum + width, 0);
   const wide = ((bottom - top) * ASPECT - filled) / Math.max(1, columns.length - 1);
-  const space = Math.min(COLUMN_MOST, Math.max(COLUMN_LEAST, Number.isFinite(wide) ? wide : 0));
+  const space = Math.min(
+    staged ? STAGED_MOST : COLUMN_MOST,
+    Math.max(COLUMN_LEAST, Number.isFinite(wide) ? wide : 0),
+  );
   const places: Record<string, Point> = {};
   const put = (block: Block, middleX: number, middleY: number, tray = false) => {
     const { rows, across } = block.crowd

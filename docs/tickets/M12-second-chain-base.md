@@ -36,3 +36,39 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Acceptance:** Both cases pass `burn verify`; the e2e test opens each and finds the same views populated. Plus the Definition of Done.
 - **Out of scope:** Chain-specific views
 - **Estimate:** M
+
+### BW-12-04 · Imported EVM cases in the case model
+
+- **Goal:** The case model holds Ethereum, Base and Optimism beside Solana, and imports a traced flow with every transaction hash kept (ADR-046).
+- **Files touched:** `packages/case-model/{src,test,schema}/**`, `turbo.json`, `biome.json`, `.gitignore`
+- **Depends on:** BW-04-12, BW-04-18
+- **Acceptance:** One 0x address on two chains is two nodes; hex keys match whatever their case; base units are integers from the file to the edge; a synthetic flow case imports with no problems; the real case, when it is on the machine, gives the totals it states and the test says so when it is absent. Plus the Definition of Done.
+- **Out of scope:** Fetching or verifying EVM transactions (BW-12-02)
+- **Estimate:** L
+
+### BW-12-05 · Stages, dust and statements in the views
+
+- **Goal:** The map stands wallets in the columns a case gives, the map and the timeline keep dust apart from money, and the timeline has a lane for public statements (ADR-046).
+- **Files touched:** `packages/viz/{src,test}/**`
+- **Depends on:** BW-12-04, OperationMap (BW-06-C16), TimelineView (BW-06-C18), GraphView (BW-06-C14)
+- **Acceptance:** A case with no stages, dust or statements is drawn as before; Play stays inside the shared time window; a statement never shows in the observations lane. Plus the Definition of Done.
+- **Out of scope:** New views
+- **Estimate:** L
+
+### BW-12-06 · EVM transactions and statements in the Inspector
+
+- **Goal:** The Inspector names a chain, a transaction hash, the part a case gives a wallet and who made a statement (ADR-046).
+- **Files touched:** `packages/shell/src/views/Inspector/**`, `packages/viewers/src/ReceiptViewer/**`
+- **Depends on:** BW-12-04, BW-09-07
+- **Acceptance:** A 0x hash the case doesn't hold reads as a missing transaction, not an observation; a statement is never shown as observed. Plus the Definition of Done.
+- **Out of scope:** Opening a block explorer
+- **Estimate:** S
+
+### BW-12-07 · Open a case from this machine, in development
+
+- **Goal:** `/?case=NAME` opens `cases/NAME.json` in the dev server, over the time between its first and last milestone (ADR-046).
+- **Files touched:** `apps/web/src/**`, `apps/web/vite.config.ts`
+- **Depends on:** BW-12-05
+- **Acceptance:** The production build has no local-case code and no case; a name can't be a path; the sample case opens as before. Plus the Definition of Done.
+- **Out of scope:** Opening a folder (M16)
+- **Estimate:** S

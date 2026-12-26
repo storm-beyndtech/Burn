@@ -50,23 +50,112 @@ export const SolanaAddress = base58Of(32, "32,44", "Solana address (32 bytes)");
 export const SolanaSignature = base58Of(64, "64,88", "Solana signature (64 bytes)");
 
 /**
- * The chains a case can hold. Solana is the first chain; Base joins with the
- * EVM adapter (ADR-028), and its 0x addresses and wei amounts with it.
+ * The EVM chains a case can name (ADR-046). They are read from an import; fetching from them and
+ * `burn verify` against them wait for the EVM adapter (ADR-028, M12).
  */
-export const Chain = z.enum(["solana"]);
+export const EvmChain = z.enum(["ethereum", "base", "optimism"]);
+export type EvmChain = z.infer<typeof EvmChain>;
+
+/** The chains a case can hold. Solana is the first, and the only one with an adapter. */
+export const Chain = z.enum(["solana", "ethereum", "base", "optimism"]);
 export type Chain = z.infer<typeof Chain>;
 
+/** Each EVM chain's id (EIP-155), as wallets and explorers number them. */
+export const EVM_CHAIN_ID: Readonly<Record<EvmChain, number>> = {
+  ethereum: 1,
+  base: 8453,
+  optimism: 10,
+};
+
+export const CHAIN_NAME: Readonly<Record<Chain, string>> = {
+  solana: "Solana",
+  ethereum: "Ethereum",
+  base: "Base",
+  optimism: "Optimism",
+};
+
+const CHAIN_BY_ID = new Map<string, Chain>(
+  EvmChain.options.map((chain) => [`eip155:${EVM_CHAIN_ID[chain]}`, chain]),
+);
+
+/** The chain a file names: `base`, or its CAIP-2 id `eip155:8453`. Undefined for any other. */
+export function readChain(written: string): Chain | undefined {
+  const name = written.trim().toLowerCase();
+  const chain = Chain.safeParse(name);
+  return chain.success ? chain.data : CHAIN_BY_ID.get(name);
+}
+
+/** An EVM address: 20 bytes, hex. Read in any case, as checksums mix it, and kept lowercase. */
+export const EvmAddress = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{40}$/, "must be an EVM address (0x and 20 bytes)")
+  .toLowerCase();
+
+/** An EVM transaction hash: 32 bytes, hex, kept lowercase. */
+export const EvmTxHash = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{64}$/, "must be an EVM transaction hash (0x and 32 bytes)")
+  .toLowerCase();
+
+/** An address or a transaction on any chain a case can hold; its chain says which form is right. */
+export const ChainAddress = z.union([SolanaAddress, EvmAddress]);
+export const TransactionId = z.union([SolanaSignature, EvmTxHash]);
+
+/** Whether an address, or a transaction, is written as its chain writes them. */
+export const addressFits = (chain: Chain, address: string) =>
+  (chain === "solana" ? SolanaAddress : EvmAddress).safeParse(address).success;
+export const transactionFits = (chain: Chain, id: string) =>
+  (chain === "solana" ? SolanaSignature : EvmTxHash).safeParse(id).success;
+
 /**
- * An amount with its chain and asset (ADR-021 as amended by ADR-028). `units`
- * is a bigint in the asset's smallest unit: lamports for SOL, the mint's base
- * units for a token. Never a float.
+ * A chain key as the case holds it: EVM hex in lowercase, with or without the chain in front
+ * (`base:0x…`), so one address written two ways is one address. Anything else is left as written.
  */
-export const Amount = z.strictObject({
+export const chainKey = (text: string) =>
+  /^(?:[a-z]+:)?0x[0-9a-f]+$/i.test(text) ? text.toLowerCase() : text;
+
+/**
+ * A token by its ticker, for a source that names it but not its contract. It says less than a
+ * contract does, so it never stands for one: the two are different assets.
+ */
+export const Ticker = z.string().regex(/^[A-Za-z0-9$][A-Za-z0-9.$_+-]{0,31}$/, "must be a ticker");
+
+const SolanaAmount = z.strictObject({
   chain: z.literal("solana"),
   asset: z.union([z.literal("SOL"), SolanaAddress]),
   units: z.bigint().nonnegative(),
 });
+const EvmAmount = z.strictObject({
+  chain: EvmChain,
+  /** `ETH` for the chain's own coin, a token's contract, or its ticker when that is all there is. */
+  asset: z.union([EvmAddress, Ticker]),
+  units: z.bigint().nonnegative(),
+});
+
+/**
+ * An amount with its chain and asset (ADR-021 as amended by ADR-028). `units`
+ * is a bigint in the asset's smallest unit: lamports for SOL, wei for ETH, the token's own base
+ * units for a token. Never a float.
+ */
+export const Amount = z.discriminatedUnion("chain", [SolanaAmount, EvmAmount]);
 export type Amount = z.infer<typeof Amount>;
+
+/** An amount a transfer moved, with where its point goes. */
+const decimals = z.number().int().min(0).max(30);
+export const MovedAmount = z.discriminatedUnion("chain", [
+  SolanaAmount.extend({ decimals }),
+  EvmAmount.extend({
+    decimals,
+    /** The ticker the source gives beside a contract, to read it by. */
+    symbol: Ticker.optional(),
+    /**
+     * The source gives the figure a reader sees, `5 TAOT`, and not the token's decimals: `units`
+     * and `decimals` hold that figure as written, and aren't base units (ADR-046).
+     */
+    displayed: z.literal(true).optional(),
+  }),
+]);
+export type MovedAmount = z.infer<typeof MovedAmount>;
 
 /**
  * A decimal amount as a case writes it (`0.918524820` SOL) in exact base units (918524820
@@ -93,11 +182,10 @@ export const DecimalUnits = z.string().regex(/^(?:0|[1-9][0-9]*)$/, "must be who
  * lose precision above 2^53. Decoding gives an `Amount` with a bigint; encoding writes it back.
  */
 export const AmountRecord = z.codec(
-  z.strictObject({
-    chain: z.literal("solana"),
-    asset: z.union([z.literal("SOL"), SolanaAddress]),
-    units: DecimalUnits,
-  }),
+  z.discriminatedUnion("chain", [
+    SolanaAmount.extend({ units: DecimalUnits }),
+    EvmAmount.extend({ units: DecimalUnits }),
+  ]),
   Amount,
   {
     decode: (record) => ({ ...record, units: BigInt(record.units) }),

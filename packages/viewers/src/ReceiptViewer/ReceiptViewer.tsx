@@ -4,7 +4,7 @@ import {
   createQueryApi,
   type IndexedNode,
   Receipt,
-  SolanaSignature,
+  TransactionId,
 } from "@burn/case-model";
 import {
   EmptyState,
@@ -206,9 +206,9 @@ export function entitiesOf({ params }: Receipt, index: CaseIndex): ReceiptEntity
   }
   for (const id of found.keys()) touched.delete(id);
   const byId = (a: ReceiptEntity, b: ReceiptEntity) => comparePaths(a.id, b.id);
-  // A signature is an entity by its shape, known to the case or not.
+  // A transaction's id is an entity by its shape, known to the case or not.
   const unknown = [...asked]
-    .filter((id) => SolanaSignature.safeParse(id).success)
+    .filter((id) => TransactionId.safeParse(id).success)
     .filter((id) => ![...found.values()].some((entity) => entity.id === id))
     .map((id): ReceiptEntity => ({ kind: "tx", id }));
   return [...unknown, ...[...found.values()].sort(byId), ...[...touched.values()].sort(byId)];

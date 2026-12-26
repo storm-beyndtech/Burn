@@ -7,9 +7,9 @@ import type { Block, Places, Point } from "./columns";
  * `map-renderer.ts` at `33d4a49`): each wallet, its block, and for each pair of blocks one ribbon
  * per layer carrying the links between them.
  */
-export type OperationLayer = "funds" | "payer" | "signer" | "cosigner";
+export type OperationLayer = "funds" | "payer" | "signer" | "cosigner" | "dust";
 
-/** One link: a summed funds total, or a role between two wallets. */
+/** One link: a summed funds total, a role between two wallets, or dust one sent another. */
 export interface MapEdge {
   id: string;
   layer: OperationLayer;
@@ -33,6 +33,8 @@ export interface SceneNode {
   /** In world units: a lone wallet is larger, and more so with more links. */
   r: number;
   job: Job;
+  /** The part the case says it plays (ADR-046). */
+  part?: string;
   /** The wallets it shares funds with. */
   partners: number;
   first: number | null;
@@ -85,7 +87,7 @@ export interface Scene {
   /** How many of the links are funds. */
   funds: number;
   /** Where each column stands: its middle block, so one dragged away doesn't take the name along. */
-  columns: readonly { step: number; x: number }[];
+  columns: readonly { step: number; x: number; name?: string }[];
   ribbons: Ribbon[];
   ribbonsBy: Readonly<Record<OperationLayer, readonly Ribbon[]>>;
   ribbonOf: ReadonlyMap<string, Ribbon>;
@@ -197,11 +199,13 @@ export function shiftScene(scene: Scene, ids: readonly string[], dx: number, dy:
 }
 
 export function buildScene(
-  wallets: readonly { id: string; label: string; first: number | null }[],
+  wallets: readonly { id: string; label: string; first: number | null; part?: string }[],
   edges: readonly MapEdge[],
   blocks: readonly Block[],
   places: Places,
   jobs: ReadonlyMap<string, Job>,
+  /** What each column is called, where the case says; the rest say how many steps they are. */
+  names: ReadonlyMap<number, string> = new Map(),
 ): Scene {
   const byId = new Map(wallets.map((wallet) => [wallet.id, wallet]));
   const partners = new Map<string, Set<string>>();
@@ -317,7 +321,8 @@ export function buildScene(
     columns: [...spread]
       .map(([step, xs]) => {
         xs.sort((a, b) => a - b);
-        return { step, x: xs[xs.length >> 1] as number };
+        const name = names.get(step);
+        return { step, x: xs[xs.length >> 1] as number, ...(name !== undefined && { name }) };
       })
       .sort((a, b) => a.step - b.step),
     ribbons: [...ribbons.values()],
@@ -326,6 +331,7 @@ export function buildScene(
       payer: byLayer("payer"),
       signer: byLayer("signer"),
       cosigner: byLayer("cosigner"),
+      dust: byLayer("dust"),
     },
     ribbonOf,
     edgesOf,

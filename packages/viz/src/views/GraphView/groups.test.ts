@@ -45,6 +45,14 @@ describe("colour groups", () => {
     expect(match("   ")).toEqual([]);
   });
 
+  it("parse part:, the part a case says a wallet plays (ADR-046)", () => {
+    const parsed = parseGroupQuery("part:cluster");
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.match({ ...HUB, part: "Cluster wallet" })).toBe(true);
+    expect(parsed.match({ ...HUB, part: "CoW Protocol" })).toBe(false);
+    expect(parsed.match(HUB)).toBe(false);
+  });
+
   it("explain a query that doesn't parse", () => {
     expect(parseGroupQuery("tag:desk")).toEqual({
       ok: false,
