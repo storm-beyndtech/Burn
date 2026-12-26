@@ -14,7 +14,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-01 · File icons from Seti
 
-- **Goal:** A file has the glyph and the colour it has in VS Code and Cursor: 25 glyphs of Seti, for the kinds of file a case holds. The colours are tokens, so each theme sets its own and one an analyst makes can too. It takes the place of the Material subset, on the terms ADR-046 proposes.
+- **Goal:** A file has the glyph and the colour it has in VS Code and Cursor: 25 glyphs of Seti, for the kinds of file a case holds. The colours are tokens, so each theme sets its own and one an analyst makes can too. It takes the place of the Material subset, on the terms ADR-047 proposes.
 - **Files touched:** `packages/icons/src/file-icons/{seti.ts,resolve.ts}`, `packages/icons/src/{index.ts,names.ts,sets/lucide.ts}` (the grey glyphs go), `packages/icons/test/**`, `packages/tokens/src/color.ts`, `packages/tokens/test/**`, `packages/themes/src/themes/*.json`, `packages/ui/src/atoms/FileIcon/**`, `NOTICE.md`
 - **Depends on:** BW-03-08, BW-07-C01
 - **Acceptance:** Each kind of file in the list of the ADR has its glyph and its colour, by the ending of its name, and any other the plain file (tests); every colour is a token, and passes 3:1 on the pane in the three themes (test); a receipt keeps the receipt of Burn; NOTICE has the notice of Seti, and docs/intake says where the shapes come from. Plus the Definition of Done.
@@ -23,7 +23,7 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-02 · File-icon theme setting
 
-- **Goal:** Setting `fileIconTheme` with a palette-free toggle in settings state. Closes if ADR-046 is accepted: there is one set, and a theme sets its colours.
+- **Goal:** Setting `fileIconTheme` with a palette-free toggle in settings state. Closes if ADR-047 is accepted: there is one set, and a theme sets its colours.
 - **Files touched:** `packages/icons/src/file-icons/theme.ts`
 - **Depends on:** BW-07-01
 - **Acceptance:** Switching re-renders tree icons without reload. Plus the Definition of Done.
@@ -223,7 +223,7 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 - **Out of scope:** Finding the transaction (BW-11-14); launches with no transaction; a new tier or a new colour
 - **Estimate:** M
 
-BW-07-24 comes from Storm on 2026-12-24 and 25: the left side had gone with the empty rail (BW-06-40), and the Explorer is the first thing to give it a use again. It is built before the rest of part 2, with BW-07-03, BW-07-C01, BW-07-C07, BW-07-C20 and BW-07-C23, on the terms ADR-046 proposes.
+BW-07-24 comes from Storm on 2026-12-24 and 25: the left side had gone with the empty rail (BW-06-40), and the Explorer is the first thing to give it a use again. It is built before the rest of part 2, with BW-07-03, BW-07-C01, BW-07-C07, BW-07-C20 and BW-07-C23, on the terms ADR-047 proposes.
 
 ### BW-07-24 · The Explorer in the workspace
 
