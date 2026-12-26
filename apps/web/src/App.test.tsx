@@ -34,7 +34,7 @@ afterEach(cleanup);
 const pending = () => new Promise<never>(() => {});
 
 describe("App", () => {
-  it("renders the frame: workspace and status bar, with no empty rail", () => {
+  it("renders the frame: the views down the side, the workspace and the status bar", () => {
     // As main.tsx mounts it: the status bar names the theme in use.
     render(
       <ThemeProvider>
@@ -44,7 +44,8 @@ describe("App", () => {
 
     // No empty title bar above the case (BW-06-35).
     expect(screen.queryByRole("banner")).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Views" })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Views" })).toHaveTextContent("");
+    expect(screen.getByRole("button", { name: "files" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toHaveTextContent("Burn Dark");
   });

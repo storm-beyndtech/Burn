@@ -10,8 +10,8 @@ const width = async (page: Page) =>
 const hypothesis = (page: Page) =>
   page.getByTestId("proof-view").getByRole("button", { name: /^HYP-001/ });
 
-/** All the room there is beside the files, which stay (explorer.spec). */
-const ALL = 1440 - 240;
+/** All the room there is beside the bar and the files, which stay (explorer.spec). */
+const ALL = 1440 - 48 - 240;
 
 async function open(page: Page) {
   await page.goto("/");

@@ -30,9 +30,12 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("frame")).toHaveAttribute("data-layout", "mobile");
 
-  // The Workspace alone, until the ActivityBar has items to hold (BW-07-13). No StatusBar.
+  // The Workspace over the ActivityBar. No StatusBar.
   const workspace = await page.getByTestId("workspace").boundingBox();
-  expect(workspace).toMatchObject({ x: 0, y: 0, ...phone });
+  const bar = await page.getByTestId("activity-bar").boundingBox();
+  expect(workspace).toMatchObject({ x: 0, y: 0, width: phone.width });
+  expect(bar?.y).toBe(workspace?.height);
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(phone.height);
   await expect(page.getByTestId("statusbar")).toBeHidden();
 
   // One group, every view a tab in it, the centre view still in front.
@@ -40,8 +43,8 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
   expect((await tabs(page)).sort()).toEqual([...VIEWS].sort());
   await expect(map(page)).toBeVisible();
 
-  // The group's own tab strip switches views until ActivityBarItem lands.
-  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  // The bar switches views, as the tabs do.
+  await page.getByTestId("activity-bar").getByRole("button", { name: "proof" }).click();
   await expect(page.getByTestId("proof-view")).toBeVisible();
   await expect(map(page)).toBeHidden();
 });

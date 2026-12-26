@@ -83,7 +83,7 @@ test("the folder a row is in stays at the top, and a scrollbar shows only under 
   await open(page);
   const bar = page.getByTestId("explorer").getByTestId("scroll-area-thumb");
   await row(page, "observations").click();
-  await page.mouse.move(20, 300);
+  await page.mouse.move(48 + 20, 300);
   await expect(bar).toBeVisible();
   await page.mouse.wheel(0, 300);
   const held = page.getByTestId("held-folders");
@@ -103,24 +103,24 @@ test("hiding the sidebar gives its room to the views, and it comes back as wide 
 }) => {
   await open(page);
   expect(await width(page, "explorer")).toBe(240);
-  expect(await width(page, "operation-map")).toBeGreaterThanOrEqual(1199);
+  expect(await width(page, "operation-map")).toBeGreaterThanOrEqual(1151);
 
-  await page.mouse.move(240, 300);
+  await page.mouse.move(48 + 240, 300);
   await page.mouse.down();
-  await page.mouse.move(300, 300, { steps: 5 });
+  await page.mouse.move(48 + 300, 300, { steps: 5 });
   await page.mouse.up();
   const wide = await width(page, "explorer");
   expect(wide).toBeGreaterThan(280);
   await row(page, "observations").click();
 
-  await page.getByRole("button", { name: "Hide the sidebar" }).click();
-  await expect.poll(() => width(page, "operation-map")).toBe(1440);
-  await page.getByRole("button", { name: "Show the sidebar" }).click();
+  await page.getByTestId("activity-bar").getByRole("button", { name: "files" }).click();
+  await expect.poll(() => width(page, "operation-map")).toBe(1440 - 48);
+  await page.getByTestId("activity-bar").getByRole("button", { name: "files, hidden" }).click();
   await expect.poll(() => width(page, "explorer")).toBe(wide);
   await expect(row(page, "OBS-001.md")).toBeVisible();
 
   await page.keyboard.press("Control+b");
-  await expect.poll(() => width(page, "operation-map")).toBe(1440);
+  await expect.poll(() => width(page, "operation-map")).toBe(1440 - 48);
   await page.keyboard.press("Control+b");
   await expect.poll(() => width(page, "explorer")).toBe(wide);
 });

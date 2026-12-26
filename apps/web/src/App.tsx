@@ -9,9 +9,11 @@ const views = caseViews();
 export interface AppProps {
   /** Opens the case the views show; the sample case, built in a worker, by default. */
   load?: () => Promise<LoadedCase>;
+  /** What the case's layout is kept under. */
+  name?: string;
 }
 
-export function App({ load = loadSampleCase }: AppProps) {
+export function App({ load = loadSampleCase, name }: AppProps) {
   const [open, setOpen] = useState<CaseState>({ status: "loading" });
   useEffect(() => {
     let current = true;
@@ -36,7 +38,7 @@ export function App({ load = loadSampleCase }: AppProps) {
   return (
     <CaseContext.Provider value={open}>
       <TooltipProvider>
-        <CaseFrame views={views} />
+        <CaseFrame views={views} {...(name !== undefined && { name })} />
       </TooltipProvider>
     </CaseContext.Provider>
   );

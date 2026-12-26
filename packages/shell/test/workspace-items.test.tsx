@@ -164,8 +164,11 @@ describe("items in the workspace", () => {
   });
 });
 
-describe("the sidebar's button", () => {
-  it("stays open when its own tab is clicked", async () => {
+const bar = (name: string | RegExp) =>
+  within(screen.getByRole("navigation", { name: "Views" })).getByRole("button", { name });
+
+describe("the bar", () => {
+  it("stays open when the file list's own tab is clicked", async () => {
     setup();
     await pick("a.md");
     const click = createEvent.click(tab("files"));
@@ -176,28 +179,45 @@ describe("the sidebar's button", () => {
     expect(other.defaultPrevented).toBe(false);
   });
 
-  it("hides the left side from its own strip, and shows it from the main one", async () => {
+  it("puts the files away and brings them back, as Ctrl+B does", async () => {
     setup();
     await pick("a.md");
-    fireEvent.click(screen.getByRole("button", { name: "Hide the sidebar" }));
-    const show = await screen.findByRole("button", { name: "Show the sidebar" });
-    fireEvent.click(show);
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Show the sidebar" })).toBeNull(),
-    );
-    expect(screen.getByRole("button", { name: "Hide the sidebar" })).toBeInTheDocument();
+    fireEvent.click(bar("files"));
+    await waitFor(() => expect(bar("files, hidden")).toBeInTheDocument());
+    fireEvent.click(bar("files, hidden"));
+    await waitFor(() => expect(bar("files")).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.keyDown(window, { code: "KeyB", ctrlKey: true });
+    await waitFor(() => expect(bar("files, hidden")).toBeInTheDocument());
   });
 
-  it("follows Ctrl+B, and is not on a phone, where there are no sides", async () => {
+  it("brings a view behind another tab forward, and never puts one of several away", async () => {
     setup();
     await pick("a.md");
-    fireEvent.keyDown(window, { code: "KeyB", ctrlKey: true });
-    expect(await screen.findByRole("button", { name: "Show the sidebar" })).toBeInTheDocument();
-    fireEvent.keyDown(window, { code: "KeyB", ctrlKey: true });
+    fireEvent.click(bar("graph"));
+    await waitFor(() => expect(bar("graph")).toHaveAttribute("data-place", "shown"));
+    fireEvent.click(bar("graph"));
+    expect(bar("graph")).toHaveAttribute("data-place", "shown");
+    expect(bar("map")).toHaveAttribute("data-place", "behind");
+  });
+
+  it("puts a closed view back at its place among the tabs", async () => {
+    setup();
+    await pick("a.md");
+    const before = tabs();
+    fireEvent.click(within(tab("graph")).getByRole("button", { name: "Close tab" }));
+    await waitFor(() => expect(tabs()).not.toContain("graph"));
+    fireEvent.click(bar("graph, hidden"));
+    await waitFor(() => expect(tabs()).toEqual(before));
+  });
+
+  it("switches tabs on a phone, where nothing can be put away", async () => {
+    setup();
+    await pick("a.md");
     resize(true);
-    expect(screen.queryByRole("button", { name: /sidebar/ })).toBeNull();
     fireEvent.keyDown(window, { code: "KeyB", ctrlKey: true });
-    await waitFor(() => expect(document.querySelectorAll(".dv-edge-group:empty")).toHaveLength(0));
-    expect(screen.queryByRole("button", { name: /sidebar/ })).toBeNull();
+    expect(tabs()).toContain("files");
+    fireEvent.click(bar("proof"));
+    await waitFor(() => expect(bar("proof")).toHaveAttribute("data-place", "shown"));
+    expect(screen.queryByRole("button", { name: "Close tab" })).toBeNull();
   });
 });

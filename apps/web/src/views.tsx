@@ -225,11 +225,18 @@ export function caseViews(): ViewsRegistry {
 }
 
 /** The frame on the open case: its right side is there while something the case holds is picked. */
-export function CaseFrame({ views }: { views: ViewsRegistry }) {
+export function CaseFrame({
+  views,
+  name = "sample",
+}: {
+  views: ViewsRegistry;
+  /** What the case's layout is kept under. */
+  name?: string;
+}) {
   const { index, runs } = useCase();
   const picked = useSelection((state) => state.selectedIds.at(-1));
   const detail =
     picked !== undefined &&
     (index?.graph.hasNode(picked) || runs?.some((call) => callNode(call) === picked) || false);
-  return <Frame views={views} viewers={itemViewers} detail={detail} />;
+  return <Frame views={views} viewers={itemViewers} detail={detail} name={name} />;
 }
