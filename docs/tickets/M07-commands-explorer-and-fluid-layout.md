@@ -4,7 +4,7 @@ File icons and the Explorer, the command registry, keybindings, context keys, Ct
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 and BW-07-27.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-28.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -265,6 +265,17 @@ BW-07-26 and BW-07-27 come from Storm on 2026-12-26, on the first look at the la
 - **Out of scope:** The surfaces; the accent
 - **Estimate:** XS
 
+BW-07-28 comes from Storm on 2026-12-27: the mark was meant to be the right orange and not grey, one view at a time, and the glyphs were generic.
+
+### BW-07-28 · A bar that says where you are
+
+- **Goal:** Every view on screen had a grey mark in the bar, so none stood out, and most of the glyphs were stock ones that did not say what their view does. Now one view is in use at a time: it is sunken, with the ember on the edge of the bar and on the solid part of its glyph. A file counts as the files, and a selection leaves the mark where it was. The seven views have glyphs of our own. A click brings a view into use, and a second one puts it away.
+- **Files touched:** `packages/icons/src/{names.ts,registry.ts,glyph.ts,sets/**}`, `packages/icons/test/**`, `packages/ui/src/atoms/Icon/**`, `packages/ui/src/molecules/ActivityBarItem/**`, `packages/shell/src/chrome/{ActivityBar,Workspace}/**`, `packages/shell/src/layout/layout.ts`, `packages/shell/test/**`, `apps/web/e2e/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-07-13, BW-07-C13
+- **Acceptance:** Whatever is on screen, at most one item is marked (test); a file in front marks the files, and the Inspector changes nothing (tests); a view on screen is never put away by the click that brings it into use (test); every glyph is drawn at 1.5px in the colour of its text, with one solid part (test); it reads in all three themes. Plus the Definition of Done.
+- **Out of scope:** The other icons of the app (M20)
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-07-C01 · FileIcon (atom)
@@ -377,7 +388,7 @@ BW-07-26 and BW-07-27 come from Storm on 2026-12-26, on the first look at the la
 
 ### BW-07-C13 · ActivityBarItem (molecule)
 
-- **Goal:** One view in the ActivityBar: its glyph, a mark while it is on screen, a dot when it is put away; draggable onto the Workspace.
+- **Goal:** One view in the ActivityBar: its glyph, a mark while it is the one in use, a dot when it is put away; draggable onto the Workspace.
 - **Files touched:** `packages/ui/src/molecules/ActivityBarItem/{ActivityBarItem.tsx,ActivityBarItem.module.css,ActivityBarItem.test.tsx,ActivityBarItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** Icon (BW-03-C03), Tooltip (BW-03-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.

@@ -21,7 +21,7 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 
 There are three fixed bars, and the Workspace between them is **one dockview layout tree** (see [02-architecture](02-architecture.md#fluid-layout)). The earlier draft talked about "six regions". The sidebar, dock and inspector were never fixed slots. They're just where the **default arrangement** puts views.
 
-The TitleBar waits until it has something to hold, because an empty bar only takes room from the case. It comes back with its controls (BW-06-35, BW-07-10). The ActivityBar is back with its items (BW-07-13): every view but the Inspector, which comes with a selection. The wireframes below show the frame with both.
+The TitleBar waits until it has something to hold, because an empty bar only takes room from the case. It comes back with its controls (BW-06-35, BW-07-10). The ActivityBar is back with its items (BW-07-13): every view but the Inspector, which comes with a selection. Only the view in use is marked there, in the ember (BW-07-28). The wireframes below show the frame with both.
 
 ### Default arrangement (the first layout a case gets)
 

@@ -4,10 +4,11 @@
 
 | Area | Source | Size | Style |
 |---|---|---|---|
-| All UI icons (activity bar, toolbars, tabs, menus, palette, status bar, inspector, map controls) | Lucide, through `<Icon name>` | 16px (`md`), 14px (`sm`) in dense rows, 24px in the activity bar | `strokeWidth 1.5`, `absoluteStrokeWidth`, colour `currentColor` from `--icon-fg` |
+| All UI icons (toolbars, tabs, menus, palette, status bar, inspector, map controls) | Lucide, through `<Icon name>` | 16px (`md`), 14px (`sm`) in dense rows | `strokeWidth 1.5`, `absoluteStrokeWidth`, colour `currentColor` from `--icon-fg` |
+| The views, in the ActivityBar and wherever a view is named by its icon | Our own seven, through `<Icon name>` | 24px (`activity`) in the bar | The grid of Burn Icons below: 1.5px strokes and one solid part, which is the ember while the view is in use |
 | Files (tree, tabs, palette results, breadcrumbs) | 25 glyphs of Seti, the icons VS Code and Cursor start with, through `<FileIcon path>` | 16px | One flat shape in the colour of its kind, a `--file-*` token |
 
-That's two sources, each with one job, so no area ever mixes them. Lucide is our only UI set. In the tree a folder has only its chevron, as in both editors; elsewhere it has Lucide's `folder`. A receipt is Burn's own kind of file, so it has Lucide's `receipt`, as in the rest of the app.
+That's three sources, each with one job. Lucide is our only library of UI icons; the seven views have their own, because Lucide has nothing that says what they do (BW-07-28). In the tree a folder has only its chevron, as in both editors; elsewhere it has Lucide's `folder`. A receipt is Burn's own kind of file, so it has Lucide's `receipt`, as in the rest of the app.
 
 **The colours of files mean kinds of file, and nothing else.** On the map, in the graph and in a pane, hue is money and light is proof, so the `--file-*` colours stay on file icons. They are tokens: each theme sets its own.
 
@@ -18,7 +19,8 @@ We dropped Codicons. Their CC-BY-4.0 licence would be fine with a credit line, b
 ```
 packages/icons/src/
   names.ts        export type IconName = 'explorer' | 'search' | … (the one list)
-  registry.ts     sets: { lucide: Record<IconName, Component>, burn?: … }
+  registry.ts     sets: { burn, lucide }, each a Record<IconName, Component>; burn is the one in use
+  sets/burn.ts    the seven views, drawn here; every other role is Lucide's
   sets/lucide.ts  explorer: FolderTree, search: Search, … (the only lucide-react import)
   file-icons/     fileLook(path) → glyph and colour, seti.ts (the glyphs)
 ```
@@ -36,7 +38,7 @@ packages/icons/src/
 
 ## Burn Icons (optional, M20)
 
-This is our own set for the 42 icons people see most. It swaps in through the registry, so no call site changes. We only do this once the app is stable and the icons are the weak spot.
+The seven views are drawn (BW-07-28): explorer, map, graph, proof, campaign, agent and timeline. The rest of this is our own set for the 42 icons people see most. It swaps in through the registry, so no call site changes. We only do this once the app is stable and the icons are the weak spot.
 
 ### Grid spec
 
@@ -45,7 +47,7 @@ This is our own set for the 42 icons people see most. It swaps in through the re
 | Canvas | 24 × 24, `viewBox="0 0 24 24"` |
 | Live area | 20 × 20 (2px padding on every side). Nothing crosses it except optical overshoot of round shapes, max 0.5px |
 | Keylines | Circle Ø20, square 18 × 18, portrait 16 × 20, landscape 20 × 16 |
-| Stroke | 1.5px, `stroke-linecap="round"`, `stroke-linejoin="round"`, no fills (except dots of Ø3 or less, filled) |
+| Stroke | 1.5px, `stroke-linecap="round"`, `stroke-linejoin="round"`, no fills (except dots of Ø3 or less, filled, and the one solid part of a view's icon) |
 | Corner radius | 2px on rectangles 8px and bigger, 1px on smaller ones, 0 only where a corner meets another stroke |
 | Geometry snapping | Points on the 0.25px grid. Horizontal and vertical strokes centred on .75 or .25 so they land on whole pixels at 16px (1.5 × 16/24 = 1px) |
 | Optical size | Draw at 24, then review at 16 and 14. Any gap or detail smaller than 3px at 24 (2px at 16) gets merged or dropped. If an icon can't survive that, it gets a `-16` variant drawn on a 16 grid with a 1px stroke |

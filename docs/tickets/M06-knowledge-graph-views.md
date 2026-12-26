@@ -529,6 +529,17 @@ BW-06-55 comes from Storm on 2026-12-26: opened up, the timeline was the worst v
 - **Out of scope:** Scrolling through every wallet; launches on the timeline
 - **Estimate:** M
 
+BW-06-56 comes from Storm on 2026-12-27, who saw that the dots did not run down the middle of their lines.
+
+### BW-06-56 · A current inside its line
+
+- **Goal:** The dots on a picked path looked off the middle of their line. Each was as wide as the line, so it hung over one edge by part of a pixel. Close up, a long steep link was also drawn in too few straight pieces, up to two pixels off the curve its dots run on. Now the line has room for the dots, and is drawn finer the longer it is on screen.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-44, BW-06-52
+- **Acceptance:** A dot is at least half a pixel narrower than its line at every zoom (test); measured on screen at three pixel ratios, no dot is more than a quarter of a pixel off the middle of its line; the map is no slower on the launch desk. Plus the Definition of Done.
+- **Out of scope:** The comets of a replay
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
