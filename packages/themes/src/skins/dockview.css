@@ -85,6 +85,12 @@
   --dv-group-view-background-color: var(--surface-1);
 }
 
+/* dockview keeps a floating group's size with its border and gives it back without, so it would
+   grow by the border each time the case is opened. */
+.burn-dockview .dv-resize-container {
+  box-sizing: border-box;
+}
+
 /* At rest the line between groups is the 1px separator above (--sash); the 4px hit area
    stays clear until hover or drag, so boundaries read as hairlines, as in the replay. */
 .burn-dockview .dv-sash-container .dv-sash:not(:hover, :active) {
