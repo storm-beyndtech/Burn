@@ -492,11 +492,22 @@ describe("the current along a picked path", () => {
   });
 
   it("is as thin at any zoom close up, and thinner and sparser from afar", () => {
-    expect(run().wide).toBeCloseTo(2.4, 1);
-    expect(run({ camera: at(3) }).wide).toBeCloseTo(2.4, 1);
-    expect(run().wide).toBeLessThan(run({ camera: { ...near, k: 0.26 } }).wide);
+    expect(run().wide).toBeCloseTo(1.9, 1);
+    expect(run({ camera: at(3) }).wide).toBeCloseTo(1.9, 1);
     expect(run({ camera: { ...far, k: 0.05 } }).wide).toBeLessThan(run().wide);
     expect(run({ camera: { ...far, k: 0.05 } }).arcs.length).toBeLessThanOrEqual(run().arcs.length);
+  });
+
+  it("stays inside its line, with ember on both sides of it (BW-06-56)", () => {
+    const edges = new Set(flow.map(({ id: each }) => each));
+    const focus = { nodes: new Set([id("COLLECTOR"), ...flow.map(({ to }) => to)]), edges };
+    for (const camera of [at(1), at(3), { ...near, k: 0.26 }]) {
+      const lit = draw({ camera, focus }).marks.filter(
+        ({ path, alpha }) => path.curves > 0 && alpha > 0.9,
+      );
+      const line = Math.min(...lit.map(({ width }) => (width as number) * camera.k));
+      expect(run({ camera }).wide).toBeLessThanOrEqual(line - 0.5);
+    }
   });
 
   it("runs no faster on screen the closer the zoom (BW-06-52)", () => {
