@@ -30,7 +30,7 @@ describe("viewers registry", () => {
     expect(viewerOpeners().map(({ viewerId }) => viewerId)).toEqual(ids);
   });
 
-  it("opens a receipt and a picture as what they are, and any other file as text", () => {
+  it("opens a receipt, a picture and a PDF as what they are, and any other file as text", () => {
     const first = (item: ViewerItem) =>
       viewerOpeners().find((opener) => opener.canOpen(item))?.viewerId;
     const digest = "2".repeat(64);
@@ -38,6 +38,7 @@ describe("viewers registry", () => {
     expect(first(file(`receipts/${digest}.json`))).toBe("receipt");
     expect(first(file(`receipts/${digest}.response.json`))).toBe("code");
     expect(first(file("evidence/screen.png"))).toBe("image");
+    expect(first(file("report.pdf"))).toBe("pdf");
     expect(first(file("data/raw/page-1.json.gz"))).toBe("code");
   });
 });
