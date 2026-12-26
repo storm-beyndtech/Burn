@@ -1,6 +1,7 @@
 import { buildIndex, snapshotIndex } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
-import { type CaseMessage, deskSlice, readRuns, SAMPLE_SEED } from "./case";
+import type { CaseMessage } from "./case";
+import { deskSlice, readRuns, SAMPLE_SEED } from "./desk";
 
 /**
  * Generates the launch desk, indexes its own slice and posts the main thread a snapshot of the
