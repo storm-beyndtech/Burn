@@ -1,0 +1,61 @@
+/* Muted until its view is on screen; then the foreground, with a mark on the bar's outer edge. */
+.root {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 100%;
+  height: var(--activitybar-width);
+  padding: var(--space-0);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.root[data-bar="bottom"] {
+  flex: 1;
+  min-width: var(--space-0);
+  block-size: 100%;
+}
+
+.icon {
+  color: inherit;
+}
+
+.root:hover,
+.root[data-place="shown"] {
+  color: var(--text);
+}
+
+.root:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The mark on the bar's outer edge. */
+.root[data-place="shown"]::before {
+  position: absolute;
+  inset-block: var(--space-3);
+  inset-inline-start: var(--space-0);
+  border-inline-start: var(--space-half) solid var(--text-muted);
+  content: "";
+}
+
+.root[data-bar="bottom"][data-place="shown"]::before {
+  inset: var(--space-0) var(--space-3) auto;
+  border-inline-start: 0;
+  border-block-start: var(--space-half) solid var(--text-muted);
+}
+
+/* Put away: a dot by the glyph. */
+.dot {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-end: var(--space-3);
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  background: var(--text-faint);
+}
