@@ -102,7 +102,11 @@ beforeAll(async () => {
       write: false,
       minify: false,
       lib: {
-        entry: new URL("./local-case.worker.ts", import.meta.url).pathname,
+        // On Windows a URL's path starts with a slash before the drive, which is no path there.
+        entry: new URL("./local-case.worker.ts", import.meta.url).pathname.replace(
+          /^\/(?=[A-Za-z]:)/,
+          "",
+        ),
         formats: ["iife"],
         name: "worker",
       },
