@@ -1,5 +1,42 @@
-/* Only a box: the glyph and its colour are the Icon's. */
+/* A file's colour says what kind of file it is, and nothing about money or proof (ADR-046). */
 .root {
   display: inline-flex;
   flex: none;
+  color: var(--icon-fg);
+}
+
+.root[data-hue="receipt"] {
+  color: var(--kind-receipt);
+}
+
+.root[data-hue="yellow"] {
+  color: var(--file-yellow);
+}
+
+.root[data-hue="blue"] {
+  color: var(--file-blue);
+}
+
+.root[data-hue="green"] {
+  color: var(--file-green);
+}
+
+.root[data-hue="pink"] {
+  color: var(--file-pink);
+}
+
+.root[data-hue="purple"] {
+  color: var(--file-purple);
+}
+
+.root[data-hue="red"] {
+  color: var(--file-red);
+}
+
+.root[data-hue="orange"] {
+  color: var(--file-orange);
+}
+
+.root[data-hue="grey"] {
+  color: var(--file-grey);
 }
