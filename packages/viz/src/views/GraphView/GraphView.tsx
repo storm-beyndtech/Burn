@@ -217,8 +217,8 @@ type EdgeAttributes = Partial<LoopPiece> & {
   /** How strongly it is drawn at rest. */
   look: LinkLook;
 };
-/** An observed link of the backbone, one of it only reported, any other of either, and a weaker tier's. */
-type LinkLook = "home" | "reported" | "weak" | "tier";
+/** An observed link of the backbone, one of it only reported, any other of either, dust, and a weaker tier's. */
+type LinkLook = "home" | "reported" | "weak" | "dust" | "tier";
 
 /**
  * A node's size by its links, so the hubs stand out from across the room; a selected node is a
@@ -235,6 +235,8 @@ const FAINT = 0.55;
 /** How strongly a link that names no transaction is drawn, next to one that does: its gaps fade it too (ADR-031). */
 const REPORTED = 0.9;
 const ACROSS = 0.16;
+/** And one that is dust: seen, in the plain links' neutral, and never as money (ADR-046). */
+const DUST = 0.35;
 
 /**
  * The node flags the styles read (BW-06-25): `hot` the hovered node, `lit` it and its neighbours,
@@ -341,7 +343,7 @@ function stylesFor(
       // selection's and the hovered node's links light up in the same colour.
       opacity: {
         attribute: "look",
-        dict: { home: rest, reported: rest * REPORTED, weak: ACROSS, tier: 0.6 },
+        dict: { home: rest, reported: rest * REPORTED, weak: ACROSS, dust: DUST, tier: 0.6 },
       },
       depth: "edges",
       dash: { attribute: "tier", dict: byTier((tier) => TIER_DASH[tier].dash) },
@@ -604,17 +606,17 @@ export function GraphView({
   );
   // Each wallet's job, from every funds link of the case whatever is shown, as the map has it.
   const { jobs, moves } = useMemo(() => {
-    const links: { from: string; to: string }[] = [];
+    const links: { from: string; to: string; dust: boolean }[] = [];
     const wallets: string[] = [];
     index?.graph.forEachNode((id, node) => {
       if (node.kind === "wallet") wallets.push(id);
     });
     index?.graph.forEachEdge((_, edge, from, to) => {
-      if (edge.kind === "funds") links.push({ from, to });
+      if (edge.kind === "funds") links.push({ from, to, dust: edge.dust === true });
     });
     return {
       jobs: jobsOf(wallets, links),
-      moves: new Set(links.flatMap(({ from, to }) => [from, to])),
+      moves: new Set(links.flatMap(({ from, to, dust }) => (dust ? [] : [from, to]))),
     };
   }, [index]);
   // A link that isn't money has the job colour of the wallet it is about, so each part of the case
@@ -667,14 +669,22 @@ export function GraphView({
       const home = backbone.has(id);
       const observed = tier === "observed";
       const reported = isReported(edge);
+      const dust = kind === "funds" && edge.dust === true;
+      const observedLook = dust ? "dust" : !home ? "weak" : reported ? "reported" : "home";
       of.set(id, {
         id,
         tier: reported ? "reported" : tier,
         from,
         to,
         shown: home ? "visible" : "hidden",
-        look: !observed ? "tier" : !home ? "weak" : reported ? "reported" : "home",
-        paint: !observed ? tierName(tier) : kind === "funds" ? "money" : linkPaint(from, to),
+        look: observed ? observedLook : "tier",
+        paint: !observed
+          ? tierName(tier)
+          : dust
+            ? "link"
+            : kind === "funds"
+              ? "money"
+              : linkPaint(from, to),
       });
     });
     return of;
@@ -931,8 +941,11 @@ export function GraphView({
           token: KIND_TOKEN[kind],
           shape: "circle" as const,
         })),
-      ...(projection.edges.some(({ kind, tier }) => kind === "funds" && tier === "observed")
+      ...(projection.edges.some((edge) => edge.kind === "funds" && !edge.dust)
         ? [{ label: "Money", token: "mapEdgeActive" as const, shape: "line" as const }]
+        : []),
+      ...(projection.edges.some(({ dust }) => dust)
+        ? [{ label: "Dust, not money", token: "mapEdge" as const, shape: "line" as const }]
         : []),
       ...Standing.options
         // Money and plain links are observed, so only the weaker tiers need a line of their own.
@@ -1137,6 +1150,7 @@ export function GraphView({
           y={tip.y}
           rows={[
             { label: KIND_LABEL[tipNode.kind], value: tipNode.label },
+            ...(tipNode.part ? [{ label: "In the case", value: tipNode.part }] : []),
             { label: "Links", value: String(drawable?.degree.get(tipNode.id) ?? 0) },
             ...(tipNode.depth !== null ? [{ label: "Depth", value: String(tipNode.depth) }] : []),
           ]}

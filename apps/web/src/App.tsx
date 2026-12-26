@@ -1,5 +1,6 @@
 import { Frame } from "@burn/shell";
 import { TooltipProvider } from "@burn/ui";
+import { selection } from "@burn/viz";
 import { useEffect, useState } from "react";
 import { type LoadedCase, loadSampleCase } from "./case";
 import { CaseContext, type CaseState, caseViews } from "./views";
@@ -17,7 +18,11 @@ export function App({ load = loadSampleCase }: AppProps) {
     let current = true;
     setOpen({ status: "loading" });
     load().then(
-      (loaded) => current && setOpen({ status: "ready", ...loaded }),
+      (loaded) => {
+        if (!current) return;
+        if (loaded.start?.window) selection.getState().setTimeWindow(loaded.start.window);
+        setOpen({ status: "ready", ...loaded });
+      },
       (error: unknown) =>
         current &&
         setOpen({

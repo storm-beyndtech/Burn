@@ -45,7 +45,7 @@ export type TimelineViewProps = {
 };
 
 /** One transfer in a wallet's lane. */
-type Tick = { time: number; reported: boolean };
+type Tick = { time: number; look: "money" | "reported" | "dust" };
 
 /**
  * The chart's geometry in px: the lane labels' column, room on the right for the axis's last
@@ -55,14 +55,14 @@ const LABELS = 104;
 /** The lane labels sit this far in from the panel's edge, as the header's counts do. */
 const INSET = 12;
 const PAD = 40;
-const LANE = { observations: 28, transfers: 48, runs: 24 } as const;
+const LANE = { observations: 28, statements: 24, transfers: 48, runs: 24 } as const;
 const AXIS = 24;
 /**
  * A panel shorter than this shows the strip: the density with the markers over it, and the axis.
  * The lanes, their names and the counts come with the height (BW-06-39).
  */
 export const STRIP_BELOW = 120;
-const STRIP = { observations: 14, transfers: 26 } as const;
+const STRIP = { observations: 14, statements: 14, transfers: 26 } as const;
 /** The counts above the chart, and one busy wallet's lane under it. */
 const HEADER = 36;
 const WALLET = 22;
@@ -88,8 +88,8 @@ const WAIT_GAP_PX = 6;
 const WAIT_LEAST_PX = 10;
 /** The hatch that marks a folded wait, in px, as the replay's `.ws-clock__break` spaces it. */
 const HATCH = 5;
-/** The waits' labels sit at the top of the transfers lane, above the density's low bars. */
-const WAIT_Y = LANE.observations + 8;
+/** The waits' labels sit this far into the transfers lane, above the density's low bars. */
+const WAIT_Y = 8;
 const NO_RUNS: readonly AgentRun[] = [];
 
 const RESULT_LABEL: Record<AgentRun["result"], string> = {
@@ -137,6 +137,89 @@ function useSize() {
 const shorten = (label: string) =>
   label.length > WALLET_CHARS ? `${label.slice(0, WALLET_CHARS - 1)}…` : label;
 
+interface MarkersProps {
+  kind: "observation" | "statement";
+  /** The rail's middle, and how long it is. */
+  y: number;
+  width: number;
+  events: readonly TimelineEvent[];
+  place: (time: number) => number;
+  labelOf: (id: string) => string;
+  isPressed: (id: string) => boolean;
+  isActive: (id: string) => boolean;
+  onPick: (event: TimelineEvent, keys: Parameters<typeof selectMode>[0]) => void;
+  /** The marker under the pointer or in focus; null once it leaves. */
+  onPoint: (event: TimelineEvent | null) => void;
+}
+
+/**
+ * One lane's markers on its rail: a ring for an observation, a square on its corner for a statement,
+ * which nobody read from a chain. One Tab stop, and the arrow keys move between them, as a toolbar's do.
+ */
+function Markers({ kind, y, width, events, place, onPick, onPoint, ...of }: MarkersProps) {
+  const [focusAt, setFocusAt] = useState(0);
+  const markers = useRef<(SVGGElement | null)[]>([]);
+  const onKey = (key: KeyboardEvent<SVGGElement>, at: number, event: TimelineEvent) => {
+    if (key.key === "Enter" || key.key === " ") {
+      key.preventDefault();
+      onPick(event, key);
+      return;
+    }
+    const last = events.length - 1;
+    const next = {
+      ArrowRight: Math.min(last, at + 1),
+      ArrowLeft: Math.max(0, at - 1),
+      Home: 0,
+      End: last,
+    }[key.key];
+    if (next === undefined) return;
+    key.preventDefault();
+    setFocusAt(next);
+    markers.current[next]?.focus();
+  };
+  return (
+    <g
+      role="toolbar"
+      aria-label={kind === "observation" ? "Observations" : "Statements"}
+      transform={`translate(0,${y})`}
+    >
+      <line className={styles.rail} x1={0} x2={width} y1={0} y2={0} />
+      {events.map((event, at) => (
+        // biome-ignore lint/a11y/useSemanticElements: an SVG marker; SVG has no button
+        <g
+          key={event.id}
+          ref={(element) => {
+            markers.current[at] = element;
+          }}
+          role="button"
+          tabIndex={at === focusAt ? 0 : -1}
+          aria-label={`${of.labelOf(event.id)}, ${whenText(event.time, !!event.day)}`}
+          aria-pressed={of.isPressed(event.id)}
+          className={styles.marker}
+          data-active={of.isActive(event.id) ? "" : undefined}
+          data-testid={kind === "observation" ? "timeline-marker" : "timeline-statement"}
+          transform={`translate(${place(event.time)},0)`}
+          onClick={(click) => onPick(event, click)}
+          onKeyDown={(key) => onKey(key, at, event)}
+          onFocus={() => {
+            setFocusAt(at);
+            onPoint(event);
+          }}
+          onBlur={() => onPoint(null)}
+          onPointerEnter={() => onPoint(event)}
+          onPointerLeave={() => onPoint(null)}
+        >
+          {kind === "observation" ? (
+            <circle r={MARKER_R} />
+          ) : (
+            <path d={`M0 ${-MARKER_R}L${MARKER_R} 0L0 ${MARKER_R}L${-MARKER_R} 0Z`} />
+          )}
+        </g>
+      ))}
+    </g>
+  );
+}
+
 type Tip = { x: number; y: number; rows: { label: string; value: string }[] };
 
 /**
@@ -174,13 +257,15 @@ export function TimelineView({
   const groups = useMemo(() => {
     const transfers: TimelineEvent[] = [];
     const observations: TimelineEvent[] = [];
+    const statements: TimelineEvent[] = [];
     const agentRuns: TimelineEvent[] = [];
     for (const event of timeline?.events ?? []) {
       if (event.kind === "transfer") transfers.push(event);
       else if (event.kind === "observation") observations.push(event);
+      else if (event.kind === "statement") statements.push(event);
       else agentRuns.push(event);
     }
-    return { transfers, observations, agentRuns };
+    return { transfers, observations, statements, agentRuns };
   }, [timeline]);
   const runsById = useMemo(() => new Map(runs.map((run) => [`run:${run.id}`, run])), [runs]);
 
@@ -212,8 +297,14 @@ export function TimelineView({
 
   const hasRuns = groups.agentRuns.length > 0;
   const showRuns = hasRuns && !strip;
-  const top = { observations: 0, transfers: lane.observations };
-  const runsTop = lane.observations + lane.transfers;
+  // A case where nobody has said anything has no lane for it.
+  const said = groups.statements.length > 0 ? lane.statements : 0;
+  const top = {
+    observations: 0,
+    statements: lane.observations,
+    transfers: lane.observations + said,
+  };
+  const runsTop = top.transfers + lane.transfers;
   const walletsTop = runsTop + (showRuns ? LANE.runs : 0);
   // The busiest wallets, as many as the panel has room for.
   const room = Math.min(
@@ -223,7 +314,7 @@ export function TimelineView({
   const busiest = useMemo(() => {
     if (room === 0 || !index) return [];
     const lanes = new Map<string, { id: string; received: Tick[]; sent: Tick[] }>();
-    for (const { id, time, reported = false } of groups.transfers) {
+    for (const { id, time, reported, dust } of groups.transfers) {
       if (!index.graph.hasEdge(id)) continue;
       const { from, to } = index.graph.getEdgeAttributes(id);
       for (const [wallet, side] of [
@@ -235,11 +326,12 @@ export function TimelineView({
           own = { id: wallet, received: [], sent: [] };
           lanes.set(wallet, own);
         }
-        own[side].push({ time, reported });
+        own[side].push({ time, look: dust ? "dust" : reported ? "reported" : "money" });
       }
     }
+    // Dust makes no wallet busy.
     const count = (own: { received: Tick[]; sent: Tick[] }) =>
-      own.received.length + own.sent.length;
+      [...own.received, ...own.sent].filter((tick) => tick.look !== "dust").length;
     return [...lanes.values()]
       .sort((a, b) => count(b) - count(a) || (a.id < b.id ? -1 : 1))
       .slice(0, room);
@@ -255,7 +347,7 @@ export function TimelineView({
     for (const event of groups.transfers) {
       const at = Math.min(bins.length - 1, Math.floor(elastic.placeOf(event.time) * bins.length));
       bins[at] = (bins[at] ?? 0) + 1;
-      if (!event.reported) signed[at] = (signed[at] ?? 0) + 1;
+      if (!event.reported && !event.dust) signed[at] = (signed[at] ?? 0) + 1;
     }
     const most = Math.max(1, ...bins);
     const step = plotWidth / bins.length;
@@ -338,6 +430,7 @@ export function TimelineView({
     const first = firstAtOrAfter(groups.transfers, from);
     const under = groups.transfers.slice(first, pastLastAtOrBefore(groups.transfers, to));
     const unsigned = under.filter((event) => event.reported).length;
+    const bait = under.filter((event) => event.dust).length;
     const box = svg.current?.getBoundingClientRect();
     setTip({
       x: event.clientX - (box?.left ?? 0),
@@ -345,6 +438,7 @@ export function TimelineView({
       rows: [
         { label: "Transfers", value: String(under.length) },
         ...(unsigned > 0 ? [{ label: "No signature", value: String(unsigned) }] : []),
+        ...(bait > 0 ? [{ label: "Dust", value: String(bait) }] : []),
         { label: "From", value: `${second(from)} UTC` },
       ],
     });
@@ -371,42 +465,47 @@ export function TimelineView({
     seek(next);
   };
 
-  // The observation markers: one Tab stop, the arrow keys move between them, as a toolbar's do.
-  const [focusAt, setFocusAt] = useState(0);
-  const markers = useRef<(SVGGElement | null)[]>([]);
   const labelOf = (id: string) =>
     index?.graph.hasNode(id) ? index.graph.getNodeAttributes(id).label : id;
-  const showMarkerTip = (event: TimelineEvent, x: number) =>
-    setTip({
-      x: left + x,
-      y: top.observations + lane.observations,
-      rows: [
-        { label: "Observation", value: labelOf(event.id) },
-        { label: "Time", value: whenText(event.time, !!event.day) },
-      ],
-    });
   // As the replay's markers: picking one selects it and moves the clock to it.
   const pick = (event: TimelineEvent, keys: Parameters<typeof selectMode>[0]) => {
     store.getState().select([event.id], selectMode(keys));
     seek(event.time);
   };
-  const onMarkerKey = (key: KeyboardEvent<SVGGElement>, place: number, event: TimelineEvent) => {
-    if (key.key === "Enter" || key.key === " ") {
-      key.preventDefault();
-      pick(event, key);
-      return;
-    }
-    const last = groups.observations.length - 1;
-    const next = {
-      ArrowRight: Math.min(last, place + 1),
-      ArrowLeft: Math.max(0, place - 1),
-      Home: 0,
-      End: last,
-    }[key.key];
-    if (next === undefined) return;
-    key.preventDefault();
-    setFocusAt(next);
-    markers.current[next]?.focus();
+  /** What a statement's note says of who said it; a statement is never shown without that. */
+  const saidBy = (id: string) => {
+    const node = index?.graph.hasNode(id) ? index.graph.getNodeAttributes(id) : undefined;
+    return (node?.kind === "note" && node.statement?.by) || "not stated";
+  };
+  const markersOf = (kind: "observation" | "statement") => {
+    const y = kind === "observation" ? top.observations : top.statements;
+    const height = kind === "observation" ? lane.observations : lane.statements;
+    return {
+      kind,
+      y: y + height / 2,
+      width: plotWidth,
+      events: kind === "observation" ? groups.observations : groups.statements,
+      place: (time: number) => scale?.(time) ?? 0,
+      labelOf,
+      isPressed: (id: string) => selected.has(id),
+      isActive: (id: string) => selected.has(id) || hoveredId === id,
+      onPick: pick,
+      onPoint: (event: TimelineEvent | null) => {
+        store.getState().hover(event?.id ?? null);
+        if (!event) return setTip(null);
+        setTip({
+          x: left + (scale?.(event.time) ?? 0),
+          y: y + height,
+          rows: [
+            kind === "observation"
+              ? { label: "Observation", value: labelOf(event.id) }
+              : { label: "Public statement", value: labelOf(event.id) },
+            ...(kind === "statement" ? [{ label: "Said by", value: saidBy(event.id) }] : []),
+            { label: "Time", value: whenText(event.time, !!event.day) },
+          ],
+        });
+      },
+    };
   };
 
   const onRootKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -456,6 +555,10 @@ export function TimelineView({
     return { ...wait, x, span, named };
   });
   const undated = timeline?.undated.length ?? 0;
+  const dust = useMemo(
+    () => groups.transfers.filter((event) => event.dust).length,
+    [groups.transfers],
+  );
   const reported = useMemo(
     () => groups.transfers.filter((event) => event.reported).length,
     [groups.transfers],
@@ -479,9 +582,11 @@ export function TimelineView({
           <p className={styles.counts} hidden={strip}>
             {plural(groups.transfers.length, "transfer")} ·{" "}
             {plural(groups.observations.length, "observation")}
+            {said > 0 && ` · ${plural(groups.statements.length, "statement")}`}
             {hasRuns && ` · ${plural(groups.agentRuns.length, "agent run")}`}
             {undated > 0 && ` · ${undated} undated`}
             {reported > 0 && ` · ${reportedWords(reported)}`}
+            {dust > 0 && ` · ${dust} dust`}
             {inWindow && ` · ${inWindow.transfers} and ${inWindow.observations} in the window`}
           </p>
           {timeWindow && (
@@ -510,6 +615,11 @@ export function TimelineView({
               <text x={INSET} y={top.observations + LANE.observations / 2}>
                 Observations
               </text>
+              {said > 0 && (
+                <text x={INSET} y={top.statements + LANE.statements / 2}>
+                  Statements
+                </text>
+              )}
               <text x={INSET} y={top.transfers + LANE.transfers / 2}>
                 Transfers
               </text>
@@ -565,7 +675,11 @@ export function TimelineView({
                     fill={`url(#${hatch})`}
                   />
                   {wait.named && !strip && (
-                    <text className={styles.wait} x={wait.x + wait.span / 2} y={WAIT_Y}>
+                    <text
+                      className={styles.wait}
+                      x={wait.x + wait.span / 2}
+                      y={top.transfers + WAIT_Y}
+                    >
                       {wait.label}
                     </text>
                   )}
@@ -591,7 +705,7 @@ export function TimelineView({
                   y2={lane.transfers - 2}
                 />
                 {/* All of them faintly, and over them the ones that name their transaction. */}
-                {reported > 0 && (
+                {reported + dust > 0 && (
                   <path
                     className={`${styles.density} ${styles.reported}`}
                     data-testid="timeline-reported"
@@ -650,10 +764,10 @@ export function TimelineView({
 
               {busiest.map(({ id, received, sent }, at) => {
                 const middle = (at + 0.5) * WALLET;
-                const ticks = (all: readonly Tick[], to: number, only: boolean) => {
+                const ticks = (all: readonly Tick[], to: number, only: Tick["look"]) => {
                   const seen = new Set(
                     all.flatMap((tick) =>
-                      tick.reported === only ? [Math.round(scale(tick.time))] : [],
+                      tick.look === only ? [Math.round(scale(tick.time))] : [],
                     ),
                   );
                   return [...seen].map((x) => `M${x} ${middle}V${to}`).join("");
@@ -663,12 +777,22 @@ export function TimelineView({
                     <line className={styles.own} x1={0} x2={plotWidth} y1={middle} y2={middle} />
                     {reported > 0 && (
                       <g className={styles.reported}>
-                        <path className={styles.received} d={ticks(received, middle - 8, true)} />
-                        <path className={styles.sent} d={ticks(sent, middle + 8, true)} />
+                        <path
+                          className={styles.received}
+                          d={ticks(received, middle - 8, "reported")}
+                        />
+                        <path className={styles.sent} d={ticks(sent, middle + 8, "reported")} />
                       </g>
                     )}
-                    <path className={styles.received} d={ticks(received, middle - 8, false)} />
-                    <path className={styles.sent} d={ticks(sent, middle + 8, false)} />
+                    {dust > 0 && (
+                      <path
+                        className={styles.dust}
+                        data-testid="timeline-dust"
+                        d={ticks(received, middle - 4, "dust") + ticks(sent, middle + 4, "dust")}
+                      />
+                    )}
+                    <path className={styles.received} d={ticks(received, middle - 8, "money")} />
+                    <path className={styles.sent} d={ticks(sent, middle + 8, "money")} />
                   </g>
                 );
               })}
@@ -716,56 +840,8 @@ export function TimelineView({
                 <circle cy={HEAD_DOT_R} r={HEAD_DOT_R} />
               </g>
 
-              <g
-                role="toolbar"
-                aria-label="Observations"
-                transform={`translate(0,${top.observations + lane.observations / 2})`}
-              >
-                <line className={styles.rail} x1={0} x2={plotWidth} y1={0} y2={0} />
-                {groups.observations.map((event, place) => {
-                  const x = scale(event.time);
-                  const label = labelOf(event.id);
-                  const active = selected.has(event.id) || hoveredId === event.id;
-                  return (
-                    // biome-ignore lint/a11y/useSemanticElements: an SVG marker; SVG has no button
-                    <g
-                      key={event.id}
-                      ref={(element) => {
-                        markers.current[place] = element;
-                      }}
-                      role="button"
-                      tabIndex={place === focusAt ? 0 : -1}
-                      aria-label={`${label}, ${whenText(event.time, !!event.day)}`}
-                      aria-pressed={selected.has(event.id)}
-                      className={styles.marker}
-                      data-active={active ? "" : undefined}
-                      data-testid="timeline-marker"
-                      transform={`translate(${x},0)`}
-                      onClick={(click) => pick(event, click)}
-                      onKeyDown={(key) => onMarkerKey(key, place, event)}
-                      onFocus={() => {
-                        setFocusAt(place);
-                        store.getState().hover(event.id);
-                        showMarkerTip(event, x);
-                      }}
-                      onBlur={() => {
-                        store.getState().hover(null);
-                        setTip(null);
-                      }}
-                      onPointerEnter={() => {
-                        store.getState().hover(event.id);
-                        showMarkerTip(event, x);
-                      }}
-                      onPointerLeave={() => {
-                        store.getState().hover(null);
-                        setTip(null);
-                      }}
-                    >
-                      <circle r={MARKER_R} />
-                    </g>
-                  );
-                })}
-              </g>
+              <Markers {...markersOf("observation")} />
+              {said > 0 && <Markers {...markersOf("statement")} />}
             </g>
 
             <g transform={`translate(${left},${plotHeight})`}>

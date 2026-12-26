@@ -134,6 +134,8 @@ const samples: Record<Format, unknown[]> = {
     },
     { id: "E-2", chain: "solana", kind: "tx", address: tx },
     { id: "E-3", chain: "solana", kind: "token", address: mint },
+    { id: "E-4", chain: "base", kind: "wallet", address: `0x${"aB".repeat(20)}` },
+    { id: "E-5", chain: "ethereum", kind: "tx", address: `0x${"0c".repeat(32)}` },
   ],
   hypothesis: [
     {
@@ -148,6 +150,9 @@ const samples: Record<Format, unknown[]> = {
   amount: [
     { chain: "solana", asset: "SOL", units: "18446744073709551615" },
     { chain: "solana", asset: mint, units: "0" },
+    { chain: "ethereum", asset: "ETH", units: "38191939298334930500000" },
+    { chain: "base", asset: `0x${"ab".repeat(20)}`, units: "1" },
+    { chain: "optimism", asset: "USDC", units: "1" },
   ],
   receipt: receiptSamples,
   "record reference": [
@@ -299,12 +304,17 @@ describe("the case-format JSON Schema", () => {
   });
 
   it("names exactly zod's fields: an extra field on either side fails", () => {
-    const defs = schema.$defs as Record<string, { properties?: Record<string, unknown> }>;
+    type Def = { properties?: Record<string, unknown>; oneOf?: Def[] };
+    const defs = schema.$defs as Record<string, Def>;
     expect(Object.keys(defs["case.json"]?.properties ?? {})).toEqual(
       Object.keys(PreparedCaseV2Manifest.shape),
     );
     expect(Object.keys(defs.hypothesis?.properties ?? {})).toEqual(Object.keys(Hypothesis.shape));
-    expect(Object.keys(defs.amount?.properties ?? {})).toEqual(["chain", "asset", "units"]);
+    // One form a kind of chain (ADR-046), with the same fields.
+    expect(defs.amount?.oneOf?.map((form) => Object.keys(form.properties ?? {}))).toEqual([
+      ["chain", "asset", "units"],
+      ["chain", "asset", "units"],
+    ]);
   });
 
   it("round-trips amounts through their decimal-string form", () => {

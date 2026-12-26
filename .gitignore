@@ -14,3 +14,5 @@ target/
 packages/fixtures/generated/
 .env
 .env.*
+# Real cases, opened from here on this machine only (ADR-046). Never committed.
+/cases/

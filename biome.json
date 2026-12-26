@@ -11,6 +11,7 @@
       "!**/test-results",
       "!**/.turbo",
       "!docs",
+      "!cases",
       "!packages/case-model/test/fixtures/prepared-case-v2",
       "!packages/fixtures/generated",
       "!packages/case-model/schema",

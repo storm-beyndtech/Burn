@@ -97,7 +97,7 @@ M1 is plumbing with no UI, no ticket-scope check yet and no remote, so it uses t
 | 9 | Inspector, claims and viewers | 26 | 7 | [tickets/M09-inspector-claims-and-viewers.md](tickets/M09-inspector-claims-and-viewers.md) |
 | 10 | Agent harness | 4 | 7 | [tickets/M10-agent-harness.md](tickets/M10-agent-harness.md) |
 | 11 | Automated and analyst workflows | 8 | 14 | [tickets/M11-automated-and-analyst-workflows.md](tickets/M11-automated-and-analyst-workflows.md) |
-| 12 | Second chain: Base | 0 | 3 | [tickets/M12-second-chain-base.md](tickets/M12-second-chain-base.md) |
+| 12 | Second chain: Base | 0 | 7 | [tickets/M12-second-chain-base.md](tickets/M12-second-chain-base.md) |
 | 13 | Work modes | 1 | 3 | [tickets/M13-work-modes.md](tickets/M13-work-modes.md) |
 | 14 | Signed releases | 0 | 3 | [tickets/M14-signed-releases.md](tickets/M14-signed-releases.md) |
 | 15 | Guided novice mode | 7 | 7 | [tickets/M15-guided-novice-mode.md](tickets/M15-guided-novice-mode.md) |
@@ -106,5 +106,5 @@ M1 is plumbing with no UI, no ticket-scope check yet and no remote, so it uses t
 | 18 | VS Code theme importer | 0 | 4 | [tickets/M18-vs-code-theme-importer.md](tickets/M18-vs-code-theme-importer.md) |
 | 19 | Terminal pane (optional) | 0 | 1 | [tickets/M19-terminal-pane-optional.md](tickets/M19-terminal-pane-optional.md) |
 | 20 | Burn Icons (optional) | 0 | 8 | [tickets/M20-burn-icons-optional.md](tickets/M20-burn-icons-optional.md) |
-| | **Total** | **110** | **208** | **318 tickets** |
+| | **Total** | **110** | **212** | **322 tickets** |
 <!-- /gen:ticket-index -->

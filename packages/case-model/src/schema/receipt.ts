@@ -12,6 +12,9 @@ const DecimalUnsigned = z
   .string()
   .regex(/^(0|[1-9][0-9]*)$/, "must be a whole number as a decimal string");
 
+/** The chains Burn can read for itself: a receipt from any other needs its adapter first (M12). */
+const AdapterChain = Chain.extract(["solana"]);
+
 /**
  * One chain read (ADR-025), as `receipts/<digest>.json` in a case folder (ADR-042). The response
  * bytes sit beside it in `<digest>.response.json`, exactly as they arrived. The Rust core writes
@@ -19,7 +22,7 @@ const DecimalUnsigned = z
  */
 export const Receipt = z.strictObject({
   version: z.literal(1),
-  chain: Chain,
+  chain: AdapterChain,
   /** The Solana cluster or EVM chain id. */
   network: Text,
   method: Text,
