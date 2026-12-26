@@ -37,6 +37,8 @@ const theme = () =>
     "&:hover .cm-scroller": { scrollbarColor: "var(--scrollbar-thumb) transparent" },
     ".cm-content": { padding: "var(--space-2) 0", caretColor: "var(--text)" },
     ".cm-line": { padding: "0 var(--pane-pad-x) 0 var(--space-2)" },
+    // The line the pane sent someone to.
+    ".cm-line.cm-place": { backgroundColor: "var(--selection-bg)" },
     ".cm-content ::selection": { backgroundColor: "var(--selection-bg)" },
     ".cm-gutters": {
       color: "var(--text-faint)",

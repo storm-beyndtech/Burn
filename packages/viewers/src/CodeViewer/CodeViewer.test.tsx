@@ -102,6 +102,20 @@ describe("CodeViewer", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it("marks the line it is asked for, one at a time, and the last when there are fewer", () => {
+    const marked = () =>
+      [...document.querySelectorAll(".cm-place")].map((line) => line.textContent);
+    const { rerender } = render(view());
+    expect(marked()).toEqual([]);
+    rerender(view({ place: { line: 2 } }));
+    expect(marked()).toEqual(['  "fee": 5000,']);
+    rerender(view({ place: { line: 4 } }));
+    expect(marked()).toEqual(['  "keys": ["a", "b"]']);
+    rerender(view({ place: { line: 900 } }));
+    expect(marked()).toEqual([""]);
+    expect(editor().state.doc.toString()).toBe(text);
+  });
+
   it("starts an empty file open when it can be edited", () => {
     render(view({ text: "", readOnly: false }));
 

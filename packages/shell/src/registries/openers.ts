@@ -5,6 +5,8 @@ export interface OpenableItem {
   /** Unique within its type: a path for a file, an address for a wallet. */
   id: string;
   title: string;
+  /** For a file: the line to show, counted from 1. */
+  line?: number;
 }
 
 /** Which viewer opens an item, as 02-architecture's registry table gives it. */
@@ -48,7 +50,7 @@ export interface ItemTab {
 }
 export interface TabGroup {
   panels: readonly ItemTab[];
-  api: { location: { type: string } };
+  api: { location: { type: string }; isVisible?: boolean };
 }
 export interface Dock<Tab extends ItemTab> {
   panels: readonly Tab[];
@@ -72,9 +74,8 @@ const holdsItem = (group: TabGroup | undefined) =>
 /** Items open beside the items already open, else in the centre: never in a side group. */
 function groupFor<Tab extends ItemTab>(dock: Dock<Tab>): Tab["group"] | undefined {
   if (holdsItem(dock.activeGroup)) return dock.activeGroup;
-  return (
-    dock.groups.find(holdsItem) ?? dock.groups.find((group) => group.api.location.type === "grid")
-  );
+  const shown = dock.groups.filter(({ api }) => api.isVisible !== false);
+  return shown.find(holdsItem) ?? shown.find((group) => group.api.location.type === "grid");
 }
 
 /**
@@ -94,6 +95,8 @@ export function openItem<Tab extends ItemTab>(
   const open = dock.getPanel(id);
   if (open) {
     if (pin && paramsOf(open)?.preview) open.api.updateParameters({ preview: false });
+    // Asked for a line of it, a file already open goes to that line.
+    if (item.line !== undefined) open.api.updateParameters({ item });
     open.api.setActive();
     return open;
   }

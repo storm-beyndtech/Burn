@@ -36,6 +36,7 @@ export const iconNames = [
   // Files
   "folder",
   "folder-open",
+  "open-file",
   // Ordering
   "move-up",
   "move-down",

@@ -47,6 +47,19 @@
   border-block-start: var(--border-width) solid var(--border);
 }
 
+/* A file's name reads as the value it is, and says under the pointer that it opens. */
+.facts .file {
+  block-size: auto;
+  padding: var(--space-0);
+  color: var(--text);
+  font-size: inherit;
+}
+
+.facts .file:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
 /* Replay `ws-in`. */
 @keyframes arrive {
   from {

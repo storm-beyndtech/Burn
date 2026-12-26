@@ -2,6 +2,7 @@ import { type CaseIndex, CHAIN_NAME, createQueryApi } from "@burn/case-model";
 import {
   Address,
   BacklinksSection,
+  Button,
   ClaimsSection,
   Confidence,
   ErrorState,
@@ -33,7 +34,7 @@ import {
 } from "@burn/viz";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useMemo } from "react";
 import styles from "./Inspector.module.css";
-import { type Inspected, inspect, KIND, named } from "./inspect";
+import { type Inspected, type InspectedLink, inspect, KIND, named } from "./inspect";
 import { type Flow, keyOf, nameOf, type Party } from "./money";
 
 export type InspectorProps = {
@@ -44,6 +45,8 @@ export type InspectorProps = {
   /** The headings of the note in the tab in front. Left out when no note is open. */
   headings?: readonly Heading[];
   onJump?: (heading: Heading) => void;
+  /** Opens a file of the case at a line. Without it the pane only says where things are written. */
+  onOpenFile?: (file: string, line?: number) => void;
   /** The selection every view shares; the session's store by default. */
   store?: SelectionStore;
   className?: string;
@@ -108,10 +111,12 @@ function figuresOf({ node, money }: Inspected): FlowFigure[] {
 }
 
 /** What else the case states about it. Only what it states: a gap in the case isn't a row. */
-function factsOf({ node, seen, money }: Inspected): Property[] {
+function factsOf(
+  { node, seen, money }: Inspected,
+  onOpenFile: InspectorProps["onOpenFile"],
+): Property[] {
   const rows: Property[] = [];
-  const row = (label: string, value: ReactNode, copyValue?: string) =>
-    rows.push({ label, value, ...(copyValue !== undefined && { copyValue }) });
+  const row = (label: string, value: ReactNode) => rows.push({ label, value });
   if ("address" in node && !nameOf(node).address)
     row("Address", <Address kind={node.kind} value={node.address} />);
   // The case's own word for it, which isn't something Burn found (ADR-046).
@@ -135,10 +140,21 @@ function factsOf({ node, seen, money }: Inspected): Property[] {
   if (money && money.dust > 0)
     row("Dust", `${plural(money.dust, "transfer")}, not counted as money`);
   const { file, line } = node.source;
+  const where = `${file.slice(file.lastIndexOf("/") + 1)}, line ${count(line)}`;
   row(
     "Written in",
-    <span title={file}>{`${file.slice(file.lastIndexOf("/") + 1)}, line ${count(line)}`}</span>,
-    `${file}:${line}`,
+    onOpenFile ? (
+      <Button
+        variant="ghost"
+        size="sm"
+        className={styles.file as string}
+        onClick={() => onOpenFile(file, line)}
+      >
+        <span title={file}>{where}</span>
+      </Button>
+    ) : (
+      <span title={file}>{where}</span>
+    ),
   );
   return rows;
 }
@@ -146,10 +162,12 @@ function factsOf({ node, seen, money }: Inspected): Property[] {
 function Head({
   found: { node, title, job },
   picked,
+  onOpenFile,
   onClose,
 }: {
   found: Inspected;
   picked: number;
+  onOpenFile: InspectorProps["onOpenFile"];
   onClose: () => void;
 }) {
   const { address } = nameOf(node);
@@ -199,6 +217,9 @@ function Head({
             : undefined)
       }
       {...(key !== null && { copyValue: key })}
+      // A record is its words in a file; an address is only named in one.
+      {...((words || node.kind === "note") &&
+        onOpenFile && { onOpenFile: () => onOpenFile(node.source.file, node.source.line) })}
       onClose={onClose}
     />
   );
@@ -214,6 +235,7 @@ export function Inspector({
   error = null,
   headings,
   onJump = () => {},
+  onOpenFile,
   store = sessionSelection,
   className,
 }: InspectorProps) {
@@ -259,7 +281,7 @@ export function Inspector({
     body = (
       // A new selection starts from the top, with every list short again.
       <div key={id} className={styles.sections}>
-        <Head found={found} picked={selectedIds.length} onClose={close} />
+        <Head found={found} picked={selectedIds.length} onOpenFile={onOpenFile} onClose={close} />
         {listed && (
           <FlowSection
             figures={figures}
@@ -272,15 +294,23 @@ export function Inspector({
         <ReceiptsSection
           title="Rests on"
           receipts={found.receipts}
-          onOpen={(receipt) => go((receipt as unknown as At).node)}
+          onOpen={(receipt) =>
+            receipt.type === "file" && !receipt.missing && onOpenFile
+              ? onOpenFile(receipt.id)
+              : go((receipt as unknown as At).node)
+          }
         />
         <BacklinksSection
           title="Mentioned in"
           links={found.links}
-          onOpen={(link) => go((link as unknown as At).node)}
+          onOpen={(link) => {
+            const { node, file, line } = link as unknown as InspectedLink;
+            if (onOpenFile) onOpenFile(file, line);
+            else go(node);
+          }}
         />
         {headings && headings.length > 0 && <OutlineSection headings={headings} onJump={onJump} />}
-        <PropertiesSection rows={factsOf(found)} className={styles.facts as string} />
+        <PropertiesSection rows={factsOf(found, onOpenFile)} className={styles.facts as string} />
       </div>
     );
   }

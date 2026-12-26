@@ -15,6 +15,7 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 | `language` | `'json' \| 'text'`       | `'text'` | `json` has colours and folds, also for one value a line (`.jsonl`)                  |
 | `readOnly` | `boolean`                | `true`   |                                                                                     |
 | `bare`     | `boolean`                | `false`  | Only the text, for a few lines inside another pane: no title, line numbers or folds |
+| `place`    | `{ line?: number }`      | –        | The line to bring into view and mark, counted from 1. A new object goes there again |
 | `onChange` | `(text: string) => void` | –        | Called with the whole text after an edit                                            |
 | `loading`  | `boolean`                | `false`  | Holds the place                                                                     |
 | `error`    | `string`                 | –        | The error itself. It shows over `loading` and the text                              |
@@ -24,14 +25,15 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 
 ## States
 
-| State    | Looks like                                                  | Story                |
-| -------- | ----------------------------------------------------------- | -------------------- |
-| default  | The text with line numbers, wrapped to the pane             | `Default`            |
-| folded   | Each list and object inside the outermost one is a `…`      | `AllStates`          |
-| editable | The same, with a caret                                      | `AllStates`          |
-| empty    | `This file is empty`                                        | `Empty`              |
-| error    | `The file couldn't be read`, the error to copy, and a retry | `ErrorStory` (Error) |
-| loading  | Skeleton rows                                               | `Loading`            |
+| State     | Looks like                                                          | Story                |
+| --------- | ------------------------------------------------------------------- | -------------------- |
+| default   | The text with line numbers, wrapped to the pane                     | `Default`            |
+| folded    | Each list and object inside the outermost one is a `…`              | `AllStates`          |
+| at a line | The line asked for on the selection fill, in the middle of the pane | –                    |
+| editable  | The same, with a caret                                              | `AllStates`          |
+| empty     | `This file is empty`                                                | `Empty`              |
+| error     | `The file couldn't be read`, the error to copy, and a retry         | `ErrorStory` (Error) |
+| loading   | Skeleton rows                                                       | `Loading`            |
 
 ## Keyboard
 

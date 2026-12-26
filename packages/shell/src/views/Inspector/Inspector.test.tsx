@@ -170,6 +170,30 @@ describe("Inspector", () => {
     expect(selectedOf(store)).toEqual([`unresolved:${LOST}`]);
   });
 
+  it("opens the file where it is written, at the line, and selects nothing else", () => {
+    const onOpenFile = vi.fn();
+    const store = show([wallet], { onOpenFile });
+    fireEvent.click(screen.getByRole("button", { name: "WAL-001.md, line 3" }));
+    expect(onOpenFile).toHaveBeenLastCalledWith("wallets/WAL-001.md", 3);
+
+    fireEvent.click(within(screen.getByTestId("backlinks-section")).getByTestId("list-row"));
+    expect(onOpenFile).toHaveBeenLastCalledWith("notes/desk.md", 3);
+    expect(selectedOf(store)).toEqual([wallet]);
+
+    // An address is only named in a file; a record is its words in one.
+    expect(screen.queryByRole("button", { name: "Open the file" })).toBeNull();
+    act(() => store.getState().select(["observation:OBS-001"]));
+    fireEvent.click(screen.getByRole("button", { name: "Open the file" }));
+    expect(onOpenFile).toHaveBeenLastCalledWith("observations/OBS-001.md", expect.any(Number));
+    expect(onOpenFile).toHaveBeenCalledTimes(3);
+  });
+
+  it("only says where it is written when nothing can open a file", () => {
+    show([wallet]);
+    expect(row("Written in")).toHaveTextContent("WAL-001.md, line 3");
+    expect(within(row("Written in")).queryByRole("button")).toBeNull();
+  });
+
   it("shows the one picked last of many", () => {
     show([tx, wallet]);
 

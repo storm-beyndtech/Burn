@@ -78,6 +78,9 @@ function List() {
           {id}
         </button>
       ))}
+      <button type="button" onClick={() => open({ ...file("a.md"), line: 7 })}>
+        line 7
+      </button>
     </div>
   );
 }
@@ -91,7 +94,9 @@ const viewers: ItemViewer[] = [
   {
     viewerId: "file",
     canOpen: ({ type }) => type === "file",
-    component: ({ item }) => <p data-testid="file">{item.id}</p>,
+    component: ({ item }) => (
+      <p data-testid="file">{item.line === undefined ? item.id : `${item.id}:${item.line}`}</p>
+    ),
   },
 ];
 const setup = () =>
@@ -126,6 +131,15 @@ describe("items in the workspace", () => {
     expect(tabs()).not.toContain("a.md");
     // Its whole path, for two files of one name.
     expect(tab("b.csv")).toHaveAttribute("title", "deep/b.csv");
+  });
+
+  it("goes to a line of a file already open, in the same tab", async () => {
+    setup();
+    fireEvent.click(await pick("a.md"));
+    expect(await screen.findByTestId("file")).toHaveTextContent("a.md");
+    fireEvent.click(await pick("line 7"));
+    await waitFor(() => expect(screen.getByTestId("file")).toHaveTextContent("a.md:7"));
+    expect(tabs().filter((name) => name === "a.md")).toHaveLength(1);
   });
 
   it("keeps one that is opened twice, or whose tab is", async () => {

@@ -168,6 +168,7 @@ function InspectorPanel(_: ViewProps) {
   const { index, runs, error } = useCase();
   const picked = useSelection((state) => state.selectedIds.at(-1));
   const close = useSelection((state) => state.clearSelection);
+  const { open } = useItems();
   const call = useMemo(() => runs?.find((each) => callNode(each) === picked), [runs, picked]);
   if (call)
     return (
@@ -175,7 +176,20 @@ function InspectorPanel(_: ViewProps) {
         <AgentCallViewer call={call} onClose={close} />
       </Suspense>
     );
-  return <Inspector index={index} error={error} />;
+  return (
+    <Inspector
+      index={index}
+      error={error}
+      onOpenFile={(file, line) =>
+        open({
+          type: "file",
+          id: file,
+          title: file.slice(file.lastIndexOf("/") + 1),
+          ...(line !== undefined && { line }),
+        })
+      }
+    />
+  );
 }
 
 /** The agents' calls: added up at the side, and over time beside it. No calls, no side. */

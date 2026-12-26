@@ -10,13 +10,14 @@ It is redone from the replay's drawer, which stays the floor to compare it with.
 
 ## Props
 
-| Prop       | Type                | Default       | Notes                                                            |
-| ---------- | ------------------- | ------------- | ---------------------------------------------------------------- |
-| `index`    | `CaseIndex \| null` | required      | Null while the case loads                                        |
-| `error`    | `string \| null`    | `null`        | Why the case couldn't be read, shown instead of the parts        |
-| `headings` | `Heading[]`         | –             | Of the note in the tab in front. Without one there is no Outline |
-| `onJump`   | `(heading) => void` | does nothing  | Called with the heading pressed                                  |
-| `store`    | `SelectionStore`    | the session's | The selection every view shares                                  |
+| Prop         | Type                    | Default       | Notes                                                                                      |
+| ------------ | ----------------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| `index`      | `CaseIndex \| null`     | required      | Null while the case loads                                                                  |
+| `error`      | `string \| null`        | `null`        | Why the case couldn't be read, shown instead of the parts                                  |
+| `headings`   | `Heading[]`             | –             | Of the note in the tab in front. Without one there is no Outline                           |
+| `onJump`     | `(heading) => void`     | does nothing  | Called with the heading pressed                                                            |
+| `onOpenFile` | `(file, line?) => void` | –             | Opens a file of the case at a line. Without it the pane only says where things are written |
+| `store`      | `SelectionStore`        | the session's | The selection every view shares                                                            |
 
 `inspect(index, id)` reads one node. A claim is about a node when it cites it, names it, or is in the node's own note. An observation or a hypothesis is about it when its note links to it or names it. A note already told as a claim isn't listed again under "Mentioned in".
 
@@ -34,7 +35,7 @@ On an EVM chain (ADR-046) it names the chain beside the kind, and a wallet rests
 
 ## Keyboard
 
-Tab moves through the copy and close buttons, the parties, the claims, the receipts and the links. Enter or Space folds a part, or selects what is pressed. Escape clears the selection.
+Tab moves through the copy and close buttons, the parties, the claims, the receipts and the links. Enter or Space folds a part, or does what a click does: a party, a claim or a receipt of the chain is selected, and a mention, a file it rests on or "Written in" opens the file at its line. Escape clears the selection.
 
 ## Accessibility
 

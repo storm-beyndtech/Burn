@@ -139,3 +139,22 @@ test("on a phone the files are a tab, and one opened there is still open on a wi
   await expect(text(page)).toContainText("case_id");
   await expect(tab(page, "00_CASE.md")).toHaveCount(1);
 });
+
+test("the pane opens a file beside the map, at the line", async ({ page }) => {
+  await open(page);
+  await tab(page, "proof").click();
+  await page
+    .getByTestId("proof-view")
+    .getByRole("button", { name: /^HYP-001/ })
+    .click();
+  const pane = page.getByTestId("inspector");
+  await pane.getByRole("button", { name: "Open the file" }).click();
+  await expect(tab(page, "HYP-001.md")).toBeVisible();
+  await expect(page.locator(".cm-place")).toHaveCount(1);
+  // What was picked is still picked.
+  await expect(pane).toContainText("HYP-001");
+
+  await pane.getByRole("button", { name: /^HYP-001\.md, line / }).click();
+  await expect(tab(page, "HYP-001.md")).toHaveCount(1);
+  await expect(page.locator(".cm-place")).toBeInViewport();
+});
