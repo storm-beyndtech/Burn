@@ -51,7 +51,7 @@ const WORD = 700;
 /**
  * The files of a case as a tree. Only the rows in view are drawn, so its size doesn't matter. The
  * tree itself has the focus and names the row the keys are on: shutting a folder or scrolling a row
- * away never loses it (ADR-046).
+ * away never loses it (ADR-047).
  */
 export function FileTree({
   nodes,

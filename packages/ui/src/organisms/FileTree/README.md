@@ -6,7 +6,7 @@
 
 A tree of files that draws only the rows in view, moved through with the keys of VS Code and a type-ahead.
 
-It is our own code (ADR-046, proposed). The open folders a row is in stay at the top while it is scrolled, up to five of them, and lines show how deep each row is while the pointer is over the tree. `rows.ts` holds what can be tested without a screen: which rows are open, and where each key goes.
+It is our own code (ADR-047, proposed). The open folders a row is in stay at the top while it is scrolled, up to five of them, and lines show how deep each row is while the pointer is over the tree. `rows.ts` holds what can be tested without a screen: which rows are open, and where each key goes.
 
 ## Props
 
