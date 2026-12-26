@@ -87,7 +87,7 @@ const receipt = /^receipts\/[0-9a-f]{64}\.json$/;
 const own = (from: Readonly<Record<string, FileLook>>, key: string | undefined) =>
   key !== undefined && Object.hasOwn(from, key) ? from[key] : undefined;
 
-/** How a file is drawn, from its path in the case (ADR-046). */
+/** How a file is drawn, from its path in the case (ADR-047). */
 export function fileLook(path: string): FileLook {
   if (receipt.test(path)) return { glyph: "receipt", hue: "receipt" };
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();

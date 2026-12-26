@@ -6,7 +6,7 @@
 
 The glyph for a file or a folder, by what kind of file its path says it is.
 
-A file has its glyph from Seti, the icons VS Code and Cursor start with, in the colour of its kind (ADR-046, proposed). The colours are tokens, so a theme sets them. `fileLook` in `@burn/icons` says which glyph and colour a path gets. A receipt has the receipt of the rest of Burn.
+A file has its glyph from Seti, the icons VS Code and Cursor start with, in the colour of its kind (ADR-047, proposed). The colours are tokens, so a theme sets them. `fileLook` in `@burn/icons` says which glyph and colour a path gets. A receipt has the receipt of the rest of Burn.
 
 ## Props
 

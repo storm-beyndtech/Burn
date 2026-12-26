@@ -1,4 +1,4 @@
-/* A file's colour says what kind of file it is, and nothing about money or proof (ADR-046). */
+/* A file's colour says what kind of file it is, and nothing about money or proof (ADR-047). */
 .root {
   display: inline-flex;
   flex: none;
