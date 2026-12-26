@@ -101,6 +101,7 @@ export function Explorer({
   else {
     body = (
       <FileTree
+        className={styles.tree as string}
         nodes={nodes}
         label="Files"
         expanded={expanded}

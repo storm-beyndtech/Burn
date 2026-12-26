@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldersOf, moveFor, openRows, rowOf, type TreeNode, typedRow } from "./rows";
+import { foldersOf, heldRows, moveFor, openRows, rowOf, type TreeNode, typedRow } from "./rows";
 
 const file = (path: string): TreeNode => ({
   path,
@@ -97,6 +97,35 @@ describe("moveFor", () => {
   it("leaves other keys, and an empty tree, alone", () => {
     expect(move("a", 0)).toBeUndefined();
     expect(moveFor("End", [], 0, 3, expanded)).toBeUndefined();
+  });
+});
+
+describe("heldRows", () => {
+  const leaf = (path: string): TreeNode => ({ path, name: path, kind: "file" });
+  const tree: TreeNode[] = [
+    {
+      ...leaf("a"),
+      kind: "folder",
+      children: [
+        { ...leaf("a/b"), kind: "folder", children: ["1", "2", "3"].map((n) => leaf(`a/b/${n}`)) },
+        leaf("a/4"),
+      ],
+    },
+    leaf("z"),
+  ];
+  // 0 a, 1 a/b, 2 a/b/1, 3 a/b/2, 4 a/b/3, 5 a/4, 6 z
+  const rows = openRows(tree, new Set(["a", "a/b"]));
+
+  it.each([
+    [0, []],
+    [1, [0, 1]],
+    [2, [0, 1]],
+    [3, [0, 1]],
+    [4, [0]],
+    [5, [0]],
+    [6, []],
+  ])("holds the folders of what is under them, from row %i", (top, held) => {
+    expect(heldRows(rows, top)).toEqual(held);
   });
 });
 

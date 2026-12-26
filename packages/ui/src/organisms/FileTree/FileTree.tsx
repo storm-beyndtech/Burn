@@ -10,9 +10,19 @@ import {
   useRef,
   useState,
 } from "react";
+import { ScrollArea } from "../../atoms/ScrollArea";
 import { TreeRow } from "../../molecules/TreeRow";
 import styles from "./FileTree.module.css";
-import { moveFor, openRows, rowOf, type TreeNode, typedRow } from "./rows";
+import {
+  heldOver,
+  heldRows,
+  moveFor,
+  type OpenRow,
+  openRows,
+  rowOf,
+  type TreeNode,
+  typedRow,
+} from "./rows";
 
 export type FileTreeProps = {
   nodes: readonly TreeNode[];
@@ -30,7 +40,7 @@ export type FileTreeProps = {
   className?: string;
 };
 
-const ROW = Number.parseFloat(sizes.controlMd);
+const ROW = Number.parseFloat(sizes.rowHeight);
 /** Rows drawn above and below the ones in view, so a quick scroll shows no gap. */
 const SPARE = 8;
 /** Until the tree is measured, a tall screen's worth. */
@@ -66,6 +76,9 @@ export function FileTree({
   const current = rowOf(at, keysOn ?? selected);
 
   const [top, setTop] = useState(0);
+  /** The first row wholly in view. */
+  const [whole, setWhole] = useState(0);
+  const held = useMemo(() => heldRows(rows, whole), [rows, whole]);
   const [height, setHeight] = useState(UNMEASURED);
   const first = Math.max(0, top - SPARE);
   const last = Math.min(rows.length, top + Math.ceil(height / ROW) + SPARE);
@@ -80,17 +93,19 @@ export function FileTree({
     return () => observer.disconnect();
   }, []);
 
-  const show = useCallback((row: number) => {
-    const element = view.current;
-    if (!element) return;
-    // The list's own margin, above the first row and under the last.
-    const margin = element.scrollHeight - (element.firstElementChild?.clientHeight ?? 0);
-    const start = row * ROW;
-    const end = start + ROW + margin;
-    if (start < element.scrollTop) element.scrollTop = start;
-    else if (end > element.scrollTop + element.clientHeight)
-      element.scrollTop = end - element.clientHeight;
-  }, []);
+  const show = useCallback(
+    (row: number) => {
+      const element = view.current;
+      if (!element) return;
+      // Below the folders held at the top, which would cover it.
+      const start = (row - heldOver(rows[row])) * ROW;
+      const end = (row + 1) * ROW;
+      if (start < element.scrollTop) element.scrollTop = start;
+      else if (end > element.scrollTop + element.clientHeight)
+        element.scrollTop = end - element.clientHeight;
+    },
+    [rows],
+  );
 
   // Once for each file that comes on screen, as soon as its folders are open.
   const shown = useRef<string>(undefined);
@@ -137,30 +152,65 @@ export function FileTree({
     setRing(true);
   };
 
+  const look = (node: TreeNode, { depth }: OpenRow) => ({
+    depth,
+    label: node.name,
+    path: node.path,
+    kind: node.kind,
+    expanded: expanded.has(node.path),
+    selected: node.path === selected,
+    ...(node.count !== undefined && { decorations: node.count.toLocaleString("en-US") }),
+  });
+
   return (
-    <div
-      ref={view}
-      data-testid="file-tree"
-      role="tree"
-      aria-label={label}
-      tabIndex={0}
-      aria-activedescendant={current >= first && current < last ? `${id}-${current}` : undefined}
+    <ScrollArea
       className={[styles.root, className].filter(Boolean).join(" ")}
-      onScroll={(event) => setTop(Math.floor(event.currentTarget.scrollTop / ROW))}
-      onKeyDown={onKeyDown}
-      onPointerDown={(event) => {
-        // A press gives the tree the focus next, unless it has it: then no ring, as in any list.
-        pointer.current = document.activeElement !== event.currentTarget;
-        setRing(false);
+      viewportRef={view}
+      viewport={{
+        ...{ "data-testid": "file-tree" },
+        role: "tree",
+        "aria-label": label,
+        "aria-activedescendant":
+          current >= first && current < last ? `${id}-${current}` : undefined,
+        className: styles.view,
+        onScroll: ({ currentTarget: { scrollTop } }) => {
+          setTop(Math.floor(scrollTop / ROW));
+          setWhole(Math.ceil(scrollTop / ROW));
+        },
+        onKeyDown,
+        onPointerDown: (event) => {
+          // A press gives the tree the focus next, unless it has it: then no ring, as in any list.
+          pointer.current = document.activeElement !== event.currentTarget;
+          setRing(false);
+        },
+        onFocus: () => {
+          setRing(!pointer.current);
+          pointer.current = false;
+        },
+        onBlur: () => setRing(false),
       }}
-      onFocus={() => {
-        setRing(!pointer.current);
-        pointer.current = false;
-      }}
-      onBlur={() => setRing(false)}
     >
       <div className={styles.rows} style={{ height: rows.length * ROW }}>
-        {rows.slice(first, last).map(({ node, depth, place, beside }, index) => {
+        {held.length > 0 && (
+          // The same folders are rows of the tree below, so these are only for the eye and the pointer.
+          <div className={styles.held} aria-hidden="true" data-testid="held-folders">
+            {held.map((row, index) => {
+              const open = rows[row];
+              if (!open) return null;
+              return (
+                <TreeRow
+                  key={open.node.path}
+                  className={styles.row as string}
+                  style={{ top: index * ROW }}
+                  {...look(open.node, open)}
+                  onClick={() => go(row)}
+                />
+              );
+            })}
+          </div>
+        )}
+        {rows.slice(first, last).map((open, index) => {
+          const { node, place, beside } = open;
           const row = first + index;
           return (
             <TreeRow
@@ -168,16 +218,10 @@ export function FileTree({
               id={`${id}-${row}`}
               className={styles.row as string}
               style={{ top: row * ROW }}
-              depth={depth}
-              label={node.name}
-              path={node.path}
-              kind={node.kind}
-              expanded={expanded.has(node.path)}
-              selected={node.path === selected}
+              {...look(node, open)}
               focused={ring && row === current}
               aria-setsize={beside}
               aria-posinset={place}
-              {...(node.count !== undefined && { decorations: node.count.toLocaleString("en-US") })}
               onClick={(event) => {
                 setKeysOn(node.path);
                 // The second click of a double click: the first has opened or shut the folder.
@@ -189,6 +233,6 @@ export function FileTree({
           );
         })}
       </div>
-    </div>
+    </ScrollArea>
   );
 }

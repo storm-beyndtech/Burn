@@ -4,9 +4,9 @@
 
 ## Purpose
 
-One row of the tree: indent, chevron, FileIcon, the name with its ending quieter, and what stands at the end.
+One row of the tree: indent, a chevron or a FileIcon, the name, and what stands at the end when it is asked.
 
-Its fills and the 2px ember edge are ListRow's, which come from the replay's case list (`.ws-pane li button[data-active]`). It is shorter, because a case has hundreds.
+It has the size and shape of a row in VS Code and Cursor: 22px, edge to edge, a file's glyph in the column of the chevrons. Its fills and the 2px ember edge are ListRow's, which come from the replay's case list (`.ws-pane li button[data-active]`).
 
 ## Props
 
@@ -19,7 +19,7 @@ Its fills and the 2px ember edge are ListRow's, which come from the replay's cas
 | `expanded`    | `boolean`            | `false`  | A folder whose files show                                                        |
 | `selected`    | `boolean`            | `false`  | The file on screen now                                                           |
 | `focused`     | `boolean`            | `false`  | Where the keys are, while the tree has the focus                                 |
-| `decorations` | `ReactNode`          | –        | A count or a mark, never cut                                                     |
+| `decorations` | `ReactNode`          | –        | A count or a mark, never cut. It shows for the pointer and the keys              |
 
 ## States
 
@@ -40,7 +40,9 @@ A `treeitem` with its level, whether it is open and whether it is the one on scr
 
 ## Tokens used
 
-`--control-md`, `--space-2`, `--space-3`, `--tree-indent`, `--icon-gap`, `--icon-sm`, `--radius-control`, `--text`, `--text-muted`, `--text-faint`, `--text-md`, `--text-xs`, `--leading-ui`, `--numeric`, `--hover-bg`, `--active-bg`, `--selection-bg`, `--space-half`, `--ember`, `--focus-width`, `--focus-ring`, `--focus-offset`.
+`--row-height`, `--space-1`, `--space-2`, `--space-3`, `--space-half`, `--tree-indent`, `--icon-md`, `--border-width`, `--text`, `--text-muted`, `--text-faint`, `--text-md`, `--text-xs`, `--leading-ui`, `--numeric`, `--hover-bg`, `--active-bg`, `--selection-bg`, `--ember`, `--focus-width`, `--focus-ring`, `--focus-offset`.
+
+The lines that show how deep a row is have no colour until the tree gives them one, as `--tree-guide`.
 
 ## Do / don't
 

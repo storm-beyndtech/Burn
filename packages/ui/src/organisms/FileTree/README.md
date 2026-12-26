@@ -6,7 +6,7 @@
 
 A tree of files that draws only the rows in view, moved through with the keys of VS Code and a type-ahead.
 
-It is our own code (ADR-046, proposed). `rows.ts` holds what can be tested without a screen: which rows are open, and where each key goes.
+It is our own code (ADR-046, proposed). The open folders a row is in stay at the top while it is scrolled, up to five of them, and lines show how deep each row is while the pointer is over the tree. `rows.ts` holds what can be tested without a screen: which rows are open, and where each key goes.
 
 ## Props
 
@@ -24,8 +24,8 @@ It is our own code (ADR-046, proposed). `rows.ts` holds what can be tested witho
 
 | State   | Looks like                                     | Story     |
 | ------- | ---------------------------------------------- | --------- |
-| default | Folders shut, each with how much it holds      | `Default` |
-| hover   | The row has `--hover-bg`                       | `Hover`   |
+| default | Folders shut                                   | `Default` |
+| hover   | `--hover-bg`, and how much a folder holds      | `Hover`   |
 | focus   | A ring on the row the keys are on              | `Focus`   |
 | active  | The file on screen has the fill and ember edge | `Active`  |
 
@@ -53,11 +53,11 @@ A `tree` that has the focus itself and names the row with `aria-activedescendant
 
 ## Performance
 
-A row is `--control-md` tall, so the ones in view are a slice of a list. Ten thousand files draw as few rows as ten do (08-guardrails: scroll p95 ≤ 16.7 ms).
+A row is `--row-height` tall, so the ones in view are a slice of a list. Ten thousand files draw as few rows as ten do (08-guardrails: scroll p95 ≤ 16.7 ms).
 
 ## Tokens used
 
-`--control-md`, `--space-2`, `--scrollbar-size`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--radius-pill`, and those of TreeRow.
+`--row-height`, `--space-2`, `--surface-1`, `--border`, and those of TreeRow and ScrollArea.
 
 ## Do / don't
 

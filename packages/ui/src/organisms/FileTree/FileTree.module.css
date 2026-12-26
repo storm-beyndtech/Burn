@@ -1,11 +1,9 @@
-/* The one element that scrolls, and the one the keys go to. */
 .root {
-  box-sizing: border-box;
   block-size: 100%;
-  min-height: 0;
-  padding: var(--space-2);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
+}
+
+/* The one element that scrolls, and the one the keys go to: the ring is on a row of it. */
+.view {
   outline: 0;
 }
 
@@ -19,16 +17,27 @@
   inset-inline: 0;
 }
 
-/* The scrollbar of ScrollArea, on an element that must itself hold the focus. */
-.root::-webkit-scrollbar {
-  width: var(--scrollbar-size);
+/* The guides show with the pointer, and the scrollbar with them (ScrollArea). */
+.root:hover {
+  --tree-guide: var(--border-strong);
 }
 
-.root::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-pill);
-  background: var(--scrollbar-thumb);
+/* The folders the files going by are in. */
+.held {
+  position: sticky;
+  z-index: var(--z-sticky);
+  top: 0;
+  height: 0;
 }
 
-.root::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
+.held .row {
+  background: var(--surface-1);
+}
+
+.held .row:hover {
+  background: var(--hover-bg);
+}
+
+.held .row:last-child {
+  border-block-end: var(--border-width) solid var(--border);
 }

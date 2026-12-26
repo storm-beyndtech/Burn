@@ -10,13 +10,14 @@ const file = { depth: 0, label: "WAL-001.md", path: "entities/WAL-001.md", kind:
 const folder = { depth: 0, label: "entities", path: "entities", kind: "folder" } as const;
 
 describe("TreeRow", () => {
-  it("shows a file's whole name, its ending quieter", () => {
+  it("shows a file's whole name beside its glyph", () => {
     render(<TreeRow {...file} />);
 
     expect(row()).toHaveAccessibleName("WAL-001.md");
-    expect(screen.getByText(".md")).toBeInTheDocument();
+    expect(screen.getByText("WAL-001.md")).toBeInTheDocument();
     expect(row()).not.toHaveAttribute("aria-expanded");
-    expect(screen.getAllByTestId("icon")).toHaveLength(1);
+    expect(screen.getByTestId("file-icon")).toHaveAttribute("data-glyph", "markdown");
+    expect(screen.queryByTestId("icon")).toBeNull();
   });
 
   it("keeps the end of a long name, where names that begin alike differ", () => {
@@ -24,7 +25,7 @@ describe("TreeRow", () => {
     render(<TreeRow {...file} label={label} />);
 
     expect(row()).toHaveAccessibleName(label);
-    expect(screen.getByText("026-01")).toBeInTheDocument();
+    expect(screen.getByText("026-01.md")).toBeInTheDocument();
     expect(screen.getByTitle(label)).toBeInTheDocument();
   });
 
@@ -38,12 +39,12 @@ describe("TreeRow", () => {
     const glyphs = () => screen.getAllByTestId("icon").map((icon) => icon.dataset.icon);
     const { rerender } = render(<TreeRow {...folder} label="v1.2" />);
     expect(row()).toHaveAttribute("aria-expanded", "false");
-    expect(glyphs()).toEqual(["chevron-right", "folder"]);
+    expect(glyphs()).toEqual(["chevron-right"]);
     expect(screen.getByText("v1.2")).toBeInTheDocument();
 
     rerender(<TreeRow {...folder} expanded />);
     expect(row()).toHaveAttribute("aria-expanded", "true");
-    expect(glyphs()).toEqual(["chevron-down", "folder-open"]);
+    expect(glyphs()).toEqual(["chevron-down"]);
   });
 
   it("says how deep it is, and which file is on screen", () => {

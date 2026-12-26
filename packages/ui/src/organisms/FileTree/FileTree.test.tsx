@@ -101,7 +101,7 @@ describe("FileTree", () => {
 
     rerender(<Tree nodes={many} viewportRef={viewport} selected="F-9000.md" />);
     const tree = screen.getByRole("tree");
-    expect(tree.scrollTop).toBeGreaterThan(8900 * 28);
+    expect(tree.scrollTop).toBeGreaterThan(8900 * 22);
     act(() => {
       fireEvent.scroll(tree);
     });

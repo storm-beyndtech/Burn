@@ -50,6 +50,28 @@ export function rowOf(at: ReadonlyMap<string, number>, path: string | undefined)
   return 0;
 }
 
+/** The most folders held at the top: more would leave a short tree no room. */
+const HELD = 5;
+
+/**
+ * The open folders the row at the top of the view is in, the outermost first: they stay in sight
+ * while their files go by. Each one held covers a row, so the next is judged by the row under it.
+ */
+export function heldRows(rows: readonly OpenRow[], top: number): number[] {
+  const held: number[] = [];
+  while (held.length < HELD) {
+    const under = top + held.length;
+    let at = under;
+    for (let row = rows[at]; row && row.depth > held.length; row = rows[at]) at = row.parent;
+    if (at < 0 || at >= under) break;
+    held.push(at);
+  }
+  return held;
+}
+
+/** How many of them a row has above it once it is at the top. */
+export const heldOver = (row: OpenRow | undefined) => Math.min(row?.depth ?? 0, HELD);
+
 /** Where a key goes from a row, or the folder it opens or shuts. Undefined for any other key. */
 export function moveFor(
   key: string,

@@ -77,6 +77,27 @@ test("the largest table of the case opens", async ({ page }) => {
   await expect(text(page)).toContainText("signature", { timeout: 15_000 });
 });
 
+test("the folder a row is in stays at the top, and a scrollbar shows only under the pointer", async ({
+  page,
+}) => {
+  await open(page);
+  const bar = page.getByTestId("explorer").getByTestId("scroll-area-thumb");
+  await row(page, "observations").click();
+  await page.mouse.move(20, 300);
+  await expect(bar).toBeVisible();
+  await page.mouse.wheel(0, 300);
+  const held = page.getByTestId("held-folders");
+  await expect(held).toContainText("observations");
+
+  await page.mouse.move(900, 300);
+  await expect(bar).toHaveCount(0);
+
+  // It is a way back to where the folder starts.
+  await held.getByText("observations").click();
+  await expect(held).toHaveCount(0);
+  await expect(row(page, "OBS-001.md")).toBeVisible();
+});
+
 test("hiding the sidebar gives its room to the views, and it comes back as wide as it was", async ({
   page,
 }) => {

@@ -21,21 +21,18 @@ export type TreeRowProps = Omit<ComponentPropsWithoutRef<"div">, "children" | "r
   decorations?: ReactNode;
 };
 
-/** A name longer than this may be cut, and then keeps its last few letters. */
+/** A name longer than this may be cut, and then keeps its last few letters and its ending. */
 const LONG = 12;
 const TAIL = 6;
 
-/**
- * The name, its last letters if it is long, and the ending the glyph already tells. Files of a case
- * often start alike and differ at the end, so the cut goes before that. A dot file's name is all name.
- */
+/** Files of a case often start alike and differ at the end, so the cut goes before that. */
 const parts = (label: string, kind: TreeRowProps["kind"]) => {
   const dot = kind === "file" ? label.lastIndexOf(".") : -1;
-  const ending = dot > 0 ? label.slice(dot) : "";
   // By code point, so an emoji is never cut in half.
   const letters = Array.from(dot > 0 ? label.slice(0, dot) : label);
-  const cut = letters.length > LONG ? letters.length - TAIL : letters.length;
-  return { name: letters.slice(0, cut).join(""), tail: letters.slice(cut).join(""), ending };
+  if (letters.length <= LONG) return { start: label, tail: "" };
+  const start = letters.slice(0, -TAIL).join("");
+  return { start, tail: label.slice(start.length) };
 };
 
 /**
@@ -55,7 +52,7 @@ export function TreeRow({
   style,
   ...props
 }: TreeRowProps) {
-  const { name, tail, ending } = parts(label, kind);
+  const { start, tail } = parts(label, kind);
   const folder = kind === "folder";
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and names this row with aria-activedescendant.
@@ -70,24 +67,26 @@ export function TreeRow({
       className={[styles.root, className].filter(Boolean).join(" ")}
       style={{ ...style, "--depth": depth } as CSSProperties}
     >
-      <span className={styles.chevron}>
-        {folder && <Icon name={expanded ? "chevron-down" : "chevron-right"} size="sm" />}
+      {depth > 0 && <span className={styles.guides} aria-hidden="true" />}
+      <span className={styles.mark}>
+        {folder ? (
+          <Icon name={expanded ? "chevron-down" : "chevron-right"} size="sm" />
+        ) : (
+          <FileIcon path={path} kind="file" />
+        )}
       </span>
-      <FileIcon path={path} kind={kind} open={expanded} />
       {tail ? (
         <span className={styles.name} title={label}>
           {/* Its pieces are laid side by side, and would be read out with gaps between them. */}
           <VisuallyHidden>{label}</VisuallyHidden>
           <span className={styles.pieces} aria-hidden="true">
-            <span className={styles.start}>{name}</span>
+            <span className={styles.start}>{start}</span>
             <span className={styles.tail}>{tail}</span>
-            <span className={styles.ending}>{ending}</span>
           </span>
         </span>
       ) : (
         <span className={styles.name} title={label}>
-          {name}
-          {ending && <span className={styles.ending}>{ending}</span>}
+          {label}
         </span>
       )}
       {decorations !== undefined && <span className={styles.end}>{decorations}</span>}
