@@ -297,3 +297,103 @@ describe("what the Inspector reads", () => {
     expect(inspect(index, "note:notes/plain.md")?.links).toEqual([]);
   });
 });
+
+describe("Inspector on an EVM chain (ADR-046)", () => {
+  const HASH = `0x${"ab".repeat(32)}`;
+  const [FROM, TO] = [`0x${"11".repeat(20)}`, `0x${"22".repeat(20)}`];
+  const evm = buildIndex([
+    {
+      path: "transfers/trace.csv",
+      content: [
+        "chain,tx_hash,from_address,to_address,asset,units,decimals,block_time",
+        `base,${HASH},${FROM},${TO},USDC,1000000,6,2026-12-01T00:00:00Z`,
+        "",
+      ].join("\n"),
+    },
+    {
+      path: "wallets/one.md",
+      content: `---\ntype: wallet\nchain: base\naddress: "${FROM}"\nmap_part: Unlabelled source\nmap_stage: 0\n---\n# One\n`,
+    },
+    {
+      path: "observations/OBS-01.md",
+      content: `---\ntype: observation\nid: OBS-01\nreceipts: "[[${HASH}]]"\n---\n# The first transfer from One\n`,
+    },
+    {
+      path: "statements/POST-01.md",
+      content:
+        "---\ntype: statement\nid: POST-01\nauthor: A tracker\ntimestamp: 2026-12-01T01:00:00Z\n---\n# It moved\n",
+    },
+  ]);
+  const show = (id: string) => {
+    const store = createSelectionStore();
+    store.getState().select([id]);
+    render(
+      <TooltipProvider>
+        <Inspector index={evm} store={store} />
+      </TooltipProvider>,
+    );
+    return screen.getByTestId("inspector");
+  };
+
+  it("names a transaction by its hash and its chain", () => {
+    const root = show(`tx:base:${HASH}`);
+    expect(root).toHaveTextContent("Transaction on Base");
+    expect(root).not.toHaveTextContent("Signature");
+  });
+
+  it("gives the part the case says a wallet plays, as the case's word", () => {
+    expect(show(`wallet:base:${FROM}`)).toHaveTextContent("The case calls itUnlabelled source");
+  });
+
+  it("shows an observation's transaction as its receipt, not a gap", () => {
+    const tx = [{ node: `tx:base:${HASH}`, id: HASH, type: "tx" }];
+    expect(inspect(evm, "observation:OBS-01")?.receipts).toEqual(tx);
+    const claims = inspect(evm, `tx:base:${HASH}`)?.claims;
+    expect(claims?.map(({ receipts }) => receipts)).toEqual([tx]);
+    expect(show(`tx:base:${HASH}`)).not.toHaveTextContent("No receipt");
+  });
+
+  it("lists the hash of every transfer a wallet made or got, and opens one", () => {
+    expect(inspect(evm, `wallet:base:${TO}`)?.receipts.map(({ id }) => id)).toEqual([HASH]);
+    const root = show(`wallet:base:${FROM}`);
+    expect(root).not.toHaveTextContent("No receipts");
+    const receipts = within(root).getByTestId("receipts-section");
+    fireEvent.click(within(receipts).getByTestId("receipt-chip"));
+    expect(root).toHaveAttribute("data-node", `tx:base:${HASH}`);
+  });
+
+  it("adds up the chain's own coin, and counts bait apart from the money", () => {
+    const BAIT = `0x${"33".repeat(20)}`;
+    const row = (at: number, from: string, to: string, asset: string, units: string, kind = "") =>
+      `base,0x${String(at).padStart(64, "0")},${from},${to},${asset},${units},18,2026-12-0${at}T00:00:00Z,${kind}`;
+    const index = buildIndex([
+      {
+        path: "transfers/trace.csv",
+        content: [
+          "chain,tx_hash,from_address,to_address,asset,units,decimals,block_time,kind",
+          row(1, FROM, TO, "WETH", "5"),
+          row(2, FROM, TO, "WETH", "5"),
+          row(3, FROM, TO, "ETH", "2000000000000000000"),
+          row(4, BAIT, TO, "ETH", "1", "dust"),
+          "",
+        ].join("\n"),
+      },
+    ]);
+    const found = inspect(index, `wallet:base:${TO}`);
+    expect(found?.money?.in).toMatchObject({
+      transfers: 3,
+      total: { units: 2_000_000_000_000_000_000n, decimals: 18, symbol: "ETH" },
+      others: 1,
+    });
+    expect(found?.money?.in.parties.map(({ node }) => node)).toEqual([`wallet:base:${FROM}`]);
+    expect(found?.money?.dust).toBe(1);
+  });
+
+  it("never shows a public statement as something observed", () => {
+    const root = show("note:statements/POST-01.md");
+    expect(root).toHaveTextContent("Public statement");
+    expect(root).toHaveTextContent("not read from a chain");
+    expect(root).toHaveTextContent("Said byA tracker");
+    expect(root).not.toHaveTextContent("Observed");
+  });
+});

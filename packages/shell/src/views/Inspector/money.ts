@@ -1,4 +1,10 @@
-import type { CaseIndex, GraphEdge, IndexedNode } from "@burn/case-model";
+import {
+  addressFits,
+  type CaseIndex,
+  type GraphEdge,
+  type IndexedNode,
+  nodeId,
+} from "@burn/case-model";
 import type { FlowAmount } from "@burn/ui";
 import type { Job } from "@burn/viz";
 
@@ -16,7 +22,7 @@ export interface Party {
 
 export interface Flow {
   transfers: number;
-  /** The main asset's total: SOL when it moved, or the one that moved most often. */
+  /** The main asset's total: the chain's own coin when it moved, or the one that moved most often. */
   total: FlowAmount | null;
   /** How many other assets moved, which that total leaves out. */
   others: number;
@@ -27,7 +33,9 @@ export interface Flow {
 }
 
 type Funds = Extract<GraphEdge, { kind: "funds" }>;
-type Sums = Map<string, { units: bigint; decimals: number; transfers: number }>;
+type Moved = Funds["amount"];
+/** By asset. A figure given as read, `5 TAOT`, never adds to one in base units: their decimals differ. */
+type Sums = Map<string, { of: Moved; units: bigint; transfers: number }>;
 
 const short = (address: string) => `${address.slice(0, 4)}…`;
 
@@ -35,7 +43,10 @@ const short = (address: string) => `${address.slice(0, 4)}…`;
 export function keyOf(node: IndexedNode): string | null {
   if ("address" in node) return node.address;
   if ("signature" in node) return node.signature;
-  return node.kind === "unresolved" && /^[1-9A-HJ-NP-Za-km-z]{32,90}$/.test(node.target)
+  return node.kind === "unresolved" &&
+    /^(?:[1-9A-HJ-NP-Za-km-z]{32,90}|(?:[a-z]+:)?0x(?:[0-9a-f]{40}|[0-9a-f]{64}))$/.test(
+      node.target,
+    )
     ? node.target
     : null;
 }
@@ -53,15 +64,21 @@ export function partyOf(index: CaseIndex, id: string, jobs: ReadonlyMap<string, 
   return { node: id, ...nameOf(node), job: jobs.get(id) ?? null, total: null, transfers: 0 };
 }
 
+const keyOfAsset = ({ chain, asset, decimals }: Moved) => `${chain}:${asset}:${decimals}`;
+/** A chain's own coin. */
+const isCoin = ({ chain, asset }: Moved) => asset === (chain === "solana" ? "SOL" : "ETH");
+
 function add(sums: Sums, { amount }: Funds) {
-  const sum = sums.get(amount.asset) ?? { units: 0n, decimals: amount.decimals, transfers: 0 };
-  sums.set(amount.asset, { ...sum, units: sum.units + amount.units, transfers: sum.transfers + 1 });
+  const key = keyOfAsset(amount);
+  const sum = sums.get(key) ?? { of: amount, units: 0n, transfers: 0 };
+  sums.set(key, { ...sum, units: sum.units + amount.units, transfers: sum.transfers + 1 });
 }
 
 const mainOf = (sums: Sums) =>
-  sums.has("SOL")
-    ? "SOL"
-    : [...sums].sort(([a, x], [b, y]) => y.transfers - x.transfers || (a < b ? -1 : 1))[0]?.[0];
+  [...sums].sort(
+    ([a, x], [b, y]) =>
+      Number(isCoin(y.of)) - Number(isCoin(x.of)) || y.transfers - x.transfers || (a < b ? -1 : 1),
+  )[0]?.[0];
 
 export function flowOf(
   index: CaseIndex,
@@ -70,22 +87,18 @@ export function flowOf(
   end: "from" | "to",
   jobs: ReadonlyMap<string, Job>,
 ): Flow {
-  const symbols = new Map<string, string>([["SOL", "SOL"]]);
-  const symbolOf = (asset: string) => {
-    let symbol = symbols.get(asset);
-    if (symbol === undefined) {
-      const id = `token:solana:${asset}`;
-      const label = index.graph.hasNode(id) ? index.graph.getNodeAttributes(id).label : asset;
-      symbol = label === asset || label.includes("…") ? short(asset) : label;
-      symbols.set(asset, symbol);
-    }
-    return symbol;
+  const symbolOf = (amount: Moved) => {
+    const { chain, asset } = amount;
+    if ("symbol" in amount && amount.symbol !== undefined) return amount.symbol;
+    // The coin, or a token the source gives only a ticker for.
+    if (isCoin(amount) || !addressFits(chain, asset)) return asset;
+    const id = nodeId.token(chain, asset);
+    const label = index.graph.hasNode(id) ? index.graph.getNodeAttributes(id).label : asset;
+    return label === asset || label.includes("…") ? short(asset) : label;
   };
   const amountOf = (sums: Sums, asset = mainOf(sums)): FlowAmount | null => {
     const sum = asset === undefined ? undefined : sums.get(asset);
-    return sum && asset !== undefined
-      ? { units: sum.units, decimals: sum.decimals, symbol: symbolOf(asset) }
-      : null;
+    return sum ? { units: sum.units, decimals: sum.of.decimals, symbol: symbolOf(sum.of) } : null;
   };
 
   const all: Sums = new Map();

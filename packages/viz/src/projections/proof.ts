@@ -1,4 +1,5 @@
 import type { CaseIndex, GraphNodeOf, NodeKind, Tier } from "@burn/case-model";
+import { nodeId } from "@burn/case-model";
 
 /**
  * BW-06-30: what a hypothesis or a claim rests on (09-visualization, "ProofView"). Read from the
@@ -86,7 +87,7 @@ export function projectProof(index: CaseIndex): ProofProjection {
   const { graph } = index;
   const ids = (kind: NodeKind) => [...(index.nodesByKind.get(kind) ?? [])];
 
-  /** What a claim cites: the receipts in the case, and the targets that aren't. */
+  /** What a claim or a note cites: the receipts in the case, and the targets that aren't. */
   const cited = (claims: readonly string[]) => {
     const receipts = new Set<string>();
     const missing = new Set<string>();
@@ -100,7 +101,7 @@ export function projectProof(index: CaseIndex): ProofProjection {
     return { receipts: [...receipts].sort(byText), missing: [...missing].sort(byText) };
   };
 
-  // An observation's receipts are what the claims in its own note cite.
+  // An observation's receipts are what its own note and the claims in it cite.
   const claimsIn = new Map<string, string[]>();
   for (const id of ids("claim")) {
     const { file } = graph.getNodeAttributes(id).source;
@@ -121,7 +122,10 @@ export function projectProof(index: CaseIndex): ProofProjection {
     let checked = false;
     let tier: Tier = "hypothesis";
     if (node.kind === "observation") {
-      claims = node.sources.flatMap(({ file }) => claimsIn.get(file) ?? []);
+      claims = node.sources.flatMap(({ file }) => [
+        nodeId.note(file),
+        ...(claimsIn.get(file) ?? []),
+      ]);
       checked = node.status === "verified" || node.status === "cross-verified";
       tier = "observed";
     } else if (node.kind === "claim") {

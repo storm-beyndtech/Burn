@@ -22,6 +22,8 @@ It is redone from the replay's drawer, which stays the floor to compare it with.
 
 `flowOf` adds up the money of one side. Totals are exact and of one asset: SOL when it moved, or the asset that moved most often. Transfers that two files may both record, or disagree on, are left out of the total and counted in words. Transfers with no signature are only ever counted under "Not counted" (ADR-031).
 
+On an EVM chain (ADR-046) it names the chain beside the kind, and a wallet rests on the hash of every transfer it made or got, in time order. Amounts are in the chain's own coin when it moved. Dust is counted in words and is in no total and no list. The part a case gives a wallet shows as **The case calls it**: the case's own label, not a finding. A public statement says who said it and that it wasn't read from a chain.
+
 ## States
 
 | State   | Looks like                                                                 | Story       |

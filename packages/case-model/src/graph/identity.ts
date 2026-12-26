@@ -20,7 +20,7 @@ import type { ChainEdge, FundsEdge, SourcePosition } from "./types";
  *   how many copies there are, every copy is `uncertain`: Burn can't tell how many transfers
  *   there were.
  *
- * Networks are never merged: the same signature on two networks is two transactions. The kept
+ * Chains and networks are never merged: the same signature on two of them is two transactions. The kept
  * edge is the first sighting in file order, for navigation only; deleting that file changes the
  * edge's local id, never its `transfer`.
  */
@@ -87,21 +87,19 @@ export function settleGroup(
     }
     return out;
   }
-  const network = (first.edge as Funds).network ?? "unknown";
+  const network = networkOf(first.edge as Funds);
   if (members.length === 1) {
     settleOne(network, first, out);
     return out;
   }
   let mixed = false;
-  for (const member of members)
-    if (((member.edge as Funds).network ?? "unknown") !== network) mixed = true;
+  for (const member of members) if (networkOf(member.edge as Funds) !== network) mixed = true;
   if (!mixed) {
     settleFunds(network, members, out);
     return out;
   }
   const byNetwork = new Map<string, Member[]>();
-  for (const member of members)
-    push(byNetwork, (member.edge as Funds).network ?? "unknown", member);
+  for (const member of members) push(byNetwork, networkOf(member.edge as Funds), member);
   for (const [each, list] of byNetwork) settleFunds(each, list, out);
   return out;
 }
@@ -118,6 +116,9 @@ const valueKey = (member: Member) => {
   return `${member.from}|${member.to}|${amount.asset}|${amount.units}`;
 };
 
+/** Where a transfer ran: its chain, and the network its source states or `unknown`. */
+const networkOf = ({ amount, network }: Funds) => `${amount.chain}:${network ?? "unknown"}`;
+
 const SMALL_GROUP = 16;
 
 /** Whether two members have the same value key, without writing either out. */
@@ -133,7 +134,7 @@ function sameValue(a: Member, b: Member) {
 function settleOne(network: string, member: Member, out: Map<string, Settled>) {
   const funds = member.edge as Funds;
   const tx = funds.tx ?? "";
-  const prefix = `solana:${network}:${tx}`;
+  const prefix = `${network}:${tx}`;
   const exact = funds.position !== undefined && tx !== "";
   out.set(member.id, {
     kept: true,
@@ -179,7 +180,7 @@ function settleOneFile(prefix: string, members: readonly Member[], out: Map<stri
 
 function settleFunds(network: string, members: readonly Member[], out: Map<string, Settled>) {
   const tx = (members[0]?.edge as Funds | undefined)?.tx ?? "";
-  const prefix = `solana:${network}:${tx}`;
+  const prefix = `${network}:${tx}`;
   const file = members[0]?.edge.source.file;
   let simple = true;
   for (const member of members) {
@@ -293,7 +294,8 @@ export function transferDiagnostics(graph: {
   graph.forEachEdge((_, edge) => {
     if (edge.kind !== "funds") return;
     const funds = edge as Funds;
-    networks.add(funds.network ?? "unknown");
+    // An EVM chain is its own network; a Solana cluster has to be stated.
+    if (funds.amount.chain === "solana" || funds.network) networks.add(funds.network ?? "unknown");
     if (!funds.transfer) return;
     if (funds.identity === "conflict") conflicts.add(funds.transfer);
     if (funds.identity === "uncertain") uncertain.add(funds.transfer);

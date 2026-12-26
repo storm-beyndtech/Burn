@@ -1,4 +1,4 @@
-import { type CaseIndex, createQueryApi } from "@burn/case-model";
+import { type CaseIndex, CHAIN_NAME, createQueryApi } from "@burn/case-model";
 import {
   Address,
   BacklinksSection,
@@ -114,6 +114,13 @@ function factsOf({ node, seen, money }: Inspected): Property[] {
     rows.push({ label, value, ...(copyValue !== undefined && { copyValue }) });
   if ("address" in node && !nameOf(node).address)
     row("Address", <Address kind={node.kind} value={node.address} />);
+  // The case's own word for it, which isn't something Burn found (ADR-046).
+  if (node.kind === "wallet" && node.part !== undefined) row("The case calls it", node.part);
+  if (node.kind === "note" && node.statement) {
+    const { by, time } = node.statement;
+    if (by !== null) row("Said by", by);
+    if (time !== null) row("Said at", <Mono size="sm">{whenText(Date.parse(time), false)}</Mono>);
+  }
   if (seen) {
     const [first, last] = [whenWords(seen.first), whenWords(seen.last)];
     if (first === last) row("Seen", <Mono size="sm">{first}</Mono>);
@@ -125,6 +132,8 @@ function factsOf({ node, seen, money }: Inspected): Property[] {
   // They name no transaction, so nobody can check them: never counted with the rest (ADR-031).
   if (money && money.reported > 0)
     row("Not counted", `${plural(money.reported, "transfer")} with no signature`);
+  if (money && money.dust > 0)
+    row("Dust", `${plural(money.dust, "transfer")}, not counted as money`);
   const { file, line } = node.source;
   row(
     "Written in",
@@ -146,7 +155,14 @@ function Head({
   const { address } = nameOf(node);
   const words = node.kind === "claim" || node.kind === "observation" || node.kind === "hypothesis";
   const { name, text } = named(title);
-  const kind = words && name !== undefined ? `${KIND[node.kind]} ${name}` : KIND[node.kind];
+  const what = words && name !== undefined ? `${KIND[node.kind]} ${name}` : KIND[node.kind];
+  const statement = node.kind === "note" && node.statement !== undefined;
+  // One `0x` address can be a wallet on every EVM chain, so there the chain is part of what it is.
+  const kind = statement
+    ? "Public statement"
+    : "chain" in node && node.chain !== "solana"
+      ? `${what} on ${CHAIN_NAME[node.chain]}`
+      : what;
   const key = keyOf(node);
   let marks: ReactNode;
   if (words)
@@ -176,7 +192,11 @@ function Head({
       marks={marks}
       note={
         job?.rule ??
-        (node.kind === "unresolved" ? "The case names it, but doesn't hold it." : undefined)
+        (node.kind === "unresolved"
+          ? "The case names it, but doesn't hold it."
+          : statement
+            ? "Someone's words, not read from a chain."
+            : undefined)
       }
       {...(key !== null && { copyValue: key })}
       onClose={onClose}

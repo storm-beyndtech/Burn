@@ -9,8 +9,7 @@ import { DESK, GRAPH_EDGES, GRAPH_NODES, type PerfMessage, type PerfView } from 
  * edges: its best-connected nodes and the first edges between them, so the shape stays the desk's.
  * `desk` is the case as the app opens it, for either view.
  */
-// Which case comes in the worker's name, not a message: importing @burn/case-model registers its
-// index host's message handler in every worker (graph/index.worker.ts), which would answer one.
+// Which case comes in the worker's name, so it can start as it loads.
 const scope = globalThis as unknown as { name: string; postMessage(message: PerfMessage): void };
 
 /** The snapshot less every node but `nodes` of the best-connected, and edges past `edges`. */

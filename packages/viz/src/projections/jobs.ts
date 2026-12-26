@@ -75,10 +75,10 @@ export function jobOf(from: number, to: number): Job {
   return { kind: "unknown", rule: `${both}: no single job fits` };
 }
 
-/** Every wallet's job, from the funds links between them. */
+/** Every wallet's job, from the funds links between them. Dust pays nobody, so it gives no job. */
 export function jobsOf(
   ids: readonly string[],
-  links: readonly { from: string; to: string }[],
+  links: readonly { from: string; to: string; dust?: boolean }[],
 ): Map<string, Job> {
   const senders = new Map<string, Set<string>>();
   const receivers = new Map<string, Set<string>>();
@@ -87,12 +87,21 @@ export function jobsOf(
     if (set) set.add(other);
     else map.set(key, new Set([other]));
   };
-  for (const { from, to } of links) {
+  const dusted = new Set<string>();
+  for (const { from, to, dust } of links) {
     if (from === to) continue;
+    if (dust) {
+      dusted.add(from).add(to);
+      continue;
+    }
     note(senders, to, from);
     note(receivers, from, to);
   }
   return new Map(
-    ids.map((id) => [id, jobOf(senders.get(id)?.size ?? 0, receivers.get(id)?.size ?? 0)]),
+    ids.map((id) => {
+      const job = jobOf(senders.get(id)?.size ?? 0, receivers.get(id)?.size ?? 0);
+      const only = dusted.has(id) && !senders.has(id) && !receivers.has(id);
+      return [id, only ? { ...job, rule: "Only dust on record, no money" } : job];
+    }),
   );
 }
