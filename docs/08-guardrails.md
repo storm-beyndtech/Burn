@@ -21,7 +21,7 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 
 There are three fixed bars, and the Workspace between them is **one dockview layout tree** (see [02-architecture](02-architecture.md#fluid-layout)). The earlier draft talked about "six regions". The sidebar, dock and inspector were never fixed slots. They're just where the **default arrangement** puts views.
 
-Two of the bars wait until they have something to hold, because an empty bar only takes room from the case. The TitleBar comes back with its controls (BW-06-35, BW-07-10) and the ActivityBar with its items (BW-06-40, BW-07-13). The wireframes below show the frame with both.
+The TitleBar waits until it has something to hold, because an empty bar only takes room from the case. It comes back with its controls (BW-06-35, BW-07-10). The ActivityBar is back with its items (BW-07-13): every view but the Inspector, which comes with a selection. The wireframes below show the frame with both.
 
 ### Default arrangement (the first layout a case gets)
 
@@ -44,7 +44,7 @@ The timeline opens as a strip to move the clock by, so the main views keep the r
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-The right side is there only while something is selected, and closing it, or Escape, gives its room back. It is one pane without a tab strip. Ctrl+Alt+B puts it away while something stays selected. The left side comes with its views (M7), and Runs is in the agents tab. Nothing unbuilt or empty has a place on screen (BW-09-09).
+The right side is there only while something is selected, and closing it, or Escape, gives its room back. It is one pane without a tab strip. Ctrl+Alt+B puts it away while something stays selected. The left side holds the files, and Search and Entities join them when they are built. Runs is in the agents tab. Nothing unbuilt or empty has a place on screen (BW-09-09).
 
 ### The same Workspace after the user rearranged it
 

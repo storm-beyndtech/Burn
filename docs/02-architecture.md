@@ -173,18 +173,18 @@ The decision is in [ADR-018](adr/ADR-018-fluid-layout.md).
 
 | Action | How | dockview API |
 |---|---|---|
-| dragged into any group or onto an edge | drag its tab | built-in drag and drop |
-| split right or down | drag to an edge, or `group.splitRight` / `group.splitDown` | `addPanel` with a position |
+| dragged into any group or onto an edge | drag its tab, or its item in the ActivityBar | built-in drag and drop |
+| split right or down | drag to an edge, or `group.splitRight` / `group.splitDown` | `moveTo` with a position |
 | stacked as tabs | drop on a tab strip | built-in |
-| collapsed to the activity bar | `view.hide.<id>` or the tab's menu. It leaves the tree, and its last placement is remembered | `removePanel` plus our hidden list |
+| put away in the activity bar | close its tab, click its item, or `view.hide.<id>`. It leaves the tree, and its last placement is remembered. The last view of a group hides the group instead, which keeps its place and size | `removePanel` plus our hidden list, or `setVisible` |
 | shown again | click it in the ActivityBar, or `view.show.<id>` | `addPanel` at the remembered position |
-| maximised | `group.maximise` (Esc restores) | `maximizeGroup` / `exitMaximizedGroup` |
-| floated | `group.float` | `addFloatingGroup` |
+| made to fill the window | `group.maximise` (Esc restores) | `maximizeGroup` / `exitMaximizedGroup` |
+| floated, and put back | `group.float` | `addFloatingGroup`, `moveTo` |
 | popped out | `group.popout` (a browser window now, a Tauri window in M8) | `addPopoutGroup` |
 | edge groups shown or hidden | Ctrl+B / Ctrl+Alt+B | `addEdgeGroup`, `setVisible` |
-| undone | `layout.undo` / `layout.redo` | `undo` / `redo` |
+| undone | `layout.undo` / `layout.redo` | ours: the last 20 layouts, as `toJSON()` gives them. The history of dockview is in its paid package |
 
-**The default arrangement** puts files and charts in the centre and the Inspector in a right edge group. The right side is there only while something is selected, as one pane without a tab strip; with nothing selected the views have all the room. The Explorer is the left edge group, which a button in the tab strip or Ctrl+B hides; Search and Entities join it when they are built (M7 and M9 part 2); a view that isn't built has no slot, so no placeholder is ever on screen (BW-09-09). Runs sits beside the waterfall in the agents tab. It's just the first JSON a case gets, and nothing in the code assumes a view lives in a particular place.
+**The default arrangement** puts files and charts in the centre and the Inspector in a right edge group. The right side is there only while something is selected, as one pane without a tab strip; with nothing selected the views have all the room. The Explorer is the left edge group, which its item in the ActivityBar or Ctrl+B hides; Search and Entities join it when they are built (M7 and M9 part 2); a view that isn't built has no slot, so no placeholder is ever on screen (BW-09-09). Runs sits beside the waterfall in the agents tab. It's just the first JSON a case gets, and nothing in the code assumes a view lives in a particular place.
 
 **Hidden views keep their state.**
 - Each view stores its UI state (scroll, expanded rows, filters, camera) in the view-state store under its `stateKey`, so unmounting loses nothing.
@@ -195,13 +195,14 @@ The decision is in [ADR-018](adr/ADR-018-fluid-layout.md).
 The saved layout is an envelope:
 
 ```json
-{ "schema": 3, "dockview": { "…": "api.toJSON()" }, "hidden": [{ "view": "inspector", "lastPlacement": { "…": "" } }],
-  "popouts": [{ "group": "g7", "bounds": [100, 100, 600, 800] }] }
+{ "schema": 1, "dockview": { "…": "api.toJSON()" }, "hidden": [{ "view": "graph", "…": "its group, and its place among the tabs" }],
+  "lifted": { "timeline": { "…": "where a floating view goes back to" } } }
 ```
 
-- One envelope is saved per case and per mode, in IndexedDB.
+- One envelope is saved per case, in localStorage. It is a few kilobytes, and it is read before the first frame, so a case never opens one way and then jumps to another. A layout per mode comes with modes (M13).
 - `migrations/vN.ts` upgrades old envelopes one version at a time, with tests on stored samples.
-- If a restore fails, the mode's preset loads and a toast says so.
+- An envelope that can't be read, or that a newer Burn wrote, is left out, and the case opens in the default arrangement.
+- On a phone nothing is saved: the one group it shows isn't an arrangement.
 
 **Every layout action is a command**, so it shows up in the palette, and it either has a keybinding or a written reason for not having one. The palette parity test enforces this.
 
@@ -215,7 +216,7 @@ The only overlays are the palette, menus, popovers, tooltips, toasts and confirm
 
 | State | Where | Persisted |
 |---|---|---|
-| Layout envelope per case and per mode | `shell/layout/envelope.ts` | IndexedDB, versioned with migrations |
+| Layout envelope per case (and per mode from M13) | `shell/layout/envelope.ts` | localStorage, versioned with migrations |
 | View UI state (scroll, filters, camera) | `shell/layout/view-state.ts` | Inside the envelope |
 | Mode presets | `shell/modes/*.json` | Shipped with the app |
 | Theme and file-icon theme | `themes` provider, `icons` setting | localStorage |

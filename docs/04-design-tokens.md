@@ -35,11 +35,11 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--text` | Primary text | `#e8e4de` | `#d7d9dd` | `#242426` |
-| `--text-muted` | Secondary text and labels | `#a8a29a` | `#9c9fa6` | `#55575c` |
-| `--text-faint` | Placeholders and disabled text | `#979088` | `#9c9fa6` | `#55575c` |
-| `--icon-fg` | Icons at rest | `#9a948b` | `#878c96` | `#535860` |
-| `--icon-fg-active` | Icons when active or hovered | `#e8e4de` | `#d7d9dd` | `#242426` |
+| `--text` | Primary text | `#e4e5e7` | `#d7d9dd` | `#242426` |
+| `--text-muted` | Secondary text and labels | `#a2a3a7` | `#9c9fa6` | `#55575c` |
+| `--text-faint` | Placeholders and disabled text | `#909196` | `#9c9fa6` | `#55575c` |
+| `--icon-fg` | Icons at rest | `#94959a` | `#878c96` | `#535860` |
+| `--icon-fg-active` | Icons when active or hovered | `#e4e5e7` | `#d7d9dd` | `#242426` |
 
 **Accent and status**
 
@@ -76,13 +76,13 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--syntax-keyword` | Keywords | `#c69cf0` | `#c69cf0` | `#7a3fb8` |
 | `--syntax-string` | Strings | `#a9d08c` | `#a9d08c` | `#3d6b1f` |
 | `--syntax-number` | Numbers | `#e8b06a` | `#e8b06a` | `#9a4f1c` |
-| `--syntax-comment` | Comments | `#948e85` | `#888a8e` | `#69696a` |
+| `--syntax-comment` | Comments | `#8e8f94` | `#888a8e` | `#69696a` |
 | `--syntax-function` | Function names | `#8fd0b8` | `#7fb8f0` | `#1f60a3` |
 | `--syntax-type` | Types | `#e6c07a` | `#e6c07a` | `#7a5600` |
-| `--syntax-variable` | Variables | `#e8e4de` | `#d7d9dd` | `#242426` |
+| `--syntax-variable` | Variables | `#e4e5e7` | `#d7d9dd` | `#242426` |
 | `--syntax-constant` | Constants | `#f0a07a` | `#f0a07a` | `#a0461b` |
-| `--syntax-operator` | Operators | `#bcb6ad` | `#adafb3` | `#505051` |
-| `--syntax-punctuation` | Punctuation | `#a8a29a` | `#9a9da1` | `#5c5c5d` |
+| `--syntax-operator` | Operators | `#b6b7ba` | `#adafb3` | `#505051` |
+| `--syntax-punctuation` | Punctuation | `#a2a3a7` | `#9a9da1` | `#5c5c5d` |
 | `--syntax-tag` | Markup tags | `#f08a7a` | `#f08a7a` | `#b42318` |
 | `--syntax-attribute` | Markup attributes | `#d9b07a` | `#d9b07a` | `#7a5a14` |
 
@@ -146,7 +146,7 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--job-passes-on` | Job: passes on | `#ff751a` | `#ff751a` | `#d9501a` |
 | `--job-collects` | Job: collects | `#b583f2` | `#b583f2` | `#5f17b0` |
 | `--job-end-of-trail` | Job: end of the trail | `#b43caa` | `#b43caa` | `#7f679c` |
-| `--map-label` | Node labels | `#c8c2b9` | `#b8babe` | `#404042` |
+| `--map-label` | Node labels | `#c2c3c6` | `#b8babe` | `#404042` |
 | `--kind-note` | Default node colour: note | `#b0aaa1` | `#a2a4a8` | `#5c5c5d` |
 | `--kind-wallet` | wallet | `#dd9a76` | `#56b4e9` | `#0072b2` |
 | `--kind-token` | token | `#e6c07a` | `#e6c07a` | `#7a5600` |
