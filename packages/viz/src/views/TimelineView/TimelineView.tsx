@@ -1,5 +1,11 @@
-import { AGENT_RUN_RESULT_WORDS, type AgentRun, type CaseIndex } from "@burn/case-model";
-import { FilterChip, VisuallyHidden } from "@burn/ui";
+import {
+  AGENT_RUN_RESULT_WORDS,
+  type AgentRun,
+  addressFits,
+  type CaseIndex,
+  nodeId,
+} from "@burn/case-model";
+import { Amount, FilterChip, VisuallyHidden } from "@burn/ui";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -15,6 +21,7 @@ import { selectMode } from "../../parts/SigmaStage/keyboard";
 import { VizAxis } from "../../parts/VizAxis";
 import { VizTooltip } from "../../parts/VizTooltip";
 import { clockScale, createCaseClock } from "../../projections/clock";
+import { JOB_LABEL } from "../../projections/jobs";
 import { reportedWords } from "../../projections/standing";
 import {
   countBetween,
@@ -30,6 +37,17 @@ import {
   useSelection,
 } from "../../store/selection";
 import { release as letGo, onPlot, type Press, pressSpan } from "./brush";
+import {
+  assetOf,
+  fullAt,
+  heightOf,
+  jobsIn,
+  type Move,
+  type Moved,
+  pickLanes,
+  type WalletLane,
+  walletLanes,
+} from "./lanes";
 import styles from "./TimelineView.module.css";
 
 export type TimelineViewProps = {
@@ -44,9 +62,6 @@ export type TimelineViewProps = {
   className?: string;
 };
 
-/** One transfer in a wallet's lane. */
-type Tick = { time: number; look: "money" | "reported" | "dust" };
-
 /**
  * The chart's geometry in px: the lane labels' column, room on the right for the axis's last
  * label to sit centred on its tick, the lanes and the axis band under them.
@@ -55,7 +70,7 @@ const LABELS = 104;
 /** The lane labels sit this far in from the panel's edge, as the header's counts do. */
 const INSET = 12;
 const PAD = 40;
-const LANE = { observations: 28, statements: 24, transfers: 48, runs: 24 } as const;
+const LANE = { observations: 28, statements: 24, transfers: 44, runs: 20 } as const;
 const AXIS = 24;
 /**
  * A panel shorter than this shows the strip: the density with the markers over it, and the axis.
@@ -65,11 +80,23 @@ export const STRIP_BELOW = 120;
 const STRIP = { observations: 14, statements: 14, transfers: 26 } as const;
 /** The counts above the chart, and one busy wallet's lane under it. */
 const HEADER = 36;
-const WALLET = 22;
+const WALLET = 26;
 const WALLETS_MOST = 60;
-const WALLET_CHARS = 12;
-/** One density bar per this many px. */
+const WALLET_CHARS = 11;
+/** A bar stands this far off its wallet's line at least, and at most. */
+const BAR_LEAST = 2;
+const BAR_MOST = 11;
+/** The job's dot by a wallet's name, and the dot its line starts with. */
+const JOB_R = 3;
+const START_R = 2;
+/** The round of the corner where a funding link meets a line. */
+const TURN = 6;
+/** A bar every this many px, half of it left clear, so a busy case is a shape and never a slab. */
 const BIN_PX = 4;
+/** An observation's name stands by its marker where there is room: its gap, and a character's width. */
+const NAME_GAP = 9;
+const NAME_CHAR_PX = 6.2;
+const NAME_CHARS = { least: 12, most: 72 } as const;
 /** The width the chart assumes until it has measured itself. */
 const FALLBACK_WIDTH = 640;
 /** The replay's markers are 9px across (`.ws-clock button`); the CSS grows an active one by half. */
@@ -86,6 +113,8 @@ const WAIT_CHAR_PX = 7;
 const WAIT_GAP_PX = 6;
 /** A wait drawn narrower than this is hatched but not named: its name would float over the bars. */
 const WAIT_LEAST_PX = 10;
+/** The axis's ticks, whose lines run up through the wallets. */
+const TICKS = 6;
 /** The hatch that marks a folded wait, in px, as the replay's `.ws-clock__break` spaces it. */
 const HATCH = 5;
 /** The waits' labels sit this far into the transfers lane, above the density's low bars. */
@@ -128,8 +157,19 @@ function useSize() {
   return [ref, size] as const;
 }
 
-const shorten = (label: string) =>
-  label.length > WALLET_CHARS ? `${label.slice(0, WALLET_CHARS - 1)}…` : label;
+const shorten = (label: string, most = WALLET_CHARS) =>
+  label.length > most ? `${label.slice(0, most - 1).trimEnd()}…` : label;
+
+/** What an amount is counted in: the coin, the ticker the case gives, or the token's name. */
+function symbolOf(index: CaseIndex, amount: Moved): string {
+  const { chain, asset } = amount;
+  if ("symbol" in amount && amount.symbol !== undefined) return amount.symbol;
+  if (!addressFits(chain, asset)) return asset;
+  const id = nodeId.token(chain, asset);
+  return index.graph.hasNode(id)
+    ? index.graph.getNodeAttributes(id).label
+    : `${asset.slice(0, 4)}…`;
+}
 
 interface MarkersProps {
   kind: "observation" | "statement";
@@ -141,6 +181,8 @@ interface MarkersProps {
   labelOf: (id: string) => string;
   isPressed: (id: string) => boolean;
   isActive: (id: string) => boolean;
+  /** Writes the names there is room for. */
+  named: boolean;
   onPick: (event: TimelineEvent, keys: Parameters<typeof selectMode>[0]) => void;
   /** The marker under the pointer or in focus; null once it leaves. */
   onPoint: (event: TimelineEvent | null) => void;
@@ -150,7 +192,7 @@ interface MarkersProps {
  * One lane's markers on its rail: a ring for an observation, a square on its corner for a statement,
  * which nobody read from a chain. One Tab stop, and the arrow keys move between them, as a toolbar's do.
  */
-function Markers({ kind, y, width, events, place, onPick, onPoint, ...of }: MarkersProps) {
+function Markers({ kind, y, width, events, place, named, onPick, onPoint, ...of }: MarkersProps) {
   const [focusAt, setFocusAt] = useState(0);
   const markers = useRef<(SVGGElement | null)[]>([]);
   const onKey = (key: KeyboardEvent<SVGGElement>, at: number, event: TimelineEvent) => {
@@ -171,13 +213,24 @@ function Markers({ kind, y, width, events, place, onPick, onPoint, ...of }: Mark
     setFocusAt(next);
     markers.current[next]?.focus();
   };
+  // As much of a name as fits before the next marker, or none when that is too little to read.
+  const nameOf = (event: TimelineEvent, at: number) => {
+    if (!named) return null;
+    const next = events[at + 1];
+    const end = next ? place(next.time) - NAME_GAP : width;
+    const fits = Math.floor((end - place(event.time) - NAME_GAP) / NAME_CHAR_PX);
+    const whole = of.labelOf(event.id);
+    if (fits < Math.min(whole.length, NAME_CHARS.least)) return null;
+    return shorten(whole, Math.min(fits, NAME_CHARS.most));
+  };
   return (
     <g
       role="toolbar"
       aria-label={kind === "observation" ? "Observations" : "Statements"}
       transform={`translate(0,${y})`}
     >
-      <line className={styles.rail} x1={0} x2={width} y1={0} y2={0} />
+      {/* A line through the names would strike them out. */}
+      {!named && <line className={styles.rail} x1={0} x2={width} y1={0} y2={0} />}
       {events.map((event, at) => (
         // biome-ignore lint/a11y/useSemanticElements: an SVG marker; SVG has no button
         <g
@@ -208,13 +261,62 @@ function Markers({ kind, y, width, events, place, onPick, onPoint, ...of }: Mark
           ) : (
             <path d={`M0 ${-MARKER_R}L${MARKER_R} 0L0 ${MARKER_R}L${-MARKER_R} 0Z`} />
           )}
+          {nameOf(event, at) !== null && (
+            <text className={styles.name} x={NAME_GAP} data-testid="timeline-name">
+              {nameOf(event, at)}
+            </text>
+          )}
         </g>
       ))}
     </g>
   );
 }
 
-type Tip = { x: number; y: number; rows: { label: string; value: string }[] };
+type Tip = { x: number; y: number; rows: { label: string; value: ReactNode }[] };
+/** A tooltip this near the panel's right or bottom edge opens the other way. */
+const TIP_WIDTH = 260;
+const TIP_HEIGHT = 110;
+
+/** One wallet's bars, by side and by what is known of the transfer: a path each. */
+type Bars = Record<"received" | "sent", Record<Move["look"], string>>;
+
+/** From the payer's line down, or up, to the wallet's, and round into where it starts. */
+function elbow({ x, rise }: { x: number; rise: number }, y: number) {
+  const turn = Math.sign(rise) * TURN;
+  return `M${x - TURN} ${y + rise}V${y + turn}Q${x - TURN} ${y} ${x} ${y}`;
+}
+
+/** A bar as tall as the largest transfer under it. */
+function barsOf(
+  { moves }: WalletLane,
+  scale: (time: number) => number,
+  full: ReadonlyMap<string, number>,
+): Bars {
+  const tall = {
+    received: { money: new Map(), reported: new Map(), dust: new Map() },
+    sent: { money: new Map(), reported: new Map(), dust: new Map() },
+  } as Record<"received" | "sent", Record<Move["look"], Map<number, number>>>;
+  for (const move of moves) {
+    const bins = tall[move.side][move.look];
+    const bin = Math.floor(scale(move.time) / BIN_PX);
+    const height = move.look === "dust" ? 0 : heightOf(move, full);
+    if (height >= (bins.get(bin) ?? -1)) bins.set(bin, height);
+  }
+  const path = (bins: ReadonlyMap<number, number>, way: 1 | -1) =>
+    [...bins]
+      .map(([bin, height]) => {
+        const x = (bin + 0.5) * BIN_PX;
+        const from = way * BAR_LEAST;
+        return `M${x} ${from}V${(from + way * (1 + height * (BAR_MOST - BAR_LEAST - 1))).toFixed(1)}`;
+      })
+      .join("");
+  const side = (key: "received" | "sent", way: 1 | -1) => ({
+    money: path(tall[key].money, way),
+    reported: path(tall[key].reported, way),
+    dust: path(tall[key].dust, way),
+  });
+  return { received: side("received", -1), sent: side("sent", 1) };
+}
 
 /**
  * The case's events on a time axis, ported from the replay's dock clock (09-visualization): the
@@ -228,8 +330,10 @@ type Tip = { x: number; y: number; rows: { label: string; value: string }[] };
  * ticks over the density.
  *
  * What it shows follows the room it has: a slim strip to move the clock by, then the lanes with
- * their names, then, taller still, a lane for each of the busiest wallets, received above its line
- * and sent below.
+ * their names, then, taller still, the busiest wallets (BW-06-55). Each has a line from its first
+ * transfer to its last, in the order they appear, with a link from whoever funded it first. What it
+ * received stands above the line and what it sent below, in grey until the wallet is picked or
+ * pointed at: the colours of money are for the one being read.
  */
 export function TimelineView({
   index,
@@ -293,84 +397,111 @@ export function TimelineView({
   const showRuns = hasRuns && !strip;
   // A case where nobody has said anything has no lane for it.
   const said = groups.statements.length > 0 ? lane.statements : 0;
+  const observed = groups.observations.length > 0 ? lane.observations : 0;
   const top = {
     observations: 0,
-    statements: lane.observations,
-    transfers: lane.observations + said,
+    statements: observed,
+    transfers: observed + said,
   };
-  const runsTop = top.transfers + lane.transfers;
-  const walletsTop = runsTop + (showRuns ? LANE.runs : 0);
-  // The busiest wallets, as many as the panel has room for.
+  const walletsTop = top.transfers + lane.transfers;
+  const runsRoom = showRuns ? LANE.runs : 0;
+  // As many wallets as the panel has room for.
   const room = Math.min(
     WALLETS_MOST,
-    Math.max(0, Math.floor((measured.height - HEADER - walletsTop - AXIS) / WALLET)),
+    Math.max(0, Math.floor((measured.height - HEADER - walletsTop - runsRoom - AXIS) / WALLET)),
   );
-  const busiest = useMemo(() => {
-    if (room === 0 || !index) return [];
-    const lanes = new Map<string, { id: string; received: Tick[]; sent: Tick[] }>();
-    for (const { id, time, reported, dust } of groups.transfers) {
-      if (!index.graph.hasEdge(id)) continue;
-      const { from, to } = index.graph.getEdgeAttributes(id);
-      for (const [wallet, side] of [
-        [from, "sent"],
-        [to, "received"],
-      ] as const) {
-        let own = lanes.get(wallet);
-        if (!own) {
-          own = { id: wallet, received: [], sent: [] };
-          lanes.set(wallet, own);
-        }
-        own[side].push({ time, look: dust ? "dust" : reported ? "reported" : "money" });
-      }
-    }
-    // Dust makes no wallet busy.
-    const count = (own: { received: Tick[]; sent: Tick[] }) =>
-      [...own.received, ...own.sent].filter((tick) => tick.look !== "dust").length;
-    return [...lanes.values()]
-      .sort((a, b) => count(b) - count(a) || (a.id < b.id ? -1 : 1))
-      .slice(0, room);
-  }, [groups.transfers, index, room]);
-  const plotHeight = walletsTop + busiest.length * WALLET;
+  const roomy = room > 0;
+  const wallets = useMemo(
+    () => (roomy && index ? walletLanes(index, groups.transfers) : []),
+    [roomy, index, groups.transfers],
+  );
+  // Named, so a selection that changes no row redraws none.
+  const shown = pickLanes(wallets, room, new Set(selectedIds))
+    .map(({ id }) => id)
+    .join(" ");
+  const picked = useMemo(() => {
+    const byId = new Map(wallets.map((own) => [own.id, own]));
+    return shown.split(" ").flatMap((id) => byId.get(id) ?? []);
+  }, [wallets, shown]);
+  const jobs = useMemo(
+    () =>
+      index
+        ? jobsIn(
+            index,
+            wallets.map(({ id }) => id),
+          )
+        : null,
+    [index, wallets],
+  );
+  const lanes = useMemo(() => {
+    if (!scale || picked.length === 0) return [];
+    const full = fullAt(picked);
+    const rows = new Map(picked.map(({ id }, at) => [id, at]));
+    return picked.map((own, at) => {
+      const by = own.funded ? rows.get(own.funded.by) : undefined;
+      return {
+        ...own,
+        job: jobs?.get(own.id),
+        bars: barsOf(own, scale, full),
+        from: scale(own.first),
+        to: scale(own.last),
+        // Who paid it first, when that wallet has a lane too.
+        link:
+          own.funded && by !== undefined
+            ? { x: scale(own.funded.time), rise: (by - at) * WALLET }
+            : null,
+      };
+    });
+  }, [picked, scale, jobs]);
+  const runsTop = walletsTop + lanes.length * WALLET;
+  const plotHeight = runsTop + runsRoom;
   const height = plotHeight + AXIS;
+  /** The wallet under the pointer, on its name or its lane. */
+  const [over, setOver] = useState<string | null>(null);
 
-  // Density: transfers per bar, as tall as the busiest bar allows, as the replay draws its clock.
+  // Density: a bar per bin, as tall as the busiest allows, as the replay draws its clock.
   const density = useMemo(() => {
-    if (!elastic || plotWidth <= 0) return { all: "", signed: "" };
-    const bins = new Array<number>(Math.max(1, Math.floor(plotWidth / BIN_PX))).fill(0);
-    const signed = [...bins];
-    for (const event of groups.transfers) {
-      const at = Math.min(bins.length - 1, Math.floor(elastic.placeOf(event.time) * bins.length));
-      bins[at] = (bins[at] ?? 0) + 1;
-      if (!event.reported && !event.dust) signed[at] = (signed[at] ?? 0) + 1;
-    }
-    const most = Math.max(1, ...bins);
-    const step = plotWidth / bins.length;
-    const base = lane.transfers - 2;
-    const rise = lane.transfers - 6;
-    const shape = (counts: readonly number[]) => {
-      let path = `M0 ${base}`;
-      counts.forEach((count, at) => {
-        const y = base - (count / most) * rise;
-        path += `L${at * step} ${y}L${(at + 1) * step} ${y}`;
-      });
-      return `${path}L${plotWidth} ${base}Z`;
+    const none = { all: "", signed: "", barsFor: (_: readonly TimelineEvent[]) => "" };
+    if (!elastic || plotWidth <= 0) return none;
+    const length = Math.max(1, Math.floor(plotWidth / BIN_PX));
+    const count = (events: readonly TimelineEvent[]) => {
+      const bins = new Array<number>(length).fill(0);
+      for (const { time } of events) {
+        const at = Math.min(length - 1, Math.floor(elastic.placeOf(time) * length));
+        bins[at] = (bins[at] ?? 0) + 1;
+      }
+      return bins;
     };
-    return { all: shape(bins), signed: shape(signed) };
+    const all = count(groups.transfers);
+    const most = Math.max(1, ...all);
+    const step = plotWidth / length;
+    const base = lane.transfers - 3;
+    const rise = lane.transfers - 9;
+    const shape = (counts: readonly number[]) =>
+      counts
+        .map((each, at) =>
+          each === 0
+            ? ""
+            : `M${((at + 0.5) * step).toFixed(1)} ${base}V${(base - 1 - (each / most) * rise).toFixed(1)}`,
+        )
+        .join("");
+    return {
+      all: shape(all),
+      signed: shape(count(groups.transfers.filter((event) => !event.reported && !event.dust))),
+      barsFor: (events: readonly TimelineEvent[]) => shape(count(events)),
+    };
   }, [elastic, plotWidth, groups.transfers, lane.transfers]);
 
-  // The selected or hovered wallets' transfers, as ticks over the density: one path, with at most a
-  // tick per half pixel. An element each was 18,000 for the desk's busiest wallet, and a hover
-  // stopped the whole app for seconds.
+  // The selected or hovered wallets' share of each bar, lit over the rest: one path. An element a
+  // transfer was 18,000 for the desk's busiest wallet, and a hover stopped the whole app for seconds.
   const marked = useMemo(() => {
     const ids = new Set(selectedIds);
     if (hoveredId) ids.add(hoveredId);
-    if (ids.size === 0 || !scale) return "";
-    const places = new Set<number>();
-    for (const { nodes, time } of groups.transfers) {
-      if (nodes.some((node) => ids.has(node))) places.add(Math.round(scale(time) * 2) / 2);
-    }
-    return [...places].map((x) => `M${x} 6V${lane.transfers - 2}`).join("");
-  }, [groups.transfers, selectedIds, hoveredId, scale, lane.transfers]);
+    if (ids.size === 0) return "";
+    return density.barsFor(
+      groups.transfers.filter(({ nodes }) => nodes.some((node) => ids.has(node))),
+    );
+  }, [groups.transfers, selectedIds, hoveredId, density]);
 
   const inWindow = useMemo(() => {
     if (!timeWindow || !timeline) return null;
@@ -404,7 +535,7 @@ export function TimelineView({
   };
   const move = (event: PointerEvent<SVGRectElement>) => {
     if (brush) setBrush({ ...brush, to: xOf(event.clientX) });
-    else showDensityTip(event);
+    else showTip(event);
   };
   const release = () => {
     if (!brush || !scale) return;
@@ -414,21 +545,89 @@ export function TimelineView({
     else store.getState().setTimeWindow(outcome.window);
   };
 
-  // Hover over the strip: how many transfers fall under the pointer's bar.
+  // Hover: how many transfers fall under the pointer's bar, of the case or of the wallet it is on.
   const [tip, setTip] = useState<Tip | null>(null);
-  const showDensityTip = (event: PointerEvent<SVGRectElement>) => {
-    if (!scale) return;
+  /** The pointer's place in the chart, moved in from an edge the readout would run past. */
+  const tipAt = (event: PointerEvent<SVGRectElement>) => {
+    const box = svg.current?.getBoundingClientRect();
+    const x = event.clientX - (box?.left ?? 0);
+    const y = event.clientY - (box?.top ?? 0);
+    return {
+      x: x + TIP_WIDTH > width ? Math.max(0, x - TIP_WIDTH) : x,
+      y: y + TIP_HEIGHT > height && y > TIP_HEIGHT ? y - TIP_HEIGHT : y,
+    };
+  };
+  const showTip = (event: PointerEvent<SVGRectElement>) => {
+    if (!scale || !index) return;
     const bar = Math.floor(xOf(event.clientX) / BIN_PX) * BIN_PX;
     const from = scale.invert(bar).getTime();
     const to = scale.invert(bar + BIN_PX).getTime();
+    const box = svg.current?.getBoundingClientRect();
+    const row = Math.floor((event.clientY - (box?.top ?? 0) - walletsTop) / WALLET);
+    const own = lanes[row];
+    setOver(own?.id ?? null);
+    if (own) {
+      const under = own.moves.filter(({ time }) => time >= from && time <= to);
+      const money = under.filter(({ look }) => look !== "dust");
+      if (money.length === 0) {
+        const at = tipAt(event);
+        setTip({
+          ...at,
+          rows: [
+            { label: "Wallet", value: labelOf(own.id) },
+            { label: "First seen", value: whenText(own.first, own.firstDay) },
+            { label: "Last seen", value: whenText(own.last, own.lastDay) },
+          ],
+        });
+        return;
+      }
+      const count = (side: Move["side"]) => money.filter((move) => move.side === side).length;
+      const unsigned = money.filter(({ look }) => look === "reported").length;
+      // Of one asset: two are never set against each other.
+      const [asset] = money.map(({ amount }) => assetOf(amount));
+      const top = money
+        .map(({ amount }) => amount)
+        .filter((amount) => assetOf(amount) === asset)
+        .reduce<Moved | null>(
+          (most, each) => (most && most.units >= each.units ? most : each),
+          null,
+        );
+      setTip({
+        ...tipAt(event),
+        rows: [
+          { label: "Wallet", value: labelOf(own.id) },
+          ...(count("received") > 0
+            ? [{ label: "Received", value: String(count("received")) }]
+            : []),
+          ...(count("sent") > 0 ? [{ label: "Sent", value: String(count("sent")) }] : []),
+          ...(top
+            ? [
+                {
+                  label: "Largest",
+                  value: (
+                    <Amount
+                      brief
+                      value={top.units}
+                      unit="token"
+                      decimals={top.decimals}
+                      symbol={symbolOf(index, top)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          ...(unsigned > 0 ? [{ label: "No signature", value: String(unsigned) }] : []),
+          { label: "From", value: `${second(from)} UTC` },
+        ],
+      });
+      return;
+    }
     const first = firstAtOrAfter(groups.transfers, from);
     const under = groups.transfers.slice(first, pastLastAtOrBefore(groups.transfers, to));
     const unsigned = under.filter((event) => event.reported).length;
     const bait = under.filter((event) => event.dust).length;
-    const box = svg.current?.getBoundingClientRect();
     setTip({
-      x: event.clientX - (box?.left ?? 0),
-      y: event.clientY - (box?.top ?? 0),
+      ...tipAt(event),
       rows: [
         { label: "Transfers", value: String(under.length) },
         ...(unsigned > 0 ? [{ label: "No signature", value: String(unsigned) }] : []),
@@ -459,6 +658,47 @@ export function TimelineView({
     seek(next);
   };
 
+  // Thousands of spans that no pointer move changes.
+  const agentRuns = useMemo(
+    () =>
+      showRuns &&
+      scale && (
+        <g transform={`translate(0,${runsTop})`}>
+          {groups.agentRuns.map((event) => {
+            const run = runsById.get(event.id);
+            const x = scale(event.time);
+            const end = scale(event.end ?? event.time);
+            return (
+              <rect
+                key={event.id}
+                className={styles.run}
+                data-result={run?.result}
+                data-testid="timeline-run"
+                x={x}
+                width={Math.max(2, end - x)}
+                y={LANE.runs / 2 - 1}
+                height={2}
+                onPointerEnter={() =>
+                  run &&
+                  setTip({
+                    x: left + x,
+                    y: runsTop + LANE.runs,
+                    rows: [
+                      { label: "Tool", value: run.tool },
+                      { label: "Result", value: AGENT_RUN_RESULT_WORDS[run.result] },
+                      { label: "Started", value: `${second(event.time)} UTC` },
+                    ],
+                  })
+                }
+                onPointerLeave={() => setTip(null)}
+              />
+            );
+          })}
+        </g>
+      ),
+    [showRuns, scale, runsTop, left, groups.agentRuns, runsById],
+  );
+
   const labelOf = (id: string) =>
     index?.graph.hasNode(id) ? index.graph.getNodeAttributes(id).label : id;
   // As the replay's markers: picking one selects it and moves the clock to it.
@@ -483,6 +723,7 @@ export function TimelineView({
       labelOf,
       isPressed: (id: string) => selected.has(id),
       isActive: (id: string) => selected.has(id) || hoveredId === id,
+      named: !strip,
       onPick: pick,
       onPoint: (event: TimelineEvent | null) => {
         store.getState().hover(event?.id ?? null);
@@ -529,6 +770,7 @@ export function TimelineView({
   }
 
   const selected = new Set(selectedIds);
+  const lit = (id: string) => selected.has(id) || hoveredId === id || over === id;
   const windowX = timeWindow && scale ? [scale(timeWindow[0]), scale(timeWindow[1])] : null;
   const brushSpan = brush ? pressSpan(brush) : null;
   const headX = scale?.(at) ?? 0;
@@ -574,13 +816,16 @@ export function TimelineView({
       {status === "default" && (!strip || timeWindow) && (
         <div className={styles.header} data-strip={strip ? "" : undefined}>
           <p className={styles.counts} hidden={strip}>
-            {plural(groups.transfers.length, "transfer")} ·{" "}
-            {plural(groups.observations.length, "observation")}
+            {plural(groups.transfers.length, "transfer")}
+            {observed > 0 && ` · ${plural(groups.observations.length, "observation")}`}
             {said > 0 && ` · ${plural(groups.statements.length, "statement")}`}
             {hasRuns && ` · ${plural(groups.agentRuns.length, "agent run")}`}
             {undated > 0 && ` · ${undated} undated`}
             {reported > 0 && ` · ${reportedWords(reported)}`}
             {dust > 0 && ` · ${dust} dust`}
+            {lanes.length > 0 &&
+              lanes.length < wallets.length &&
+              ` · ${lanes.length} of ${wallets.length} wallets shown`}
             {inWindow && ` · ${inWindow.transfers} and ${inWindow.observations} in the window`}
           </p>
           {timeWindow && (
@@ -606,9 +851,11 @@ export function TimelineView({
             data-testid="timeline-chart"
           >
             <g className={styles.laneLabels} display={strip ? "none" : undefined}>
-              <text x={INSET} y={top.observations + LANE.observations / 2}>
-                Observations
-              </text>
+              {observed > 0 && (
+                <text x={INSET} y={top.observations + LANE.observations / 2}>
+                  Observations
+                </text>
+              )}
               {said > 0 && (
                 <text x={INSET} y={top.statements + LANE.statements / 2}>
                   Statements
@@ -622,27 +869,39 @@ export function TimelineView({
                   Agent runs
                 </text>
               )}
-              {busiest.map(({ id, received, sent }, at) => (
+              {lanes.map(({ id, received, sent, job }, at) => (
                 // biome-ignore lint/a11y/useSemanticElements: an SVG label; SVG has no button
-                <text
+                <g
                   key={id}
-                  x={INSET}
-                  y={walletsTop + (at + 0.5) * WALLET}
+                  transform={`translate(${INSET},${walletsTop + (at + 0.5) * WALLET})`}
                   role="button"
                   tabIndex={0}
                   className={styles.wallet}
                   aria-pressed={selected.has(id)}
+                  data-over={over === id ? "" : undefined}
                   data-testid="timeline-wallet"
-                  aria-label={`${labelOf(id)}, received ${received.length}, sent ${sent.length}`}
+                  aria-label={`${labelOf(id)}, received ${received}, sent ${sent}${
+                    job ? `, ${JOB_LABEL[job.kind].toLowerCase()}` : ""
+                  }`}
                   onClick={(click) => store.getState().select([id], selectMode(click))}
+                  onPointerEnter={() => setOver(id)}
+                  onPointerLeave={() => setOver(null)}
                   onKeyDown={(key) => {
                     if (key.key !== "Enter" && key.key !== " ") return;
                     key.preventDefault();
                     store.getState().select([id], selectMode(key));
                   }}
                 >
-                  {shorten(labelOf(id))}
-                </text>
+                  <rect
+                    className={styles.hit}
+                    x={-INSET}
+                    y={-WALLET / 2}
+                    width={LABELS}
+                    height={WALLET}
+                  />
+                  <circle className={styles.job} data-job={job?.kind} cx={JOB_R} r={JOB_R} />
+                  <text x={JOB_R * 2 + 8}>{shorten(labelOf(id))}</text>
+                </g>
               ))}
             </g>
 
@@ -661,13 +920,15 @@ export function TimelineView({
             <g transform={`translate(${left},0)`}>
               {waits.map((wait) => (
                 <g key={wait.start} data-testid="timeline-break">
-                  <rect
-                    x={wait.x}
-                    width={wait.span}
-                    y={0}
-                    height={plotHeight}
-                    fill={`url(#${hatch})`}
-                  />
+                  {wait.span >= WAIT_LEAST_PX && (
+                    <rect
+                      x={wait.x}
+                      width={wait.span}
+                      y={0}
+                      height={plotHeight}
+                      fill={`url(#${hatch})`}
+                    />
+                  )}
                   {wait.named && !strip && (
                     <text
                       className={styles.wait}
@@ -679,6 +940,15 @@ export function TimelineView({
                   )}
                 </g>
               ))}
+              {lanes.length > 0 && (
+                <path
+                  className={styles.grid}
+                  d={scale
+                    .ticks(TICKS)
+                    .map((tick) => `M${scale(tick)} ${walletsTop}V${runsTop}`)
+                    .join("")}
+                />
+              )}
               {windowX && (
                 <rect
                   className={styles.window}
@@ -695,8 +965,8 @@ export function TimelineView({
                   className={styles.rail}
                   x1={0}
                   x2={plotWidth}
-                  y1={lane.transfers - 2}
-                  y2={lane.transfers - 2}
+                  y1={lane.transfers - 1}
+                  y2={lane.transfers - 1}
                 />
                 {/* All of them faintly, and over them the ones that name their transaction. */}
                 {reported + dust > 0 && (
@@ -721,75 +991,50 @@ export function TimelineView({
                 )}
               </g>
 
-              {showRuns && (
-                <g transform={`translate(0,${runsTop})`}>
-                  {groups.agentRuns.map((event) => {
-                    const run = runsById.get(event.id);
-                    const x = scale(event.time);
-                    const end = scale(event.end ?? event.time);
-                    return (
-                      <rect
-                        key={event.id}
-                        className={styles.run}
-                        data-result={run?.result}
-                        data-testid="timeline-run"
-                        x={x}
-                        width={Math.max(2, end - x)}
-                        y={LANE.runs / 2 - 3}
-                        height={6}
-                        onPointerEnter={() =>
-                          run &&
-                          setTip({
-                            x: left + x,
-                            y: runsTop + LANE.runs,
-                            rows: [
-                              { label: "Tool", value: run.tool },
-                              { label: "Result", value: AGENT_RUN_RESULT_WORDS[run.result] },
-                              { label: "Started", value: `${second(event.time)} UTC` },
-                            ],
-                          })
-                        }
-                        onPointerLeave={() => setTip(null)}
-                      />
-                    );
-                  })}
-                </g>
-              )}
+              {agentRuns}
 
-              {busiest.map(({ id, received, sent }, at) => {
-                const middle = (at + 0.5) * WALLET;
-                const ticks = (all: readonly Tick[], to: number, only: Tick["look"]) => {
-                  const seen = new Set(
-                    all.flatMap((tick) =>
-                      tick.look === only ? [Math.round(scale(tick.time))] : [],
-                    ),
-                  );
-                  return [...seen].map((x) => `M${x} ${middle}V${to}`).join("");
-                };
-                return (
-                  <g key={id} transform={`translate(0,${walletsTop})`}>
-                    <line className={styles.own} x1={0} x2={plotWidth} y1={middle} y2={middle} />
-                    {reported > 0 && (
-                      <g className={styles.reported}>
-                        <path
-                          className={styles.received}
-                          d={ticks(received, middle - 8, "reported")}
-                        />
-                        <path className={styles.sent} d={ticks(sent, middle + 8, "reported")} />
-                      </g>
-                    )}
-                    {dust > 0 && (
+              <g transform={`translate(0,${walletsTop})`}>
+                {/* Who paid each first: from the payer's line to the wallet's, under both. */}
+                {lanes.map(
+                  ({ id, link, funded }, at) =>
+                    link && (
                       <path
-                        className={styles.dust}
-                        data-testid="timeline-dust"
-                        d={ticks(received, middle - 4, "dust") + ticks(sent, middle + 4, "dust")}
+                        key={id}
+                        className={styles.funded}
+                        data-testid="timeline-funded"
+                        data-lit={lit(id) || (funded && lit(funded.by)) ? "" : undefined}
+                        d={elbow(link, (at + 0.5) * WALLET)}
                       />
-                    )}
-                    <path className={styles.received} d={ticks(received, middle - 8, "money")} />
-                    <path className={styles.sent} d={ticks(sent, middle + 8, "money")} />
+                    ),
+                )}
+                {lanes.map(({ id, bars, from, to }, at) => (
+                  <g
+                    key={id}
+                    className={styles.life}
+                    data-lit={lit(id) ? "" : undefined}
+                    data-testid="timeline-lane"
+                    transform={`translate(0,${(at + 0.5) * WALLET})`}
+                  >
+                    <line className={styles.own} x1={from} x2={Math.max(from + 1, to)} />
+                    <circle className={styles.start} cx={from} r={START_R} />
+                    {(["received", "sent"] as const).map((side) => (
+                      <g key={side} className={styles[side]}>
+                        <path d={bars[side].money} />
+                        {bars[side].reported && (
+                          <path className={styles.reported} d={bars[side].reported} />
+                        )}
+                        {bars[side].dust && (
+                          <path
+                            className={styles.dust}
+                            data-testid="timeline-dust"
+                            d={bars[side].dust}
+                          />
+                        )}
+                      </g>
+                    ))}
                   </g>
-                );
-              })}
+                ))}
+              </g>
 
               {/* The clock, which takes the presses and drags across the lanes, under the markers. */}
               <rect
@@ -811,7 +1056,10 @@ export function TimelineView({
                 onPointerMove={move}
                 onPointerUp={release}
                 onPointerCancel={() => setBrush(null)}
-                onPointerLeave={() => !brush && setTip(null)}
+                onPointerLeave={() => {
+                  setOver(null);
+                  if (!brush) setTip(null);
+                }}
               />
               {brushSpan && (
                 <rect
@@ -834,7 +1082,7 @@ export function TimelineView({
                 <circle cy={HEAD_DOT_R} r={HEAD_DOT_R} />
               </g>
 
-              <Markers {...markersOf("observation")} />
+              {observed > 0 && <Markers {...markersOf("observation")} />}
               {said > 0 && <Markers {...markersOf("statement")} />}
             </g>
 

@@ -73,7 +73,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 |---|---|---|---|
 | GraphView | The knowledge graph, Obsidian-style: **local** (depth 1–3 around the selection) or **global**; filters by node kind, edge kind, tier, minimum confidence and time; colour groups (ordered `{query → colour}` rules, first match wins); edge style by tier (solid observed, dashed derived, dotted hypothesis), and reported money fainter and in short dashes | sigma.js + graphology (MIT) | M6 |
 | OperationMap | The case map: wallets in columns by how many steps the money took to reach them, each with its job and the rule behind it, crowds as capsules and ribbons, with replay over an elastic clock; ported from the replay's map | our own 2D canvas, ported from the replay, with links in WebGL (ADR-044) | M6 |
-| TimelineView | Events on a time axis, density strip, brush | visx (MIT) + d3-scale/time (ISC) | M6 |
+| TimelineView | Events on a time axis, brush. Opened up, the busiest wallets each have a line from first transfer to last, in the order they appear, linked to whoever paid them first; colour only for the wallet being read (BW-06-55) | visx (MIT) + d3-scale/time (ISC) | M6 |
 | ProofView | One hypothesis or claim as a tree: evidence for and against it, the receipts under each, and every gap; with nothing picked, all of them, those with gaps first. It says what the case records and never that a receipt was verified, until `burn verify` results are in the index (M9) | our own DOM and SVG | M6 |
 | CampaignView | Launches as rows in time, and as columns the wallets that stand behind more than one of them, up to three transfers upstream; a mark says how many, and opens the transfers behind it. A likely service is set aside with its count, and the analyst can overrule it (ADR-045) | our own DOM | M6 |
 | HeatmapView | Activity by wallet × hour or day, or funder × cohort | visx heatmap (MIT) | M17 |
@@ -82,7 +82,7 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 
 **Reported transfers.** A transfer whose row names no transaction is reported, not proved (ADR-031, amendment 12). Every view shows it differently from observed money, and says how many there are:
 - **Graph and map:** the money's own colour, fainter and in short dashes, with a line in the key. From far off the map's ribbons are only fainter, where dashes would break up the shape of the case. The graph can filter on it.
-- **Timeline:** fainter in the density and in the wallet lanes.
+- **Timeline:** fainter in the bars of the case and of each wallet.
 - **Campaign:** a mark that rests on one is hollow, and the transfers behind it say which.
 
 **Why two renderers.** The graph has to hold 20,000 nodes anywhere on screen, which WebGL does well. The map has to be read, so it draws little: columns, capsules, ribbons and a few labels, which a 2D canvas does with our own code (ADR-044). Its links are the exception: a 2D canvas took an integrated GPU hundreds of milliseconds a frame for the launch desk's 2,250, so they are drawn in WebGL on a canvas under it (BW-06-44). They share the skin, the selection, the clock, the camera controls and the perf harness.

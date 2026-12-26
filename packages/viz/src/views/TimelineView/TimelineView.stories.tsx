@@ -4,6 +4,7 @@ import { TooltipProvider } from "@burn/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { promoterCase } from "../../../test/promoter-case";
+import { projectTimeline } from "../../projections/timeline";
 import { createSelectionStore } from "../../store/selection";
 import { TimelineView } from "./TimelineView";
 
@@ -118,8 +119,19 @@ export const Default: Story = {};
 /** As it opens under the main views: a strip to move the clock by (BW-06-39). */
 export const Strip: Story = { args: { height: "5.25rem" } };
 
-/** Expanded: a lane for each of the busiest wallets, received above its line and sent below. */
+/** Expanded: a line for each of the busiest wallets, in the order they appear (BW-06-55). */
 export const Expanded: Story = { args: { height: "26rem" } };
+
+/** The same, with the case's first wallet picked: only its bars take the colours of money. */
+export const Picked: Story = {
+  args: { height: "26rem" },
+  render: (args, { loaded }) => {
+    const { index, runs } = loaded.slice as Slice;
+    const [first] = projectTimeline(index).current.events;
+    const wallet = first?.nodes.find((id) => id.startsWith("wallet:"));
+    return <Demo {...args} index={index} runs={runs} selected={wallet ? [wallet] : []} />;
+  },
+};
 
 /** The shared clock on 20 August, with the first observation picked: the head in the ember, the marker picked out. */
 export const Clock: Story = { args: { cursor: AUGUST, selected: [OBSERVATION] } };
