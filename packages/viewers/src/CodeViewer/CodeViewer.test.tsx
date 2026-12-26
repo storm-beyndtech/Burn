@@ -134,6 +134,26 @@ describe("a file in a tab", () => {
     expect(languageOf("data/transfers.csv")).toBe("text");
   });
 
+  it("shows what is inside a .gz, and never several files as one", async () => {
+    const gzip = async (inside: string) =>
+      new Uint8Array(
+        await new Response(
+          new Response(inside).body?.pipeThrough(new CompressionStream("gzip")),
+        ).arrayBuffer(),
+      );
+    const lines = '{"slot":1}\n{"slot":2}\n';
+    tab("data/raw/page.jsonl.gz", await gzip(lines));
+    await screen.findByRole("textbox");
+    expect(editor().state.doc.toString()).toBe(lines);
+    expect(screen.getByTestId("code-viewer")).toHaveAttribute("data-language", "json");
+    cleanup();
+
+    tab("data/raw/pages.tar.gz", await gzip(`${"a.json".padEnd(257, "\0")}ustar\0`));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It is several files packed into one.",
+    );
+  });
+
   it("says a file isn't text, and never shows it with holes", async () => {
     tab("shot.png", new Uint8Array([0x89, 0x50, 0xff, 0xfe]));
 

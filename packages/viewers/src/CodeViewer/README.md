@@ -12,7 +12,7 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 | ---------- | ------------------------ | -------- | ----------------------------------------------------------------------------------- |
 | `title`    | `string`                 | required | The file's name: the pane's title, and the text's accessible name                   |
 | `text`     | `string`                 | required | The file as it is, never reformatted                                                |
-| `language` | `'json' \| 'text'`       | `'text'` | `json` has colours and folds                                                        |
+| `language` | `'json' \| 'text'`       | `'text'` | `json` has colours and folds, also for one value a line (`.jsonl`)                  |
 | `readOnly` | `boolean`                | `true`   |                                                                                     |
 | `bare`     | `boolean`                | `false`  | Only the text, for a few lines inside another pane: no title, line numbers or folds |
 | `onChange` | `(text: string) => void` | –        | Called with the whole text after an edit                                            |
@@ -20,7 +20,7 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 | `error`    | `string`                 | –        | The error itself. It shows over `loading` and the text                              |
 | `onRetry`  | `() => void`             | –        | Leave it out when trying again can't help                                           |
 
-`CodeTab` is the viewer in a tab, as the registry has it. It takes any file no other viewer does, and says so when one isn't UTF-8 text.
+`CodeTab` is the viewer in a tab, as the registry has it. It takes any file no other viewer does, and says so when one isn't UTF-8 text. A `.gz` opens as the file inside it; one with several files inside (`.tar.gz`) says so.
 
 ## States
 

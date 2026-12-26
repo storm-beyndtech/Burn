@@ -10,7 +10,7 @@ type Read<T> = { path: string; value?: T; error?: string };
 export function useFile<T>(
   path: string,
   read: ViewerProps["read"],
-  parse: (bytes: Uint8Array) => T,
+  parse: (bytes: Uint8Array) => T | Promise<T>,
 ) {
   const [state, setState] = useState<Read<T> | null>(null);
   const load = useCallback(() => {

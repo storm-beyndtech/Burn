@@ -20,6 +20,7 @@ import {
 import { EditorState, type StateEffect } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { type RefObject, useEffect, useRef } from "react";
+import { gunzip, isGzip } from "../gunzip";
 import type { ViewerProps } from "../types";
 import { useFile } from "../useFile";
 import styles from "./CodeViewer.module.css";
@@ -189,7 +190,9 @@ export function CodeViewer({
   );
 }
 
-export const languageOf = (path: string): CodeLanguage => (/\.json$/i.test(path) ? "json" : "text");
+/** By the ending, and for `page.json.gz` by the ending of what is inside. One value a line is JSON too. */
+export const languageOf = (path: string): CodeLanguage =>
+  /\.(?:json|jsonl|ndjson|canvas)(?:\.gz)?$/i.test(path) ? "json" : "text";
 
 /** Bytes that aren't UTF-8 are an error: showing them with holes would misquote the file. */
 function textOf(bytes: Uint8Array): string {
@@ -200,8 +203,15 @@ function textOf(bytes: Uint8Array): string {
   }
 }
 
+async function unpackedText(bytes: Uint8Array): Promise<string> {
+  const text = textOf(await gunzip(bytes));
+  // A tar says so at this place. Run together, the files in it would read as one.
+  if (text.startsWith("ustar", 257)) throw new Error("It is several files packed into one.");
+  return text;
+}
+
 /** The viewer in a tab: any file of the case, read-only. The tab has its name, so this has its path. */
 export function CodeTab({ item, read }: ViewerProps) {
-  const { value, ...rest } = useFile(item.id, read, textOf);
+  const { value, ...rest } = useFile(item.id, read, isGzip(item.id) ? unpackedText : textOf);
   return <CodeViewer title={item.id} text={value ?? ""} language={languageOf(item.id)} {...rest} />;
 }
