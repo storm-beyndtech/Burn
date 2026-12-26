@@ -197,6 +197,8 @@ describe("the bar", () => {
     setup();
     await pick("a.md");
     fireEvent.click(bar("files"));
+    await waitFor(() => expect(bar("files")).toHaveAttribute("aria-current", "true"));
+    fireEvent.click(bar("files"));
     await waitFor(() => expect(bar("files, hidden")).toBeInTheDocument());
     fireEvent.click(bar("files, hidden"));
     await waitFor(() => expect(bar("files")).toHaveAttribute("aria-pressed", "true"));
@@ -212,6 +214,26 @@ describe("the bar", () => {
     fireEvent.click(bar("graph"));
     expect(bar("graph")).toHaveAttribute("data-place", "shown");
     expect(bar("map")).toHaveAttribute("data-place", "behind");
+  });
+
+  it("marks the one view in use: a file is of the files, and a click uses a view before it goes", async () => {
+    setup();
+    const used = () =>
+      within(screen.getByRole("navigation", { name: "Views" }))
+        .getAllByRole("button")
+        .filter((each) => each.hasAttribute("aria-current"))
+        .map((each) => each.getAttribute("aria-label"));
+    await waitFor(() => expect(used()).toEqual(["map"]));
+    fireEvent.click(await pick("a.md"));
+    await waitFor(() => expect(used()).toEqual(["files"]));
+    fireEvent.click(bar("graph"));
+    await waitFor(() => expect(used()).toEqual(["graph"]));
+    fireEvent.click(bar("timeline"));
+    await waitFor(() => expect(used()).toEqual(["timeline"]));
+    expect(bar("timeline")).toHaveAttribute("data-place", "shown");
+    fireEvent.click(bar("timeline"));
+    await waitFor(() => expect(bar("timeline, hidden")).toBeInTheDocument());
+    expect(used()).toHaveLength(1);
   });
 
   it("puts a closed view back at its place among the tabs", async () => {

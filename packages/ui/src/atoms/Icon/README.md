@@ -8,12 +8,12 @@ Renders a UI icon by name from the icon registry. This is the only way to draw a
 
 ## Props
 
-| Prop    | Type                                                                                           | Default     | Notes                                                                               |
-| ------- | ---------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------- |
-| `name`  | `IconName`                                                                                     | required    | A role from `@burn/icons` (06-icons); an unknown name is a type error               |
-| `size`  | `'sm' \| 'md' \| 'lg'`                                                                         | `'md'`      | `--icon-sm` 14px in dense rows, `--icon-md` 16px, `--icon-lg` 20px                  |
-| `tone`  | `'default' \| 'active' \| 'faint' \| 'accent' \| 'danger' \| 'warning' \| 'success' \| 'info'` | `'default'` | `--icon-fg`, `--icon-fg-active`, `--text-faint`, then the accent and status colours |
-| `label` | `string`                                                                                       | none        | Omitted, the icon is `aria-hidden`; given, it is `role="img"` with that name        |
+| Prop    | Type                                                                                           | Default     | Notes                                                                                                         |
+| ------- | ---------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `name`  | `IconName`                                                                                     | required    | A role from `@burn/icons` (06-icons); an unknown name is a type error                                         |
+| `size`  | `'sm' \| 'md' \| 'lg' \| 'activity'`                                                           | `'md'`      | `--icon-sm` 14px in dense rows, `--icon-md` 16px, `--icon-lg` 20px, `--icon-activity` 24px in the ActivityBar |
+| `tone`  | `'default' \| 'active' \| 'faint' \| 'accent' \| 'danger' \| 'warning' \| 'success' \| 'info'` | `'default'` | `--icon-fg`, `--icon-fg-active`, `--text-faint`, then the accent and status colours                           |
+| `label` | `string`                                                                                       | none        | Omitted, the icon is `aria-hidden`; given, it is `role="img"` with that name                                  |
 
 ## States
 
@@ -34,7 +34,7 @@ Decorative icons are hidden. An icon that carries meaning on its own (a warning 
 
 ## Tokens used
 
-`--icon-sm`, `--icon-md`, `--icon-lg`, `--icon-fg`, `--icon-fg-active`, `--text-faint`, `--accent`, `--danger`, `--warning`, `--success`, `--info`
+`--icon-sm`, `--icon-md`, `--icon-lg`, `--icon-activity`, `--icon-fg`, `--icon-fg-active`, `--text-faint`, `--accent`, `--danger`, `--warning`, `--success`, `--info`
 
 ## Do / don't
 

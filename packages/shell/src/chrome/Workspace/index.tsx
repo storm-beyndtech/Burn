@@ -56,10 +56,10 @@ import styles from "./Workspace.module.css";
 
 const placeholderIcons: Record<string, IconName> = {
   explorer: "explorer",
-  map: "flow",
+  map: "map",
   graph: "graph",
-  proof: "receipt",
-  campaign: "token",
+  proof: "proof",
+  campaign: "campaign",
   waterfall: "agent",
   timeline: "timeline",
   inspector: "info",

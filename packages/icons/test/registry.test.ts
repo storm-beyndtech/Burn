@@ -24,6 +24,15 @@ describe("icon registry", () => {
     expect(svg).toContain('stroke-width="2.25"');
   });
 
+  it.each(["explorer", "map", "graph", "proof", "campaign", "agent", "timeline"] as const)(
+    "draws the view %s itself, with one solid part a parent can colour",
+    (name) => {
+      expect(iconSets.burn[name]).not.toBe(iconSets.lucide[name]);
+      const svg = renderToStaticMarkup(createElement(glyphFor(name), { size: 24 }));
+      expect(svg.match(/fill:var\(--icon-mark, currentColor\)/g)).toHaveLength(1);
+    },
+  );
+
   it("refuses a name that is not a role", () => {
     // @ts-expect-error "folder-tree" is a glyph, not a role: an unknown name is a type error.
     expect(() => glyphFor("folder-tree")).toThrow();

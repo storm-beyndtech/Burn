@@ -72,6 +72,9 @@ test("a view is put away and comes back where it was, after a reload too", async
   await open(page);
   const start = await arrangement(page);
 
+  // On screen but not in use: the first click uses it, the second puts it away.
+  await item(page, "timeline").click();
+  await expect(item(page, "timeline")).toHaveAttribute("aria-current", "true");
   await item(page, "timeline").click();
   await expect(tab(page, "timeline")).toHaveCount(0);
   await expect.poll(async () => (await kept(page))?.grid).toEqual([CENTRE, "timeline (hidden)"]);

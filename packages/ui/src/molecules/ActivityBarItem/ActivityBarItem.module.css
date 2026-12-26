@@ -1,4 +1,5 @@
-/* Muted until its view is on screen; then the foreground, with a mark on the bar's outer edge. */
+/* Muted, on screen or not. Only the view in use stands out: sunken, in the foreground, with the ember
+   on the bar's outer edge and on the solid part of its glyph. */
 .root {
   position: relative;
   box-sizing: border-box;
@@ -25,8 +26,14 @@
 }
 
 .root:hover,
-.root[data-place="shown"] {
+.root[aria-current] {
   color: var(--text);
+}
+
+.root[aria-current] {
+  --icon-mark: var(--ember);
+
+  background: var(--active-bg);
 }
 
 .root:focus-visible {
@@ -35,25 +42,25 @@
 }
 
 /* The mark on the bar's outer edge. */
-.root[data-place="shown"]::before {
+.root[aria-current]::before {
   position: absolute;
-  inset-block: var(--space-3);
+  inset-block: var(--space-0);
   inset-inline-start: var(--space-0);
-  border-inline-start: var(--space-half) solid var(--text-muted);
+  border-inline-start: var(--space-half) solid var(--ember);
   content: "";
 }
 
-.root[data-bar="bottom"][data-place="shown"]::before {
-  inset: var(--space-0) var(--space-3) auto;
+.root[data-bar="bottom"][aria-current]::before {
+  inset: var(--space-0) var(--space-0) auto;
   border-inline-start: 0;
-  border-block-start: var(--space-half) solid var(--text-muted);
+  border-block-start: var(--space-half) solid var(--ember);
 }
 
 /* Put away: a dot by the glyph. */
 .dot {
   position: absolute;
-  inset-block-end: var(--space-3);
-  inset-inline-end: var(--space-3);
+  inset-block-end: var(--space-2);
+  inset-inline-end: var(--space-2);
   width: var(--dot-size);
   height: var(--dot-size);
   border-radius: var(--radius-pill);

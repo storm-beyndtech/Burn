@@ -6,7 +6,7 @@ const meta = {
   title: "Molecules/ActivityBarItem",
   component: ActivityBarItem,
   tags: ["snapshot"],
-  args: { viewId: "map", icon: "flow", label: "map", place: "behind" },
+  args: { viewId: "map", icon: "map", label: "map", place: "behind" },
   decorators: [
     (Story) => (
       <TooltipProvider>
@@ -43,19 +43,23 @@ export const Focus: Story = {
     canvasElement.querySelector<HTMLElement>('[data-testid="activity-bar-item"]')?.focus(),
 };
 
-/** On screen: the foreground, with the mark. */
-export const Active: Story = { args: { place: "shown" } };
+/** In use: sunken, with the ember on its edge and its glyph. */
+export const Active: Story = { args: { place: "shown", active: true } };
 
-/** The three places down the side, then along the bottom. */
+/** Every view: one in use, one put away. Then along the bottom. */
 export const AllStates: Story = {
   render: () => (
     <>
       <ActivityBarItem viewId="explorer" icon="explorer" label="files" place="shown" />
+      <ActivityBarItem viewId="map" icon="map" label="map" place="shown" active />
       <ActivityBarItem viewId="graph" icon="graph" label="graph" place="behind" />
+      <ActivityBarItem viewId="proof" icon="proof" label="proof" place="behind" />
+      <ActivityBarItem viewId="campaign" icon="campaign" label="campaign" place="behind" />
+      <ActivityBarItem viewId="agents" icon="agent" label="agents" place="behind" />
       <ActivityBarItem viewId="timeline" icon="timeline" label="timeline" place="hidden" />
       <div style={{ display: "flex", width: "calc(var(--activitybar-width) * 3)" }}>
-        <ActivityBarItem viewId="map" icon="flow" label="map" place="shown" bar="bottom" />
-        <ActivityBarItem viewId="proof" icon="receipt" label="proof" place="behind" bar="bottom" />
+        <ActivityBarItem viewId="map" icon="map" label="map" place="shown" active bar="bottom" />
+        <ActivityBarItem viewId="proof" icon="proof" label="proof" place="behind" bar="bottom" />
         <ActivityBarItem viewId="agents" icon="agent" label="agents" place="hidden" bar="bottom" />
       </div>
     </>

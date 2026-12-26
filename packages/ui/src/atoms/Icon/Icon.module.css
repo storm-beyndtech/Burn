@@ -22,6 +22,11 @@
   height: var(--icon-lg);
 }
 
+.activity {
+  width: var(--icon-activity);
+  height: var(--icon-activity);
+}
+
 .default {
   color: var(--icon-fg);
 }

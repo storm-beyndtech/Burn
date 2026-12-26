@@ -15,6 +15,8 @@ export type ActivityBarItemProps = {
   /** The view's name: the item's tooltip and accessible name. */
   label: string;
   place: ViewPlace;
+  /** It is the view in use. One item of a bar is, at most. */
+  active?: boolean;
   /** Keys that do the same thing, shown in the tooltip. */
   kbd?: string[];
   /** The bar it stands in: down the side, or along the bottom on a phone. */
@@ -30,6 +32,7 @@ export function ActivityBarItem({
   icon,
   label,
   place,
+  active = false,
   kbd,
   bar = "side",
   onClick,
@@ -42,6 +45,7 @@ export function ActivityBarItem({
         className={styles.root}
         aria-label={`${label}${said[place]}`}
         aria-pressed={place === "shown"}
+        {...(active && { "aria-current": true })}
         data-place={place}
         data-bar={bar}
         draggable={bar === "side"}
@@ -51,7 +55,7 @@ export function ActivityBarItem({
         }}
         onClick={onClick}
       >
-        <Icon name={icon} size="lg" className={styles.icon as string} />
+        <Icon name={icon} size="activity" className={styles.icon as string} />
         {place === "hidden" && <span className={styles.dot} />}
       </button>
     </Tooltip>

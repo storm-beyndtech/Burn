@@ -21,6 +21,8 @@ import { popOut } from "./popout";
 export interface LayoutState {
   /** Where each view is, by id. */
   places: Readonly<Record<string, ViewPlace>>;
+  /** The view in use. A file is of the file list; the right side leaves it as it was. */
+  active: string | undefined;
   /** One group has the whole window. */
   full: boolean;
   /** Every group of the grid is put away. */
@@ -74,7 +76,7 @@ export interface Layout {
   toggle(id: string): void;
   /** Closes the tab in use: a view is put away, a file is closed. */
   close(): void;
-  /** A click in the bar: a view that is alone in its group and on screen goes; any other comes forward. */
+  /** A click in the bar: the view in use goes, if it is alone in its group; any other comes into use. */
   press(id: string): void;
   /** Puts a view where it was dropped. */
   drop(id: string, group: DockGroup | undefined, position: DropPosition, index?: number): void;
@@ -92,6 +94,7 @@ const DEPTH = 20;
 const SETTLE = 300;
 const nothing: LayoutState = {
   places: {},
+  active: undefined,
   full: false,
   bare: false,
   canUndo: false,
@@ -123,16 +126,36 @@ export function createLayout(): Layout {
     hidden: parked,
     lifted,
   });
-  const read = (on: LayoutHost): LayoutState => ({
+  const activeOf = (on: LayoutHost, places: LayoutState["places"]) => {
+    const group = on.dock.activeGroup;
+    for (const each of [
+      group && groupShown(on.dock, group) ? group : undefined,
+      mainGroup(on.dock),
+    ]) {
+      const id = each?.activePanel?.id;
+      if (!id) continue;
+      const view = on.views.get(id);
+      if (view && view.defaultPlacement !== "right") return id;
+      if (!view && on.views.get("explorer")) return "explorer";
+      // What came with a selection: the view it was made in is still the one in use.
+      if (state.active && places[state.active] === "shown") return state.active;
+    }
+    return undefined;
+  };
+  const read = (on: LayoutHost): LayoutState => {
     // While one group fills the window the others are only covered: they stay where they were.
-    places: hid
+    const places = hid
       ? state.places
-      : Object.fromEntries(entries(on).map(({ id }) => [id, placeOf(on.dock, id)])),
-    full: hid !== undefined,
-    bare: mainGroup(on.dock) === undefined,
-    canUndo: past.length > 0,
-    canRedo: future.length > 0,
-  });
+      : Object.fromEntries(entries(on).map(({ id }) => [id, placeOf(on.dock, id)]));
+    return {
+      places,
+      active: activeOf(on, places),
+      full: hid !== undefined,
+      bare: mainGroup(on.dock) === undefined,
+      canUndo: past.length > 0,
+      canRedo: future.length > 0,
+    };
+  };
   const save = () => {
     clearTimeout(timer);
     timer = undefined;
@@ -298,7 +321,7 @@ export function createLayout(): Layout {
     },
     press(id) {
       const panel = host?.dock.getPanel(id);
-      if (!hid && state.places[id] === "shown" && panel?.group.panels.length === 1) layout.hide(id);
+      if (!hid && state.active === id && panel?.group.panels.length === 1) layout.hide(id);
       else layout.show(id);
     },
     drop(id, group, position, index) {
