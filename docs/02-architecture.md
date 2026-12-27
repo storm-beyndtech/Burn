@@ -234,7 +234,7 @@ Each library is fenced to one place by lint, so swapping one later touches one p
 | @radix-ui/* | MIT | `packages/ui` only |
 | lucide-react | ISC | `packages/icons/src/sets/lucide.ts` only |
 | dockview-react (not dockview-enterprise) | MIT | `shell/chrome/Workspace`, `shell/layout`, `themes/skins/dockview.css` |
-| react-arborist | MIT | Not installed. The tree is our own code, and stays so if ADR-047 is accepted |
+| react-arborist | MIT | Not installed. The tree is our own code (ADR-047) |
 | @tanstack/react-table, @tanstack/react-virtual | MIT | `ui/organisms/DataTable` |
 | cmdk | MIT | `ui/organisms/CommandPalette` |
 | sonner | MIT | `ui/molecules/Toast` |

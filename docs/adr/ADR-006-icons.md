@@ -1,6 +1,6 @@
 # ADR-006: Lucide + Material file icons behind our registry, Burn Icons later
 
-- **Status:** accepted
+- **Status:** accepted; its file icons are superseded by ADR-047 (2026-12-27)
 - **Date:** 2026-11-27
 - **Deciders:** Storm (Victor Nwachukwu)
 

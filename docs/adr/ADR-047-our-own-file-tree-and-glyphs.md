@@ -1,6 +1,6 @@
 # ADR-047: The file tree is ours, and files take Seti's icons
 
-- **Status:** proposed 2026-12-25, revised the same day after Storm's review (would supersede ADR-016, and the file-icon half of ADR-006)
+- **Status:** accepted 2026-12-27 (proposed 2026-12-25, revised the same day after Storm's review). Supersedes ADR-016, and the file-icon half of ADR-006
 - **Date:** 2026-12-25
 - **Deciders:** Storm (Victor Nwachukwu)
 

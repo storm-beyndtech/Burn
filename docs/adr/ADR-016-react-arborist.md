@@ -1,6 +1,6 @@
 # ADR-016: react-arborist for the tree
 
-- **Status:** accepted
+- **Status:** superseded by ADR-047 (2026-12-27)
 - **Date:** 2026-11-27
 - **Deciders:** Storm (Victor Nwachukwu)
 

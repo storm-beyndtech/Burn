@@ -57,7 +57,7 @@
 | [044](adr/ADR-044-the-case-map.md) | The case map draws on the replay's own canvas, and a case opens on it |
 | [045](adr/ADR-045-launches-and-the-crew-view.md) | The index reads launch lists, and the campaign view looks upstream for the wallet that pays for a crew's launches |
 | [046](adr/ADR-046-imported-evm-cases.md) | A traced EVM case can be imported and read before the EVM adapter exists; every transfer keeps its hash, and `burn verify` stays Solana |
-| [047](adr/ADR-047-our-own-file-tree-and-glyphs.md) | Proposed: the file tree is our own code, and files take Seti's icons in colours a theme sets (would supersede 016 and half of 006) |
+| [047](adr/ADR-047-our-own-file-tree-and-glyphs.md) | The file tree is our own code, and files take Seti's icons in colours a theme sets (supersedes 016 and half of 006) |
 
 ## Questions you'll get, and short answers
 

@@ -81,6 +81,6 @@ The seven views are drawn (BW-07-28): explorer, map, graph, proof, campaign, age
 | Status | warning, error, info, step, seal, publish, agent, cost, flow, heatmap |
 | Domain | wallet, token, transaction, program, receipt, observation, hypothesis, derived, trace, replay |
 
-**Where this stands.** Seti in place of Material is what [ADR-047](adr/ADR-047-our-own-file-tree-and-glyphs.md) proposes, and it is not accepted yet. `file-icons/resolve.ts` says which glyph and colour a path gets.
+**Where this stands.** Seti took the place of Material with [ADR-047](adr/ADR-047-our-own-file-tree-and-glyphs.md), accepted 2026-12-27. `file-icons/resolve.ts` says which glyph and colour a path gets.
 
 Later we could draw a Burn file-icon theme too, the way Cursor's Agents window moved from Seti to its own file icons in release 3.31. It would swap in behind `fileLook`.
