@@ -43,7 +43,7 @@ export const Focus: Story = {
     canvasElement.querySelector<HTMLElement>('[data-testid="activity-bar-item"]')?.focus(),
 };
 
-/** In use: sunken, with the ember on its edge and its glyph. */
+/** In use: raised, with the ember in stripes on its edge, and on its glyph. */
 export const Active: Story = { args: { place: "shown", active: true } };
 
 /** Every view: one in use, one put away. Then along the bottom. */

@@ -13,8 +13,15 @@ const named = ({ part, origin }: Part) => ({
 });
 /** Strokes, in the glyph's own colour and width. */
 const lines = (d: string, at: Part = {}) => createElement("path", { d, ...named(at) });
-/** Strokes that can be drawn from their start: a length of 1, whatever it measures. */
-const trace = (d: string, at: Part) => createElement("path", { d, pathLength: 1, ...named(at) });
+/** A way across, in the mark's colour. Its length is 1, so it can be drawn from its start. */
+const route = (d: string) =>
+  createElement("path", {
+    d,
+    pathLength: 1,
+    "data-part": "route",
+    strokeWidth: 2.25,
+    style: { stroke: "var(--icon-mark, currentColor)" },
+  });
 const solid = (d: string, { part, origin }: Part = {}) =>
   createElement("path", {
     d,
@@ -60,20 +67,13 @@ export const burn: IconSet = {
     ),
     solid("M7.75 15h4a1 1 0 0 1 0 2h-4a1 1 0 0 1 0-2z"),
   ),
-  // One source, and the wallets its money goes out to.
+  // A folded map, and the way the money went across it.
   map: drawn(
     "map",
-    trace("M7.25 10C12 10 11.5 5.5 16.75 5.5", { part: "branch" }),
-    trace("M7.25 12h9.5", { part: "branch" }),
-    trace("M7.25 14c4.75 0 4.25 4.5 9.5 4.5", { part: "branch" }),
     lines(
-      "M18.5 3.75h.5a1.5 1.5 0 0 1 1.5 1.5v.5a1.5 1.5 0 0 1-1.5 1.5h-.5a1.75 1.75 0 0 1 0-3.5zM18.5 10.25h.5a1.5 1.5 0 0 1 1.5 1.5v.5a1.5 1.5 0 0 1-1.5 1.5h-.5a1.75 1.75 0 0 1 0-3.5zM18.5 16.75h.5a1.5 1.5 0 0 1 1.5 1.5v.5a1.5 1.5 0 0 1-1.5 1.5h-.5a1.75 1.75 0 0 1 0-3.5z",
-      { part: "ends" },
+      "M3.75 6.5l5.25-2.75 6 2.75 5.25-2.75v13.75L15 20.25 9 17.5l-5.25 2.75zM9 3.75v4.5M9 14.75v2.75M15 6.5V10M15 15.75v4.5",
     ),
-    solid("M5 7a1.75 1.75 0 0 1 1.75 1.75v6.5a1.75 1.75 0 0 1-3.5 0v-6.5A1.75 1.75 0 0 1 5 7z", {
-      part: "source",
-      origin: "5px 12px",
-    }),
+    route("M6.5 14c1.2-2 2.75-2.9 4.75-2.7 1.75.2 2.5 1.25 4 1.35 1 .05 1.75-.4 2.4-1.2"),
   ),
   // A hub and what hangs off it, at uneven reach.
   graph: drawn(
@@ -90,13 +90,15 @@ export const burn: IconSet = {
   // What speaks for a claim, weighed against what speaks against it.
   proof: drawn(
     "proof",
-    lines("M12 3.5v16.75M8 20.25h8"),
+    lines("M12 3.75v16.5M8 20.25h8"),
     group(
-      { part: "beam", origin: "12px 6px" },
+      { part: "beam", origin: "12px 6.5px" },
       lines(
-        "M5.25 7.5l13.5-3M5.25 7.5 2.5 13.25M5.25 7.5 8 13.25M18.75 4.5 16 10.25M18.75 4.5l2.75 5.75M15.5 10.25h6.5a3.25 3.25 0 0 1-6.5 0z",
+        "M4.75 6.5h14.5M5.25 6.5 2.75 13M5.25 6.5 7.75 13M18.75 6.5 16.25 13M18.75 6.5l2.5 6.5",
       ),
-      solid("M1.9 12.75h6.7a.65.65 0 0 1 .65.75 4 4 0 0 1-8 0 .65.65 0 0 1 .65-.75z"),
+      solid(
+        "M2.4 12.75h5.7a.6.6 0 0 1 .6.7 3.45 3.45 0 0 1-6.9 0 .6.6 0 0 1 .6-.7zM15.9 12.75h5.7a.6.6 0 0 1 .6.7 3.45 3.45 0 0 1-6.9 0 .6.6 0 0 1 .6-.7z",
+      ),
     ),
   ),
   // A launch: each row of that view is one.

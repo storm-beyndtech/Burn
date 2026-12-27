@@ -31,7 +31,7 @@ describe("icon registry", () => {
       const svg = renderToStaticMarkup(createElement(glyphFor(name), { size: 24 }));
       // Something in it can be moved by a parent (BW-07-29).
       expect(svg).toMatch(/data-part="[a-z]+"/);
-      expect(svg.match(/fill:var\(--icon-mark, currentColor\)/g)).not.toBeNull();
+      expect(svg.match(/(?:fill|stroke):var\(--icon-mark, currentColor\)/g)).not.toBeNull();
     },
   );
 

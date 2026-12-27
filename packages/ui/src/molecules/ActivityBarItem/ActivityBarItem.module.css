@@ -1,6 +1,13 @@
-/* Muted, on screen or not. Only the view in use stands out: sunken, in the foreground, with the ember
-   on the bar's outer edge and on the solid part of its glyph. */
+/* At rest, on screen or not. Only the view in use stands out: raised to the surface of the panes and
+   joined to them, with the ember on the bar's outer edge and on the solid part of its glyph. */
 .root {
+  --mark-width: calc(var(--space-half) + var(--border-width));
+  --mark-stripes: repeating-linear-gradient(
+    -30deg,
+    var(--ember) 0 var(--space-1),
+    transparent 0 calc(var(--space-1) + var(--space-half))
+  );
+
   position: relative;
   box-sizing: border-box;
   display: grid;
@@ -25,6 +32,10 @@
   color: inherit;
 }
 
+.root:not([aria-current], :hover, :focus-visible) .icon {
+  opacity: var(--opacity-rest);
+}
+
 .root:hover,
 .root[aria-current] {
   color: var(--text);
@@ -33,7 +44,7 @@
 .root[aria-current] {
   --icon-mark: var(--ember);
 
-  background: var(--active-bg);
+  background: var(--surface-1);
 }
 
 .root:focus-visible {
@@ -50,17 +61,12 @@
   animation-name: rise;
 }
 
-.root[aria-current] [data-part="source"],
 .root[aria-current] [data-part="hub"] {
   animation-name: swell;
 }
 
-.root[aria-current] [data-part="branch"] {
+.root[aria-current] [data-part="route"] {
   animation-name: trace;
-}
-
-.root[aria-current] [data-part="ends"] {
-  animation-name: light;
 }
 
 .root[aria-current] [data-part="web"] {
@@ -111,13 +117,6 @@
   }
 }
 
-@keyframes light {
-  0%,
-  50% {
-    opacity: 0;
-  }
-}
-
 @keyframes open {
   from {
     transform: scale(0.8);
@@ -126,7 +125,7 @@
 
 @keyframes tip {
   from {
-    transform: rotate(12.5deg);
+    transform: rotate(-9deg);
   }
 }
 
@@ -154,19 +153,20 @@
   }
 }
 
-/* The mark on the bar's outer edge. */
+/* The mark on the bar's outer edge: the ember, cut in slanted stripes. */
 .root[aria-current]::before {
   position: absolute;
-  inset-block: var(--space-0);
+  inset-block: var(--space-3);
   inset-inline-start: var(--space-0);
-  border-inline-start: var(--space-half) solid var(--ember);
+  inline-size: var(--mark-width);
+  background: var(--mark-stripes);
   content: "";
 }
 
 .root[data-bar="bottom"][aria-current]::before {
-  inset: var(--space-0) var(--space-0) auto;
-  border-inline-start: 0;
-  border-block-start: var(--space-half) solid var(--ember);
+  inset: var(--space-0) var(--space-4) auto;
+  inline-size: auto;
+  block-size: var(--mark-width);
 }
 
 /* Put away: a dot by the glyph. */
