@@ -15,7 +15,7 @@
 
 | Source | Here | Why |
 |---|---|---|
-| Colours written in the file, light or dark by the computer's setting | The theme's tokens: the shell in the colour of the text, the horns light in every theme, the pipe grey | It follows Burn's theme, not the computer's |
+| Colours written in the file, light or dark by the computer's setting | The theme's tokens: the shell and the pipe in the faint grey of the text, the horns light in every theme, all as dim as a glyph at rest | It follows Burn's theme, not the computer's, and does not draw the eye (Storm, 2026-12-27) |
 | An image, which kept moving with reduced motion | Drawn in the page, still with reduced motion | `--motion-mark` is 0 there, like every duration |
 | A link to the landing | A picture that takes no click | A stray click must not leave an open case |
 | On a phone, in the rail | Not shown | The seven views need the bar's whole width |

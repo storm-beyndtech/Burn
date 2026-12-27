@@ -540,6 +540,17 @@ BW-06-56 comes from Storm on 2026-12-27, who saw that the dots did not run down 
 - **Out of scope:** The comets of a replay
 - **Estimate:** XS
 
+BW-06-57 comes from Storm on 2026-12-27, who could barely see the dots of BW-06-56.
+
+### BW-06-57 · Dots that can be seen
+
+- **Goal:** Inside their line the dots of a picked path were too small, and too close to its colour, to see. Each is a little wider than its line now, on a thin rim of the ground of the map, so it stands clear of the ember without being any brighter. Where lines run together a dot shrinks and is gone before it touches the next, so a bundle never carries a bar of them.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-56
+- **Acceptance:** A dot is at least a pixel wider than its line, with a rim around it, at every zoom close up; no two dots touch, on the ribbons or off them (tests); the dots stay on the middle of their line; the map is no slower on the launch desk. Plus the Definition of Done.
+- **Out of scope:** The comets of a replay
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)

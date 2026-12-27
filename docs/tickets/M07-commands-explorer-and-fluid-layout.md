@@ -324,7 +324,7 @@ BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay
 
 ### BW-07-33 · Burn at the foot of the bar
 
-- **Goal:** The mark the replay has at the foot of its rail, with the same loop: it leans in, narrows its eyes and draws on its pipe. Its colours are those of the theme.
+- **Goal:** The mark the replay has at the foot of its rail, with the same loop: it leans in, narrows its eyes and draws on its pipe. Its colours are those of the theme, as quiet as the glyphs at rest, so it does not draw the eye from the case.
 - **Files touched:** `packages/shell/src/chrome/ActivityBar/**`, `packages/shell/test/**`, `packages/tokens/src/motion.ts`, `packages/tokens/test/**`, `docs/intake/burn-mark.md`, `apps/web/e2e/*-snapshots/**`
 - **Depends on:** BW-07-13
 - **Acceptance:** The shapes and the loop are those of the intake note; it reads on the dark and the light themes; with reduced motion it is still; it is hidden from assistive technology, takes no click and is not shown on a phone (test); panning the map is no slower with it. Plus the Definition of Done.
