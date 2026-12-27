@@ -1,6 +1,8 @@
-/* The replay's mark and its loop. Light on dark and dark on light; the horns stay light on both. */
+/* The replay's mark and its loop, as quiet as the glyphs at rest above it: it must not draw the eye
+   from the case. Light on dark and dark on light; the horns stay light on both. */
 .root {
-  --bone: var(--text);
+  --tone: var(--text-faint);
+  --bone: var(--tone);
   --line: var(--surface-0);
   --foot: auto;
 
@@ -8,6 +10,7 @@
   inline-size: auto;
   margin-block: var(--foot) var(--space-2);
   margin-inline: var(--space-1);
+  opacity: var(--opacity-rest);
   pointer-events: none;
   contain: strict;
   aspect-ratio: 122 / 108;
@@ -15,12 +18,12 @@
 
 :global([data-polarity="light"]) .root {
   --bone: var(--surface-1);
-  --line: var(--text);
+  --line: var(--tone);
 }
 
 .feet,
 .shell {
-  fill: var(--text);
+  fill: var(--tone);
 }
 
 .horns {
