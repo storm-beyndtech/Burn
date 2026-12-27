@@ -25,11 +25,13 @@ describe("icon registry", () => {
   });
 
   it.each(["explorer", "map", "graph", "proof", "campaign", "agent", "timeline"] as const)(
-    "draws the view %s itself, with one solid part a parent can colour",
+    "draws the view %s itself, with a solid part a parent can colour",
     (name) => {
       expect(iconSets.burn[name]).not.toBe(iconSets.lucide[name]);
       const svg = renderToStaticMarkup(createElement(glyphFor(name), { size: 24 }));
-      expect(svg.match(/fill:var\(--icon-mark, currentColor\)/g)).toHaveLength(1);
+      // Something in it can be moved by a parent (BW-07-29).
+      expect(svg).toMatch(/data-part="[a-z]+"/);
+      expect(svg.match(/fill:var\(--icon-mark, currentColor\)/g)).not.toBeNull();
     },
   );
 

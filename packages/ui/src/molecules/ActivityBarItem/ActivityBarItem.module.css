@@ -41,6 +41,119 @@
   outline-offset: var(--focus-offset);
 }
 
+/* A view that comes into use moves its glyph once, each in its own way, and then it is still. */
+.root[aria-current] [data-part] {
+  animation: var(--motion-icon) var(--ease) backwards;
+}
+
+.root[aria-current] [data-part="page"] {
+  animation-name: rise;
+}
+
+.root[aria-current] [data-part="source"],
+.root[aria-current] [data-part="hub"] {
+  animation-name: swell;
+}
+
+.root[aria-current] [data-part="branch"] {
+  animation-name: trace;
+}
+
+.root[aria-current] [data-part="ends"] {
+  animation-name: light;
+}
+
+.root[aria-current] [data-part="web"] {
+  animation-name: open;
+}
+
+.root[aria-current] [data-part="beam"] {
+  animation-name: tip;
+}
+
+.root[aria-current] [data-part="ship"] {
+  animation-name: launch;
+}
+
+.root[aria-current] [data-part="flame"] {
+  animation-name: ignite;
+}
+
+.root[aria-current] [data-part="eyes"] {
+  animation-name: blink;
+}
+
+.root[aria-current] [data-part="hands"] {
+  animation-name: turn;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(8%);
+  }
+}
+
+@keyframes swell {
+  from {
+    transform: scale(0.5);
+  }
+}
+
+@keyframes trace {
+  from {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes light {
+  0%,
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes open {
+  from {
+    transform: scale(0.8);
+  }
+}
+
+@keyframes tip {
+  from {
+    transform: rotate(12.5deg);
+  }
+}
+
+@keyframes launch {
+  from {
+    transform: translate(-12%, 12%);
+  }
+}
+
+@keyframes ignite {
+  from {
+    transform: scale(0.2);
+  }
+}
+
+@keyframes blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes turn {
+  from {
+    transform: rotate(-1turn);
+  }
+}
+
 /* The mark on the bar's outer edge. */
 .root[aria-current]::before {
   position: absolute;

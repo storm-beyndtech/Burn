@@ -29,6 +29,10 @@ One view in the ActivityBar: its glyph, a mark while it is the one in use, and a
 | active  | Sunken, the glyph in the foreground, the ember on the edge and on the solid part of the glyph | `Active`    |
 | hidden  | The glyph, muted, with a dot                                                                  | `AllStates` |
 
+## Motion
+
+Coming into use moves the glyph once, for `--motion-icon`: the page rises, the branches draw out, the hub swells, the scales tip, the rocket leaves, the bot blinks, the clock goes round. Then it is still. With reduced motion nothing moves. Which part moves is a `data-part` in the glyph (`@burn/icons`, `sets/burn.ts`).
+
 ## Keyboard
 
 Tab reaches it. Enter or Space is a click. Dragging has commands beside it: Move and Split.
@@ -39,9 +43,10 @@ A toggle button, pressed while its view is on screen. The one in use has `aria-c
 
 ## Tokens used
 
-`--activitybar-width`, `--space-0`, `--space-2`, `--space-half`, `--text-muted`, `--text`, `--ember`, `--active-bg`, `--icon-mark`, `--text-faint`, `--focus-width`, `--focus-ring`, `--focus-offset`, `--dot-size`, `--radius-pill`.
+`--activitybar-width`, `--space-0`, `--space-2`, `--space-half`, `--text-muted`, `--text`, `--ember`, `--active-bg`, `--icon-mark`, `--motion-icon`, `--ease`, `--text-faint`, `--focus-width`, `--focus-ring`, `--focus-offset`, `--dot-size`, `--radius-pill`.
 
 ## Do / don't
 
 - Do: give it the glyph the view's registry entry has.
+- Don't: loop a movement, or add one on hover. The bar is always in view.
 - Don't: mark more than one. What else is on screen, the screen shows.
