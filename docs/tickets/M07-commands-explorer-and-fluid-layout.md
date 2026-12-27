@@ -4,7 +4,7 @@ File icons and the Explorer, the command registry, keybindings, context keys, Ct
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-29.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-30.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -285,6 +285,17 @@ BW-07-29 comes from Storm on 2026-12-27, on seeing the new icons.
 - **Depends on:** BW-07-28
 - **Acceptance:** Each of the seven has a part that moves (test); every movement ends on the icon as drawn, and none repeats; with reduced motion nothing moves (test). Plus the Definition of Done.
 - **Out of scope:** A bot that blinks while an agent is at work, which waits until the app can tell; movement on hover
+- **Estimate:** XS
+
+BW-07-30 comes from Storm on 2026-12-27: the icon already toggles the files.
+
+### BW-07-30 · No label over the files
+
+- **Goal:** The files had a tab with their name and a close button over them, which said and did what their item in the bar already does. A view alone at the left has no strip now, and one click on its item opens or closes it. With a second view there the tabs are back.
+- **Files touched:** `packages/shell/src/chrome/Workspace/**`, `packages/shell/src/layout/layout.ts`, `packages/shell/src/views/Explorer/Explorer.module.css`, `packages/shell/test/**`, `apps/web/e2e/**`
+- **Depends on:** BW-07-28
+- **Acceptance:** Alone at the left, the files have no strip, after a reload too; a view dropped there brings the tabs, and they go when it leaves; one click on the item closes the files, whatever is in use (tests, e2e). Plus the Definition of Done.
+- **Out of scope:** The strip of the timeline
 - **Estimate:** XS
 
 ## Component tickets
