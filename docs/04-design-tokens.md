@@ -277,6 +277,7 @@ Named uses (each is its own token, so components never pick a space step themsel
 | `--motion-base` | 120ms (focus ring, tab switch fade) |
 | `--motion-panel` | 140ms (collapse or expand) |
 | `--motion-icon` | 240ms (a view's icon, once, when the view comes into use) |
+| `--motion-mark` | 7000ms (the loop of the Burn mark at the foot of the bar) |
 | `--ease` | `cubic-bezier(0.2, 0, 0, 1)` |
 | `--tooltip-delay` | 500ms (first tooltip) |
 | `--tooltip-skip` | 800ms (after a tooltip closes, another opens instantly for this long) |

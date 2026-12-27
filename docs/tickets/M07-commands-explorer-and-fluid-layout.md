@@ -4,7 +4,7 @@ File icons and the Explorer, the command registry, keybindings, context keys, Ct
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-32.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-33.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -319,6 +319,17 @@ BW-07-32 comes from Storm on 2026-12-27: the drawing before the folded map was c
 - **Acceptance:** The source carries no ember; the way runs out and its wallet swells when the map comes into use, and nothing moves with reduced motion; the glyph has a part that carries the mark, and one that moves (tests). Plus the Definition of Done.
 - **Out of scope:** The glyph of the campaign, which Storm is still weighing
 - **Estimate:** XS
+
+BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay.
+
+### BW-07-33 · Burn at the foot of the bar
+
+- **Goal:** The mark the replay has at the foot of its rail, with the same loop: it leans in, narrows its eyes and draws on its pipe. Its colours are those of the theme.
+- **Files touched:** `packages/shell/src/chrome/ActivityBar/**`, `packages/shell/test/**`, `packages/tokens/src/motion.ts`, `packages/tokens/test/**`, `docs/intake/burn-mark.md`, `apps/web/e2e/*-snapshots/**`
+- **Depends on:** BW-07-13
+- **Acceptance:** The shapes and the loop are those of the intake note; it reads on the dark and the light themes; with reduced motion it is still; it is hidden from assistive technology, takes no click and is not shown on a phone (test); panning the map is no slower with it. Plus the Definition of Done.
+- **Out of scope:** The poses that follow the evidence, a link to the landing, the title bar (BW-07-10)
+- **Estimate:** S
 
 ## Component tickets
 
