@@ -4,7 +4,7 @@ File icons and the Explorer, the command registry, keybindings, context keys, Ct
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-30.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-31.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -296,6 +296,17 @@ BW-07-30 comes from Storm on 2026-12-27: the icon already toggles the files.
 - **Depends on:** BW-07-28
 - **Acceptance:** Alone at the left, the files have no strip, after a reload too; a view dropped there brings the tabs, and they go when it leaves; one click on the item closes the files, whatever is in use (tests, e2e). Plus the Definition of Done.
 - **Out of scope:** The strip of the timeline
+- **Estimate:** XS
+
+BW-07-31 comes from Storm on 2026-12-27, on the second look at the bar.
+
+### BW-07-31 · The view in use joins its pane
+
+- **Goal:** The sunken item stood apart from what it opens, and its mark ran the whole height. It is raised to the surface of the panes now and covers the line between them, its mark is as tall as the glyph and cut in stripes, and the other glyphs are dimmer. The map has a folded map with the way of the money across it, since ember at the end of the old one read as a tail, and the scales of the proof are level.
+- **Files touched:** `packages/tokens/src/opacity.ts`, `packages/tokens/test/**`, `packages/themes/test/**`, `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/**`, `packages/shell/src/chrome/ActivityBar/**`, `apps/web/e2e/*-snapshots/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-07-29, BW-07-30
+- **Acceptance:** No line stands between the view in use and the files; a glyph at rest keeps a contrast of 3 to 1 in the three themes (test); hover and focus bring a glyph to full strength; every glyph has a part that carries the mark, and one that moves (tests). Plus the Definition of Done.
+- **Out of scope:** The glyph of the campaign, which Storm is still weighing
 - **Estimate:** XS
 
 ## Component tickets

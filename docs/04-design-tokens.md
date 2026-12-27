@@ -308,4 +308,5 @@ Named uses (each is its own token, so components never pick a space step themsel
 | Token | Value |
 |---|---|
 | `--opacity-disabled` | 0.45 |
+| `--opacity-rest` | 0.75 (a view's icon in the bar while the view isn't in use) |
 | `--opacity-preview-tab` | 0.85 (with italic) |
