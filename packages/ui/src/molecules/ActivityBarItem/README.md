@@ -31,7 +31,7 @@ One view in the ActivityBar: its glyph, a mark while it is the one in use, and a
 
 ## Motion
 
-Coming into use moves the glyph once, for `--motion-icon`: the page rises, the way is drawn across the map, the hub swells, the scales come level, the rocket leaves, the bot blinks, the clock goes round. Then it is still. With reduced motion nothing moves. Which part moves is a `data-part` in the glyph (`@burn/icons`, `sets/burn.ts`).
+Coming into use moves the glyph once, for `--motion-icon`: the page rises, the picked way runs out to its wallet, the hub swells, the scales come level, the rocket leaves, the bot blinks, the clock goes round. Then it is still. With reduced motion nothing moves. Which part moves is a `data-part` in the glyph (`@burn/icons`, `sets/burn.ts`).
 
 ## Keyboard
 

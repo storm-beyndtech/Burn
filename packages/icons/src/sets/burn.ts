@@ -19,7 +19,7 @@ const route = (d: string) =>
     d,
     pathLength: 1,
     "data-part": "route",
-    strokeWidth: 2.25,
+    strokeWidth: 2,
     style: { stroke: "var(--icon-mark, currentColor)" },
   });
 const solid = (d: string, { part, origin }: Part = {}) =>
@@ -67,13 +67,17 @@ export const burn: IconSet = {
     ),
     solid("M7.75 15h4a1 1 0 0 1 0 2h-4a1 1 0 0 1 0-2z"),
   ),
-  // A folded map, and the way the money went across it.
+  // One source going out to several wallets, with the way to one of them picked.
   map: drawn(
     "map",
     lines(
-      "M3.75 6.5l5.25-2.75 6 2.75 5.25-2.75v13.75L15 20.25 9 17.5l-5.25 2.75zM9 3.75v4.5M9 14.75v2.75M15 6.5V10M15 15.75v4.5",
+      "M5 7.25a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-3 0v-6.5A1.5 1.5 0 0 1 5 7.25zM6.75 10C12 10 11.5 5.5 16.75 5.5M6.75 14c5.25 0 4.75 4.5 10 4.5M18.5 3.75h.5a1.5 1.5 0 0 1 1.5 1.5v.5a1.5 1.5 0 0 1-1.5 1.5h-.5a1.75 1.75 0 0 1 0-3.5zM18.5 16.75h.5a1.5 1.5 0 0 1 1.5 1.5v.5a1.5 1.5 0 0 1-1.5 1.5h-.5a1.75 1.75 0 0 1 0-3.5z",
     ),
-    route("M6.5 14c1.2-2 2.75-2.9 4.75-2.7 1.75.2 2.5 1.25 4 1.35 1 .05 1.75-.4 2.4-1.2"),
+    route("M9.5 12h7"),
+    solid("M21.1 12a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z", {
+      part: "end",
+      origin: "18.5px 12px",
+    }),
   ),
   // A hub and what hangs off it, at uneven reach.
   graph: drawn(
