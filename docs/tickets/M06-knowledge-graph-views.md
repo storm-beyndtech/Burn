@@ -544,12 +544,23 @@ BW-06-57 comes from Storm on 2026-12-27, who could barely see the dots of BW-06-
 
 ### BW-06-57 · Dots that can be seen
 
-- **Goal:** Inside their line the dots of a picked path were too small, and too close to its colour, to see. Each is a little wider than its line now, on a thin rim of the ground of the map, so it stands clear of the ember without being any brighter. Where lines run together a dot shrinks and is gone before it touches the next, so a bundle never carries a bar of them.
-- **Files touched:** `packages/viz/src/views/OperationMap/**`, `apps/workshop/__vis__/**`
+- **Goal:** The dots of a picked path were lost on it: made smaller to fit their line, and in a warm off-white the ember showed through. They have the size they had before, 2.4 pixels, and the grey-white of the labels at full strength.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `packages/tokens/src/color.ts`, `packages/themes/src/themes/*.json`, `apps/workshop/__vis__/**`
 - **Depends on:** BW-06-56
-- **Acceptance:** A dot is at least a pixel wider than its line, with a rim around it, at every zoom close up; no two dots touch, on the ribbons or off them (tests); the dots stay on the middle of their line; the map is no slower on the launch desk. Plus the Definition of Done.
+- **Acceptance:** A dot close up is 2.4 pixels wide, no wider than its line, and opaque on a path of a few links (tests); it is in the colour of the labels in every theme; many paths at once are dimmer. Plus the Definition of Done.
 - **Out of scope:** The comets of a replay
 - **Estimate:** XS
+
+BW-06-58 comes from Storm on 2026-12-27: the workstation must not become an orange hub.
+
+### BW-06-58 · A busy node without the glare
+
+- **Goal:** Pointing at a busy wallet in the graph, picking it or dragging it lit every link it has at full strength. Hundreds of payments between the same two wallets lie on one line, so the graph turned into beams of ember. Past 40 links, one is lit for each node the wallet deals with, thinner and at half strength.
+- **Files touched:** `packages/viz/src/views/GraphView/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-45, BW-06-57
+- **Acceptance:** Every node the wallet deals with keeps a lit link, and there is never more than one between the same two; money comes before a plain link, and a proven one first; a wallet of 40 links or fewer looks as it did (tests); the graph is no slower on the launch desk. Plus the Definition of Done.
+- **Out of scope:** How strong the ribbons of the map are
+- **Estimate:** S
 
 ## Component tickets
 
