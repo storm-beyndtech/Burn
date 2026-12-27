@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { Layout } from "../../layout/layout";
 import type { ViewsRegistry } from "../../registries/views";
 import styles from "./ActivityBar.module.css";
+import { BurnMark } from "./BurnMark";
 
 /**
  * Every view of the case, on screen or not (BW-07-13), with the one in use marked: down the left side, or along the bottom on a
@@ -36,6 +37,7 @@ export function ActivityBar({
           onClick={() => layout.press(id)}
         />
       ))}
+      {!mobile && <BurnMark />}
     </nav>
   );
 }
