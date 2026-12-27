@@ -12,7 +12,7 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 | A third-party widget shows its default skin | Skins in `themes/skins`, plus the theme coverage test |
 | Two icon styles end up side by side | One UI set (Lucide via `<Icon>`), plus lint on direct imports |
 | Padding and font sizes creep up one PR at a time | Tokens only (stylelint `declaration-strict-value`), plus visual snapshots |
-| Animations bounce or lag | Motion tokens capped at 140ms, plus reduced-motion tests |
+| Animations bounce or lag | Motion tokens capped at 140ms, but for the 240ms of a view's icon (BW-07-29), plus reduced-motion tests |
 | Tidy demo data hides layout bugs | Real-shape and worst-case fixtures in every screenshot test |
 | The map stutters on a real case | The perf harness in CI, which fails on a 10% regression |
 | An agent "improves" things outside its ticket | Files-touched lists, plus a CI check that diffs every commit against its own ticket's list (`tools/ticket-scope`) |

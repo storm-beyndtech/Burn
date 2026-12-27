@@ -4,7 +4,7 @@ File icons and the Explorer, the command registry, keybindings, context keys, Ct
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-28.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-29.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -275,6 +275,17 @@ BW-07-28 comes from Storm on 2026-12-27: the mark was meant to be the right oran
 - **Acceptance:** Whatever is on screen, at most one item is marked (test); a file in front marks the files, and the Inspector changes nothing (tests); a view on screen is never put away by the click that brings it into use (test); every glyph is drawn at 1.5px in the colour of its text, with one solid part (test); it reads in all three themes. Plus the Definition of Done.
 - **Out of scope:** The other icons of the app (M20)
 - **Estimate:** S
+
+BW-07-29 comes from Storm on 2026-12-27, on seeing the new icons.
+
+### BW-07-29 · Icons that move once
+
+- **Goal:** When a view comes into use its icon moves, once and for 240 ms, in a way that says what the view is: the page rises, the branches draw out, the hub swells, the scales tip, the rocket leaves, the bot blinks, the clock goes round. Then it is still.
+- **Files touched:** `packages/tokens/src/motion.ts`, `packages/tokens/test/**`, `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/**`
+- **Depends on:** BW-07-28
+- **Acceptance:** Each of the seven has a part that moves (test); every movement ends on the icon as drawn, and none repeats; with reduced motion nothing moves (test). Plus the Definition of Done.
+- **Out of scope:** A bot that blinks while an agent is at work, which waits until the app can tell; movement on hover
+- **Estimate:** XS
 
 ## Component tickets
 

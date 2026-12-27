@@ -26,6 +26,7 @@ packages/icons/src/
 ```
 
 - **Icons are named by role, not glyph.** `<Icon name="explorer"/>`, never `<FolderTree/>`. Changing the glyph behind a role is one line in `sets/lucide.ts`.
+- **A view's icon can move.** What moves in it has a name (`data-part`) and the point it turns or grows from; the ActivityBarItem's CSS moves it, once, when the view comes into use (BW-07-29). Nothing loops.
 - **Lint fences the libraries.** Biome bans `lucide-react` outside `sets/lucide.ts`, `material-icon-theme` and `@vscode/codicons` everywhere.
 - **Only the glyphs we use come in.** `seti.ts` holds one path for each of the 25, about 20KB in all. An ending we don't know gets the plain file, in no colour.
 - **Accessibility:** decorative icons get `aria-hidden`. An icon with meaning gets a `label`, and every `IconButton` needs a `label` (that's a type error otherwise).
