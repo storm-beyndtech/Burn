@@ -87,6 +87,19 @@ describe("WaterfallView", () => {
       expect(totals).toHaveTextContent(words);
   });
 
+  it("gives the results a line of their own in a narrow panel (BW-10-10)", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(520);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    setup();
+    expect(screen.getByTestId("waterfall-totals")).toHaveAttribute("data-lines", "2");
+    cleanup();
+    width.mockReturnValue(1200);
+    setup();
+    expect(screen.getByTestId("waterfall-totals")).toHaveAttribute("data-lines", "1");
+    width.mockRestore();
+    height.mockRestore();
+  });
+
   it("follows the shared time window", () => {
     const store = setup();
     act(() => store.getState().setTimeWindow([START + 9000, START + 16_000]));

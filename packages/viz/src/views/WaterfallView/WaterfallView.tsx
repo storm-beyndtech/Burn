@@ -44,6 +44,8 @@ export type WaterfallViewProps = {
 const ROW = 22;
 const TOOL = 152;
 const COST = 152;
+/** With less than this between those two columns the results don't fit there, and get a line of their own. */
+const SUMS = 560;
 const AXIS = 24;
 /** A call too short to see is still a call. */
 const BAR_LEAST = 3;
@@ -420,7 +422,11 @@ export function WaterfallView({
               })}
             </ul>
           </div>
-          <div className={styles.totals} data-testid="waterfall-totals">
+          <div
+            className={styles.totals}
+            data-lines={plot < SUMS ? 2 : 1}
+            data-testid="waterfall-totals"
+          >
             <span className={styles.tool}>
               {timeWindow && runs && calls.length < runs.length
                 ? `${count(total.calls)} of ${count(runs.length)} calls`
@@ -432,6 +438,8 @@ export function WaterfallView({
                   {AGENT_RUN_RESULT_WORDS[row.key]} {count(row.calls)}
                 </Badge>
               ))}
+            </span>
+            <span className={styles.spent}>
               <span>{tookWords(total.time)}</span>
               {total.usd > 0 && (
                 <span>
@@ -448,7 +456,7 @@ export function WaterfallView({
       )}
       {tip && hovered && (
         <VizTooltip
-          x={tip.x}
+          x={Math.max(0, Math.min(tip.x, size.width - TIP.width))}
           y={tip.y}
           rows={[
             { label: "Tool", value: hovered.call.tool },

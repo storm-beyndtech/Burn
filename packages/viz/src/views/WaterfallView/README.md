@@ -6,7 +6,7 @@
 
 One bar per agent or API call: start, duration, cost and result, with a totals row (09-visualization).
 
-Each row is a call, in the order they started: its tool, a bar from its start to its end, and its credits. A thin line marks where one agent's run ends and the next begins. The foot adds up the calls shown, by result, with the time they took and what they cost.
+Each row is a call, in the order they started: its tool, a bar from its start to its end, and its credits. A thin line marks where one agent's run ends and the next begins. The foot adds up the calls shown, by result, with the time they took and what they cost. It is one line; in a narrow panel, as beside an open pane, it is two, with the results on the second (BW-10-10).
 
 **The axis spans the calls on screen.** A log holds weeks and a call lasts seconds, so on one axis for the whole log every bar would be a dot. It moves with the scroll. It is the timeline's elastic clock (BW-06-26): a long wait folds into a shaded band, named when there is room. The timeline's own lane shows the whole log.
 
