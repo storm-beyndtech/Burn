@@ -252,7 +252,9 @@ const [HOT, SELECTED, LIT, QUIET, NAMED, BRIEF] = [1, 2, 4, 8, 16, 32];
 /**
  * `active` a link of the selection or the hovered node, `quiet` the rest while one is hovered. Of a
  * busy node's links one is lit for each node it deals with, `many`, and the others between the same
- * two are `twin`s, not drawn: on top of each other they made a beam (BW-06-58).
+ * two are `twin`s, not drawn: on top of each other they made a beam (BW-06-58). A twin is active
+ * all the same, and so lifted with the rest: left behind, it broke their run (`besideTheirHub`),
+ * and a drag of the busiest hub took twice the work.
  */
 const EDGE_FLAGS = ["active", "quiet", "many", "twin"] as const;
 const [ACTIVE, EDGE_QUIET, MANY, TWIN] = [1, 2, 4, 8];
@@ -827,7 +829,7 @@ export function GraphView({
       of: (edge: EdgeAttributes) => {
         if (!picked(edge)) return lit ? EDGE_QUIET : 0;
         if (!many) return ACTIVE;
-        return edge.from === edge.to || many.has(edge.id) ? ACTIVE | MANY : TWIN;
+        return edge.from === edge.to || many.has(edge.id) ? ACTIVE | MANY : ACTIVE | TWIN;
       },
     };
   }, [hoveredId, selectedSet, lit, drawable, looks]);

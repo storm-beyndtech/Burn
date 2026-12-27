@@ -509,6 +509,8 @@ describe("GraphView", () => {
       });
       const all = (graph as unknown as { neighbors(id: string): string[] }).neighbors(hub);
       expect(own.length).toBeGreaterThan(all.length);
+      // Drawn or not, they are lifted together: sigma draws each unbroken run in one call.
+      expect(own.every((link) => sigma.edgeStates.get(link)?.active)).toBe(true);
       expect([...ends].sort()).toEqual([...all].sort());
       for (const link of lit) {
         const look = edgeLook(
