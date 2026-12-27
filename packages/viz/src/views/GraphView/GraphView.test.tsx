@@ -473,7 +473,7 @@ describe("GraphView", () => {
       expect(inkOf(sigma.primitives, rest.color)).toBe(rgba(skin.tier.derived));
     });
 
-    it("draws a dense graph by its key links, says so, and a hovered node with all of its own", async () => {
+    it("draws a dense graph by its key links, says so, and a hovered node with one to each it deals with (BW-06-58)", async () => {
       const { store } = setup({ state: { ...local, mode: "global" } }, []);
       const sigma = await drawn();
       expect(screen.getByText(/key links, hover for all/)).toBeInTheDocument();
@@ -502,7 +502,22 @@ describe("GraphView", () => {
       await waitFor(() => expect(own.every((link) => sigma.edgeStates.has(link))).toBe(true), {
         timeout: 5_000,
       });
-      expect(own.every((link) => shown(link) === "visible")).toBe(true);
+      const lit = own.filter((link) => shown(link) === "visible");
+      const ends = lit.map((link) => {
+        const { from, to } = graph.getEdgeAttributes(link);
+        return from === hub ? to : from;
+      });
+      const all = (graph as unknown as { neighbors(id: string): string[] }).neighbors(hub);
+      expect(own.length).toBeGreaterThan(all.length);
+      expect([...ends].sort()).toEqual([...all].sort());
+      for (const link of lit) {
+        const look = edgeLook(
+          sigma.styles,
+          graph.getEdgeAttributes(link),
+          (sigma.edgeStates.get(link) ?? {}) as never,
+        );
+        expect(look).toMatchObject({ size: 1, opacity: 0.5 });
+      }
       // Its name is written whole, and only it and its neighbours have one meanwhile (BW-06-48).
       // The fake layout is one long row: the panel has to be where the hub is.
       const { x, y } = attributesOf(sigma, hub) as unknown as { x: number; y: number };

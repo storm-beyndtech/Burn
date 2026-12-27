@@ -249,9 +249,15 @@ const DUST = 0.35;
  */
 const NODE_FLAGS = ["hot", "selected", "lit", "quiet", "named", "brief"] as const;
 const [HOT, SELECTED, LIT, QUIET, NAMED, BRIEF] = [1, 2, 4, 8, 16, 32];
-/** `active` a link of the selection or the hovered node, `quiet` the rest while one is hovered. */
-const EDGE_FLAGS = ["active", "quiet"] as const;
-const [ACTIVE, EDGE_QUIET] = [1, 2];
+/**
+ * `active` a link of the selection or the hovered node, `quiet` the rest while one is hovered. Of a
+ * busy node's links one is lit for each node it deals with, `many`, and the others between the same
+ * two are `twin`s, not drawn: on top of each other they made a beam (BW-06-58).
+ */
+const EDGE_FLAGS = ["active", "quiet", "many", "twin"] as const;
+const [ACTIVE, EDGE_QUIET, MANY, TWIN] = [1, 2, 4, 8];
+/** More lit links than this are too many to draw each in full. */
+const MANY_LIT = 40;
 
 const byTier = <T,>(value: (tier: Standing) => T) =>
   Object.fromEntries(Standing.options.map((tier) => [tier, value(tier)])) as Record<Standing, T>;
@@ -362,6 +368,8 @@ function stylesFor(
     },
     whenFlag("quiet", { opacity: 0.06 }),
     whenFlag("active", { size: 1.5, opacity: 0.95, depth: "topEdges", visibility: "visible" }),
+    whenFlag("many", { size: 1, opacity: 0.5 }),
+    whenFlag("twin", { visibility: "hidden" }),
   ];
   return { nodes, edges } as unknown as SigmaStyles;
 }
@@ -399,6 +407,21 @@ function besideTheirHub<E extends { from: string; to: string }>(
     else hubs[hub] = [edge];
   }
   return hubs.flat();
+}
+
+/** One link for every two nodes among these: money before a plain link, and a proven one first. */
+function onePerPair(
+  links: readonly { id: string; from: string; to: string }[],
+  looks: ReadonlyMap<string, EdgeAttributes>,
+): ReadonlySet<string> {
+  const best = new Map<string, { id: string; worth: number }>();
+  for (const { id, from, to } of links) {
+    const look = looks.get(id);
+    const worth = (look?.paint === "money" ? 2 : 0) + (look?.tier === "observed" ? 1 : 0);
+    const pair = from < to ? `${from} ${to}` : `${to} ${from}`;
+    if (worth > (best.get(pair)?.worth ?? -1)) best.set(pair, { id, worth });
+  }
+  return new Set([...best.values()].map(({ id }) => id));
 }
 
 const primitivesFor = ({ nodeLayer, nodeVariables, edgeLayer, edgeVariables }: Palette) =>
@@ -792,19 +815,22 @@ export function GraphView({
     }),
     [hoveredId, selectedSet, lit, names],
   );
-  const edgeFlags = useMemo(
-    () => ({
+  const edgeFlags = useMemo(() => {
+    const none = hoveredId === null && selectedSet.size === 0;
+    const picked = ({ from, to }: { from: string; to: string }) =>
+      selectedSet.has(from) || selectedSet.has(to) || from === hoveredId || to === hoveredId;
+    const links = none ? [] : (drawable?.edges ?? []).filter(picked);
+    const many = links.length > MANY_LIT ? onePerPair(links, looks) : null;
+    return {
       names: EDGE_FLAGS,
-      none: hoveredId === null && selectedSet.size === 0,
-      of: ({ from, to }: EdgeAttributes) =>
-        selectedSet.has(from) || selectedSet.has(to) || from === hoveredId || to === hoveredId
-          ? ACTIVE
-          : lit
-            ? EDGE_QUIET
-            : 0,
-    }),
-    [hoveredId, selectedSet, lit],
-  );
+      none,
+      of: (edge: EdgeAttributes) => {
+        if (!picked(edge)) return lit ? EDGE_QUIET : 0;
+        if (!many) return ACTIVE;
+        return edge.from === edge.to || many.has(edge.id) ? ACTIVE | MANY : TWIN;
+      },
+    };
+  }, [hoveredId, selectedSet, lit, drawable, looks]);
   // One palette for the view's life; a new skin repaints it.
   const colours = useMemo(() => coloursFor(skin), [skin]);
   const [palette] = useState(() => createPalette(colours));
