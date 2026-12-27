@@ -18,7 +18,9 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   const tabsOf = (tab: string) => group(page, tab).locator(".dv-tab");
   await expect(tabsOf("map")).toHaveText(["map", "graph", "proof", "campaign", "agents"]);
   await expect(tabsOf("timeline")).toHaveText(["timeline"]);
-  await expect(tabsOf("files")).toHaveText(["files"]);
+  // The files have no strip: their item in the bar names them and closes them.
+  await expect(page.getByRole("tree")).toBeVisible();
+  await expect(page.locator(".dv-tab:visible", { hasText: "files" })).toHaveCount(0);
   // Nothing is selected, so there is no right side; nothing unbuilt stands anywhere.
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
   await expect(page.getByTestId("placeholder-view")).toHaveCount(0);
@@ -27,7 +29,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   expect((await box("workspace"))?.y).toBe(0);
   expect((await box("workspace"))?.x).toBe(48);
   expect((await box("statusbar"))?.height).toBe(24);
-  expect((await group(page, "files").boundingBox())?.width).toBe(240);
+  expect((await box("explorer"))?.width).toBe(240);
   expect((await group(page, "map").boundingBox())?.width).toBeGreaterThanOrEqual(1151);
 });
 

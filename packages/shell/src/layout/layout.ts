@@ -76,7 +76,10 @@ export interface Layout {
   toggle(id: string): void;
   /** Closes the tab in use: a view is put away, a file is closed. */
   close(): void;
-  /** A click in the bar: the view in use goes, if it is alone in its group; any other comes into use. */
+  /**
+   * A click in the bar: a view alone in its group goes if it is the one in use, or stands at the
+   * left, where nothing else closes it. Any other comes into use.
+   */
   press(id: string): void;
   /** Puts a view where it was dropped. */
   drop(id: string, group: DockGroup | undefined, position: DropPosition, index?: number): void;
@@ -321,7 +324,9 @@ export function createLayout(): Layout {
     },
     press(id) {
       const panel = host?.dock.getPanel(id);
-      if (!hid && state.active === id && panel?.group.panels.length === 1) layout.hide(id);
+      const goes = state.active === id || (panel && edgeOf(panel.group) === "left");
+      if (!hid && goes && state.places[id] === "shown" && panel?.group.panels.length === 1)
+        layout.hide(id);
       else layout.show(id);
     },
     drop(id, group, position, index) {

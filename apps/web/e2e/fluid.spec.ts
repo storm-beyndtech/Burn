@@ -113,7 +113,7 @@ test("a tab is dragged to an edge, onto another strip and back, and undone", asy
 
   // The files join it, and leave no empty strip at the side.
   // Not on its very middle, which is neither before the tab nor after it.
-  await tab(page, "files").dragTo(tab(page, "proof"), { targetPosition: { x: 12, y: 12 } });
+  await item(page, "files").dragTo(tab(page, "proof"), { targetPosition: { x: 12, y: 12 } });
   await expect.poll(async () => (await kept(page))?.left).toBe(false);
   expect((await group(page, "map").boundingBox())?.x).toBeLessThanOrEqual(49);
   await staysOverReload(page);
@@ -124,6 +124,17 @@ test("a tab is dragged to an edge, onto another strip and back, and undone", asy
   await expect
     .poll(async () => (await kept(page))?.grid.some((tabs) => tabs.includes("explorer")))
     .toBe(true);
+  await menu(page, "proof", "Reset layout");
+  await expect.poll(() => arrangement(page)).toEqual(start);
+
+  // A second view at the left brings the tabs there, and they go with it.
+  await expect(tab(page, "files")).toBeHidden();
+  await item(page, "campaign").dragTo(page.getByRole("tree"));
+  await expect(tab(page, "files")).toBeVisible();
+  await expect(tab(page, "campaign")).toBeVisible();
+  await page.keyboard.press("Control+Alt+z");
+  await expect.poll(() => arrangement(page)).toEqual(start);
+  await expect(tab(page, "files")).toBeHidden();
 });
 
 test("a view dragged from the bar goes where it is dropped", async ({ page }) => {

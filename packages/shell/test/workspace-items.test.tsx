@@ -196,14 +196,25 @@ describe("the bar", () => {
   it("puts the files away and brings them back, as Ctrl+B does", async () => {
     setup();
     await pick("a.md");
-    fireEvent.click(bar("files"));
-    await waitFor(() => expect(bar("files")).toHaveAttribute("aria-current", "true"));
+    // Not in use, and one click is enough: it has no other way to close.
+    expect(bar("files")).not.toHaveAttribute("aria-current");
     fireEvent.click(bar("files"));
     await waitFor(() => expect(bar("files, hidden")).toBeInTheDocument());
     fireEvent.click(bar("files, hidden"));
     await waitFor(() => expect(bar("files")).toHaveAttribute("aria-pressed", "true"));
     fireEvent.keyDown(window, { code: "KeyB", ctrlKey: true });
     await waitFor(() => expect(bar("files, hidden")).toBeInTheDocument());
+  });
+
+  it("has no strip over the files until another view stands with them (BW-07-30)", async () => {
+    setup();
+    await pick("a.md");
+    const strip = () =>
+      tab("files")
+        .closest(".dv-groupview")
+        ?.querySelector<HTMLElement>(".dv-tabs-and-actions-container");
+    await waitFor(() => expect(strip()).not.toBeVisible());
+    expect(tab("map")).toBeVisible();
   });
 
   it("brings a view behind another tab forward, and never puts one of several away", async () => {

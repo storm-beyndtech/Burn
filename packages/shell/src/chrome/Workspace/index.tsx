@@ -380,6 +380,19 @@ export function applyArrangement(
   centre?.activePanel?.api.setActive();
 }
 
+/**
+ * A view alone at the left has no strip: its item in the bar names it, opens it and closes it
+ * (BW-07-30). With a second one there the tabs are back, to go from one to the other.
+ */
+function plainLeft(api: DockviewApi) {
+  const left = api.groups.find(
+    ({ api: { location } }) => location.type === "edge" && location.position === "left",
+  );
+  if (!left || left.panels.length === 0) return;
+  const alone = left.panels.length === 1;
+  if (left.header.hidden !== alone) left.header.hidden = alone;
+}
+
 const edges = ["left", "right"] as const;
 
 const inGrid = (group: DockviewGroupPanel) => group.api.location.type === "grid";
@@ -548,6 +561,7 @@ export function Workspace({
     // The tabs tell which item is on screen; React keeps the same one from rendering again.
     const look = () => {
       setShown(shownItem(api));
+      plainLeft(api);
       layout.changed();
     };
     api.onDidActivePanelChange(look);
