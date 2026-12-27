@@ -1,7 +1,7 @@
-/* The replay's mark and its loop, as quiet as the glyphs at rest above it: it must not draw the eye
+/* The replay's mark and its loop, a little below full strength, so that it does not draw the eye
    from the case. Light on dark and dark on light; the horns stay light on both. */
 .root {
-  --tone: var(--text-faint);
+  --tone: var(--text);
   --bone: var(--tone);
   --line: var(--surface-0);
   --foot: auto;
