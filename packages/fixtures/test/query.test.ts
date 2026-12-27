@@ -9,9 +9,10 @@ import { generateLaunchDesk } from "../scripts/generate";
 // when it stopped.
 
 /**
- * The test process's CPU time in milliseconds. `pnpm check` runs every package's tests at once, so
- * wall time here would measure the machine's load; CPU time is the query's own work. BW-04-16's
- * benchmark measures wall time on CI, where nothing else runs.
+ * The test process's CPU time in milliseconds: the query's own work, whatever else the machine does.
+ * A busy machine still slows that work, since cores share their caches and their threads, so this
+ * file runs after every other test and on its own (BW-10-09). BW-04-16's benchmark measures wall
+ * time on CI, where nothing else runs.
  */
 const cpu = (globalThis as unknown as { process: { cpuUsage(): { user: number; system: number } } })
   .process;

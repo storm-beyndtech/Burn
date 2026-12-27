@@ -1,4 +1,5 @@
-/* The view fills its panel, and its sections scroll under the name of what is selected. */
+/* The replay's drawer, with more air: one margin all round, and as much room between two parts as
+   it takes for the eye to tell them apart without a line. */
 .root {
   display: flex;
   flex-direction: column;
@@ -12,9 +13,44 @@
   min-block-size: 0;
 }
 
+/* It wraps to the panel: a scroll area is otherwise as wide as its longest line. */
+.body {
+  contain: inline-size;
+  padding: var(--space-3) var(--space-5) var(--space-8);
+}
+
 .sections {
   display: flex;
   flex-direction: column;
+  gap: var(--space-6);
+  animation: arrive var(--motion-panel) var(--ease) both;
+}
+
+/* The job in the colour the map gives it: the dot is the wallet's own. */
+.job {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
-  padding-inline: var(--pane-pad-x);
+}
+
+.job::before {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--job);
+  content: "";
+}
+
+/* Where it is written closes the pane, under a hairline: the rest is about it, this is about us. */
+.facts {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width) solid var(--border);
+}
+
+/* Replay `ws-in`. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-2));
+  }
 }

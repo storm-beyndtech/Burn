@@ -184,7 +184,7 @@ The decision is in [ADR-018](adr/ADR-018-fluid-layout.md).
 | edge groups shown or hidden | Ctrl+B / Ctrl+Alt+B | `addEdgeGroup`, `setVisible` |
 | undone | `layout.undo` / `layout.redo` | `undo` / `redo` |
 
-**The default arrangement** puts Explorer, Search, Entities and Runs stacked in a left edge group, files and charts in the centre, and the Inspector in a right edge group. It's just the first JSON a case gets, and nothing in the code assumes a view lives in a particular place.
+**The default arrangement** puts files and charts in the centre and the Inspector in a right edge group. The right side is there only while something is selected, as one pane without a tab strip; with nothing selected the views have all the room. Explorer, Search and Entities join as a left edge group when they are built (M7 and M9 part 2); a view that isn't built has no slot, so no placeholder is ever on screen (BW-09-09). Runs sits beside the waterfall in the agents tab. It's just the first JSON a case gets, and nothing in the code assumes a view lives in a particular place.
 
 **Hidden views keep their state.**
 - Each view stores its UI state (scroll, expanded rows, filters, camera) in the view-state store under its `stateKey`, so unmounting loses nothing.

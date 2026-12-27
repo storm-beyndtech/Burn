@@ -3,6 +3,7 @@ export * from "./parts";
 export * from "./projections/clock";
 export * from "./projections/crew";
 export * from "./projections/graph";
+export { JOB_KEY, JOB_LABEL, type Job, type JobKind, jobsOf } from "./projections/jobs";
 export * from "./projections/operation";
 export * from "./projections/proof";
 export * from "./projections/timeline";

@@ -20,6 +20,7 @@
     "@burn/themes": "workspace:*",
     "@burn/tokens": "workspace:*",
     "@burn/ui": "workspace:*",
+    "@burn/viewers": "workspace:*",
     "@burn/viz": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"

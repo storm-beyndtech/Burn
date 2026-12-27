@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 // BW-09-06: what was observed, what was derived and what is only a hypothesis never share a list.
-// Each view says a claim's tier by the list it puts it in; the Inspector's "Known as" says it from
-// the claim itself, so the one is checked against the other for every claim of the sample case.
+// Each view says a claim's tier by the list it puts it in; the mark under the claim's name in the
+// Inspector says it from the claim itself, so the one is checked against the other for every claim of the sample case.
 
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
 
@@ -11,7 +11,7 @@ const inspector = (page: Page) => page.getByTestId("inspector");
 const proof = (page: Page) => page.getByTestId("proof-view");
 /** The tier the selected claim states for itself. */
 const knownAs = (page: Page) =>
-  inspector(page).getByTestId("properties-section").getByTestId("evidence-tag");
+  inspector(page).getByTestId("subject-header").getByTestId("evidence-tag");
 
 async function openProof(page: Page) {
   await page.goto("/");
@@ -62,15 +62,17 @@ test("the Inspector lists each tier's claims on their own, in order", async ({ p
     };
     await back();
     const tiers = inspector(page).getByTestId("claims-tier");
-    await expect(tiers.locator("h4")).toHaveText(TIERS.map((tier) => new RegExp(tier)));
+    // Only the tiers that have a claim, still in their order.
+    const names = await tiers.getByTestId("evidence-tag").allTextContents();
+    expect(names).toEqual(TIERS.filter((tier) => names.includes(tier)));
     // None stands outside the three.
     const rows = await inspector(page).getByTestId("claim-row").count();
     expect(await tiers.getByTestId("claim-row").count()).toBe(rows);
 
-    for (const [at, tier] of TIERS.entries()) {
+    for (const [at, tier] of names.entries()) {
       const claims = tiers.nth(at).getByTestId("claim-row");
       for (let each = 0; each < (await claims.count()); each += 1) {
-        await claims.nth(each).getByRole("button").first().click();
+        await claims.nth(each).click();
         await expect(inspector(page)).not.toHaveAttribute("data-node", hypothesis);
         await expect(knownAs(page)).toHaveText(new RegExp(`${tier}$`));
         seen += 1;

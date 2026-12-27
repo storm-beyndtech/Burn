@@ -16,15 +16,15 @@ The look is the replay's drawer section heading (rugburn-client `case-workstatio
 | `collapsed` | `boolean`    | `false`  | Closed: the chevron points right           |
 | `onToggle`  | `() => void` | required | The whole heading is the toggle            |
 | `actions`   | `ReactNode`  | –        | IconButtons at the end, outside the toggle |
-| `count`     | `number`     | –        | A neutral Badge; `0` is shown              |
+| `count`     | `number`     | –        | At the end of the row; `0` is shown        |
 | `controls`  | `string`     | –        | The body's id, for `aria-controls`         |
 
 ## States
 
 | State   | Looks like                                                         | Story     |
 | ------- | ------------------------------------------------------------------ | --------- |
-| default | Muted, tracked-out mono capitals, chevron down                     | `Default` |
-| hover   | The title comes to the foreground                                  | `Hover`   |
+| default | Muted, tracked-out mono capitals, the count at the end             | `Default` |
+| hover   | The title comes to the foreground, with a chevron                  | `Hover`   |
 | focus   | The focus ring around the toggle                                   | `Focus`   |
 | active  | Toggled closed: the chevron points right; pressed, the active fill | `Active`  |
 
@@ -38,7 +38,7 @@ A level-3 heading holding a button with `aria-expanded` (and `aria-controls` whe
 
 ## Tokens used
 
-`--text-muted`, `--text`, `--active-bg`, `--font-mono`, `--text-xs`, `--weight-semibold`, `--icon-gap`, `--space-0`, `--space-1`, `--space-half`, `--control-sm`, `--radius-control`, `--focus-width`, `--focus-ring`, `--focus-offset`.
+`--space-1`, `--control-md`, `--space-0`, `--space-2`, `--radius-control`, `--text-muted`, `--font-mono`, `--text-xs`, `--weight-semibold`, `--text-faint`, `--motion-fast`, `--ease`, `--weight-regular`, `--numeric`, `--text`, `--focus-width`, `--focus-ring`, `--focus-offset`, `--space-half`.
 
 ## Do / don't
 

@@ -41,6 +41,17 @@ describe("CodeViewer", () => {
     expect(editor().state.doc.toString()).toBe(text);
   });
 
+  it("shows only the text when it is bare", () => {
+    render(view({ bare: true }));
+
+    expect(editor().state.doc.toString()).toBe(text);
+    expect(box()).toHaveAccessibleName("a.json");
+    expect(document.querySelectorAll(".cm-line span").length).toBeGreaterThan(5);
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.querySelector(".cm-gutters")).toBeNull();
+  });
+
   it("folds to the outline, and unfolds, without changing the text", () => {
     render(view());
     fireEvent.click(screen.getByRole("button", { name: "Fold all" }));

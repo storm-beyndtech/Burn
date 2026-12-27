@@ -55,7 +55,7 @@ function Demo({ index, error, selected = [], height = "56rem" }: DemoProps) {
   }, [selected]);
   return (
     <TooltipProvider>
-      <div style={{ inlineSize: "var(--inspector-max)", height }}>
+      <div style={{ inlineSize: "var(--inspector-width)", height }}>
         <Inspector index={index} error={error ?? null} store={store} />
       </div>
     </TooltipProvider>
@@ -82,13 +82,9 @@ export const Default: Story = {
     <Demo
       index={indexOf(loaded)}
       selected={[named(indexOf(loaded), "wallet", "INT-017")]}
-      height="72rem"
+      height="54rem"
     />
   ),
-};
-
-export const Empty: Story = {
-  render: (_args, { loaded }) => <Demo index={indexOf(loaded)} height="16rem" />,
 };
 
 export const Loading: Story = {
@@ -110,10 +106,10 @@ export const AllStates: Story = {
     const index = indexOf(loaded);
     return (
       <div style={{ display: "flex", gap: "var(--space-6)" }}>
-        <Demo index={index} selected={[named(index, "tx", "TX-002")]} height="72rem" />
-        <Demo index={index} selected={[named(index, "hypothesis", "HYP-001")]} height="72rem" />
-        <Demo index={index} selected={[named(index, "unresolved")]} height="72rem" />
-        <Demo index={null} error="EACCES: permission denied, open 'notes/a.md'" height="72rem" />
+        <Demo index={index} selected={[named(index, "tx", "TX-002")]} height="54rem" />
+        <Demo index={index} selected={[named(index, "hypothesis", "HYP-001")]} height="54rem" />
+        <Demo index={index} selected={[named(index, "unresolved")]} height="54rem" />
+        <Demo index={null} error="EACCES: permission denied, open 'notes/a.md'" height="54rem" />
       </div>
     );
   },

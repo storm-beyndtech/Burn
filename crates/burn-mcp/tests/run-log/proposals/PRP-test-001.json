@@ -1,0 +1,1 @@
+{"confidence":0.6,"createdAt":"2026-12-25T12:00:03.750Z","id":"PRP-test-001","receipts":["sha256:e8252d19d4986b19d7bdba82571618e29c22e3271853666ffd03f32e67648130"],"run":"run-test","statement":"One wallet pays the other.","subjects":[],"tier":"derived","version":1}

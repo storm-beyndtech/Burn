@@ -1,0 +1,23 @@
+[package]
+name = "burn-mcp"
+description = "Burn's core as an MCP server over stdio, so agents work a case by the case's rules (ADR-026)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "burn-mcp"
+path = "src/main.rs"
+
+# MCP itself is a thin layer on burn-core's JSON reader (docs/intake/mcp-server.md): no SDK.
+[dependencies]
+burn-core = { path = "../burn-core", version = "=0.0.0" }
+burn-chain-solana = { path = "../burn-chain-solana", version = "=0.0.0" }
+# The HTTP transport, the cluster check and the cache folder `burn fetch` uses.
+burn-cli = { path = "../burn-cli", version = "=0.0.0" }
+tokio = { version = "=1.54.2", default-features = false, features = ["rt", "time"] }

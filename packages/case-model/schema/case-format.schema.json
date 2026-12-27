@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:burn:case-format",
   "title": "Burn case folder: JSON file formats",
-  "description": "Generated from the zod schemas in @burn/case-model (ADR-029). Amounts are decimal strings of base units. Rules only zod enforces: a base58 key or signature decodes to exactly 32 or 64 bytes; record ids and claim ids are unique within evidence.json; lastSeen is not before firstSeen, and endedAt is not before startedAt; an input manifest's paths don't collide, even differing only in case. Rules about files: a receipt's digest, requestKey and rawDigest match its files; a receipt file is named by its digest.",
+  "description": "Generated from the zod schemas in @burn/case-model (ADR-029). Amounts are decimal strings of base units. Rules only zod enforces: a base58 key or signature decodes to exactly 32 or 64 bytes; record ids and claim ids are unique within evidence.json; lastSeen is not before firstSeen, and end is not before start; an agent call that failed, timed out or was refused has a reason; an input manifest's paths don't collide, even differing only in case. Rules about files: a receipt's digest, requestKey and rawDigest match its files; a receipt file is named by its digest.",
   "$defs": {
     "case.json": {
       "type": "object",
@@ -127,53 +127,223 @@
           "type": "string",
           "pattern": "\\S"
         },
-        "agent": {
+        "run": {
           "type": "string",
           "pattern": "\\S"
         },
-        "request": {
+        "tool": {
           "type": "string",
           "pattern": "\\S"
         },
-        "startedAt": {
+        "start": {
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
         },
-        "endedAt": {
+        "end": {
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
         },
-        "credits": {
-          "type": "number",
-          "minimum": 0
+        "cost": {
+          "type": "object",
+          "properties": {
+            "credits": {
+              "type": "number",
+              "minimum": 0
+            },
+            "usd": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "credits",
+            "usd"
+          ],
+          "additionalProperties": false
         },
         "result": {
           "type": "string",
           "enum": [
             "ok",
+            "cached",
             "error",
-            "cancelled"
+            "timeout",
+            "refused"
           ]
         },
-        "outputs": {
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "receipts": {
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(?![A-Za-z]:)(?!\\.{1,2}(?:\\/|$))[^/\\\\]+(?:\\/(?!\\.{1,2}(?:\\/|$))[^/\\\\]+)*$"
+            "pattern": "^sha256:[0-9a-f]{64}$"
           }
+        },
+        "producedIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "request": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "response": {
+          "type": "string",
+          "pattern": "\\S"
         }
       },
       "required": [
         "id",
-        "agent",
-        "request",
-        "startedAt",
-        "endedAt",
-        "credits",
+        "run",
+        "tool",
+        "start",
+        "end",
+        "cost",
         "result",
-        "outputs"
+        "receipts",
+        "producedIds",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "proposal": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^PRP-[A-Za-z0-9-]{1,80}$"
+        },
+        "run": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "tier": {
+          "type": "string",
+          "enum": [
+            "derived",
+            "hypothesis"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+          }
+        },
+        "receipts": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        }
+      },
+      "required": [
+        "version",
+        "id",
+        "run",
+        "tier",
+        "statement",
+        "confidence",
+        "subjects",
+        "receipts",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "proposal review": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "proposal": {
+          "type": "string",
+          "pattern": "^PRP-[A-Za-z0-9-]{1,80}$"
+        },
+        "run": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "rejected"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?![A-Za-z]:)(?!\\.{1,2}(?:\\/|$))[^/\\\\]+(?:\\/(?!\\.{1,2}(?:\\/|$))[^/\\\\]+)*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "proposal",
+        "run",
+        "decision",
+        "at",
+        "reason",
+        "record"
       ],
       "additionalProperties": false
     },

@@ -46,7 +46,7 @@ A case opens on the map. Every view answers one question, and a new view needs a
 - **One kind of graph, at every size** (BW-06-45). Each node hangs from the hub it belongs to, by money before paperwork, so a case reads as bursts joined by bridges, whether it has 200 nodes or 10,000. Links across that shape are faint; past 4,000 links they aren't drawn at all, and the graph says so. Hovering or picking a node draws all of its own. What nothing links to stands in a small block under the rest.
 - **No white in the graph** (BW-06-46). On a dark theme a near-white mark outshines the money, and a crowd of them blurs. Every job colour keeps its hue at a size of two pixels. A transaction has its wallet's colour, so a burst is one colour.
 - **Not a bubble map.** Small dots, burst trees and ember trails: no large bubbles, no colour per cluster, and no depth or turning, which would hide links behind links.
-- **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them. A name is whole where it has room, short where it has less, and left out where it would lie on another (BW-06-48). The one hovered or picked is always whole.
+- **Names come with zoom.** From far off only the names that matter most are drawn; the rest appear as there is room to read them. A name is whole where it has room, short where it has less, and left out where it would lie on another (BW-06-48). The one hovered or picked is always whole. Each stands on a plate of the canvas's own colour, so no line shows between its letters; off a picked path names go, rather than fade past reading (BW-06-54). Words are in the UI font, addresses in mono.
 - **Main flows first** (BW-06-49). Past 160 ribbons the map draws each crowd's widest way in and out in full, and the rest as threads behind them, thinner the further off, so a case of thousands of wallets still has a shape. A picked path is always drawn in full. The current along it is calm: small off-white dots (`--map-current`) for a few seconds after a click. They keep one pace on screen at any zoom, fade as more paths are lit, and move on a canvas of their own, so the map isn't drawn again for them (BW-06-52). Flames, a yellow tip that cools to the ember, are kept for what happens: a replay, and later an agent at work.
 - **The analyst can rearrange it.** Wallets, crowds and graph nodes drag, and stay where they are put until Re-layout. In the graph the forces that laid the case out answer the drag (BW-06-47): a burst trails its hub and closes round it again, bursts across a bridge lean after it, what is in the way makes room, and what the drag doesn't reach stays exactly where it was. Nothing leans back. A place is presentation, never evidence.
 - **Nothing stands over the picture unasked.** The key opens from a button, and a control appears only when the case has something for it.
@@ -101,13 +101,13 @@ Each one is a view like any other, so it can be dragged, split, stacked, hidden,
 `agent-runs.jsonl` in the case folder has one line per call:
 
 ```json
-{"id":"run_0142","tool":"helius.getTransactions","start":"2026-11-27T12:04:11.120Z","end":"2026-11-27T12:04:12.480Z",
- "cost":{"credits":10,"usd":null},"result":"ok","producedIds":["OBS-014"],"request":"…","response":"…"}
+{"id":"call-0142","run":"run-007","tool":"chain_transaction","start":"2026-11-27T12:04:11.120Z","end":"2026-11-27T12:04:12.480Z",
+ "cost":{"credits":10,"usd":null},"result":"ok","receipts":["sha256:…"],"producedIds":[],"request":"…","response":"…"}
 ```
 
-`result` is one of `ok`, `error`, `cached` or `timeout`.
+`run` is the agent run the call belongs to, and `receipts` are the chain reads it touched (ADR-026). `result` is one of `ok`, `cached`, `error`, `timeout` or `refused` (a budget or a switched-off tool group stopped it). A call that ended in `error`, `timeout` or `refused` also carries a `reason`. `usd` is `null` when the price isn't known, never 0.
 
-The waterfall colours bars by result and labels them with the tool. The rollup sums cost by tool, by result and by hour. Clicking a bar opens AgentCallViewer in a tab.
+The waterfall colours bars by result and labels them with the tool. The rollup sums cost by tool, by result and by hour. Clicking a bar shows the call in AgentCallViewer, in the Inspector's place: a tab in the centre would cover the waterfall it was picked from. The axis spans the calls on screen, and the shared time window narrows them.
 
 ## Work modes
 

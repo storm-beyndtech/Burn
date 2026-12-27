@@ -30,6 +30,20 @@ describe("Amount", () => {
     expect(shown({ value: 7n, unit: "token" })).toBe("7 tokens");
   });
 
+  it("is cut to read at a glance, never rounded, with the whole amount in its title", () => {
+    const brief = (value: bigint, decimals = 9) =>
+      shown({ value, unit: "token", decimals, symbol: "SOL", brief: true });
+    expect(brief(68_029_945_678n)).toBe("68.02… SOL");
+    expect(brief(2_500_000_000n)).toBe("2.5 SOL");
+    expect(brief(120_000n)).toBe("0.00012 SOL");
+    expect(brief(3_000_000_000n)).toBe("3 SOL");
+    expect(brief(1_204_500_000_000n)).toBe("1,204… SOL");
+    expect(brief(1n)).toBe("0.000000001 SOL");
+
+    render(<Amount value={68_029_945_678n} unit="token" decimals={9} symbol="SOL" brief />);
+    expect(root()).toHaveAttribute("title", "68.029945678 SOL");
+  });
+
   it("loses nothing of an amount too large for a number", () => {
     const value = 123_456_789_012_345_678_901_234_567n;
     expect(shown({ value, unit: "SOL" })).toBe("123,456,789,012,345,678.901234567 SOL");

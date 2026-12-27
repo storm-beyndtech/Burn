@@ -19,7 +19,7 @@ const nothing = (children: ReactNode) =>
 export function PropertyRow({ label, children, copyValue, className }: PropertyRowProps) {
   const empty = nothing(children);
   let value: ReactNode = (
-    <Text size="sm" {...(empty && { tone: "faint" as const })}>
+    <Text size="md" {...(empty && { tone: "faint" as const })}>
       {empty ? "none" : children}
     </Text>
   );
@@ -32,7 +32,7 @@ export function PropertyRow({ label, children, copyValue, className }: PropertyR
       data-empty={empty ? "" : undefined}
       className={[styles.root, className].filter(Boolean).join(" ")}
     >
-      <Text as="dt" size="sm" tone="muted" className={styles.label as string}>
+      <Text as="dt" size="md" tone="muted" className={styles.label as string}>
         {label}
       </Text>
       <dd className={styles.value}>{value}</dd>

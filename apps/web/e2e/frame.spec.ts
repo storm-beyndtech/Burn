@@ -61,10 +61,10 @@ test.describe("switching", () => {
   }) => {
     const page = await context.newPage();
     await open(page, 1440, 900);
-    const counter = page.locator('[data-view-id="explorer"]').getByTestId("placeholder-counter");
-    await counter.click();
-    await expect(counter).toHaveText("Count: 1");
-    // A remount would build a new Frame element, so a mark on this one tells.
+    // A remount would build new elements, so a mark on these tells.
+    await page
+      .getByTestId("timeline-view")
+      .evaluate((view) => view.setAttribute("data-mark", "kept"));
     await page.getByTestId("frame").evaluate((frame) => frame.setAttribute("data-mark", "kept"));
 
     // From the storage event to the first frame painted after the new colours land.
@@ -87,7 +87,7 @@ test.describe("switching", () => {
     expect(await switched).toBeLessThan(100);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "rugburn-light");
     await expect(page.getByTestId("frame")).toHaveAttribute("data-mark", "kept");
-    await expect(counter).toHaveText("Count: 1");
+    await expect(page.getByTestId("timeline-view")).toHaveAttribute("data-mark", "kept");
 
     // The choice persists: a fresh load opens it even though the OS prefers dark.
     await page.reload();

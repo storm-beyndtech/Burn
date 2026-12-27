@@ -41,7 +41,7 @@ export const Default: Story = {};
 
 /** The pointer over it: the foreground on the hover fill. */
 export const Hover: Story = {
-  parameters: { hover: '[data-testid="icon-button"]' },
+  parameters: { hover: '[data-testid="icon-button"]', opens: '[role="tooltip"]' },
 };
 
 /** Keyboard focus: the focus ring, with its tooltip and keys open. */

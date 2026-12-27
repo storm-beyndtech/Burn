@@ -67,7 +67,6 @@ Starter glossary terms:
 |---|---|
 | Explorer | "No case open. Open a case folder, or try the sample case." [Open folder] [Open sample case] |
 | GraphView | "Nothing selected. Select a wallet to see its neighbourhood, or switch to Global." [Global] |
-| Inspector | "Select anything to see what we know about it." |
 | Entities | "No entities yet. Paste a wallet in Start to begin." [Go to Start] |
 | SavedQueries | "No saved queries. Run a pivot and choose Save as query." |
 | AnalystLog | "Nothing logged yet. Every pivot and claim change shows up here." |

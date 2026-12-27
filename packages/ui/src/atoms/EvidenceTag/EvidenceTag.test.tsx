@@ -9,20 +9,17 @@ const root = () => screen.getByTestId("evidence-tag");
 
 describe("EvidenceTag", () => {
   it.each([
-    ["observed", "O", "Observed"],
-    ["derived", "D", "Derived"],
-    ["hypothesis", "H", "Hypothesis"],
-  ] as const)(
-    "marks %s with a letter and its word, never the colour alone",
-    (kind, letter, word) => {
-      const { rerender } = render(<EvidenceTag kind={kind} />);
-      expect(root()).toHaveTextContent(`${letter}${word}`);
-      expect(root()).toHaveAttribute("data-kind", kind);
-      expect(screen.queryByTestId("visually-hidden")).toBeNull();
+    ["observed", "Observed"],
+    ["derived", "Derived"],
+    ["hypothesis", "Hypothesis"],
+  ] as const)("says %s in its word, which is read out where only the mark shows", (kind, word) => {
+    const { rerender } = render(<EvidenceTag kind={kind} />);
+    expect(root()).toHaveTextContent(new RegExp(`^${word}$`));
+    expect(root()).toHaveAttribute("data-kind", kind);
+    expect(screen.queryByTestId("visually-hidden")).toBeNull();
 
-      rerender(<EvidenceTag kind={kind} compact />);
-      expect(screen.getByTestId("visually-hidden")).toHaveTextContent(word);
-      expect(screen.getByText(letter)).toHaveAttribute("aria-hidden", "true");
-    },
-  );
+    rerender(<EvidenceTag kind={kind} compact />);
+    expect(screen.getByTestId("visually-hidden")).toHaveTextContent(word);
+    expect(root().querySelector("[aria-hidden]")).toBeInTheDocument();
+  });
 });

@@ -95,6 +95,9 @@ vi.mock("sigma", () => ({
     getDimensions() {
       return { width: 400, height: 300 };
     }
+    scaleSize(size: number) {
+      return size;
+    }
     graphToViewport(point: { x: number; y: number }) {
       return point;
     }

@@ -1,0 +1,37 @@
+/* The viewer fills its panel, and the whole call scrolls as one: its request and its answer stand at
+   their full length, not in boxes that scroll inside the box. */
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.scroll {
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* It wraps to the panel: a scroll area is otherwise as wide as its longest line. */
+.body {
+  contain: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-block: var(--space-3) var(--space-8);
+}
+
+/* The Inspector's margin, so a call and a wallet stand on the same edge. The code keeps its width. */
+.part {
+  padding-inline: var(--space-5);
+}
+
+.fields {
+  margin: var(--space-0);
+}
+
+/* A side panel is narrower than a whole time. */
+.fields .when {
+  white-space: normal;
+}

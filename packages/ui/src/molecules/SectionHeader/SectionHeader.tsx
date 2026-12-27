@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Badge } from "../../atoms/Badge";
 import { Icon } from "../../atoms/Icon";
 import styles from "./SectionHeader.module.css";
 
@@ -41,13 +40,15 @@ export function SectionHeader({
           {...(controls && { "aria-controls": controls })}
           onClick={onToggle}
         >
+          <span className={styles.title}>{title}</span>
           <Icon
             name={collapsed ? "chevron-right" : "chevron-down"}
             size="sm"
             className={styles.chevron as string}
           />
-          <span className={styles.title}>{title}</span>
-          {count !== undefined && <Badge>{count}</Badge>}
+          {count !== undefined && (
+            <span className={styles.count}>{count.toLocaleString("en-US")}</span>
+          )}
         </button>
       </h3>
       {actions && <div className={styles.actions}>{actions}</div>}

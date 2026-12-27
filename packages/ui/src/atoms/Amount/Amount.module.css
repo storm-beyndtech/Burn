@@ -1,11 +1,35 @@
 /* As Timestamp: mono, tabular, the small step, with the unit faint so the number reads first. */
 .root {
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
   font-variant-numeric: var(--numeric);
   line-height: var(--leading-ui);
   white-space: nowrap;
+}
+
+.sm {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* A figure: the interface's own face, whose digits are as even and take less room. */
+.lg {
+  font-family: var(--font-ui);
+  font-size: var(--text-h1);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-h1);
+}
+
+/* Cut, and it says so, without a third thing to read. */
+.more {
+  color: var(--text-faint);
+  font-weight: var(--weight-regular);
+}
+
+.lg .unit {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0;
 }
 
 .root[data-flow="in"] {

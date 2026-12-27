@@ -1,8 +1,7 @@
-/* An inspector section, spaced as FilterPanel's are. */
 .root {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   color: var(--text);
 }
@@ -11,8 +10,22 @@
   display: none;
 }
 
+/* A row's fill hangs into the pane's margin, so its words stay on the text's edge. */
 .list {
-  margin: var(--space-0);
+  margin-inline: var(--hang);
+
+  --hang: calc(var(--space-2) * -1);
+}
+
+.list {
+  margin-block: var(--space-0);
   padding: var(--space-0);
   list-style: none;
+}
+
+.more {
+  align-self: start;
+  margin-inline-start: var(--hang);
+
+  --hang: calc(var(--space-3) * -1);
 }

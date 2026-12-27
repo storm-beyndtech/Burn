@@ -1,27 +1,24 @@
-/* An inspector section, spaced as FilterPanel's are. */
 .root {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   color: var(--text);
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-inline: var(--space-1);
 }
 
 .body[hidden] {
   display: none;
 }
 
+.gap {
+  margin: var(--space-0);
+  margin-block-end: var(--space-3);
+}
+
 .list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: var(--space-0);
   padding: var(--space-0);
   list-style: none;
@@ -29,4 +26,10 @@
 
 .item {
   display: flex;
+}
+
+.more {
+  margin-inline-start: var(--hang);
+
+  --hang: calc(var(--space-3) * -1);
 }

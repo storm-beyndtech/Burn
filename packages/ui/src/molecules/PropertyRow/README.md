@@ -16,11 +16,11 @@ A `label : value` pair in the inspector. The value slot takes any atom.
 
 ## States
 
-| State   | Looks like                                    | Story     |
-| ------- | --------------------------------------------- | --------- |
-| default | The muted label, then the value               | `Default` |
-| hover   | The hover fill, so the eye keeps to one row   | `Hover`   |
-| empty   | "none", in the faint tone, and no copy button | `Empty`   |
+| State   | Looks like                                        | Story     |
+| ------- | ------------------------------------------------- | --------- |
+| default | The muted label in its own column, then the value | `Default` |
+| hover   | The copy button, when there is one                | `Hover`   |
+| empty   | "none", in the faint tone, and no copy button     | `Empty`   |
 
 ## Keyboard
 
@@ -32,7 +32,7 @@ A `dt` and a `dd`: put the rows in a `dl`.
 
 ## Tokens used
 
-`--space-0`, `--space-half`, `--space-1`, `--space-2`, `--control-md`, `--hover-bg`.
+`--space-8`, `--space-3`, `--control-md`, `--space-0`.
 
 ## Do / don't
 

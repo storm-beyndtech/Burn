@@ -17,5 +17,6 @@ export * from "./PropertyRow";
 export * from "./ReceiptChip";
 export * from "./SectionHeader";
 export * from "./StatusBarItem";
+export * from "./SubjectHeader";
 export * from "./ThemeOption";
 export * from "./Toolbar";

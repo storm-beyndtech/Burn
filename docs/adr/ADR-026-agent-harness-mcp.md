@@ -37,3 +37,6 @@ Burn should play a large role in agentic security: agents that triage, trace and
   - The MCP SDK choice (official Rust SDK or a thin JSON-RPC layer) and its licence go through intake.
   - The proposal-review UI must stay fast, or people will rubber-stamp proposals.
   - 01-vision, 08-guardrails and 16-analyst-workflows need edits in the ticket that accepts this ADR.
+
+## Settled in BW-10-03 (2026-12-24)
+The intake chose a thin JSON-RPC layer over the official Rust SDK: over stdio with tools only the protocol is five methods, and a security boundary is better with less code in it. No crate is added. The reasons, and when to look again, are in `docs/intake/mcp-server.md`.

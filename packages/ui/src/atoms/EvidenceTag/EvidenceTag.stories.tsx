@@ -23,7 +23,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/** The three tiers, with their word and as the letter alone. */
+/** The three tiers, with their word and as the mark alone. */
 export const AllStates: Story = {
   render: () => (
     <div style={{ display: "flex", gap: "var(--space-8)" }}>

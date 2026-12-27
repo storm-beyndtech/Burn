@@ -1,4 +1,10 @@
 export { placeholderViews } from "./chrome/Workspace";
+export {
+  PROPOSAL_KEYS,
+  PROPOSAL_OPEN,
+  type ProposalDesk,
+  proposalCommands,
+} from "./commands/proposals";
 export { Frame, type FrameProps } from "./Frame";
 export {
   type ArrangedView,

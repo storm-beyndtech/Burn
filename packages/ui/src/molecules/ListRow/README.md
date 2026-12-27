@@ -21,13 +21,13 @@ Ported from the replay's `.ws-link`, with the 2px edge of its open case (`.ws-pa
 
 ## States
 
-| State    | Looks like                                                    | Story      |
-| -------- | ------------------------------------------------------------- | ---------- |
-| default  | No fill                                                       | `Default`  |
-| hover    | `--hover-bg`                                                  | `Hover`    |
-| focus    | 1px `--focus-ring`                                            | `Focus`    |
-| active   | `--active-bg` while pressed; selected adds the `--ember` edge | `Active`   |
-| disabled | `--opacity-disabled`                                          | `Disabled` |
+| State    | Looks like                                                                        | Story      |
+| -------- | --------------------------------------------------------------------------------- | ---------- |
+| default  | No fill                                                                           | `Default`  |
+| hover    | `--hover-bg`                                                                      | `Hover`    |
+| focus    | 1px `--focus-ring`                                                                | `Focus`    |
+| active   | `--active-bg` while pressed; selected has `--selection-bg` and the `--ember` edge | `Active`   |
+| disabled | `--opacity-disabled`                                                              | `Disabled` |
 
 ## Keyboard
 
@@ -42,7 +42,7 @@ A native `button` named by its words and meta. The selected row has `aria-curren
 
 ## Tokens used
 
-`--space-0`, `--space-1`, `--space-2`, `--space-half`, `--control-md`, `--text`, `--text-muted`, `--text-xs`, `--font-mono`, `--numeric`, `--hover-bg`, `--active-bg`, `--ember`, `--focus-width`, `--focus-ring`, `--focus-offset`, `--opacity-disabled`.
+`--space-3`, `--space-8`, `--space-1`, `--space-2`, `--radius-control`, `--text`, `--text-muted`, `--font-mono`, `--text-xs`, `--numeric`, `--hover-bg`, `--focus-width`, `--focus-ring`, `--focus-offset`, `--active-bg`, `--selection-bg`, `--space-half`, `--ember`, `--opacity-disabled`.
 
 ## Do / don't
 

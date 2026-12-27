@@ -14,7 +14,7 @@
   - `Entity`: `{ id, kind: 'wallet'|'token'|'tx'|'program', address, label?, firstSeen?, lastSeen? }`. Addresses are base58; amounts are bigint lamports. (Amended by ADR-028: on EVM chains addresses are 0x hex and amounts are bigint wei; every amount carries its chain and asset.)
   - `Hypothesis`: `{ id, text, status: 'open'|'weakened'|'closed', confidence (0–1, or 'high'|'medium'|'low'), supports: id[], contradicts: id[] }`. (Amended 2026-12-14 by ADR-031: the statuses follow the replay, where evidence weakens a hypothesis or closes it, and confidence words are kept as written.)
   - `Note`: `{ path, title, body (Markdown), frontmatter }`. Wikilinks and claim blocks are parsed out by extractors, not stored twice.
-  - `AgentRun`: one line of `agent-runs.jsonl`: `{ id, agent, request, startedAt, endedAt, credits, result: 'ok'|'error'|'cancelled', outputs: path[] }`.
+  - `AgentRun`: one line of `agent-runs.jsonl`: `{ id, agent, request, startedAt, endedAt, credits, result: 'ok'|'error'|'cancelled', outputs: path[] }`. (Amended 2026-12-24 in BW-10-01: one line is now one tool call, as ADR-026 needs: `{ id, run, tool, start, end, cost: { credits, usd|null }, result: 'ok'|'cached'|'error'|'timeout'|'refused', reason?, receipts: digest[], producedIds: id[], request, response? }`. `reason` is required for the last three results. No case had been written in the first shape.)
   - Graph `Node` and `Edge`: as in 02-architecture ("The knowledge graph"), with node kinds including `unresolved`, and every edge carrying `confidence`, `tier`, `firstSeen`, `lastSeen` and `source`.
 - New files from analyst work follow ADR-020.
 

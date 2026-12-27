@@ -15,7 +15,7 @@
     "lint:styles": "stylelint --config packages/config/stylelint.config.mjs \"{packages,apps}/**/*.css\" --allow-empty-input",
     "format": "biome format --write .",
     "typecheck": "turbo typecheck",
-    "test": "turbo test",
+    "test": "turbo test --filter=!@burn/fixtures && turbo test --filter=@burn/fixtures",
     "e2e": "turbo e2e",
     "workshop": "pnpm --filter @burn/workshop workshop",
     "test:stories": "turbo test:stories",

@@ -1,17 +1,18 @@
 import { useId, useState } from "react";
-import { Badge } from "../../atoms/Badge";
+import { Button } from "../../atoms/Button";
 import type { StatedConfidence } from "../../atoms/Confidence";
 import { type EvidenceKind, EvidenceTag } from "../../atoms/EvidenceTag";
-import { Text } from "../../atoms/Text";
 import { type ClaimReceipt, ClaimRow } from "../../molecules/ClaimRow";
-import { EmptyState } from "../../molecules/EmptyState";
 import { ErrorState } from "../../molecules/ErrorState";
 import { LoadingState } from "../../molecules/LoadingState";
 import { SectionHeader } from "../../molecules/SectionHeader";
+import { useCapped } from "../useCapped";
 import styles from "./ClaimsSection.module.css";
 
 export type Claim = {
   id: string;
+  /** What the case calls it, when it has a name. */
+  name?: string;
   /** The claim, in the case's own words. */
   text: string;
   tier: EvidenceKind;
@@ -23,82 +24,85 @@ export type Claim = {
 export type ClaimsSectionProps = {
   /** In the case's order. Each is shown under its own tier, whatever order they come in. */
   claims: readonly Claim[];
-  /** Opens a claim where the case makes it. */
+  /** Opens a claim, where its receipts are. */
   onOpen: (claim: Claim) => void;
-  onOpenReceipt: (receipt: ClaimReceipt, claim: Claim) => void;
   loading?: boolean;
   /** Why the claims couldn't be read, word for word. */
   error?: string;
   /** Tries again after an error. Leave it out when trying again can't help. */
   onRetry?: () => void;
+  title?: string;
   className?: string;
 };
 
 /** What was seen, then what was worked out from it, then what is only guessed. */
 const TIERS: readonly EvidenceKind[] = ["observed", "derived", "hypothesis"];
 
-type TierProps = Pick<ClaimsSectionProps, "claims" | "onOpen" | "onOpenReceipt"> & {
+/** How many claims of a tier are listed at first. */
+const CAP = 4;
+
+type TierProps = Pick<ClaimsSectionProps, "claims" | "onOpen"> & {
   tier: EvidenceKind;
 };
 
-function Tier({ tier, claims, onOpen, onOpenReceipt }: TierProps) {
+function Tier({ tier, claims, onOpen }: TierProps) {
   const headingId = useId();
+  const { shown, left, next, more } = useCapped(claims, CAP);
+  const bare = claims.length > 1 && claims.every((claim) => claim.receipts.length === 0);
   return (
     <div className={styles.tier} data-testid="claims-tier" data-tier={tier}>
       <h4 id={headingId} className={styles.heading}>
         <EvidenceTag kind={tier} />
-        <Badge>{claims.length}</Badge>
+        {bare && <span className={styles.bare}>no receipts</span>}
+        <span className={styles.count}>{claims.length}</span>
       </h4>
-      {claims.length === 0 ? (
-        <Text as="p" size="sm" tone="muted" className={styles.none as string}>
-          None
-        </Text>
-      ) : (
-        <ul className={styles.list} aria-labelledby={headingId}>
-          {claims.map((claim) => (
-            <li key={claim.id}>
-              <ClaimRow
-                text={claim.text}
-                tier={tier}
-                confidence={claim.confidence}
-                receipts={claim.receipts}
-                onOpen={() => onOpen(claim)}
-                onOpenReceipt={(receipt) => onOpenReceipt(receipt, claim)}
-              />
-            </li>
-          ))}
-        </ul>
+      <ul className={styles.list} aria-labelledby={headingId}>
+        {shown.map((claim) => (
+          <li key={claim.id}>
+            <ClaimRow
+              text={claim.text}
+              {...(claim.name !== undefined && { name: claim.name })}
+              tier={tier}
+              confidence={claim.confidence}
+              receipts={claim.receipts}
+              gapSaid={bare}
+              onOpen={() => onOpen(claim)}
+            />
+          </li>
+        ))}
+      </ul>
+      {left > 0 && (
+        <Button variant="ghost" onClick={more} className={styles.more as string}>
+          {`Show ${next} more`}
+        </Button>
       )}
     </div>
   );
 }
 
-/** What the case claims about the selection. The three tiers are never in one list. */
+/** What the case claims about the selection. The three tiers are never in one list. Nothing claimed, nothing drawn. */
 export function ClaimsSection({
   claims,
   onOpen,
-  onOpenReceipt,
   loading = false,
   error,
   onRetry,
+  title = "Claims",
   className,
 }: ClaimsSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
   const bodyId = useId();
   const listed = error === undefined && !loading;
 
-  // All three show once there is a claim: that nothing was observed is worth seeing.
+  if (listed && claims.length === 0) return null;
+
+  // One group a tier.
   let body = (
     <>
-      {TIERS.map((tier) => (
-        <Tier
-          key={tier}
-          tier={tier}
-          claims={claims.filter((claim) => claim.tier === tier)}
-          onOpen={onOpen}
-          onOpenReceipt={onOpenReceipt}
-        />
-      ))}
+      {TIERS.map((tier) => {
+        const own = claims.filter((claim) => claim.tier === tier);
+        return own.length > 0 && <Tier key={tier} tier={tier} claims={own} onOpen={onOpen} />;
+      })}
     </>
   );
   if (error !== undefined) {
@@ -111,14 +115,6 @@ export function ClaimsSection({
     );
   } else if (loading) {
     body = <LoadingState rows={3} label="Loading claims" />;
-  } else if (claims.length === 0) {
-    body = (
-      <EmptyState
-        icon="observation"
-        title="No claims"
-        body="The case claims nothing about this yet."
-      />
-    );
   }
 
   return (
@@ -127,8 +123,7 @@ export function ClaimsSection({
       className={[styles.root, className].filter(Boolean).join(" ")}
     >
       <SectionHeader
-        title="Claims"
-        {...(listed && { count: claims.length })}
+        title={title}
         collapsed={collapsed}
         onToggle={() => setCollapsed(!collapsed)}
         controls={bodyId}

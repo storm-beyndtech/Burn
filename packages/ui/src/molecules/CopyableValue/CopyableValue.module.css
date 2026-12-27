@@ -11,8 +11,31 @@
   overflow-wrap: anywhere;
 }
 
-.said {
+.copy {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-1);
+
+  /* The button is taller than a line of text; the row keeps the height of its text. */
+  --rise: calc(var(--space-1) * -1);
+
+  margin-block: var(--rise);
+}
+
+/* The value is what the eye wants; its button comes with the pointer or the keyboard. A screen
+   that can't hover always shows it. */
+@media (hover: hover) {
+  .root .copy {
+    transition: opacity var(--motion-fast) var(--ease);
+  }
+
+  :not(dd:hover) > .root:not(:hover, :focus-within) .copy {
+    opacity: 0;
+  }
+}
+
+.said {
   color: var(--text-muted);
   font-family: var(--font-ui);
   font-size: var(--text-xs);

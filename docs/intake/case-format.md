@@ -99,7 +99,7 @@ Defined by ADR-021 and amended by ADR-028. They have no v2 source.
 | `Amount` | `{ chain: "solana", asset: "SOL" or a mint address, units: bigint }`. `units` is lamports for SOL and the mint's base units for a token, never a float. Base joins `chain` with the EVM adapter (ADR-028), bringing 0x addresses and wei. `bigint` has no JSON form; the case-folder JSON Schema (BW-04-17) fixes its wire encoding. |
 | `Hypothesis` | `{ id, text, status: open, supported or rejected, confidence 0 to 1, supports[], contradicts[] }` |
 | `Note` | `{ path, title, body, frontmatter }`. `path` is relative to the case folder, with forward slashes and no `.` or `..` segments. |
-| `AgentRun` | `{ id, agent, request, startedAt, endedAt, credits ≥ 0, result: ok, error or cancelled, outputs[] }`. `endedAt` can't precede `startedAt`. |
+| `AgentRun` | `{ id, run, tool, start, end, cost: { credits ≥ 0, usd ≥ 0 or null }, result: ok, cached, error, timeout or refused, reason?, receipts[], producedIds[], request, response? }`. `end` can't precede `start`, and an error, a timeout or a refusal needs its `reason`. |
 
 Timestamps are ISO 8601 with a time zone, so any two compare.
 

@@ -11,6 +11,11 @@ const links: Backlink[] = [
     context: "Before anyone else bought, WAL-001 had already sent twelve payments.",
   },
 ];
+const many = Array.from({ length: 12 }, (_, index) => ({
+  from: `WAL-${String(index + 1).padStart(3, "0")}`,
+  context: "",
+  at: `line ${12 + index * 9}`,
+}));
 
 const meta = {
   title: "Organisms/BacklinksSection",
@@ -34,8 +39,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Empty: Story = { args: { links: [] } };
-
 export const Loading: Story = {
   args: { links: [], loading: true },
   // The label waits, so a picture must too.
@@ -48,12 +51,12 @@ export const Loading: Story = {
   },
 };
 
-/** Some, with and without words around them, and none. */
+/** Some, with and without words around them, and more than are listed at first. */
 export const AllStates: Story = {
   render: () => (
     <div style={{ display: "grid", gap: "var(--space-6)" }}>
       <BacklinksSection links={links} onOpen={open} />
-      <BacklinksSection links={[]} onOpen={open} />
+      <BacklinksSection links={many} onOpen={open} title="Mentioned in" />
     </div>
   ),
 };

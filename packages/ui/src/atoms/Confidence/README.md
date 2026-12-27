@@ -18,7 +18,7 @@ Confidence 0–1 shown as a two-digit number plus a 4-step bar. Never colour alo
 | State   | Looks like                                             | Story       |
 | ------- | ------------------------------------------------------ | ----------- |
 | default | Two digits, then four steps filled a quarter at a time | `Default`   |
-| a word  | The word, with no bar                                  | `AllStates` |
+| a word  | `high confidence`, in words, with no bar               | `AllStates` |
 | empty   | "not stated", in the faint tone, with no bar           | `Empty`     |
 
 ## Keyboard
@@ -27,11 +27,11 @@ None. Confidence is not interactive.
 
 ## Accessibility
 
-Read as "Confidence 0.82". The bar repeats the number, so it is hidden from a screen reader.
+Read as "Confidence 0.82", or "high confidence". The bar repeats the number, so it is hidden from a screen reader.
 
 ## Tokens used
 
-`--font-mono`, `--numeric`, `--leading-ui`, `--text-xs`, `--text-sm`, `--text-muted`, `--text-faint`, `--border-strong`, `--border-width`, `--icon-gap`, `--space-1`, `--space-2`.
+`--font-mono`, `--font-ui`, `--numeric`, `--leading-ui`, `--text-xs`, `--text-sm`, `--text-muted`, `--text-faint`, `--border-strong`, `--border-width`, `--icon-gap`, `--space-1`, `--space-2`.
 
 ## Do / don't
 

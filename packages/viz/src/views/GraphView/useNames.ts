@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type Sigma from "sigma";
-import { fitNames, type NameCandidate, type NameLength, namesAt, sameNames } from "./names";
+import {
+  DOT,
+  type Dot,
+  fitNames,
+  type NameCandidate,
+  type NameLength,
+  namesAt,
+  sameNames,
+} from "./names";
 
 /** Names are fitted again this long after the view moves, in milliseconds. */
 const WAIT = 120;
+/** How many dots names keep off at most, so a fit costs the same however large the case. */
+const DOTS_MOST = 400;
 
 /** What it reads of the drawn graph. */
 interface NamedGraph {
@@ -62,7 +72,8 @@ export function useNames({
       if (!node.label) return;
       const { x, y } = sigma.graphToViewport(node);
       if (x < 0 || y < 0 || x > width || y > height) return;
-      candidates.push({ id, x, y, r: node.size, label: node.label, brief: node.brief, must });
+      const r = sigma.scaleSize(node.size);
+      candidates.push({ id, x, y, r, label: node.label, brief: node.brief, must });
     };
     const first = new Set(hoveredId === null ? selected : [hoveredId, ...selected]);
     for (const id of first) if (shown(id)) add(id, true);
@@ -71,7 +82,17 @@ export function useNames({
       if (candidates.length >= most) break;
       if (!first.has(id) && (lit === null || lit.has(id)) && shown(id)) add(id, false);
     }
-    const next = fitNames(candidates, { ratio, size });
+    // The busiest nodes are the largest, so the first small one ends the dots to keep off.
+    const dots: Dot[] = [];
+    for (const id of order.keys()) {
+      if (dots.length >= DOTS_MOST) break;
+      if (!graph.hasNode(id) || !shown(id)) continue;
+      const node = graph.getNodeAttributes(id);
+      const r = sigma.scaleSize(node.size);
+      if (r < DOT) break;
+      dots.push({ id, ...sigma.graphToViewport(node), r });
+    }
+    const next = fitNames(candidates, { ratio, size, dots });
     setNames((now) => (sameNames(now, next) ? now : next));
   }, [order, shown, hoveredId, selected, lit, size]);
   const latest = useRef(fit);
