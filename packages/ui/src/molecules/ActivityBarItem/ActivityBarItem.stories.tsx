@@ -34,7 +34,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const Hover: Story = {
-  parameters: { hover: '[data-testid="activity-bar-item"]' },
+  parameters: { hover: '[data-testid="activity-bar-item"]', opens: '[role="tooltip"]' },
 };
 
 /** Keyboard focus: the ring inside its own square. */
