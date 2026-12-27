@@ -4,7 +4,7 @@ File icons and the Explorer, the command registry, keybindings, context keys, Ct
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-31.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-32.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -306,6 +306,17 @@ BW-07-31 comes from Storm on 2026-12-27, on the second look at the bar.
 - **Files touched:** `packages/tokens/src/opacity.ts`, `packages/tokens/test/**`, `packages/themes/test/**`, `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/**`, `packages/shell/src/chrome/ActivityBar/**`, `apps/web/e2e/*-snapshots/**`, `apps/workshop/__vis__/**`
 - **Depends on:** BW-07-29, BW-07-30
 - **Acceptance:** No line stands between the view in use and the files; a glyph at rest keeps a contrast of 3 to 1 in the three themes (test); hover and focus bring a glyph to full strength; every glyph has a part that carries the mark, and one that moves (tests). Plus the Definition of Done.
+- **Out of scope:** The glyph of the campaign, which Storm is still weighing
+- **Estimate:** XS
+
+BW-07-32 comes from Storm on 2026-12-27: the drawing before the folded map was closer to what the map shows.
+
+### BW-07-32 · The map goes out to its wallets again
+
+- **Goal:** The folded map said less about this view than the drawing it replaced: one source going out to several wallets. That drawing is back, with a plain source, and the ember on the way to one wallet, as on a path picked on the map.
+- **Files touched:** `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/**`, `apps/web/e2e/*-snapshots/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-07-31
+- **Acceptance:** The source carries no ember; the way runs out and its wallet swells when the map comes into use, and nothing moves with reduced motion; the glyph has a part that carries the mark, and one that moves (tests). Plus the Definition of Done.
 - **Out of scope:** The glyph of the campaign, which Storm is still weighing
 - **Estimate:** XS
 
