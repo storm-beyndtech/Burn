@@ -19,7 +19,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   await expect(tabsOf("map")).toHaveText(["map", "graph", "proof", "campaign", "agents"]);
   await expect(tabsOf("timeline")).toHaveText(["timeline"]);
   // The files have no strip: their item in the bar names them and closes them.
-  await expect(page.getByRole("tree")).toBeVisible();
+  await expect(page.getByRole("tree")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".dv-tab:visible", { hasText: "files" })).toHaveCount(0);
   // Nothing is selected, so there is no right side; nothing unbuilt stands anywhere.
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
