@@ -82,7 +82,7 @@ const FLOW_LATE = 34;
 export const flowStep = (ms: number, k: number) =>
   (Math.min(FLOW_LATE, Math.max(0, ms)) * FLOW_SPEED) / Math.max(1, k);
 /** How strong the dots are on a path of a few links, and on one of hundreds, where they add up. */
-const FLOW_INK = [0.72, 0.4] as const;
+const FLOW_INK = [0.85, 0.65] as const;
 const FLOW_MANY = [12, 240] as const;
 const flowInk = (paths: number) => {
   const [few, many] = FLOW_MANY;
@@ -91,11 +91,44 @@ const flowInk = (paths: number) => {
 };
 
 /**
- * A picked path is a little wider than its dots, so there is ember on both sides of each: a dot as
- * wide as its line hangs over one edge of it, and looks off its middle (BW-06-56).
+ * A picked path, its dots, and the rim of the map's own ground around each, in pixels. A dot is
+ * wider than its line and stands clear of the ember on every side: one inside the line was too
+ * small to see, and one as wide as it looked off its middle (BW-06-56, BW-06-57).
  */
 const LIT_WIDTH = 2.5;
-const DOT = 0.95;
+const DOT = 2;
+const RIM = 1;
+/** A dot smaller than this, in pixels, isn't there. */
+const DOT_LEAST = 0.4;
+
+/**
+ * Room between the dots, wherever their lines run together: one that comes up to another shrinks,
+ * and is gone before they touch, so a bundle carries dots and never a bar of them (BW-06-57).
+ */
+function flowRoom(r: number, rim: number) {
+  const reach = 2 * r + rim;
+  const cells = new Map<string, Point[]>();
+  /** How big a dot may be here, given those before it. */
+  return ({ x, y }: Point, least: number): number => {
+    const column = Math.floor(x / reach);
+    const row = Math.floor(y / reach);
+    let near = reach;
+    for (let i = column - 1; i <= column + 1; i += 1) {
+      for (let j = row - 1; j <= row + 1; j += 1) {
+        for (const other of cells.get(`${i} ${j}`) ?? []) {
+          near = Math.min(near, Math.hypot(other.x - x, other.y - y));
+        }
+      }
+    }
+    const size = near - r - rim;
+    if (size < least) return 0;
+    const cell = `${column} ${row}`;
+    const list = cells.get(cell);
+    if (list) list.push({ x, y });
+    else cells.set(cell, [{ x, y }]);
+    return size;
+  };
+}
 
 /** How strongly a lit path is drawn. */
 const LIT = 0.95;
@@ -855,6 +888,8 @@ export function drawFlow(
   // and thinner again once the columns stand close together.
   const near = Math.min(1, Math.max(0.6, gapOf(scene, camera.k) / 90));
   const r = DOT * near * ink;
+  const rim = RIM * near * ink;
+  const room = flowRoom(r, rim);
   const skip =
     camera.k >= 2
       ? 2 ** -Math.floor(Math.log2(camera.k))
@@ -877,13 +912,21 @@ export function drawFlow(
     const offset = travel / length;
     for (let at = 0; at < count; at += skip) {
       const point = along(...pair, (offset + at / count) % 1);
-      dots.moveTo(point.x + r, point.y);
-      dots.arc(point.x, point.y, r, 0, Math.PI * 2);
+      const size = room(point, DOT_LEAST * ink);
+      if (size === 0) continue;
+      dots.moveTo(point.x + size, point.y);
+      dots.arc(point.x, point.y, size, 0, Math.PI * 2);
     }
   }
   if (paths === 0) return;
   const { k, x, y } = camera;
   context.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y);
+  context.globalAlpha = 1;
+  context.strokeStyle = skin.background;
+  context.lineWidth = 2 * rim;
+  context.stroke(dots);
+  context.fillStyle = skin.background;
+  context.fill(dots);
   context.globalAlpha = flowInk(paths);
   context.fillStyle = skin.edge.current;
   context.fill(dots);

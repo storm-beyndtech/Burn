@@ -470,7 +470,8 @@ describe("the current along a picked path", () => {
   const run = (more: Partial<MapState> = {}) => {
     const sheet = paper();
     drawFlow(sheet.context, 1, scene, state({ flow, ...more }), skin);
-    const [dots] = sheet.marks;
+    // The dots are the last of them, over their rims.
+    const dots = sheet.marks.at(-1);
     const { k } = more.camera ?? near;
     return {
       ...sheet,
@@ -480,11 +481,14 @@ describe("the current along a picked path", () => {
     };
   };
 
-  it("is calm dots in one fill, and nothing on it burns (BW-06-49)", () => {
+  it("is calm dots, each on a rim of the ground, and nothing on it burns (BW-06-49)", () => {
     const { marks, stamps } = run();
-    expect(marks).toHaveLength(1);
-    expect(marks[0]).toMatchObject({ kind: "fill", colour: skin.edge.current });
-    expect(marks[0]?.path.arcs.length).toBeGreaterThanOrEqual(flow.length);
+    expect(marks.map(({ kind, colour }) => [kind, colour])).toEqual([
+      ["stroke", skin.background],
+      ["fill", skin.background],
+      ["fill", skin.edge.current],
+    ]);
+    expect(marks[2]?.path.arcs.length).toBeGreaterThanOrEqual(flow.length);
     expect(stamps).toHaveLength(0);
     // The map itself draws none of them, and doesn't keep moving for them (BW-06-52).
     expect(draw({ flow }).marks).toHaveLength(draw().marks.length);
@@ -492,21 +496,36 @@ describe("the current along a picked path", () => {
   });
 
   it("is as thin at any zoom close up, and thinner and sparser from afar", () => {
-    expect(run().wide).toBeCloseTo(1.9, 1);
-    expect(run({ camera: at(3) }).wide).toBeCloseTo(1.9, 1);
+    expect(run().wide).toBeCloseTo(4, 1);
+    expect(run({ camera: at(3) }).wide).toBeCloseTo(4, 1);
     expect(run({ camera: { ...far, k: 0.05 } }).wide).toBeLessThan(run().wide);
     expect(run({ camera: { ...far, k: 0.05 } }).arcs.length).toBeLessThanOrEqual(run().arcs.length);
   });
 
-  it("stays inside its line, with ember on both sides of it (BW-06-56)", () => {
+  it("stands clear of its line on both sides, on any zoom close up (BW-06-57)", () => {
     const edges = new Set(flow.map(({ id: each }) => each));
     const focus = { nodes: new Set([id("COLLECTOR"), ...flow.map(({ to }) => to)]), edges };
-    for (const camera of [at(1), at(3), { ...near, k: 0.26 }]) {
+    for (const camera of [at(1), at(3)]) {
       const lit = draw({ camera, focus }).marks.filter(
         ({ path, alpha }) => path.curves > 0 && alpha > 0.9,
       );
       const line = Math.min(...lit.map(({ width }) => (width as number) * camera.k));
-      expect(run({ camera }).wide).toBeLessThanOrEqual(line - 0.5);
+      const { marks, wide } = run({ camera });
+      expect(wide).toBeGreaterThanOrEqual(line + 1);
+      expect((marks[0]?.width as number) * camera.k).toBeGreaterThanOrEqual(1.5);
+    }
+  });
+
+  it("leaves room between the dots where lines run together, and shrinks them on the way (BW-06-57)", () => {
+    const all = scene.edges.filter(({ layer }) => layer === "funds");
+    for (const camera of [at(1), { ...near, k: 0.26 }]) {
+      const { arcs } = run({ camera, flow: all });
+      expect(arcs.length).toBeGreaterThan(10);
+      for (const [n, [x, y, r]] of arcs.entries()) {
+        for (const [x2, y2, r2] of arcs.slice(n + 1)) {
+          expect(Math.hypot(x2 - x, y2 - y)).toBeGreaterThan(r + r2);
+        }
+      }
     }
   });
 
