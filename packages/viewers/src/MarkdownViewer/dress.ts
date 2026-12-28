@@ -340,7 +340,7 @@ export function dress(state: EditorState, { path, links, plain = false, place }:
     const words = starts.map((at) => text.slice(at, Math.min(doc.lineAt(at).to, to)));
     if (!wrappedByHand(words)) return;
     if (place !== undefined && place > first && place <= last) marked = first;
-    for (const at of starts.slice(1)) mark(doc.lineAt(at).from - 1, at, new MarkWidget("", " "));
+    for (const at of starts.slice(1)) mark(doc.lineAt(at).from - 1, at, new MarkWidget("md-join", " "));
   };
 
   const tables: SyntaxNode[] = [];

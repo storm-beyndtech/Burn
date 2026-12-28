@@ -89,6 +89,7 @@ const prose = () =>
       padding: "var(--space-6) var(--space-6) var(--space-8)",
       overflowWrap: "anywhere",
     },
+    ".cm-content.cm-lineWrapping": { whiteSpace: "pre-wrap" },
     ".cm-line": { padding: "0" },
     ".cm-place": { backgroundColor: "var(--selection-bg)", borderRadius: "var(--radius-control)" },
     ".cm-content ::selection": { backgroundColor: "var(--selection-bg)" },
@@ -109,6 +110,8 @@ const prose = () =>
     ".md-strike": { color: "var(--text-muted)", textDecoration: "line-through" },
     ".md-aside": { color: "var(--text-faint)" },
     ".md-code, .md-key": { fontFamily: "var(--font-mono)", fontSize: "var(--text-sm)" },
+    // The space two joined lines meet at: it goes when the page breaks there.
+    ".md-join": { whiteSpace: "normal" },
     // An id is one word: it never breaks at its hyphen.
     ".md-whole": { whiteSpace: "nowrap" },
     ".md-link": {
@@ -118,6 +121,8 @@ const prose = () =>
       textUnderlineOffset: "var(--space-1)",
       cursor: "pointer",
     },
+    // A list of addresses would be a wall of lines.
+    "&.md-typed .md-link:not(:hover)": { textDecorationColor: "var(--border-strong)" },
     // Out of the case, to the web.
     ".md-link[target]::after": { content: "'\\2009↗'", color: "var(--text-faint)" },
     ".md-link:hover": { textDecorationColor: "currentColor" },
