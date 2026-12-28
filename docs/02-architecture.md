@@ -184,7 +184,7 @@ The decision is in [ADR-018](adr/ADR-018-fluid-layout.md).
 | edge groups shown or hidden | Ctrl+B / Ctrl+Alt+B | `addEdgeGroup`, `setVisible` |
 | undone | `layout.undo` / `layout.redo` | ours: the last 20 layouts, as `toJSON()` gives them. The history of dockview is in its paid package |
 
-**The default arrangement** puts files and charts in the centre and the Inspector in a right edge group. The right side is there only while something is selected, as one pane without a tab strip; with nothing selected the views have all the room. The Explorer is the left edge group, which its item in the ActivityBar or Ctrl+B hides; Search and Entities join it when they are built (M7 and M9 part 2); a view that isn't built has no slot, so no placeholder is ever on screen (BW-09-09). Runs sits beside the waterfall in the agents tab. It's just the first JSON a case gets, and nothing in the code assumes a view lives in a particular place.
+**The default arrangement** puts files and charts in the centre and the Inspector in a right edge group. The right side is there only while something is selected, as one pane without a tab strip; with nothing selected the views have all the room. The Explorer is the left edge group, which its item in the ActivityBar or Ctrl+B hides; Search shares its place and waits in the bar until it is asked for (BW-07-34), and Entities joins them when it is built (M9 part 2); a view that isn't built has no slot, so no placeholder is ever on screen (BW-09-09). Runs sits beside the waterfall in the agents tab. It's just the first JSON a case gets, and nothing in the code assumes a view lives in a particular place.
 
 **Hidden views keep their state.**
 - Each view stores its UI state (scroll, expanded rows, filters, camera) in the view-state store under its `stateKey`, so unmounting loses nothing.
@@ -210,7 +210,7 @@ The saved layout is an envelope:
 - Drawers, sheets and slide-overs, for anything.
 - Modal panels for anything a view can do.
 
-The only overlays are the palette, menus, popovers, tooltips, toasts and confirmation dialogs. The overlay allowlist check in CI enforces this.
+The only overlays are the palette, menus, popovers, tooltips, toasts and confirmation dialogs. Two fences of the boundary check enforce this in CI (BW-07-19).
 
 ## State
 

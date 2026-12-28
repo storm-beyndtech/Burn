@@ -21,7 +21,7 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 
 There are three fixed bars, and the Workspace between them is **one dockview layout tree** (see [02-architecture](02-architecture.md#fluid-layout)). The earlier draft talked about "six regions". The sidebar, dock and inspector were never fixed slots. They're just where the **default arrangement** puts views.
 
-The TitleBar waits until it has something to hold, because an empty bar only takes room from the case. It comes back with its controls (BW-06-35, BW-07-10). The ActivityBar is back with its items (BW-07-13): every view but the Inspector, which comes with a selection. Only the view in use is marked there: raised to the surface of the panes and joined to them, with ember stripes on the outer edge (BW-07-28, BW-07-31). A view alone at the left has no tab strip: its item in the bar names it, opens it and closes it (BW-07-30). The wireframes below show the frame with both.
+The TitleBar holds two things: what the case calls itself, and one button for the palette, which goes to any file or command (BW-07-10, BW-07-34). It has no breadcrumbs, since a tab already names its file. The ActivityBar is back with its items (BW-07-13): every view but the Inspector, which comes with a selection. Only the view in use is marked there: raised to the surface of the panes and joined to them, with ember stripes on the outer edge (BW-07-28, BW-07-31). A view alone at the left has no tab strip: its item in the bar names it, opens it and closes it (BW-07-30).
 
 ### Default arrangement (the first layout a case gets)
 
@@ -29,7 +29,7 @@ The timeline opens as a strip to move the clock by, so the main views keep the r
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ TitleBar: case · breadcrumbs · ⌘K · mode switch · layout menu      44px  │
+│ TitleBar: case · find a file or a command · mode switch (M13)      44px  │
 ├────┬──────────────┬──────────────────────────────────────┬───────────────┤
 │ A  │ left edge    │ centre group(s)                      │ right edge    │
 │ c  │ group        │ ┌ map ─┬ WAL-001.md ─┬ graph ┐        │ group         │
@@ -44,7 +44,7 @@ The timeline opens as a strip to move the clock by, so the main views keep the r
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-The right side is there only while something is selected, and closing it, or Escape, gives its room back. It is one pane without a tab strip. Ctrl+Alt+B puts it away while something stays selected. The left side holds the files, and Search and Entities join them when they are built. Runs is in the agents tab. Nothing unbuilt or empty has a place on screen (BW-09-09).
+The right side is there only while something is selected, and closing it, or Escape, gives its room back. It is one pane without a tab strip. Ctrl+Alt+B puts it away while something stays selected. The left side holds the files or the search, one at a time, and the bar goes between them; Entities joins them when it is built. The search waits in the bar until it is asked for (BW-07-34). Runs is in the agents tab. Nothing unbuilt or empty has a place on screen (BW-09-09).
 
 ### The same Workspace after the user rearranged it
 
@@ -62,7 +62,7 @@ The right side is there only while something is selected, and closing it, or Esc
 ├────┴───────────────────────────────┴─────────────────────────────────────┤
 │ StatusBar                                                                │
 └──────────────────────────────────────────────────────────────────────────┘
-• = Search and Entities are hidden: parked in the ActivityBar with a dot, state kept.
+• = a view put away: parked in the ActivityBar with a dot, state kept. Search has no dot.
 ```
 
 ### Maximised and popped out
@@ -82,7 +82,7 @@ The right side is there only while something is selected, and closing it, or Esc
 
 ```
 ┌──────────────────────────┐
-│ TitleBar (case · ⌘K · ≡) │
+│ TitleBar (case · find)   │
 ├──────────────────────────┤
 │ Workspace: one group,    │
 │ every visible view is a  │
@@ -106,7 +106,7 @@ There are no sheets or drawers on mobile either. The ActivityBar switches tabs, 
 - **Otherwise it waits** for a PR that changes this file, approved by Storm.
 - **Every view must work in every placement:** any group, an edge group, floating, maximised and popped out, and at 390px. The fluid acceptance suite (BW-07-20) runs each registered view through all of them.
 - **No drawers, sheets, slide-overs or side panels that open over content.** If it needs space, it's a view.
-- **Only these overlays**, through the allowlist check (BW-07-19):
+- **Only these overlays**, through the fences of the boundary check (BW-07-19):
   - CommandPalette;
   - Menu and context menu;
   - Popover (for small pickers only);

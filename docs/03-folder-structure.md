@@ -168,7 +168,8 @@ packages/
 │       ├── registries/{commands,views,openers,modes}.ts
 │       ├── keybindings/{defaults.json, service.ts}
 │       ├── context-keys.ts
-│       ├── palette/files.ts
+│       ├── palette/{Palette.tsx,files.ts,commands.ts}
+│       ├── files/useEntries.ts    # the case's files, for the tree, the palette and the search
 │       ├── commands/              # one file per command group
 │       ├── modes/{start,investigate,review,publish,agent-ops}.json
 │       ├── cost/  log/  start/  glossary/  explain/   # M11 and M15 wiring
@@ -183,7 +184,6 @@ tools/
 ├── scaffold/                      # pnpm new:component <layer> <Name>
 ├── lint-fixtures/                 # files that must fail lint (proves the rules work)
 ├── ticket-scope/                  # each commit vs its own ticket's file list
-├── overlay-check/                 # drawer/sheet ban + overlay allowlist
 └── link-check/                    # checks docs links
 ```
 
