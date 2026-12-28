@@ -1,6 +1,6 @@
 # ADR-004: CodeMirror 6 + Shiki over Monaco
 
-- **Status:** accepted. ADR-048 (proposed) drops Shiki; CodeMirror stays
+- **Status:** accepted; ADR-048 (2026-12-28) drops Shiki, CodeMirror stays
 - **Date:** 2026-11-27
 - **Deciders:** Storm (Victor Nwachukwu)
 

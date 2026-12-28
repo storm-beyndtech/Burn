@@ -1,6 +1,6 @@
 # ADR-049: The data table is ours
 
-- **Status:** proposed 2026-12-28. Supersedes ADR-017
+- **Status:** accepted 2026-12-28. Supersedes ADR-017
 - **Date:** 2026-12-28
 - **Deciders:** Storm (Victor Nwachukwu)
 

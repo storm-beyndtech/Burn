@@ -59,7 +59,7 @@
 | [046](adr/ADR-046-imported-evm-cases.md) | A traced EVM case can be imported and read before the EVM adapter exists; every transfer keeps its hash, and `burn verify` stays Solana |
 | [047](adr/ADR-047-our-own-file-tree-and-glyphs.md) | The file tree is our own code, and files take Seti's icons in colours a theme sets (supersedes 016 and half of 006) |
 | [048](adr/ADR-048-one-surface-for-notes.md) | Notes are read, and later edited, on one CodeMirror page (drops Shiki from 004) |
-| [049](adr/ADR-049-our-own-table.md) | The data table is our own code (would supersede 017) |
+| [049](adr/ADR-049-our-own-table.md) | The data table is our own code (supersedes 017) |
 
 ## Questions you'll get, and short answers
 
