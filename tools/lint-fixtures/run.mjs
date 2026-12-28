@@ -23,6 +23,8 @@ const runDirectory = await mkdtemp(join(generated, "run-"));
 const cases = JSON.parse(await readFile(new URL("./cases.json", import.meta.url), "utf8"));
 const libraries = [
   ["radix", "@radix-ui/react-dialog"],
+  ["overlays", "@radix-ui/react-dialog"],
+  ["drawers", "vaul"],
   ["lucide", "lucide-react"],
   ["material-icons", "material-icon-theme"],
   ["dockview", "dockview-react"],
