@@ -5,8 +5,8 @@ import styles from "./Icon.module.css";
 export type IconProps = {
   /** A role from the icon registry, never a glyph. */
   name: IconName;
-  /** 14, 16 or 20px: `--icon-sm`, `--icon-md`, `--icon-lg`. */
-  size?: "sm" | "md" | "lg";
+  /** 14, 16, 20 or 24px: `--icon-sm`, `--icon-md`, `--icon-lg`, `--icon-activity`. */
+  size?: "sm" | "md" | "lg" | "activity";
   tone?: "default" | "active" | "faint" | "accent" | "danger" | "warning" | "success" | "info";
   /** Names an icon that carries meaning. Omitted, the icon is decorative and hidden. */
   label?: string;
@@ -17,6 +17,7 @@ const pixels = {
   sm: Number.parseFloat(sizes.iconSm),
   md: Number.parseFloat(sizes.iconMd),
   lg: Number.parseFloat(sizes.iconLg),
+  activity: Number.parseFloat(sizes.iconActivity),
 } as const;
 
 /** Draws a UI icon through the registry (06-icons). The only way to draw one. */

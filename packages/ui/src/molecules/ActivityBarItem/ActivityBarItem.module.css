@@ -1,0 +1,182 @@
+/* At rest, on screen or not. Only the view in use stands out: raised to the surface of the panes and
+   joined to them, with the ember on the bar's outer edge and on the solid part of its glyph. */
+.root {
+  --mark-width: calc(var(--space-half) + var(--border-width));
+  --mark-stripes: repeating-linear-gradient(
+    -30deg,
+    var(--ember) 0 var(--space-1),
+    transparent 0 calc(var(--space-1) + var(--space-half))
+  );
+
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 100%;
+  height: var(--activitybar-width);
+  padding: var(--space-0);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.root[data-bar="bottom"] {
+  flex: 1;
+  min-width: var(--space-0);
+  block-size: 100%;
+}
+
+.icon {
+  color: inherit;
+}
+
+.root:not([aria-current], :hover, :focus-visible) .icon {
+  opacity: var(--opacity-rest);
+}
+
+.root:hover,
+.root[aria-current] {
+  color: var(--text);
+}
+
+.root[aria-current] {
+  --icon-mark: var(--ember);
+
+  background: var(--surface-1);
+}
+
+.root:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* A view that comes into use moves its glyph once, each in its own way, and then it is still. */
+.root[aria-current] [data-part] {
+  animation: var(--motion-icon) var(--ease) backwards;
+}
+
+.root[aria-current] [data-part="page"] {
+  animation-name: rise;
+}
+
+.root[aria-current] [data-part="hub"],
+.root[aria-current] [data-part="end"] {
+  animation-name: swell;
+}
+
+.root[aria-current] [data-part="route"] {
+  animation-name: trace;
+}
+
+.root[aria-current] [data-part="web"] {
+  animation-name: open;
+}
+
+.root[aria-current] [data-part="beam"] {
+  animation-name: tip;
+}
+
+.root[aria-current] [data-part="ship"] {
+  animation-name: launch;
+}
+
+.root[aria-current] [data-part="flame"] {
+  animation-name: ignite;
+}
+
+.root[aria-current] [data-part="eyes"] {
+  animation-name: blink;
+}
+
+.root[aria-current] [data-part="hands"] {
+  animation-name: turn;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(8%);
+  }
+}
+
+@keyframes swell {
+  from {
+    transform: scale(0.5);
+  }
+}
+
+@keyframes trace {
+  from {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes open {
+  from {
+    transform: scale(0.8);
+  }
+}
+
+@keyframes tip {
+  from {
+    transform: rotate(-9deg);
+  }
+}
+
+@keyframes launch {
+  from {
+    transform: translate(-12%, 12%);
+  }
+}
+
+@keyframes ignite {
+  from {
+    transform: scale(0.2);
+  }
+}
+
+@keyframes blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes turn {
+  from {
+    transform: rotate(-1turn);
+  }
+}
+
+/* The mark on the bar's outer edge: the ember, cut in slanted stripes. */
+.root[aria-current]::before {
+  position: absolute;
+  inset-block: var(--space-3);
+  inset-inline-start: var(--space-0);
+  inline-size: var(--mark-width);
+  background: var(--mark-stripes);
+  content: "";
+}
+
+.root[data-bar="bottom"][aria-current]::before {
+  inset: var(--space-0) var(--space-4) auto;
+  inline-size: auto;
+  block-size: var(--mark-width);
+}
+
+/* Put away: a dot by the glyph. */
+.dot {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-end: var(--space-2);
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  background: var(--text-faint);
+}

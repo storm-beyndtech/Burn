@@ -100,3 +100,11 @@ The layer's hover stripe pattern, its `color-mix` layer-bank tones and the
 compact-layout sizes; they belong to the component ports. Rugburn Dark and Light
 values from the layer (BW-03-02). The replay's tier-2 status, organism and chart
 roles, which Burn's tokens do not have.
+
+## Since then
+
+- **Words and glyphs (BW-09-08, then BW-07-27).** BW-09-08 made the greys lighter and gave them the sand of
+  the surfaces: `--text` `#e8e4de`, `--text-muted` `#a8a29a`. With more on screen they read as dusty brown
+  (Storm, 2026-12-26), so they went back to neutral and kept the lightness: `--text` `#e4e5e7`,
+  `--text-muted` `#a2a3a7`, `--text-faint` `#909196`, `--icon-fg` `#94959a`. The table above is what came
+  from the replay; `docs/04-design-tokens.md` has what is in use.

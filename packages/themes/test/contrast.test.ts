@@ -1,6 +1,7 @@
 // BW-03-05: every theme meets the contrast rules 04 lists (07-themes, "Rules every theme must
 // pass"). The rules are read from 04, so the handbook and this test cannot disagree.
 import { readdirSync, readFileSync } from "node:fs";
+import { opacity } from "@burn/tokens";
 import { describe, expect, it } from "vitest";
 import { parseTheme, type Theme } from "../src/schema";
 
@@ -94,6 +95,25 @@ describe("contrast", () => {
     "%s passes every rule",
     (_, theme) => {
       expect(failures(theme)).toEqual([]);
+    },
+  );
+
+  it.each(themes.map((theme) => [theme.name, theme] as const))(
+    "%s keeps a glyph at rest in the bar at 3 to 1 (BW-07-31)",
+    (_, theme) => {
+      const [glyph, bar] = [theme.colors["text-muted"], theme.colors["surface-0"]] as [
+        string,
+        string,
+      ];
+      const share = Number(opacity.opacityRest);
+      const channel = (hex: string, start: number) =>
+        Number.parseInt(hex.slice(start, start + 2), 16);
+      const seen = [1, 3, 5].map((start) =>
+        Math.round(channel(glyph, start) * share + channel(bar, start) * (1 - share))
+          .toString(16)
+          .padStart(2, "0"),
+      );
+      expect(contrast(`#${seen.join("")}`, bar)).toBeGreaterThanOrEqual(3);
     },
   );
 

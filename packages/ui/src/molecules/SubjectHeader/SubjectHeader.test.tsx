@@ -45,4 +45,11 @@ describe("SubjectHeader", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it("opens the file it is written in, when it has one", () => {
+    const onOpenFile = vi.fn();
+    show({ onOpenFile });
+    fireEvent.click(screen.getByRole("button", { name: "Open the file" }));
+    expect(onOpenFile).toHaveBeenCalledOnce();
+  });
 });

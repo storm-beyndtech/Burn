@@ -102,6 +102,20 @@ describe("CodeViewer", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it("marks the line it is asked for, one at a time, and the last when there are fewer", () => {
+    const marked = () =>
+      [...document.querySelectorAll(".cm-place")].map((line) => line.textContent);
+    const { rerender } = render(view());
+    expect(marked()).toEqual([]);
+    rerender(view({ place: { line: 2 } }));
+    expect(marked()).toEqual(['  "fee": 5000,']);
+    rerender(view({ place: { line: 4 } }));
+    expect(marked()).toEqual(['  "keys": ["a", "b"]']);
+    rerender(view({ place: { line: 900 } }));
+    expect(marked()).toEqual([""]);
+    expect(editor().state.doc.toString()).toBe(text);
+  });
+
   it("starts an empty file open when it can be edited", () => {
     render(view({ text: "", readOnly: false }));
 
@@ -132,6 +146,26 @@ describe("a file in a tab", () => {
     expect(read).toHaveBeenCalledExactlyOnceWith("receipts/a.response.json");
     expect(screen.getByTestId("code-viewer")).toHaveAttribute("data-language", "json");
     expect(languageOf("data/transfers.csv")).toBe("text");
+  });
+
+  it("shows what is inside a .gz, and never several files as one", async () => {
+    const gzip = async (inside: string) =>
+      new Uint8Array(
+        await new Response(
+          new Response(inside).body?.pipeThrough(new CompressionStream("gzip")),
+        ).arrayBuffer(),
+      );
+    const lines = '{"slot":1}\n{"slot":2}\n';
+    tab("data/raw/page.jsonl.gz", await gzip(lines));
+    await screen.findByRole("textbox");
+    expect(editor().state.doc.toString()).toBe(lines);
+    expect(screen.getByTestId("code-viewer")).toHaveAttribute("data-language", "json");
+    cleanup();
+
+    tab("data/raw/pages.tar.gz", await gzip(`${"a.json".padEnd(257, "\0")}ustar\0`));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It is several files packed into one.",
+    );
   });
 
   it("says a file isn't text, and never shows it with holes", async () => {

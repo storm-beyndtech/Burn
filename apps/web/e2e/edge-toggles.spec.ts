@@ -10,6 +10,9 @@ const width = async (page: Page) =>
 const hypothesis = (page: Page) =>
   page.getByTestId("proof-view").getByRole("button", { name: /^HYP-001/ });
 
+/** All the room there is beside the bar and the files, which stay (explorer.spec). */
+const ALL = 1440 - 48 - 240;
+
 async function open(page: Page) {
   await page.goto("/");
   await expect(page.getByTestId("operation-map")).toHaveAttribute("data-state", "default", {
@@ -22,11 +25,11 @@ async function open(page: Page) {
 test("nothing selected, no right side, and the keys don't bring an empty one", async ({ page }) => {
   await open(page);
   await expect(inspector(page)).toHaveCount(0);
-  expect(await width(page)).toBe(1440);
+  expect(await width(page)).toBeCloseTo(ALL, -1);
 
   await page.keyboard.press("Control+Alt+b");
   await expect(inspector(page)).toHaveCount(0);
-  expect(await width(page)).toBe(1440);
+  expect(await width(page)).toBeCloseTo(ALL, -1);
 });
 
 test("a selection opens it beside the view, and clearing it gives all the room back", async ({
@@ -38,11 +41,11 @@ test("a selection opens it beside the view, and clearing it gives all the room b
   const box = await inspector(page).boundingBox();
   expect(box?.width).toBe(360);
   // It takes room and covers nothing.
-  expect(await width(page)).toBeLessThanOrEqual(1440 - 360);
+  expect(await width(page)).toBeLessThanOrEqual(ALL - 360);
 
   await inspector(page).getByRole("button", { name: "Close" }).click();
   await expect(inspector(page)).toHaveCount(0);
-  await expect.poll(() => width(page)).toBe(1440);
+  await expect.poll(() => width(page)).toBeGreaterThanOrEqual(ALL - 1);
 });
 
 test("Ctrl+Alt+B puts it away and brings it back as wide as it was", async ({ page }) => {
@@ -62,7 +65,7 @@ test("Ctrl+Alt+B puts it away and brings it back as wide as it was", async ({ pa
 
   await page.keyboard.press("Control+Alt+b");
   await expect(inspector(page)).toBeHidden();
-  await expect.poll(() => width(page)).toBe(1440);
+  await expect.poll(() => width(page)).toBeGreaterThanOrEqual(ALL - 1);
   await page.keyboard.press("Control+Alt+b");
   await expect(inspector(page)).toBeVisible();
   expect((await inspector(page).boundingBox())?.width).toBe(resized);

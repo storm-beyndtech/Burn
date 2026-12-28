@@ -1,4 +1,11 @@
-export { placeholderViews } from "./chrome/Workspace";
+export {
+  type Items,
+  type ItemViewer,
+  type ItemViewProps,
+  placeholderViews,
+  useItems,
+} from "./chrome/Workspace";
+export { LAYOUT_WITHOUT_KEYS, layoutCommands } from "./commands/layout";
 export {
   PROPOSAL_KEYS,
   PROPOSAL_OPEN,
@@ -7,10 +14,18 @@ export {
 } from "./commands/proposals";
 export { Frame, type FrameProps } from "./Frame";
 export {
+  bindKeys,
+  conflicts,
+  defaultKeybindings,
+  type Keybinding,
+  keysOf,
+} from "./keybindings";
+export {
   type ArrangedView,
   type Arrangement,
   defaultArrangement,
 } from "./layout/default-arrangement";
+export { createLayout, type Layout, type LayoutState } from "./layout/layout";
 export {
   createViewStateStore,
   type ScrollPosition,

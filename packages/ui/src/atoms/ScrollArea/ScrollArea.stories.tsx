@@ -51,9 +51,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/** The workshop's test setup hovers the `hover` selector before the snapshot. */
+/** The scrollbar comes with the pointer. The workshop's test setup hovers before the snapshot. */
 export const Hover: Story = {
-  parameters: { hover: '[data-orientation="vertical"]' },
+  parameters: {
+    hover: '[data-testid="scroll-area"]',
+    opens: '[data-testid="scroll-area-thumb"]',
+  },
 };
 
 const wide = { ...row, width: "var(--palette-width)" };

@@ -7,6 +7,9 @@ export const iconNames = [
   "entities",
   "timeline",
   "graph",
+  "map",
+  "proof",
+  "campaign",
   "settings",
   "close",
   "chevron-right",
@@ -33,6 +36,10 @@ export const iconNames = [
   "refresh",
   "play",
   "pause",
+  // Files
+  "folder",
+  "folder-open",
+  "open-file",
   // Ordering
   "move-up",
   "move-down",

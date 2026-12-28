@@ -1,0 +1,23 @@
+[
+  { "key": "Mod+B", "command": "view.toggle.explorer" },
+  { "key": "Mod+Alt+B", "command": "view.toggle.inspector" },
+  { "key": "Alt+1", "command": "view.show.explorer" },
+  { "key": "Alt+2", "command": "view.show.map" },
+  { "key": "Alt+3", "command": "view.show.graph" },
+  { "key": "Alt+4", "command": "view.show.proof" },
+  { "key": "Alt+5", "command": "view.show.campaign" },
+  { "key": "Alt+6", "command": "view.show.waterfall" },
+  { "key": "Alt+7", "command": "view.show.timeline" },
+  { "key": "Mod+Alt+W", "command": "view.close" },
+  { "key": "Mod+\\", "command": "group.splitRight" },
+  { "key": "Mod+Alt+\\", "command": "group.splitDown" },
+  { "key": "Mod+Alt+ArrowLeft", "command": "group.moveLeft" },
+  { "key": "Mod+Alt+ArrowRight", "command": "group.moveRight" },
+  { "key": "Mod+Alt+ArrowUp", "command": "group.moveUp" },
+  { "key": "Mod+Alt+ArrowDown", "command": "group.moveDown" },
+  { "key": "Mod+Alt+M", "command": "group.maximise" },
+  { "key": "Mod+Alt+F", "command": "group.float" },
+  { "key": "Mod+Alt+O", "command": "group.popout" },
+  { "key": "Mod+Alt+Z", "command": "layout.undo" },
+  { "key": "Mod+Alt+Shift+Z", "command": "layout.redo" }
+]

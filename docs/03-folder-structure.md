@@ -90,12 +90,11 @@ packages/
 │       ├── syntax/shiki-theme.ts
 │       └── importer/vscode.ts     # M18
 └── icons/
-    ├── scripts/build-material-subset.ts
     └── src/
         ├── names.ts               # the IconName union (the one list of UI icons)
         ├── registry.ts            # IconName → component, per set
         ├── sets/{lucide.ts, burn.ts}
-        └── file-icons/{resolve.ts, theme.ts, manifest.json, svg/}
+        └── file-icons/{resolve.ts, seti.ts}   # a path → glyph and colour; the glyphs
 ```
 
 `packages/ui`, with one component folder shown in full:
@@ -220,7 +219,7 @@ Optional files, only when needed:
   |---|---|
   | `open` | `launch`, `show` |
   | `select` | `pick`, `choose` |
-  | `item` | `entry`, `node` (except in the tree, where `node` is react-arborist's word) |
+  | `item` | `entry`, `node` (except in the tree, where a `node` is a file or a folder) |
   | `case` | `investigation`, `project` |
   | `entity` | `object`, `thing` |
   | `receipt` | `proof`, `source` (when we mean the evidence item) |

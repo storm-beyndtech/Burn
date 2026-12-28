@@ -5,10 +5,10 @@
   inset: 0;
   display: grid;
   grid-template-areas:
-    "workspace"
-    "status";
+    "activity workspace"
+    "status status";
   grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   overflow: hidden;
   background: var(--surface-2);
   color: var(--text);
@@ -17,8 +17,10 @@
   line-height: var(--leading-ui);
 }
 
-/* BW-02-10, the mobile wireframe: the Workspace alone, no StatusBar. */
+/* BW-02-10, the mobile wireframe: the Workspace over the ActivityBar, no StatusBar. */
 .root[data-layout="mobile"] {
-  grid-template-areas: "workspace";
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas:
+    "workspace"
+    "activity";
+  grid-template-columns: minmax(0, 1fr);
 }

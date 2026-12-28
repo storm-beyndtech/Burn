@@ -1,14 +1,17 @@
 import "dockview-react/dist/styles/dockview.css";
 import type { IconName } from "@burn/icons";
 import { dockviewTheme } from "@burn/themes";
-import { IconButton, Text } from "@burn/ui";
+import { IconButton, Text, VIEW_DRAG } from "@burn/ui";
 import {
   type AddPanelOptions,
   type DockviewApi,
+  DockviewDefaultTab,
   type DockviewGroupPanel,
   DockviewReact,
   type DockviewReadyEvent,
+  type GetTabContextMenuItemsParams,
   type IDockviewHeaderActionsProps,
+  type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
   type SerializedDockview,
 } from "dockview-react";
@@ -16,6 +19,7 @@ import {
   type ComponentType,
   createContext,
   type FunctionComponent,
+  type MouseEvent,
   type RefObject,
   useContext,
   useEffect,
@@ -29,9 +33,18 @@ import {
   type Arrangement,
   defaultArrangement,
 } from "../../layout/default-arrangement";
-import { bindEdgeToggles } from "../../layout/edge-toggles";
+import type { Dock, DockGroup } from "../../layout/dock";
+import type { Direction, Layout } from "../../layout/layout";
+import { createLayout } from "../../layout/layout";
 import { useMobileLayout } from "../../layout/mobile";
 import { PlaceholderView } from "../../layout/PlaceholderView";
+import {
+  createOpenersRegistry,
+  type ItemTabParams,
+  type OpenableItem,
+  type Opener,
+  openItem,
+} from "../../registries/openers";
 import {
   createViewsRegistry,
   type ViewEntry,
@@ -42,10 +55,11 @@ import {
 import styles from "./Workspace.module.css";
 
 const placeholderIcons: Record<string, IconName> = {
-  map: "flow",
+  explorer: "explorer",
+  map: "map",
   graph: "graph",
-  proof: "receipt",
-  campaign: "token",
+  proof: "proof",
+  campaign: "campaign",
   waterfall: "agent",
   timeline: "timeline",
   inspector: "info",
@@ -77,6 +91,42 @@ export function placeholderViews(arrangement: Arrangement): ViewEntry[] {
   );
 }
 
+/** What a viewer is given: the item its tab is for. */
+export interface ItemViewProps {
+  item: OpenableItem;
+  /** Its tab is in front of its group. */
+  visible: boolean;
+}
+
+/** An opener with the component that shows what it opens (BW-07-09). */
+export interface ItemViewer extends Opener {
+  component: ComponentType<ItemViewProps>;
+}
+
+/** The items open in tabs, as a view uses them. */
+export interface Items {
+  /** Opens an item in its viewer: a preview, or a tab that stays with `pin`. */
+  open(item: OpenableItem, how?: { pin?: boolean }): void;
+  /** The item on screen now, if one is. */
+  shown: OpenableItem | undefined;
+}
+
+const ItemsContext = createContext<Items>({ open: () => {}, shown: undefined });
+
+/** Opens items from a view, and says which one is on screen. */
+export const useItems = () => useContext(ItemsContext);
+
+const itemIn = (params: unknown) => (params as Partial<ItemTabParams> | undefined)?.item;
+
+/** The item whose tab is in front: the active one, else any that shows beside it. */
+function shownItem(api: DockviewApi): OpenableItem | undefined {
+  const active = itemIn(api.activePanel?.params);
+  return (
+    active ??
+    itemIn(api.panels.find((panel) => itemIn(panel.params) && panel.api.isVisible)?.params)
+  );
+}
+
 /** One view in its dockview panel, told whether its tab is in front. */
 function Panel({
   api,
@@ -87,22 +137,102 @@ function Panel({
   view: ComponentType<ViewProps>;
   stateKey: string;
 }) {
+  return <View panelId={api.id} stateKey={stateKey} visible={useVisible(api)} />;
+}
+
+/** One item in its dockview panel. */
+function ItemPanel({
+  api,
+  params,
+  view: View,
+}: Pick<IDockviewPanelProps, "api" | "params"> & { view: ComponentType<ItemViewProps> }) {
+  const visible = useVisible(api);
+  const item = itemIn(params);
+  return item ? <View item={item} visible={visible} /> : null;
+}
+
+function useVisible(api: IDockviewPanelProps["api"]) {
   const [visible, setVisible] = useState(api.isVisible);
   useEffect(() => {
     setVisible(api.isVisible);
     const listener = api.onDidVisibilityChange(({ isVisible }) => setVisible(isVisible));
     return () => listener.dispose();
   }, [api]);
-  return <View panelId={api.id} stateKey={stateKey} visible={visible} />;
+  return visible;
 }
 
-/** The dockview component table: one renderer per registered view, keyed by view id. */
-function componentsFor(views: readonly ViewEntry[]) {
+/** The dockview component table: one renderer per registered view and per viewer, keyed by id. */
+function componentsFor(views: readonly ViewEntry[], viewers: readonly ItemViewer[]) {
   const table: Record<string, FunctionComponent<IDockviewPanelProps>> = {};
   for (const { id, component, stateKey } of views) {
     table[id] = ({ api }) => <Panel api={api} view={component} stateKey={stateKey} />;
   }
+  for (const { viewerId, component } of viewers) {
+    table[viewerId] = ({ api, params }) => <ItemPanel api={api} params={params} view={component} />;
+  }
   return table;
+}
+
+/** The layout the tabs and the buttons act on. */
+const LayoutContext = createContext<Layout>(createLayout());
+
+/** An item only looked at is in italics, and a double click on its tab keeps it. */
+function Tab(props: IDockviewPanelHeaderProps) {
+  const layout = useContext(LayoutContext);
+  const mobile = useMobileLayout();
+  const { item, preview } = props.params as Partial<ItemTabParams>;
+  // A view that is closed is put away: the bar has it, and it comes back where it was.
+  if (!item)
+    return (
+      <DockviewDefaultTab
+        {...props}
+        hideClose={mobile}
+        closeActionOverride={() => layout.hide(props.api.id)}
+      />
+    );
+  return (
+    <DockviewDefaultTab
+      {...props}
+      title={item.id}
+      data-preview={preview || undefined}
+      onDoubleClick={() => preview && props.api.updateParameters({ preview: false })}
+    />
+  );
+}
+
+type TabAction = "separator" | { label: string; disabled?: boolean; action: () => void };
+
+/** What can be done to a tab, from a right click on it. */
+function tabMenu(layout: Layout, { panel, group }: GetTabContextMenuItemsParams): TabAction[] {
+  const { type } = group.api.location;
+  const { full, canUndo } = layout.getState();
+  const out = type === "floating" || type === "popout";
+  const alone = group.panels.length < 2;
+  const { id } = panel;
+  return [
+    { label: "Split right", disabled: alone, action: () => layout.split(id, "right") },
+    { label: "Split down", disabled: alone, action: () => layout.split(id, "down") },
+    "separator",
+    { label: out ? "Put back" : "Float", action: () => layout.toggleFloat(id) },
+    {
+      label: "Open in a window",
+      disabled: type === "popout",
+      action: () => layout.popOut(id),
+    },
+    {
+      label: full ? "Exit full screen" : "Full screen",
+      disabled: type !== "grid",
+      action: () => layout.toggleFull(id),
+    },
+    "separator",
+    {
+      label: "Close",
+      action: () => (itemIn(panel.params) ? panel.api.close() : layout.hide(id)),
+    },
+    "separator",
+    { label: "Undo layout change", disabled: !canUndo, action: () => layout.undo() },
+    { label: "Reset layout", action: () => layout.reset() },
+  ];
 }
 
 function Empty() {
@@ -115,51 +245,44 @@ function Empty() {
   );
 }
 
-/** Whether something is selected for the right side to show. */
-const DetailContext = createContext(false);
-
 /**
  * What a group in the grid can do with its room: fill the window and come back, and, for the
  * group under the centre, open from a strip to its full lanes (BW-06-39).
  */
-function GroupActions({ api, containerApi, panels }: IDockviewHeaderActionsProps) {
+function GroupActions({ api, containerApi, panels, activePanel }: IDockviewHeaderActionsProps) {
+  const layout = useContext(LayoutContext);
   const [full, setFull] = useState(api.isMaximized());
   const [height, setHeight] = useState(api.height);
-  const [inGrid, setInGrid] = useState(api.location.type === "grid");
+  const [where, setWhere] = useState(api.location.type);
   useEffect(() => {
-    setInGrid(api.location.type === "grid");
+    setWhere(api.location.type);
     setHeight(api.height);
     const listeners = [
       containerApi.onDidMaximizedGroupChange(() => setFull(api.isMaximized())),
       api.onDidDimensionsChange((next) => setHeight(next.height)),
-      api.onDidLocationChange(({ location }) => setInGrid(location.type === "grid")),
+      api.onDidLocationChange(({ location }) => setWhere(location.type)),
     ];
     return () => {
       for (const listener of listeners) listener.dispose();
     };
   }, [api, containerApi]);
   const mobile = useMobileLayout();
-  const hid = useRef<(typeof edges)[number][]>([]);
-  const detail = useContext(DetailContext);
-  if (!inGrid || mobile) return null;
+  if (mobile || where === "edge" || !activePanel) return null;
+  const { id } = activePanel;
+  if (where !== "grid")
+    return (
+      <div className={styles.actions}>
+        <IconButton
+          size="sm"
+          icon="restore"
+          label="Put back"
+          onClick={() => layout.toggleFloat(id)}
+        />
+      </div>
+    );
   const { views, initialHeight, expandedHeight } = defaultArrangement.below;
-  const below = panels.some((panel) => views.some((view) => view.id === panel.id));
+  const below = panels.every((panel) => views.some((view) => view.id === panel.id));
   const open = height > (initialHeight + expandedHeight) / 2;
-  const fill = () => {
-    if (full) {
-      containerApi.exitMaximizedGroup();
-      for (const edge of hid.current)
-        if (edge !== "right" || detail) containerApi.setEdgeGroupVisible(edge, true);
-      hid.current = [];
-      return;
-    }
-    const [panel] = panels;
-    if (!panel) return;
-    containerApi.maximizeGroup(panel);
-    // Only the side groups it hid come back: one the analyst had closed stays closed.
-    hid.current = edges.filter((edge) => containerApi.isEdgeGroupVisible(edge));
-    for (const edge of hid.current) containerApi.setEdgeGroupVisible(edge, false);
-  };
   return (
     <div className={styles.actions}>
       {below && !full && (
@@ -170,11 +293,19 @@ function GroupActions({ api, containerApi, panels }: IDockviewHeaderActionsProps
           onClick={() => api.setSize({ height: open ? initialHeight : expandedHeight })}
         />
       )}
+      {panels.length > 1 && !full && (
+        <IconButton
+          size="sm"
+          icon="split-right"
+          label="Split right"
+          onClick={() => layout.split(id, "right")}
+        />
+      )}
       <IconButton
         size="sm"
         icon={full ? "restore" : "maximise"}
         label={full ? "Exit full screen" : "Full screen"}
-        onClick={fill}
+        onClick={() => layout.toggleFull(id)}
       />
     </div>
   );
@@ -235,7 +366,12 @@ export function applyArrangement(
     if (!views.some(({ id }) => registry.get(id))) continue;
     const { id } = api.addEdgeGroup(position, edge);
     const group = addStack(api, registry, views, { referenceGroup: id });
-    if (position === "left" || !group) continue;
+    if (!group) continue;
+    if (position === "left") {
+      // dockview stands the tabs of a side group on end; these read like every other strip.
+      group.api.setHeaderPosition("top");
+      continue;
+    }
     // The right side is one pane, as the replay's drawer: no tab strip, and nothing docks in it.
     group.header.hidden = true;
     group.locked = "no-drop-target";
@@ -244,7 +380,22 @@ export function applyArrangement(
   centre?.activePanel?.api.setActive();
 }
 
+/**
+ * A view alone at the left has no strip: its item in the bar names it, opens it and closes it
+ * (BW-07-30). With a second one there the tabs are back, to go from one to the other.
+ */
+function plainLeft(api: DockviewApi) {
+  const left = api.groups.find(
+    ({ api: { location } }) => location.type === "edge" && location.position === "left",
+  );
+  if (!left || left.panels.length === 0) return;
+  const alone = left.panels.length === 1;
+  if (left.header.hidden !== alone) left.header.hidden = alone;
+}
+
 const edges = ["left", "right"] as const;
+
+const inGrid = (group: DockviewGroupPanel) => group.api.location.type === "grid";
 
 /**
  * BW-02-10: folds every visible view into one group as tabs and hides the edge groups.
@@ -253,12 +404,15 @@ const edges = ["left", "right"] as const;
 export function enterMobile(api: DockviewApi): SerializedDockview {
   const saved = api.toJSON();
   const active = api.activePanel;
-  const hidden = new Set(
-    edges.filter((edge) => !api.isEdgeGroupVisible(edge)).map((edge) => api.getEdgeGroup(edge)?.id),
-  );
-  const inGrid = (group: DockviewGroupPanel) => group.api.location.type === "grid";
+  const hidden = new Set([
+    ...edges
+      .filter((edge) => !api.isEdgeGroupVisible(edge))
+      .map((edge) => api.getEdgeGroup(edge)?.id),
+    ...api.groups.filter((group) => inGrid(group) && !group.api.isVisible).map(({ id }) => id),
+  ]);
+  const open = (group: DockviewGroupPanel) => inGrid(group) && !hidden.has(group.id);
   const target =
-    (active && inGrid(active.group) ? active.group : api.groups.find(inGrid)) ?? api.addGroup();
+    (active && open(active.group) ? active.group : api.groups.find(open)) ?? api.addGroup();
   for (const panel of api.panels) {
     if (panel.group === target || hidden.has(panel.group.api.id)) continue;
     panel.api.moveTo({ group: target, position: "center", skipSetActive: true });
@@ -268,9 +422,28 @@ export function enterMobile(api: DockviewApi): SerializedDockview {
   return saved;
 }
 
-/** Puts back the arrangement `enterMobile` replaced. The views are reused, so none remounts. */
+/**
+ * Puts a kept arrangement in place of the one there is. The views are reused, so none remounts. A
+ * file opened since isn't in it, so it opens again beside the rest.
+ */
 export function leaveMobile(api: DockviewApi, saved: SerializedDockview) {
+  const active = itemIn(api.activePanel?.params) && api.activePanel?.id;
+  const opened = api.panels
+    .filter(({ id, params }) => itemIn(params) && !(id in saved.panels))
+    .map(({ id, title, params, view }) => ({
+      id,
+      title: title ?? id,
+      component: view.contentComponent,
+      params: params as Record<string, unknown>,
+    }));
   api.fromJSON(saved, { reuseExistingPanels: true });
+  const main = api.groups.find((group) => group.api.location.type === "grid");
+  for (const panel of opened)
+    api.addPanel({
+      ...panel,
+      ...(main && { position: { referenceGroup: main } }),
+      inactive: panel.id !== active,
+    });
 }
 
 /** Brings the layout in line with the width; `desktop` holds the arrangement while mobile. */
@@ -306,61 +479,136 @@ export function showDetail(api: DockviewApi, shown: boolean, mobile: boolean) {
   }
 }
 
-const placeholders = createViewsRegistry(placeholderViews(defaultArrangement));
+export const placeholders = createViewsRegistry(placeholderViews(defaultArrangement));
 
 export interface WorkspaceProps {
   /** The views to render. Defaults to a placeholder for each view in the default arrangement. */
   views?: ViewsRegistry;
+  /** What opens an item in a tab, the most particular first. Without any, no item opens. */
+  viewers?: readonly ItemViewer[];
   /** Something is selected: the right side shows it. Without it the right side isn't there. */
   detail?: boolean;
+  /** What is done to the layout, shared with the ActivityBar and the keys. */
+  layout?: Layout;
+  /** The case the layout is kept for. Without it the layout holds for this visit. */
+  name?: string;
+  /** The right side was put away with the keys, and stays away while things are picked. */
+  away?: boolean;
 }
 
-/** The one dockview instance between the bars. Every view lives in its layout tree. */
-export function Workspace({ views = placeholders, detail = false }: WorkspaceProps) {
+const noViewers: readonly ItemViewer[] = [];
+
+/** The one dockview instance beside the ActivityBar. Every view lives in its layout tree. */
+export function Workspace({
+  views = placeholders,
+  viewers = noViewers,
+  detail = false,
+  layout: given,
+  name,
+  away = false,
+}: WorkspaceProps) {
+  const [own] = useState(createLayout);
+  const layout = given ?? own;
   const registered = useSyncExternalStore(views.subscribe, views.list);
-  const components = useMemo(() => componentsFor(registered), [registered]);
+  const components = useMemo(() => componentsFor(registered, viewers), [registered, viewers]);
+  const openers = useMemo(() => createOpenersRegistry(viewers), [viewers]);
+  const [shown, setShown] = useState<OpenableItem>();
+  const { bare } = useSyncExternalStore(layout.subscribe, layout.getState);
   const mobile = useMobileLayout();
   const dock = useRef<DockviewApi>(undefined);
   const desktop = useRef<SerializedDockview>(undefined);
-  // The toggles bind in onReady, together with the arrangement, so no key press falls between them.
-  const unbind = useRef<() => void>(undefined);
-  useEffect(() => () => unbind.current?.(), []);
-  // Ctrl+Alt+B puts the right side away, and it stays away while things are picked, until the keys
-  // bring it back.
-  const [away, setAway] = useState(false);
-  const wanted = useRef({ detail, away });
-  wanted.current = { detail, away };
+  const detach = useRef<() => void>(undefined);
+  useEffect(() => () => detach.current?.(), []);
+  const wanted = useRef({ detail, away, mobile });
+  wanted.current = { detail, away, mobile };
+  const items = useMemo<Items>(
+    () => ({
+      open: (item, how) => void (dock.current && openItem(dock.current, openers, item, how)),
+      shown,
+    }),
+    [openers, shown],
+  );
   useEffect(() => {
     if (!dock.current) return;
     fitLayout(dock.current, mobile, desktop);
     showDetail(dock.current, detail && !away, mobile);
-  }, [mobile, detail, away]);
+    layout.changed();
+  }, [mobile, detail, away, layout]);
   const onReady = ({ api }: DockviewReadyEvent) => {
-    applyArrangement(api, defaultArrangement, views);
     dock.current = api;
-    fitLayout(api, mobile, desktop);
-    unbind.current?.();
-    showDetail(api, wanted.current.detail && !wanted.current.away, mobile);
-    unbind.current = bindEdgeToggles({
-      isEdgeGroupVisible: (position) => api.isEdgeGroupVisible(position),
-      setEdgeGroupVisible: (position, visible) => {
-        if (position === "left") api.setEdgeGroupVisible(position, visible);
-        // Nothing selected, nothing to show: the keys never open an empty pane.
-        else if (wanted.current.detail) setAway(!visible);
-      },
+    const side = () =>
+      showDetail(api, wanted.current.detail && !wanted.current.away, wanted.current.mobile);
+    detach.current?.();
+    detach.current = layout.attach({
+      dock: api as unknown as Dock,
+      views,
+      name,
+      below: defaultArrangement.below.initialHeight,
+      windowClass: styles.window as string,
+      arrange: () => applyArrangement(api, defaultArrangement, views),
+      restore: (saved) => leaveMobile(api, saved as unknown as SerializedDockview),
+      draws: (id) => views.get(id) !== undefined || viewers.some(({ viewerId }) => viewerId === id),
+      beside: (group, direction: Direction) =>
+        api.adjacentGroupInDirection(group as DockviewGroupPanel, direction) as
+          | DockGroup
+          | undefined,
+      detail: () => wanted.current.detail && !wanted.current.away,
+      mobile: () => desktop.current !== undefined,
+      replaced: side,
     });
+    fitLayout(api, mobile, desktop);
+    side();
+    // The tabs tell which item is on screen; React keeps the same one from rendering again.
+    const look = () => {
+      setShown(shownItem(api));
+      plainLeft(api);
+      layout.changed();
+    };
+    api.onDidActivePanelChange(look);
+    api.onDidLayoutChange(look);
+    // A change made by hand can be undone; the layout's own actions keep their own.
+    api.onWillMutateLayout(({ kind, origin }) => {
+      if (origin === "user" && kind !== "add" && kind !== "load") layout.record();
+    });
+    // A view dragged from the bar: dockview draws where it would go, and says where it went.
+    api.onUnhandledDragOver((event) => {
+      if (event.nativeEvent instanceof DragEvent && carriesView(event.nativeEvent)) event.accept();
+    });
+    api.onDidDrop(({ nativeEvent, group, position, index }) => {
+      const id =
+        nativeEvent instanceof DragEvent ? nativeEvent.dataTransfer?.getData(VIEW_DRAG) : undefined;
+      if (id) layout.drop(id, group as DockGroup | undefined, position, index);
+    });
+    look();
+  };
+  // dockview folds a side to an empty strip when the tab in front is clicked again. A click on the
+  // tab you are looking at does nothing, as on every other strip; its close button still closes.
+  const keepOpen = (event: MouseEvent) => {
+    const at = event.target as Element;
+    const tab = at.closest(".dv-active-tab");
+    const left = dock.current?.groups.find(
+      ({ api: { location } }) => location.type === "edge" && location.position === "left",
+    );
+    if (tab && !at.closest("button") && left?.element.contains(tab)) event.preventDefault();
   };
   return (
-    <main className={styles.root} data-testid="workspace">
-      <DetailContext.Provider value={detail}>
-        <DockviewReact
-          components={components}
-          rightHeaderActionsComponent={GroupActions}
-          watermarkComponent={Empty}
-          theme={dockviewTheme}
-          onReady={onReady}
-        />
-      </DetailContext.Provider>
+    <main className={styles.root} data-testid="workspace" onClickCapture={keepOpen}>
+      <LayoutContext.Provider value={layout}>
+        <ItemsContext.Provider value={items}>
+          <DockviewReact
+            components={components}
+            defaultTabComponent={Tab}
+            rightHeaderActionsComponent={GroupActions}
+            watermarkComponent={Empty}
+            getTabContextMenuItems={(tab) => (mobile ? [] : tabMenu(layout, tab))}
+            theme={dockviewTheme}
+            onReady={onReady}
+          />
+        </ItemsContext.Provider>
+      </LayoutContext.Provider>
+      {bare && <Empty />}
     </main>
   );
 }
+
+const carriesView = (event: DragEvent) => event.dataTransfer?.types.includes(VIEW_DRAG) ?? false;

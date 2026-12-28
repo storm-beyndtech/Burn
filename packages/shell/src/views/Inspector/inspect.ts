@@ -26,7 +26,7 @@ export type InspectedReceipt = At<ClaimReceipt>;
 export type InspectedClaim = Omit<At<Claim>, "receipts"> & {
   receipts: readonly InspectedReceipt[];
 };
-export type InspectedLink = At<Required<Backlink>>;
+export type InspectedLink = At<Required<Backlink>> & { file: string; line: number };
 
 export interface Inspected {
   node: IndexedNode;
@@ -206,7 +206,7 @@ export function inspect(
     for (const claim of every("claim"))
       if (says(graph.getNodeAttributes(claim).label, names)) about.add(claim);
   const linkedFrom = new Set<string>();
-  const links: (InspectedLink & { file: string; line: number })[] = [];
+  const links: InspectedLink[] = [];
   for (const target of new Set([id, ...own]))
     graph.forEachEdge(target, (_edge, { kind, source: at }, from, to) => {
       const words = LINK[kind];
@@ -248,14 +248,14 @@ export function inspect(
   // that links to it on many lines is one note.
   const told = new Set(claims.map((claim) => place(claim).file));
   const once = new Map<string, InspectedLink & { more: number }>();
-  for (const { node: at, from, context, at: where, title, file } of links) {
+  for (const { node: at, from, context, at: where, title, file, line } of links) {
     if (about.has(at) || told.has(file)) continue;
     const seenAt = once.get(at);
     once.set(
       at,
       seenAt
         ? { ...seenAt, more: seenAt.more + 1 }
-        : { node: at, from, context, at: where, title, more: 0 },
+        : { node: at, from, context, at: where, title, file, line, more: 0 },
     );
   }
   const linked = [...once.values()].map(({ more, ...link }) =>

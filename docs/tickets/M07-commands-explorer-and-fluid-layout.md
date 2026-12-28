@@ -1,10 +1,10 @@
 # M07 · Commands, Explorer and fluid layout
 
-Material file icons and the Explorer, the command registry, keybindings, context keys, Ctrl/Cmd-K and Ctrl/Cmd-P, the Search view, and the fluid layout: every view draggable, splittable, stackable, collapsible to the activity bar, maximisable, floatable and poppable, with a layout envelope per case and mode and a command for every layout action.
+File icons and the Explorer, the command registry, keybindings, context keys, Ctrl/Cmd-K and Ctrl/Cmd-P, the Search view, and the fluid layout: every view draggable, splittable, stackable, collapsible to the activity bar, maximisable, floatable and poppable, with a layout envelope per case and mode and a command for every layout action.
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-33.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -12,18 +12,18 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ## Concern tickets
 
-### BW-07-01 · Material file-icon subset build
+### BW-07-01 · File icons from Seti
 
-- **Goal:** Script that reads material-icon-theme's manifest and copies the SVGs for our ~150 supported file types plus fallbacks.
-- **Files touched:** `packages/icons/scripts/build-material-subset.ts`, `packages/icons/src/file-icons/{resolve.ts,manifest.json}`
-- **Depends on:** BW-03-08
-- **Acceptance:** Subset ≤ 300KB total; `resolve('foo.rs')` returns the Rust icon; unknown ext → generic file; NOTICE credits Material Icon Theme (MIT) and Material Design Icons (Apache-2.0). Plus the Definition of Done.
-- **Out of scope:** Full 1,000+ icon set
+- **Goal:** A file has the glyph and the colour it has in VS Code and Cursor: 25 glyphs of Seti, for the kinds of file a case holds. The colours are tokens, so each theme sets its own and one an analyst makes can too. It takes the place of the Material subset, on the terms of ADR-047.
+- **Files touched:** `packages/icons/src/file-icons/{seti.ts,resolve.ts}`, `packages/icons/src/{index.ts,names.ts,sets/lucide.ts}` (the grey glyphs go), `packages/icons/test/**`, `packages/tokens/src/color.ts`, `packages/tokens/test/**`, `packages/themes/src/themes/*.json`, `packages/ui/src/atoms/FileIcon/**`, `NOTICE.md`
+- **Depends on:** BW-03-08, BW-07-C01
+- **Acceptance:** Each kind of file in the list of the ADR has its glyph and its colour, by the ending of its name, and any other the plain file (tests); every colour is a token, and passes 3:1 on the pane in the three themes (test); a receipt keeps the receipt of Burn; NOTICE has the notice of Seti, and docs/intake says where the shapes come from. Plus the Definition of Done.
+- **Out of scope:** Icons for folders: the chevron says it is one, as in both editors; the full Seti set; tabs (BW-07-C14)
 - **Estimate:** S
 
 ### BW-07-02 · File-icon theme setting
 
-- **Goal:** Setting `fileIconTheme: 'material'|'minimal'` with a palette-free toggle in settings state.
+- **Goal:** Setting `fileIconTheme` with a palette-free toggle in settings state. Closed on 2026-12-27, when ADR-047 was accepted: there is one set, and a theme sets its colours.
 - **Files touched:** `packages/icons/src/file-icons/theme.ts`
 - **Depends on:** BW-07-01
 - **Acceptance:** Switching re-renders tree icons without reload. Plus the Definition of Done.
@@ -32,11 +32,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-03 · Tree keyboard parity tests
 
-- **Goal:** Arrows, Home/End, Enter, Space, type-ahead, Shift-select, like VS Code.
+- **Goal:** Arrows, Home/End, Page Up/Down, Enter, Space and type-ahead, like VS Code.
 - **Files touched:** `packages/ui/src/organisms/FileTree/FileTree.keyboard.test.tsx`
 - **Depends on:** FileTree (BW-07-C20)
 - **Acceptance:** All listed keys pass; focus never lost on collapse. Plus the Definition of Done.
-- **Out of scope:** Rename and drag-and-drop
+- **Out of scope:** Rename, drag-and-drop, and picking several files with Shift: nothing takes several yet
 - **Estimate:** S
 
 ### BW-07-04 · Command registry
@@ -50,10 +50,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-05 · Keybinding service
 
-- **Goal:** `keybindings.json` defaults, OS-aware modifiers, conflict test.
-- **Files touched:** `packages/shell/src/keybindings/*`
+- **Goal:** `defaults.json` binds keys to commands, with `Mod` for Ctrl or Cmd. A key two commands ask for is a conflict, and a test fails on it.
+- **Files touched:** `packages/shell/src/keybindings/*`, `packages/shell/test/layout-commands.test.ts`, `packages/shell/src/index.ts` (its export line)
 - **Depends on:** BW-07-04
-- **Acceptance:** Conflict test fails on duplicates; Ctrl+B etc. move here from M2. Plus the Definition of Done.
+- **Acceptance:** The conflict test fails on a key given twice; a command that is hidden or disabled does nothing on its key (test); keys typed into a text field stay there unless they hold Ctrl or Cmd (test); Ctrl+B and the rest move here from M2. Plus the Definition of Done.
 - **Out of scope:** User keybinding editor
 - **Estimate:** S
 
@@ -104,73 +104,73 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-11 · dockview tab adapter
 
-- **Goal:** Map dockview header and tab props onto `TabStripProps`, and register TabStrip as the Workspace tab header. This is the only file where TabStrip meets dockview.
+- **Goal:** Closed without being built. The tab strip and the menu of dockview are drawn from our tokens, so a second strip on top of them (TabStrip, BW-07-C22, with GroupActions, BW-07-C19) would add code and nothing to see. It opens again if a tab needs something the skin can't give.
 - **Files touched:** `packages/shell/src/chrome/Workspace/tab-adapter.tsx`, `packages/shell/src/chrome/Workspace/index.tsx`
 - **Depends on:** BW-02-08, TabStrip (BW-07-C22), GroupActions (BW-07-C19)
-- **Acceptance:** Every group uses TabStrip; `@burn/ui` has no dockview import (lint); adapter unit tests cover active, dirty, preview and overflow. Plus the Definition of Done.
+- **Acceptance:** No file of the workspace draws a tab strip of its own. Plus the Definition of Done.
 - **Out of scope:** Drag behaviour (BW-07-12)
 - **Estimate:** S
 
 ### BW-07-12 · Drag, drop and stack
 
-- **Goal:** Drag any view tab into any group, onto an edge to split, or onto a tab strip to stack. Drop overlay skinned from tokens.
-- **Files touched:** `packages/shell/src/layout/dnd.ts`, `packages/themes/src/skins/dockview.css`
-- **Depends on:** BW-07-09, BW-07-11
-- **Acceptance:** E2E: drag Explorer from the left group into the centre group, onto the right edge (split), and back; tab order and focus correct each time. Plus the Definition of Done.
-- **Out of scope:** Custom drop zones beyond dockview's
+- **Goal:** Drag any view's tab into any group, onto an edge to split, or onto a tab strip to stack, and drag a view from the bar to where it should stand. dockview does the dropping; its overlay is drawn from tokens.
+- **Files touched:** `packages/shell/src/chrome/{ActivityBar,Workspace}/**`, `packages/themes/src/skins/dockview.css`, `apps/web/e2e/**`
+- **Depends on:** BW-07-09, BW-07-13
+- **Acceptance:** E2E (BW-07-20): a tab goes to an edge and splits, the files go onto another strip and leave no empty side, a view dragged from the bar lands where it is dropped, and one undo takes each back. Plus the Definition of Done.
+- **Out of scope:** Drop zones beyond those of dockview
 - **Estimate:** S
 
 ### BW-07-13 · Collapse to the activity bar
 
-- **Goal:** Bring the ActivityBar back to the Frame (BW-06-40 took it out while it was empty), a bottom bar on mobile. Hiding a view removes it from the tree and parks it in the bar with its last placement; showing it puts it back where it was. Empty groups close.
-- **Files touched:** `packages/shell/src/layout/hide-show.ts`, `packages/shell/src/chrome/ActivityBar/*`, `packages/shell/src/{Frame.tsx,Frame.module.css}`, `apps/web/e2e/**`
-- **Depends on:** BW-06-02, ActivityBarItem (BW-07-C13)
-- **Acceptance:** E2E: hide Inspector, reload, show it: it returns to the same group, index and size, with its state. Plus the Definition of Done.
+- **Goal:** The ActivityBar comes back to the Frame (BW-06-40 took it out while it was empty), as a bottom bar on mobile, and the workspace moves about by hand: a view closed goes to the bar and comes back where it was, at its place among the tabs and at its size. The right click of a tab has every action. The Inspector isn't in the bar: it comes and goes with a selection (BW-09-09).
+- **Files touched:** `packages/shell/src/chrome/{ActivityBar,Workspace}/**`, `packages/shell/src/{Frame.tsx,Frame.module.css,index.ts}`, `packages/shell/src/layout/edge-toggles.ts` (removed), `packages/shell/test/**`, `packages/icons/src/{names.ts,sets/lucide.ts}` (the glyph of the button it replaces goes), `apps/web/src/**` (each case has its own layout), `apps/web/e2e/**`
+- **Depends on:** BW-07-17, BW-07-18, ActivityBarItem (BW-07-C13)
+- **Acceptance:** E2E: put a view away, reload, bring it back: the same group, place and size, with its state; the bar is 48px and the views have all the rest; on a phone it is under the views and switches them; nothing shows an empty strip when a side has no views left (tests). Plus the Definition of Done.
 - **Out of scope:** Auto-hide on blur
 - **Estimate:** S
 
 ### BW-07-14 · Maximise group
 
-- **Goal:** Toggle `maximizeGroup` for the active group; Esc or the same command restores.
-- **Files touched:** `packages/shell/src/layout/maximise.ts`
+- **Goal:** A group fills the window; Escape or the same command gives the others back.
+- **Files touched:** `packages/shell/src/layout/{maximise.ts,dock.ts}` (the parts of dockview the layout uses, as types)
 - **Depends on:** BW-02-08
-- **Acceptance:** E2E: maximise the map group, all other groups hidden; restore returns every size exactly. Plus the Definition of Done.
+- **Acceptance:** E2E (BW-07-20): a group fills the window and every other is hidden; Escape returns every size exactly. Plus the Definition of Done.
 - **Out of scope:** Zen mode
 - **Estimate:** XS
 
 ### BW-07-15 · Floating groups
 
-- **Goal:** Float a group over the Workspace with `addFloatingGroup`, snap it back with a command.
-- **Files touched:** `packages/shell/src/layout/float.ts`
+- **Goal:** Float a view over the workspace with `addFloatingGroup`, and put it back where it came from.
+- **Files touched:** `packages/shell/src/layout/float.ts`, `packages/themes/src/skins/dockview.css` (a floating group kept its border in its size and grew by it at each visit)
 - **Depends on:** BW-02-08
-- **Acceptance:** E2E: float the timeline, move it, re-dock it; position persists in the layout JSON. Plus the Definition of Done.
+- **Acceptance:** E2E (BW-07-20): float the timeline, move it, reload, put it back: it stays where it was moved to, then returns to its place and size. Plus the Definition of Done.
 - **Out of scope:** Multiple floating layers
 - **Estimate:** S
 
 ### BW-07-16 · Popout windows (browser)
 
-- **Goal:** Pop a group into its own browser window with `addPopoutGroup`; tokens, theme and selection stay live in the popout; closing it returns the group.
-- **Files touched:** `packages/shell/src/layout/popout.ts`, `apps/web/popout.html`
+- **Goal:** Open a view in a browser window of its own with `addPopoutGroup`. The theme and the selection stay live in it, and closing it returns the view.
+- **Files touched:** `packages/shell/src/layout/popout.ts`, `packages/shell/test/layout.test.ts`, `apps/web/public/popout.html`
 - **Depends on:** BW-06-02
-- **Acceptance:** E2E (Playwright multi-page): pop out the Inspector, select in the main window, the popout updates; close it, the group comes back. Plus the Definition of Done.
+- **Acceptance:** E2E (BW-07-20): open the proof in a window, pick a claim there, and the Inspector of the first window shows it; close it, and the view is back; a change of theme reaches the window (test). Plus the Definition of Done.
 - **Out of scope:** Native windows (M8)
 - **Estimate:** M
 
 ### BW-07-17 · Layout envelope and migrations
 
-- **Goal:** `{schema, dockview: toJSON(), hidden, popouts}` saved per case and per mode in IndexedDB; numbered migrations `vN → vN+1`; failed restore falls back to the preset with a toast.
-- **Files touched:** `packages/shell/src/layout/envelope.ts`, `packages/shell/src/layout/migrations/*.ts`
-- **Depends on:** BW-07-13, BW-07-15, BW-07-16
-- **Acceptance:** Unit test per migration on stored fixtures; corrupted JSON falls back without a crash; E2E: arrange, reload, identical layout. Plus the Definition of Done.
-- **Out of scope:** Cloud sync
+- **Goal:** `{schema, dockview: toJSON(), hidden, lifted}` kept for each case under its name, and one controller that every layout action goes through, with twenty steps of undo. It is kept in localStorage: it is a few kilobytes, and it has to be read before the first frame, or the case would open one way and jump to another. Undo is ours, since the history of dockview is in its paid package.
+- **Files touched:** `packages/shell/src/layout/{envelope.ts,hide-show.ts,layout.ts}`, `packages/shell/src/layout/migrations/*.ts`, `packages/shell/test/layout.test.ts`
+- **Depends on:** BW-07-14, BW-07-15, BW-07-16
+- **Acceptance:** An older envelope goes through each migration in turn (test); one that is broken, or from a newer version, opens the first arrangement without a crash (tests); E2E: arrange, reload, identical layout. Plus the Definition of Done.
+- **Out of scope:** Cloud sync; a layout for each mode (M13); saying in a toast that a layout was lost (Toast isn't built)
 - **Estimate:** M
 
 ### BW-07-18 · Layout commands and keybindings
 
-- **Goal:** Commands for every layout action: view.show/hide/toggle.<id>, group.splitRight/splitDown, group.moveLeft/Right/Up/Down, group.maximise, group.float, group.popout, group.close, layout.undo/redo, layout.reset. Default keybindings in `keybindings/defaults.json`.
-- **Files touched:** `packages/shell/src/commands/layout.ts`, `packages/shell/src/keybindings/defaults.json`
+- **Goal:** A command for every layout action: view.show/hide/toggle.<id>, view.close, group.splitRight/splitDown, group.moveLeft/Right/Up/Down, group.maximise, group.float, group.popout, layout.undo/redo, layout.reset. The keys are in `keybindings/defaults.json`.
+- **Files touched:** `packages/shell/src/commands/layout.ts`, `packages/shell/src/keybindings/defaults.json`, `packages/shell/test/layout-commands.test.ts`, `packages/shell/src/index.ts` (its export line)
 - **Depends on:** BW-07-04, BW-07-05, BW-07-17
-- **Acceptance:** Palette parity test lists every layout command; every one has a keybinding or an explicit `none` with reason; undo/redo walks the last 20 layout changes. Plus the Definition of Done.
+- **Acceptance:** Every layout command has a key or a written reason for having none (test); undo and redo walk the last 20 layout changes (test). The palette lists them when it comes (BW-07-C15). Plus the Definition of Done.
 - **Out of scope:** Mouse gestures
 - **Estimate:** S
 
@@ -185,11 +185,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-20 · Fluid layout acceptance suite
 
-- **Goal:** One Playwright suite covering drag, split, stack, collapse, maximise, float, popout, restore after reload, keyboard-only layout changes, and a layout-slot swap between two test presets (reused by M13).
+- **Goal:** One Playwright suite for the layout: put away, drag, split, stack, full screen, float, a window of its own, keys alone, a layout that can't be read, and all of it after a reload.
 - **Files touched:** `apps/web/e2e/fluid.spec.ts`
-- **Depends on:** BW-07-18
-- **Acceptance:** All scenarios pass in Chromium; each scenario ends by asserting the serialised JSON, not just pixels. Plus the Definition of Done.
-- **Out of scope:** Firefox/Safari popout
+- **Depends on:** BW-07-13
+- **Acceptance:** All scenarios pass in Chromium; each ends on the layout as it is kept, not on pixels alone. Plus the Definition of Done.
+- **Out of scope:** Firefox and Safari windows; swapping between two presets (M13)
 - **Estimate:** S
 
 BW-07-21 is part of part 1: Storm approved it on 2026-12-23, to be built before M8. It dates nothing in a case whose own table gives only whole days. BW-07-22 reads those, as Storm decided the same day.
@@ -223,14 +223,122 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 - **Out of scope:** Finding the transaction (BW-11-14); launches with no transaction; a new tier or a new colour
 - **Estimate:** M
 
+BW-07-24 comes from Storm on 2026-12-24 and 25: the left side had gone with the empty rail (BW-06-40), and the Explorer is the first thing to give it a use again. It is built before the rest of part 2, with BW-07-03, BW-07-C01, BW-07-C07, BW-07-C20 and BW-07-C23, on the terms of ADR-047.
+
+### BW-07-24 · The Explorer in the workspace
+
+- **Goal:** The left side comes back with something in it. The Explorer takes the left edge group of the default arrangement, and a file picked in it opens as a tab beside the map in the viewer that reads it. A button in the tab strip hides the left side and brings it back, as Ctrl+B does. The sample case hands its files to the page, so they can be read.
+- **Files touched:** `packages/shell/src/chrome/Workspace/{index.tsx,Workspace.module.css}`, `packages/shell/src/{Frame.tsx,index.ts}`, `packages/shell/src/layout/{default-arrangement.ts,edge-toggles.ts}`, `packages/shell/test/**`, `packages/icons/src/{names.ts,sets/lucide.ts}` (the button's glyph), `packages/viewers/src/CodeViewer/CodeViewer.tsx` (a file's path over its text, since the tab has its name), `packages/config/stylelint.config.mjs` (`italic`, for a preview's tab), `apps/web/src/**`, `apps/web/e2e/**`
+- **Depends on:** Explorer (BW-07-C23), BW-07-09, BW-09-01, BW-06-02
+- **Acceptance:** A click on a file opens a preview tab in the centre, which the next one replaces, and a double click keeps it; the file on screen is the one marked in the Explorer; the text editor loads with the first file, not with the app; hiding the left side gives its room to the views and showing it brings it back as wide as it was; a click on the tab already in front never folds the side to an empty strip; the tab of a view has no close button until something can open it again (BW-07-13); on a phone the Explorer is a tab, and a file opened there is still open when the window is wide again; nothing on the map or graph gets slower. Plus the Definition of Done.
+- **Out of scope:** The ActivityBar (BW-07-13), the tab strip of our own (BW-07-11), opening a folder (M16)
+- **Estimate:** M
+
+BW-07-25, BW-07-01 as it stands now, BW-09-11 and BW-09-C29 come from Storm's review of the first Explorer on 2026-12-25: the list in Cursor beat it, its icons should have colours and not be Material's, scrollbars should hide, and too many files did not open.
+
+### BW-07-25 · A file list like an editor, and scrollbars out of the way
+
+- **Goal:** The first Explorer was worse than the one in Cursor. The rows are now 22px and go edge to edge, a file's glyph stands in the column of the chevrons, the folders a row is in stay at the top while it is scrolled, lines show the depth, and a folder says how much it holds only when it is asked. Everywhere in the app a scrollbar shows only while the pointer is over what it scrolls.
+- **Files touched:** `packages/ui/src/atoms/ScrollArea/**`, `packages/ui/src/molecules/TreeRow/**`, `packages/ui/src/organisms/FileTree/**`, `packages/shell/src/views/Explorer/**`, `packages/viz/src/views/{GraphView,WaterfallView}/*.module.css` and `packages/themes/src/skins/codemirror.ts` (they scroll by themselves), `apps/web/e2e/**`
+- **Depends on:** BW-07-24, BW-07-01
+- **Acceptance:** Up to five open folders are held at the top, and a click on one goes to it (test); the row the keys go to is never under them (test); a screen reader hears each folder once (test); with the pointer elsewhere no scrollbar shows in the file list, a pane, the text of a file or the waterfall (test, e2e); ten thousand files still scroll at p95 of 16.7 ms. Plus the Definition of Done.
+- **Out of scope:** Renaming, dragging, and marks for a changed file (M11)
+- **Estimate:** M
+
+BW-07-26 and BW-07-27 come from Storm on 2026-12-26, on the first look at the layout: the pane quoted a report and could not open it, and the words and glyphs read as dusty brown.
+
+### BW-07-26 · The pane opens the file
+
+- **Goal:** The Inspector said where a thing is written and which notes name it, and a click only copied a path or changed the selection. Now a mention, a file a claim rests on and Written in open that file beside the map, at the line, with the line marked. An observation, a hypothesis or a note has a button for its own file at the top.
+- **Files touched:** `packages/shell/src/views/Inspector/**`, `packages/shell/src/registries/openers.ts`, `packages/shell/test/workspace-items.test.tsx`, `packages/viewers/src/{types.ts,CodeViewer/**}`, `packages/ui/src/molecules/SubjectHeader/**`, `packages/icons/src/{names.ts,sets/lucide.ts}` (its glyph), `packages/themes/src/skins/codemirror.ts` (the marked line), `apps/web/src/views.tsx`, `apps/web/e2e/**`
+- **Depends on:** BW-07-24, BW-09-10
+- **Acceptance:** Each of the four opens the right file at the right line, and the selection stays (tests, e2e); a file already open goes to the line in the same tab (test); the line is marked until another is asked for, and nothing in the file changes (test); a pane that can't open files says where in words, and offers no button (test). Plus the Definition of Done.
+- **Out of scope:** Links the other way, from a note to the map (BW-09-04); editing (M11)
+- **Estimate:** S
+
+### BW-07-27 · Neutral words on Burn Dark
+
+- **Goal:** As more came on screen, the words and the glyphs of Burn Dark read as dusty brown. BW-09-08 had moved them from the neutral greys of the replay to sand, to lift them. They keep that lightness and lose the sand. The surfaces, the lines, the accent and every colour that says something stay.
+- **Files touched:** `packages/tokens/src/color.ts`, `packages/themes/src/themes/burn-dark.json`, `apps/workshop/__vis__/**`, `apps/web/e2e/*-snapshots/**`
+- **Depends on:** BW-09-08
+- **Acceptance:** Every contrast pair of the theme still passes (test); no grey for words or glyphs in Burn Dark is more than a few steps from neutral; the other themes are as they were. Plus the Definition of Done.
+- **Out of scope:** The surfaces; the accent
+- **Estimate:** XS
+
+BW-07-28 comes from Storm on 2026-12-27: the mark was meant to be the right orange and not grey, one view at a time, and the glyphs were generic.
+
+### BW-07-28 · A bar that says where you are
+
+- **Goal:** Every view on screen had a grey mark in the bar, so none stood out, and most of the glyphs were stock ones that did not say what their view does. Now one view is in use at a time: it is sunken, with the ember on the edge of the bar and on the solid part of its glyph. A file counts as the files, and a selection leaves the mark where it was. The seven views have glyphs of our own. A click brings a view into use, and a second one puts it away.
+- **Files touched:** `packages/icons/src/{names.ts,registry.ts,glyph.ts,sets/**}`, `packages/icons/test/**`, `packages/ui/src/atoms/Icon/**`, `packages/ui/src/molecules/ActivityBarItem/**`, `packages/shell/src/chrome/{ActivityBar,Workspace}/**`, `packages/shell/src/layout/layout.ts`, `packages/shell/test/**`, `apps/web/e2e/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-07-13, BW-07-C13
+- **Acceptance:** Whatever is on screen, at most one item is marked (test); a file in front marks the files, and the Inspector changes nothing (tests); a view on screen is never put away by the click that brings it into use (test); every glyph is drawn at 1.5px in the colour of its text, with one solid part (test); it reads in all three themes. Plus the Definition of Done.
+- **Out of scope:** The other icons of the app (M20)
+- **Estimate:** S
+
+BW-07-29 comes from Storm on 2026-12-27, on seeing the new icons.
+
+### BW-07-29 · Icons that move once
+
+- **Goal:** When a view comes into use its icon moves, once and for 240 ms, in a way that says what the view is: the page rises, the branches draw out, the hub swells, the scales tip, the rocket leaves, the bot blinks, the clock goes round. Then it is still.
+- **Files touched:** `packages/tokens/src/motion.ts`, `packages/tokens/test/**`, `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/**`
+- **Depends on:** BW-07-28
+- **Acceptance:** Each of the seven has a part that moves (test); every movement ends on the icon as drawn, and none repeats; with reduced motion nothing moves (test). Plus the Definition of Done.
+- **Out of scope:** A bot that blinks while an agent is at work, which waits until the app can tell; movement on hover
+- **Estimate:** XS
+
+BW-07-30 comes from Storm on 2026-12-27: the icon already toggles the files.
+
+### BW-07-30 · No label over the files
+
+- **Goal:** The files had a tab with their name and a close button over them, which said and did what their item in the bar already does. A view alone at the left has no strip now, and one click on its item opens or closes it. With a second view there the tabs are back.
+- **Files touched:** `packages/shell/src/chrome/Workspace/**`, `packages/shell/src/layout/layout.ts`, `packages/shell/src/views/Explorer/Explorer.module.css`, `packages/shell/test/**`, `apps/web/e2e/**`
+- **Depends on:** BW-07-28
+- **Acceptance:** Alone at the left, the files have no strip, after a reload too; a view dropped there brings the tabs, and they go when it leaves; one click on the item closes the files, whatever is in use (tests, e2e). Plus the Definition of Done.
+- **Out of scope:** The strip of the timeline
+- **Estimate:** XS
+
+BW-07-31 comes from Storm on 2026-12-27, on the second look at the bar.
+
+### BW-07-31 · The view in use joins its pane
+
+- **Goal:** The sunken item stood apart from what it opens, and its mark ran the whole height. It is raised to the surface of the panes now and covers the line between them, its mark is as tall as the glyph and cut in stripes, and the other glyphs are dimmer. The map has a folded map with the way of the money across it, since ember at the end of the old one read as a tail, and the scales of the proof are level.
+- **Files touched:** `packages/tokens/src/opacity.ts`, `packages/tokens/test/**`, `packages/themes/test/**`, `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/**`, `packages/shell/src/chrome/ActivityBar/**`, `apps/web/e2e/*-snapshots/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-07-29, BW-07-30
+- **Acceptance:** No line stands between the view in use and the files; a glyph at rest keeps a contrast of 3 to 1 in the three themes (test); hover and focus bring a glyph to full strength; every glyph has a part that carries the mark, and one that moves (tests). Plus the Definition of Done.
+- **Out of scope:** The glyph of the campaign, which Storm is still weighing
+- **Estimate:** XS
+
+BW-07-32 comes from Storm on 2026-12-27: the drawing before the folded map was closer to what the map shows.
+
+### BW-07-32 · The map goes out to its wallets again
+
+- **Goal:** The folded map said less about this view than the drawing it replaced: one source going out to several wallets. That drawing is back, with a plain source, and the ember on the way to one wallet, as on a path picked on the map.
+- **Files touched:** `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/**`, `apps/web/e2e/*-snapshots/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-07-31
+- **Acceptance:** The source carries no ember; the way runs out and its wallet swells when the map comes into use, and nothing moves with reduced motion; the glyph has a part that carries the mark, and one that moves (tests). Plus the Definition of Done.
+- **Out of scope:** The glyph of the campaign, which Storm is still weighing
+- **Estimate:** XS
+
+BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay.
+
+### BW-07-33 · Burn at the foot of the bar
+
+- **Goal:** The mark the replay has at the foot of its rail, with the same loop: it leans in, narrows its eyes and draws on its pipe. Its colours are those of the theme, a little below full strength, so it does not draw the eye from the case.
+- **Files touched:** `packages/shell/src/chrome/ActivityBar/**`, `packages/shell/test/**`, `packages/tokens/src/motion.ts`, `packages/tokens/test/**`, `docs/intake/burn-mark.md`, `apps/web/e2e/*-snapshots/**`
+- **Depends on:** BW-07-13
+- **Acceptance:** The shapes and the loop are those of the intake note; it reads on the dark and the light themes; with reduced motion it is still; it is hidden from assistive technology, takes no click and is not shown on a phone (test); panning the map is no slower with it. Plus the Definition of Done.
+- **Out of scope:** The poses that follow the evidence, a link to the landing, the title bar (BW-07-10)
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-07-C01 · FileIcon (atom)
 
-- **Goal:** Renders the file or folder icon from the active file-icon theme.
-- **Files touched:** `packages/ui/src/atoms/FileIcon/{FileIcon.tsx,FileIcon.module.css,FileIcon.test.tsx,FileIcon.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** BW-07-01, BW-07-02; scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Goal:** The glyph for a file, in the colour of its kind, or for a folder.
+- **Files touched:** `packages/ui/src/atoms/FileIcon/{FileIcon.tsx,FileIcon.module.css,FileIcon.test.tsx,FileIcon.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/icons/src/{names.ts,index.ts,sets/lucide.ts,file-icons/resolve.ts}` (the glyphs, and which file gets which), `packages/icons/test/**`
+- **Depends on:** Icon (BW-03-C03), BW-03-08; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
@@ -281,10 +389,10 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 
 ### BW-07-C07 · TreeRow (molecule)
 
-- **Goal:** One row of the tree: indent, twistie, FileIcon, label and trailing decorations.
+- **Goal:** One row of the tree: indent, a chevron or a FileIcon, the name, and what stands at the end when it is asked.
 - **Files touched:** `packages/ui/src/molecules/TreeRow/{TreeRow.tsx,TreeRow.module.css,TreeRow.test.tsx,TreeRow.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02), Badge (BW-06-C01), Spinner (BW-07-C03); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Depends on:** FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
@@ -335,9 +443,9 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 
 ### BW-07-C13 · ActivityBarItem (molecule)
 
-- **Goal:** One view in the ActivityBar: icon, badge, active marker, hidden dot; draggable onto the Workspace.
+- **Goal:** One view in the ActivityBar: its glyph, a mark while it is the one in use, a dot when it is put away; draggable onto the Workspace.
 - **Files touched:** `packages/ui/src/molecules/ActivityBarItem/{ActivityBarItem.tsx,ActivityBarItem.module.css,ActivityBarItem.test.tsx,ActivityBarItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** IconButton (BW-06-C02), Badge (BW-06-C01), StatusDot (BW-07-C02); scaffolder BW-02-06; workshop BW-02-05
+- **Depends on:** Icon (BW-03-C03), Tooltip (BW-03-C02); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -398,10 +506,10 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 
 ### BW-07-C20 · FileTree (organism)
 
-- **Goal:** A virtualised tree (react-arborist) with keyboard parity with VS Code, a context menu and a type-ahead.
-- **Files touched:** `packages/ui/src/organisms/FileTree/{FileTree.tsx,FileTree.module.css,FileTree.test.tsx,FileTree.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** TreeRow (BW-07-C07), Menu (BW-07-C12), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Goal:** A tree of files that draws only the rows in view, moved through with the keys of VS Code and a type-ahead. The folders a row is in stay at the top.
+- **Files touched:** `packages/ui/src/organisms/FileTree/{FileTree.tsx,FileTree.module.css,FileTree.test.tsx,FileTree.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/ui/src/organisms/FileTree/{rows.ts,rows.test.ts}` (the open rows, and where each key goes), `packages/ui/vitest.config.ts` (it ran only `.test.tsx`, so `useCapped.test.ts` never ran)
+- **Depends on:** ScrollArea (BW-02-C05), TreeRow (BW-07-C07); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** L
 
@@ -426,9 +534,9 @@ BW-07-23 and BW-11-14 come from Storm's decision on 2026-12-24 about cases other
 ### BW-07-C23 · Explorer (view)
 
 - **Goal:** The case's files as a tree, from the active CaseSource.
-- **Files touched:** `packages/shell/src/views/Explorer/{Explorer.tsx,Explorer.module.css,Explorer.test.tsx,Explorer.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** FileTree (BW-07-C20), BW-06-01; scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Lists the fixture case; opening a file uses the openers registry; empty state offers 'Open folder' and 'Open sample case'. Plus the Definition of Done.
+- **Files touched:** `packages/shell/src/views/Explorer/{Explorer.tsx,Explorer.module.css,Explorer.test.tsx,Explorer.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/shell/src/views/Explorer/{tree.ts,tree.test.ts}` (paths into a tree)
+- **Depends on:** FileTree (BW-07-C20), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11), BW-06-01; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Lists the fixture case, and again when a file comes or goes; a click opens a preview and a double click keeps it; which folders are open and how far it is scrolled survive the view unmounting. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 

@@ -53,8 +53,9 @@ export interface LinkCanvas {
 
 /** What the shader takes a line: the link's own numbers, then its width, dash and gap. */
 const FLOATS = FLOATS_A_LINE + 3;
-/** A curve is this many straight pieces at least and at most, by how long it is on screen. */
-const PIECES = [12, 64] as const;
+/** A curve is this many straight pieces at least and at most, by how long it is on screen:
+ * enough that close up it is never half a pixel off the curve the dots run on. */
+const PIECES = [12, 192] as const;
 
 const LINES = `#version 300 es
 in vec4 a_ends;

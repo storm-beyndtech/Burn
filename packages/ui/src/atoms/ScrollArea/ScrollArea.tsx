@@ -1,18 +1,30 @@
 import * as Radix from "@radix-ui/react-scroll-area";
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, Ref } from "react";
 import styles from "./ScrollArea.module.css";
 
 export type ScrollAreaProps = Omit<ComponentPropsWithoutRef<"div">, "dir"> & {
   /** Which scrollbars it can show. */
   axis?: "y" | "x" | "both";
+  /** The element that scrolls, to read or set its place. */
+  viewportRef?: Ref<HTMLDivElement>;
+  /** What else that element is, e.g. a `tree` with its own keys. It has the focus of the region. */
+  viewport?: ComponentPropsWithoutRef<"div">;
 };
 
-export function ScrollArea({ axis = "y", className, children, ...props }: ScrollAreaProps) {
+/** Scrolls what is in it. Its bars show only while the pointer is over it. */
+export function ScrollArea({
+  axis = "y",
+  viewportRef,
+  viewport,
+  className,
+  children,
+  ...props
+}: ScrollAreaProps) {
   const vertical = axis === "y" || axis === "both";
   const horizontal = axis === "x" || axis === "both";
   return (
     <Radix.Root
-      type="auto"
+      type="hover"
       data-testid="scroll-area"
       data-axis={axis}
       {...props}
@@ -20,7 +32,12 @@ export function ScrollArea({ axis = "y", className, children, ...props }: Scroll
     >
       {/* Focusable so the region scrolls from the keyboard (arrows, Page Up/Down, Home/End). */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable (WCAG 2.1.1, axe scrollable-region-focusable). */}
-      <Radix.Viewport className={styles.viewport} tabIndex={0}>
+      <Radix.Viewport
+        ref={viewportRef}
+        tabIndex={0}
+        {...viewport}
+        className={viewport?.className ?? (styles.viewport as string)}
+      >
         {children}
       </Radix.Viewport>
       {vertical && (

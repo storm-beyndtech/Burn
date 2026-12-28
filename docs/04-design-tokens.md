@@ -35,11 +35,11 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 
 | Token | Role | Burn Dark | Rugburn Dark | Rugburn Light |
 |---|---|---|---|---|
-| `--text` | Primary text | `#e8e4de` | `#d7d9dd` | `#242426` |
-| `--text-muted` | Secondary text and labels | `#a8a29a` | `#9c9fa6` | `#55575c` |
-| `--text-faint` | Placeholders and disabled text | `#979088` | `#9c9fa6` | `#55575c` |
-| `--icon-fg` | Icons at rest | `#9a948b` | `#878c96` | `#535860` |
-| `--icon-fg-active` | Icons when active or hovered | `#e8e4de` | `#d7d9dd` | `#242426` |
+| `--text` | Primary text | `#e4e5e7` | `#d7d9dd` | `#242426` |
+| `--text-muted` | Secondary text and labels | `#a2a3a7` | `#9c9fa6` | `#55575c` |
+| `--text-faint` | Placeholders and disabled text | `#909196` | `#9c9fa6` | `#55575c` |
+| `--icon-fg` | Icons at rest | `#94959a` | `#878c96` | `#535860` |
+| `--icon-fg-active` | Icons when active or hovered | `#e4e5e7` | `#d7d9dd` | `#242426` |
 
 **Accent and status**
 
@@ -76,13 +76,13 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--syntax-keyword` | Keywords | `#c69cf0` | `#c69cf0` | `#7a3fb8` |
 | `--syntax-string` | Strings | `#a9d08c` | `#a9d08c` | `#3d6b1f` |
 | `--syntax-number` | Numbers | `#e8b06a` | `#e8b06a` | `#9a4f1c` |
-| `--syntax-comment` | Comments | `#948e85` | `#888a8e` | `#69696a` |
+| `--syntax-comment` | Comments | `#8e8f94` | `#888a8e` | `#69696a` |
 | `--syntax-function` | Function names | `#8fd0b8` | `#7fb8f0` | `#1f60a3` |
 | `--syntax-type` | Types | `#e6c07a` | `#e6c07a` | `#7a5600` |
-| `--syntax-variable` | Variables | `#e8e4de` | `#d7d9dd` | `#242426` |
+| `--syntax-variable` | Variables | `#e4e5e7` | `#d7d9dd` | `#242426` |
 | `--syntax-constant` | Constants | `#f0a07a` | `#f0a07a` | `#a0461b` |
-| `--syntax-operator` | Operators | `#bcb6ad` | `#adafb3` | `#505051` |
-| `--syntax-punctuation` | Punctuation | `#a8a29a` | `#9a9da1` | `#5c5c5d` |
+| `--syntax-operator` | Operators | `#b6b7ba` | `#adafb3` | `#505051` |
+| `--syntax-punctuation` | Punctuation | `#a2a3a7` | `#9a9da1` | `#5c5c5d` |
 | `--syntax-tag` | Markup tags | `#f08a7a` | `#f08a7a` | `#b42318` |
 | `--syntax-attribute` | Markup attributes | `#d9b07a` | `#d9b07a` | `#7a5a14` |
 
@@ -137,7 +137,7 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--map-node-selected` | Selected node | `#de9d69` | `#ff9e5c` | `#b0440b` |
 | `--map-edge` | Edge at rest | `#4a4641` | `#45474c` | `#cacac9` |
 | `--map-edge-active` | Edge on the active trace | `#ff751a` | `#ff751a` | `#d9501a` |
-| `--map-current` | The calm dots that run along a picked path; never text or a fill | `#f2d9c4` | `#efdcd1` | `#242426` |
+| `--map-current` | The calm dots that run along a picked path; never text or a fill | `#e4e5e7` | `#d7d9dd` | `#242426` |
 | `--role-payer` | Role link: paid the fee for another wallet | `#44e4c9` | `#44e4c9` | `#1f9393` |
 | `--role-signer` | Role link: signed for another wallet | `#e85eb4` | `#e85eb4` | `#8b184a` |
 | `--role-cosigner` | Role link: co-signed with another wallet | `#8048e4` | `#8048e4` | `#c43df5` |
@@ -146,7 +146,7 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--job-passes-on` | Job: passes on | `#ff751a` | `#ff751a` | `#d9501a` |
 | `--job-collects` | Job: collects | `#b583f2` | `#b583f2` | `#5f17b0` |
 | `--job-end-of-trail` | Job: end of the trail | `#b43caa` | `#b43caa` | `#7f679c` |
-| `--map-label` | Node labels | `#c8c2b9` | `#b8babe` | `#404042` |
+| `--map-label` | Node labels | `#c2c3c6` | `#b8babe` | `#404042` |
 | `--kind-note` | Default node colour: note | `#b0aaa1` | `#a2a4a8` | `#5c5c5d` |
 | `--kind-wallet` | wallet | `#dd9a76` | `#56b4e9` | `#0072b2` |
 | `--kind-token` | token | `#e6c07a` | `#e6c07a` | `#7a5600` |
@@ -157,6 +157,14 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--kind-receipt` | receipt | `#e8b06a` | `#e8b06a` | `#9a4f1c` |
 | `--kind-claim` | claim | `#f0c070` | `#f0c070` | `#946200` |
 | `--kind-unresolved` | unresolved (drawn hollow) | `#8a847c` | `#7f8185` | `#858586` |
+| `--file-yellow` | Kind of file: data and JavaScript | `#cbcb41` | `#cbcb41` | `#86861a` |
+| `--file-blue` | notes, Python and TypeScript | `#519aba` | `#519aba` | `#397a96` |
+| `--file-green` | tables and shell scripts | `#8dc149` | `#8dc149` | `#5c8527` |
+| `--file-pink` | queries | `#f55385` | `#f55385` | `#cc3b68` |
+| `--file-purple` | pictures and YAML | `#a074c4` | `#a074c4` | `#8557ab` |
+| `--file-red` | PDF | `#cc3e44` | `#cc3e44` | `#b8383d` |
+| `--file-orange` | web pages and XML | `#e37933` | `#e37933` | `#b35a20` |
+| `--file-grey` | archives, settings and Rust | `#6d8086` | `#6d8086` | `#5d6e75` |
 
 **Layout**
 
@@ -170,7 +178,7 @@ The table is generated from `gen/tokens.py`, and the generator fails if any pair
 | `--scrollbar-thumb` | ScrollArea thumb at rest (the track is transparent) | `#3a3733` | `#37393d` | `#cfcfce` |
 | `--scrollbar-thumb-hover` | ScrollArea thumb on hover or drag | `#55504a` | `#4f5155` | `#ababaa` |
 
-**Contrast rules the values pass** (WCAG ratio; checked by the generator now and by the M3 contrast test for every theme): accent on surface-1 ≥ 4.5; accent on surface-2 ≥ 4.5; accent on surface-3 ≥ 4.5; accent-fg on accent ≥ 4.5; danger on danger-bg ≥ 4.5; danger on surface-2 ≥ 4.5; ember on surface-2 ≥ 3; evidence-derived on surface-2 ≥ 3; evidence-hypothesis on surface-2 ≥ 3; evidence-observed on surface-2 ≥ 3; focus-ring on surface-0 ≥ 3; focus-ring on surface-1 ≥ 3; focus-ring on surface-2 ≥ 3; focus-ring on surface-3 ≥ 3; icon-fg on surface-0 ≥ 3; icon-fg on surface-1 ≥ 3; icon-fg on surface-2 ≥ 3; icon-fg on surface-3 ≥ 3; info on info-bg ≥ 4.5; info on surface-2 ≥ 4.5; job-collects on surface-2 ≥ 3; job-end-of-trail on surface-2 ≥ 3; job-money-in on surface-2 ≥ 3; job-passes-on on surface-2 ≥ 3; job-pays-out on surface-2 ≥ 3; kind-claim on surface-2 ≥ 3; kind-hypothesis on surface-2 ≥ 3; kind-note on surface-2 ≥ 3; kind-observation on surface-2 ≥ 3; kind-program on surface-2 ≥ 3; kind-receipt on surface-2 ≥ 3; kind-token on surface-2 ≥ 3; kind-tx on surface-2 ≥ 3; kind-unresolved on surface-2 ≥ 3; kind-wallet on surface-2 ≥ 3; map-current on surface-2 ≥ 3; map-edge-active on surface-2 ≥ 3; map-label on surface-2 ≥ 3; map-node on surface-2 ≥ 3; map-node-selected on surface-2 ≥ 3; receipt-missing on surface-2 ≥ 3; role-cosigner on surface-2 ≥ 3; role-payer on surface-2 ≥ 3; role-signer on surface-2 ≥ 3; selection-bg on surface-1 ≥ 1.3; selection-bg on surface-2 ≥ 1.3; success on success-bg ≥ 4.5; success on surface-2 ≥ 4.5; syntax-attribute on surface-2 ≥ 4.5; syntax-comment on surface-2 ≥ 4.5; syntax-constant on surface-2 ≥ 4.5; syntax-function on surface-2 ≥ 4.5; syntax-keyword on surface-2 ≥ 4.5; syntax-number on surface-2 ≥ 4.5; syntax-operator on surface-2 ≥ 4.5; syntax-punctuation on surface-2 ≥ 4.5; syntax-string on surface-2 ≥ 4.5; syntax-tag on surface-2 ≥ 4.5; syntax-type on surface-2 ≥ 4.5; syntax-variable on surface-2 ≥ 4.5; text on active-bg ≥ 4.5; text on hover-bg ≥ 4.5; text on selection-bg ≥ 4.5; text on selection-bg-inactive ≥ 4.5; text on surface-0 ≥ 4.5; text on surface-1 ≥ 4.5; text on surface-2 ≥ 4.5; text on surface-3 ≥ 4.5; text-faint on active-bg ≥ 4.5; text-faint on hover-bg ≥ 4.5; text-faint on selection-bg ≥ 4.5; text-faint on selection-bg-inactive ≥ 4.5; text-faint on surface-0 ≥ 4.5; text-faint on surface-1 ≥ 4.5; text-faint on surface-2 ≥ 4.5; text-faint on surface-3 ≥ 4.5; text-muted on active-bg ≥ 4.5; text-muted on hover-bg ≥ 4.5; text-muted on selection-bg ≥ 4.5; text-muted on selection-bg-inactive ≥ 4.5; text-muted on surface-0 ≥ 4.5; text-muted on surface-1 ≥ 4.5; text-muted on surface-2 ≥ 4.5; text-muted on surface-3 ≥ 4.5; viz-cat-1 on surface-2 ≥ 3; viz-cat-2 on surface-2 ≥ 3; viz-cat-3 on surface-2 ≥ 3; viz-cat-4 on surface-2 ≥ 3; viz-cat-5 on surface-2 ≥ 3; viz-cat-6 on surface-2 ≥ 3; viz-cat-7 on surface-2 ≥ 3; viz-cat-8 on surface-2 ≥ 3; viz-group-1 on surface-2 ≥ 3; viz-group-10 on surface-2 ≥ 3; viz-group-11 on surface-2 ≥ 3; viz-group-12 on surface-2 ≥ 3; viz-group-2 on surface-2 ≥ 3; viz-group-3 on surface-2 ≥ 3; viz-group-4 on surface-2 ≥ 3; viz-group-5 on surface-2 ≥ 3; viz-group-6 on surface-2 ≥ 3; viz-group-7 on surface-2 ≥ 3; viz-group-8 on surface-2 ≥ 3; viz-group-9 on surface-2 ≥ 3; warning on surface-2 ≥ 4.5; warning on warning-bg ≥ 4.5.
+**Contrast rules the values pass** (WCAG ratio; checked by the generator now and by the M3 contrast test for every theme): accent on surface-1 ≥ 4.5; accent on surface-2 ≥ 4.5; accent on surface-3 ≥ 4.5; accent-fg on accent ≥ 4.5; danger on danger-bg ≥ 4.5; danger on surface-2 ≥ 4.5; ember on surface-2 ≥ 3; evidence-derived on surface-2 ≥ 3; evidence-hypothesis on surface-2 ≥ 3; evidence-observed on surface-2 ≥ 3; file-blue on surface-1 ≥ 3; file-green on surface-1 ≥ 3; file-grey on surface-1 ≥ 3; file-orange on surface-1 ≥ 3; file-pink on surface-1 ≥ 3; file-purple on surface-1 ≥ 3; file-red on surface-1 ≥ 3; file-yellow on surface-1 ≥ 3; focus-ring on surface-0 ≥ 3; focus-ring on surface-1 ≥ 3; focus-ring on surface-2 ≥ 3; focus-ring on surface-3 ≥ 3; icon-fg on surface-0 ≥ 3; icon-fg on surface-1 ≥ 3; icon-fg on surface-2 ≥ 3; icon-fg on surface-3 ≥ 3; info on info-bg ≥ 4.5; info on surface-2 ≥ 4.5; job-collects on surface-2 ≥ 3; job-end-of-trail on surface-2 ≥ 3; job-money-in on surface-2 ≥ 3; job-passes-on on surface-2 ≥ 3; job-pays-out on surface-2 ≥ 3; kind-claim on surface-2 ≥ 3; kind-hypothesis on surface-2 ≥ 3; kind-note on surface-2 ≥ 3; kind-observation on surface-2 ≥ 3; kind-program on surface-2 ≥ 3; kind-receipt on surface-2 ≥ 3; kind-token on surface-2 ≥ 3; kind-tx on surface-2 ≥ 3; kind-unresolved on surface-2 ≥ 3; kind-wallet on surface-2 ≥ 3; map-current on surface-2 ≥ 3; map-edge-active on surface-2 ≥ 3; map-label on surface-2 ≥ 3; map-node on surface-2 ≥ 3; map-node-selected on surface-2 ≥ 3; receipt-missing on surface-2 ≥ 3; role-cosigner on surface-2 ≥ 3; role-payer on surface-2 ≥ 3; role-signer on surface-2 ≥ 3; selection-bg on surface-1 ≥ 1.3; selection-bg on surface-2 ≥ 1.3; success on success-bg ≥ 4.5; success on surface-2 ≥ 4.5; syntax-attribute on surface-2 ≥ 4.5; syntax-comment on surface-2 ≥ 4.5; syntax-constant on surface-2 ≥ 4.5; syntax-function on surface-2 ≥ 4.5; syntax-keyword on surface-2 ≥ 4.5; syntax-number on surface-2 ≥ 4.5; syntax-operator on surface-2 ≥ 4.5; syntax-punctuation on surface-2 ≥ 4.5; syntax-string on surface-2 ≥ 4.5; syntax-tag on surface-2 ≥ 4.5; syntax-type on surface-2 ≥ 4.5; syntax-variable on surface-2 ≥ 4.5; text on active-bg ≥ 4.5; text on hover-bg ≥ 4.5; text on selection-bg ≥ 4.5; text on selection-bg-inactive ≥ 4.5; text on surface-0 ≥ 4.5; text on surface-1 ≥ 4.5; text on surface-2 ≥ 4.5; text on surface-3 ≥ 4.5; text-faint on active-bg ≥ 4.5; text-faint on hover-bg ≥ 4.5; text-faint on selection-bg ≥ 4.5; text-faint on selection-bg-inactive ≥ 4.5; text-faint on surface-0 ≥ 4.5; text-faint on surface-1 ≥ 4.5; text-faint on surface-2 ≥ 4.5; text-faint on surface-3 ≥ 4.5; text-muted on active-bg ≥ 4.5; text-muted on hover-bg ≥ 4.5; text-muted on selection-bg ≥ 4.5; text-muted on selection-bg-inactive ≥ 4.5; text-muted on surface-0 ≥ 4.5; text-muted on surface-1 ≥ 4.5; text-muted on surface-2 ≥ 4.5; text-muted on surface-3 ≥ 4.5; viz-cat-1 on surface-2 ≥ 3; viz-cat-2 on surface-2 ≥ 3; viz-cat-3 on surface-2 ≥ 3; viz-cat-4 on surface-2 ≥ 3; viz-cat-5 on surface-2 ≥ 3; viz-cat-6 on surface-2 ≥ 3; viz-cat-7 on surface-2 ≥ 3; viz-cat-8 on surface-2 ≥ 3; viz-group-1 on surface-2 ≥ 3; viz-group-10 on surface-2 ≥ 3; viz-group-11 on surface-2 ≥ 3; viz-group-12 on surface-2 ≥ 3; viz-group-2 on surface-2 ≥ 3; viz-group-3 on surface-2 ≥ 3; viz-group-4 on surface-2 ≥ 3; viz-group-5 on surface-2 ≥ 3; viz-group-6 on surface-2 ≥ 3; viz-group-7 on surface-2 ≥ 3; viz-group-8 on surface-2 ≥ 3; viz-group-9 on surface-2 ≥ 3; warning on surface-2 ≥ 4.5; warning on warning-bg ≥ 4.5.
 <!-- /gen:colour -->
 
 ## Type
@@ -268,6 +276,8 @@ Named uses (each is its own token, so components never pick a space step themsel
 | `--motion-fast` | 100ms (hover, press) |
 | `--motion-base` | 120ms (focus ring, tab switch fade) |
 | `--motion-panel` | 140ms (collapse or expand) |
+| `--motion-icon` | 240ms (a view's icon, once, when the view comes into use) |
+| `--motion-mark` | 7000ms (the loop of the Burn mark at the foot of the bar) |
 | `--ease` | `cubic-bezier(0.2, 0, 0, 1)` |
 | `--tooltip-delay` | 500ms (first tooltip) |
 | `--tooltip-skip` | 800ms (after a tooltip closes, another opens instantly for this long) |
@@ -299,4 +309,5 @@ Named uses (each is its own token, so components never pick a space step themsel
 | Token | Value |
 |---|---|
 | `--opacity-disabled` | 0.45 |
+| `--opacity-rest` | 0.75 (a view's icon in the bar while the view isn't in use) |
 | `--opacity-preview-tab` | 0.85 (with italic) |

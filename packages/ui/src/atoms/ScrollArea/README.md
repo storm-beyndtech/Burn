@@ -4,23 +4,25 @@
 
 ## Purpose
 
-A scroll container with `--scrollbar-size` scrollbars in `--scrollbar-thumb` / `--scrollbar-thumb-hover` on a transparent track (Radix ScrollArea).
+A scroll container with `--scrollbar-size` scrollbars in `--scrollbar-thumb` / `--scrollbar-thumb-hover` on a transparent track (Radix ScrollArea). They show while the pointer is over the area, and are out of the way the rest of the time.
 
 ## Props
 
-| Prop       | Type                   | Default | Notes                                                                     |
-| ---------- | ---------------------- | ------- | ------------------------------------------------------------------------- |
-| `axis`     | `'y' \| 'x' \| 'both'` | `'y'`   | Which scrollbars it can show; they appear only when the content overflows |
-| `children` | `ReactNode`            | –       | The scrolling content                                                     |
+| Prop          | Type                   | Default | Notes                                                                     |
+| ------------- | ---------------------- | ------- | ------------------------------------------------------------------------- |
+| `axis`        | `'y' \| 'x' \| 'both'` | `'y'`   | Which scrollbars it can show; they appear only when the content overflows |
+| `children`    | `ReactNode`            | –       | The scrolling content                                                     |
+| `viewportRef` | `Ref<HTMLDivElement>`  | –       | The element that scrolls, to read or set its place                        |
+| `viewport`    | `div` attributes       | –       | What else that element is, e.g. a `tree` with its own keys                |
 
 Other HTML attributes (`aria-label`, `id`, `className`, `style`) go to the root. The root fills the box its parent gives it: make it a flex or grid item, or size it with a `className`.
 
 ## States
 
-| State   | Looks like                                                                    | Story     |
-| ------- | ----------------------------------------------------------------------------- | --------- |
-| default | `--scrollbar-thumb` pill on a transparent track                               | `Default` |
-| hover   | Thumb turns `--scrollbar-thumb-hover` while the pointer is over the scrollbar | `Hover`   |
+| State   | Looks like                                                                       | Story     |
+| ------- | -------------------------------------------------------------------------------- | --------- |
+| default | No scrollbar                                                                     | `Default` |
+| hover   | A `--scrollbar-thumb` pill; `--scrollbar-thumb-hover` while the pointer is on it | `Hover`   |
 
 `AllStates` shows the y, x and both axes.
 
@@ -45,4 +47,4 @@ The viewport is focusable (`tabindex="0"`), so keyboard users can scroll it (axe
 
 - Do: use it for every scrolling region in panes and popovers.
 - Don't: nest two ScrollAreas on the same axis.
-- Don't: style a native scrollbar anywhere else.
+- Don't: style a native scrollbar where this can be used. The text editor, the graph's settings and the waterfall scroll by themselves, and theirs hide the same way.

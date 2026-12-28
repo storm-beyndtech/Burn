@@ -13,19 +13,19 @@ if (!root) {
 }
 
 /** In development the address can ask for a case on this machine: `/?case=NAME` (ADR-046). */
-async function asked(): Promise<AppProps["load"]> {
-  if (!import.meta.env.DEV) return undefined;
+async function asked(): Promise<AppProps> {
+  if (!import.meta.env.DEV) return {};
   const { askedCase, loadLocalCase } = await import("./local-case");
   const name = askedCase(window.location.search);
-  return name === null ? undefined : () => loadLocalCase(name);
+  return name === null ? {} : { load: () => loadLocalCase(name), name: `local/${name}` };
 }
 
 const app = createRoot(root);
-void asked().then((load) =>
+void asked().then((props) =>
   app.render(
     <StrictMode>
       <ThemeProvider>
-        <App {...(load && { load })} />
+        <App {...props} />
       </ThemeProvider>
     </StrictMode>,
   ),

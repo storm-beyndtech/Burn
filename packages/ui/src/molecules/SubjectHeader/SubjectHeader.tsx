@@ -19,6 +19,8 @@ export type SubjectHeaderProps = {
   note?: ReactNode;
   /** Adds a copy button, which copies this. */
   copyValue?: string;
+  /** Adds a button that opens the file it is written in. */
+  onOpenFile?: () => void;
   /** Adds a close button. */
   onClose?: () => void;
   className?: string;
@@ -33,6 +35,7 @@ export function SubjectHeader({
   marks,
   note,
   copyValue,
+  onOpenFile,
   onClose,
   className,
 }: SubjectHeaderProps) {
@@ -45,6 +48,7 @@ export function SubjectHeader({
         <span className={styles.kind}>{kind}</span>
         <span className={styles.actions}>
           {copyValue !== undefined && <CopyButton value={copyValue} />}
+          {onOpenFile && <IconButton icon="open-file" label="Open the file" onClick={onOpenFile} />}
           {onClose && <IconButton icon="close" label="Close" kbd={["Esc"]} onClick={onClose} />}
         </span>
       </div>

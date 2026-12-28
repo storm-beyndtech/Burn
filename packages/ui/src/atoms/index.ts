@@ -4,6 +4,7 @@ export * from "./Badge";
 export * from "./Button";
 export * from "./Confidence";
 export * from "./EvidenceTag";
+export * from "./FileIcon";
 export * from "./Icon";
 export * from "./IconButton";
 export * from "./MiddleTruncate";

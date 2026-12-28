@@ -1,0 +1,210 @@
+/* The replay's mark and its loop, a little below full strength, so that it does not draw the eye
+   from the case. Light on dark and dark on light; the horns stay light on both. */
+.root {
+  --tone: var(--text);
+  --bone: var(--tone);
+  --line: var(--surface-0);
+  --foot: auto;
+
+  flex: none;
+  inline-size: auto;
+  margin-block: var(--foot) var(--space-2);
+  margin-inline: var(--space-1);
+  opacity: var(--opacity-rest);
+  pointer-events: none;
+  contain: strict;
+  aspect-ratio: 122 / 108;
+}
+
+:global([data-polarity="light"]) .root {
+  --bone: var(--surface-1);
+  --line: var(--tone);
+}
+
+.feet,
+.shell {
+  fill: var(--tone);
+}
+
+.horns {
+  fill: var(--bone);
+  stroke: var(--line);
+}
+
+.eyes {
+  fill: var(--surface-0);
+}
+
+.mouth,
+.shine,
+.rim,
+.smoke {
+  stroke: var(--text-faint);
+}
+
+.stem,
+.bowl {
+  stroke: var(--line);
+}
+
+.bowl {
+  fill: var(--text-faint);
+}
+
+.rim {
+  fill: var(--surface-0);
+}
+
+.ember {
+  fill: var(--ember);
+}
+
+.smoke {
+  opacity: 0;
+}
+
+.shell,
+.head,
+.eyes,
+.pipe,
+.ember,
+.smoke {
+  animation: var(--motion-mark) ease-in-out infinite;
+}
+
+.shell {
+  animation-name: shift;
+}
+
+.head {
+  transform-origin: 53px 79px;
+  animation-name: look;
+}
+
+.eyes {
+  transform-origin: 54px 54px;
+  animation-name: squint;
+}
+
+.pipe {
+  transform-origin: 65px 72px;
+  animation-name: settle;
+}
+
+.ember {
+  animation-name: glint;
+}
+
+.smoke {
+  animation-name: wisp;
+  animation-timing-function: ease-out;
+}
+
+@keyframes shift {
+  0%,
+  80%,
+  100% {
+    d: path("M20 48L28 32Q36 26 52 27L68 27Q81 28 87 43L90 52L86 73Q77 85 54 85Q32 86 21 73Z");
+  }
+
+  20% {
+    d: path("M23 53L30 38Q38 32 53 32L69 30Q83 30 89 45L92 54L86 75Q76 87 54 85Q32 86 21 74Z");
+  }
+
+  41%,
+  56% {
+    d: path("M26 45L36 28Q44 23 60 24L74 25Q88 27 92 41L94 50L88 72Q78 85 54 85Q32 86 22 72Z");
+  }
+}
+
+@keyframes look {
+  0%,
+  82%,
+  100% {
+    transform: none;
+  }
+
+  21% {
+    transform: translate(2px, 4px) rotate(2deg);
+  }
+
+  42%,
+  56% {
+    transform: translate(4px, -2px) rotate(6deg);
+  }
+
+  68% {
+    transform: translate(-1px, 1px) rotate(-2deg);
+  }
+}
+
+@keyframes squint {
+  0%,
+  20%,
+  64%,
+  72%,
+  100% {
+    transform: none;
+  }
+
+  40%,
+  54% {
+    transform: translateX(2px) scaleY(0.78);
+  }
+
+  68% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes settle {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+
+  23% {
+    transform: rotate(6deg);
+  }
+
+  46%,
+  56% {
+    transform: rotate(-9deg);
+  }
+
+  68% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes wisp {
+  0%,
+  42% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+
+  55% {
+    opacity: var(--opacity-disabled);
+  }
+
+  80%,
+  100% {
+    opacity: 0;
+    transform: translate(3px, -8px);
+  }
+}
+
+@keyframes glint {
+  0%,
+  34%,
+  70%,
+  100% {
+    fill: var(--ember);
+  }
+
+  48% {
+    fill: var(--ember-tip);
+  }
+}

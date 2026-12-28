@@ -1,0 +1,43 @@
+.root {
+  block-size: 100%;
+}
+
+/* The one element that scrolls, and the one the keys go to: the ring is on a row of it. */
+.view {
+  outline: 0;
+}
+
+/* As tall as every row, so the scrollbar tells the truth. */
+.rows {
+  position: relative;
+}
+
+.row {
+  position: absolute;
+  inset-inline: 0;
+}
+
+/* The guides show with the pointer, and the scrollbar with them (ScrollArea). */
+.root:hover {
+  --tree-guide: var(--border-strong);
+}
+
+/* The folders the files going by are in. */
+.held {
+  position: sticky;
+  z-index: var(--z-sticky);
+  top: 0;
+  height: 0;
+}
+
+.held .row {
+  background: var(--surface-1);
+}
+
+.held .row:hover {
+  background: var(--hover-bg);
+}
+
+.held .row:last-child {
+  border-block-end: var(--border-width) solid var(--border);
+}

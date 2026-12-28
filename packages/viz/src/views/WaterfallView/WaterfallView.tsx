@@ -44,6 +44,8 @@ export type WaterfallViewProps = {
 const ROW = 22;
 const TOOL = 152;
 const COST = 152;
+/** With less than this between those two columns the results don't fit there, and get a line of their own. */
+const SUMS = 560;
 const AXIS = 24;
 /** A call too short to see is still a call. */
 const BAR_LEAST = 3;
@@ -195,6 +197,18 @@ export function WaterfallView({
     setFocusAt(last);
     reveal(last);
   }, [last]);
+
+  // The pane that opens for a pick can take room from the rows. The one picked stays in sight if it
+  // was, and rows scrolled to somewhere else stay where they are.
+  const had = useRef(size.height);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the room for the rows changes here.
+  useEffect(() => {
+    const before = had.current;
+    had.current = size.height;
+    if (last === undefined || size.height >= before) return;
+    const now = scroller.current?.scrollTop ?? 0;
+    if (last * ROW < now + before && (last + 1) * ROW > now) reveal(last);
+  }, [size.height]);
 
   // One Tab stop; the arrow keys move between the calls. The row it stands on stays drawn, so a
   // scroll never takes the focus away.
@@ -408,7 +422,11 @@ export function WaterfallView({
               })}
             </ul>
           </div>
-          <div className={styles.totals} data-testid="waterfall-totals">
+          <div
+            className={styles.totals}
+            data-lines={plot < SUMS ? 2 : 1}
+            data-testid="waterfall-totals"
+          >
             <span className={styles.tool}>
               {timeWindow && runs && calls.length < runs.length
                 ? `${count(total.calls)} of ${count(runs.length)} calls`
@@ -420,6 +438,8 @@ export function WaterfallView({
                   {AGENT_RUN_RESULT_WORDS[row.key]} {count(row.calls)}
                 </Badge>
               ))}
+            </span>
+            <span className={styles.spent}>
               <span>{tookWords(total.time)}</span>
               {total.usd > 0 && (
                 <span>
@@ -436,7 +456,7 @@ export function WaterfallView({
       )}
       {tip && hovered && (
         <VizTooltip
-          x={tip.x}
+          x={Math.max(0, Math.min(tip.x, size.width - TIP.width))}
           y={tip.y}
           rows={[
             { label: "Tool", value: hovered.call.tool },

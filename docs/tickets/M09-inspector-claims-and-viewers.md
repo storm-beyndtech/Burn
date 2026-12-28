@@ -4,7 +4,7 @@ Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-10, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-10, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10. BW-09-11, BW-09-C22 and BW-09-C29 come with the Explorer, so that the files it lists open.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -102,6 +102,15 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 - **Depends on:** BW-09-09
 - **Acceptance:** A tier is a diamond, full, half full or empty, with its word, and the word is read out where only the mark shows (test); a tier of several claims with no receipt says so once, and a mixed tier on each that lacks one (test); a stated word reads as high confidence (test); a long claim is cut at three lines in a list and whole when opened (story); a mention is one row that ends in its line, and its title says how it is mentioned (test). Plus the Definition of Done.
 - **Out of scope:** The Rugburn light theme, whose observed is green as in the replay
+- **Estimate:** S
+
+### BW-09-11 · Compressed files open
+
+- **Goal:** Raw reads are often kept as `.jsonl.gz`, and none of them opened. A `.gz` now opens as the file inside it, unpacked in the page, with the colours of what it is. The file of the case is never changed.
+- **Files touched:** `packages/viewers/src/{gunzip.ts,useFile.ts}`, `packages/viewers/src/CodeViewer/**`, `packages/viewers/test/**`
+- **Depends on:** BW-09-C18, BW-09-01
+- **Acceptance:** What shows is every byte of the file inside (test); one that is cut short, isn't gzip, isn't text or holds several files says so, and shows nothing else (tests); one that unpacks to more than 256 MB stops there, and says so; `.jsonl` and `.canvas` have the colours and folds of JSON (test). Plus the Definition of Done.
+- **Out of scope:** The files inside a `.tar.gz`; other kinds of archive
 - **Estimate:** S
 
 ## Component tickets
@@ -297,9 +306,9 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 
 ### BW-09-C22 · ImageViewer (viewer)
 
-- **Goal:** Image with fit/actual size, zoom and pan.
-- **Files touched:** `packages/viewers/src/ImageViewer/{ImageViewer.tsx,ImageViewer.module.css,ImageViewer.test.tsx,ImageViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** Toolbar (BW-06-C07); scaffolder BW-02-06; workshop BW-02-05
+- **Goal:** A picture of the case, whole in the pane until it is asked for larger, and then scrolled.
+- **Files touched:** `packages/viewers/src/ImageViewer/{ImageViewer.tsx,ImageViewer.module.css,ImageViewer.test.tsx,ImageViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/viewers/src/useObjectUrl.ts` (a file the browser draws, from memory), `packages/viewers/src/{index.ts,registry.ts}`, `packages/viewers/test/**`
+- **Depends on:** PaneHeader (BW-09-C06), Toolbar (BW-06-C07), IconButton (BW-06-C02), ScrollArea (BW-02-C05); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, loading, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -355,5 +364,14 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 - **Files touched:** `packages/ui/src/organisms/FlowSection/{FlowSection.tsx,FlowSection.module.css,FlowSection.test.tsx,FlowSection.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/ui/src/organisms/{useCapped.ts,useCapped.test.ts}` (the first few of a long list, and more when asked), `apps/workshop/__vis__/**`
 - **Depends on:** SectionHeader (BW-06-C06), Amount (BW-09-C02), MiddleTruncate (BW-08-C01), Button (BW-07-C05); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Estimate:** S
+
+### BW-09-C29 · PdfViewer (viewer)
+
+- **Goal:** A PDF of the case in the browser's own reader, with its pages, search and zoom. No library.
+- **Files touched:** `packages/viewers/src/PdfViewer/{PdfViewer.tsx,PdfViewer.module.css,PdfViewer.test.tsx,PdfViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/viewers/src/{index.ts,registry.ts}`, `packages/viewers/test/**`
+- **Depends on:** PaneHeader (BW-09-C06), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, loading, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Bytes that are not a PDF never open, whatever the name says (test). Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S

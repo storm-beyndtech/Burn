@@ -1,0 +1,27 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.size {
+  padding-inline: var(--space-2);
+}
+
+.stage,
+.fit {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.picture {
+  display: block;
+}
+
+/* Whole in the pane, and never blown up past its own pixels. */
+.fit .picture {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: scale-down;
+}

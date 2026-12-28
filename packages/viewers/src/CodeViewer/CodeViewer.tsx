@@ -17,9 +17,10 @@ import {
   foldKeymap,
   unfoldAll,
 } from "@codemirror/language";
-import { EditorState, type StateEffect } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { EditorState, StateEffect, StateField } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { type RefObject, useEffect, useRef } from "react";
+import { gunzip, isGzip } from "../gunzip";
 import type { ViewerProps } from "../types";
 import { useFile } from "../useFile";
 import styles from "./CodeViewer.module.css";
@@ -36,6 +37,8 @@ export type CodeViewerProps = {
   readOnly?: boolean;
   /** Only the text, for a few lines inside another pane: no title, line numbers or folds. */
   bare?: boolean;
+  /** The line to bring into view and mark, counted from 1. A new object goes there again. */
+  place?: { line?: number } | undefined;
   /** Called with the whole text after an edit, when `readOnly` is false. */
   onChange?: (text: string) => void;
   loading?: boolean;
@@ -64,14 +67,34 @@ function foldInner(view: EditorView) {
   view.dispatch({ effects });
 }
 
+const markLine = StateEffect.define<number>();
+const lineMark = Decoration.line({ class: "cm-place" });
+/** The line that was asked for, marked until another is. */
+const marked = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, { changes, effects }) {
+    const at = effects.find((effect) => effect.is(markLine));
+    return at ? Decoration.set([lineMark.range(at.value as number)]) : marks.map(changes);
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+function goTo(view: EditorView, line: number) {
+  const { from } = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
+  view.dispatch({
+    effects: [markLine.of(from), EditorView.scrollIntoView(from, { y: "center" })],
+  });
+}
+
 type EditorProps = Required<
   Pick<CodeViewerProps, "title" | "text" | "language" | "readOnly" | "bare">
 > & {
   onChange: CodeViewerProps["onChange"];
+  place: CodeViewerProps["place"];
   view: RefObject<EditorView | null>;
 };
 
-function Editor({ title, text, language, readOnly, bare, onChange, view }: EditorProps) {
+function Editor({ title, text, language, readOnly, bare, onChange, place, view }: EditorProps) {
   const host = useRef<HTMLDivElement>(null);
   /** What the editor and its host last agreed on, so only an edit is reported. */
   const agreed = useRef("");
@@ -86,6 +109,7 @@ function Editor({ title, text, language, readOnly, bare, onChange, view }: Edito
       parent,
       extensions: [
         codeSkin(),
+        marked,
         bare ? [] : lineNumbers(),
         EditorView.lineWrapping,
         language === "json"
@@ -122,6 +146,11 @@ function Editor({ title, text, language, readOnly, bare, onChange, view }: Edito
     made.dispatch({ changes: { from: 0, to: made.state.doc.length, insert: text } });
   }, [text, title, language, readOnly, bare, view]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the line is looked for in the text once it is in.
+  useEffect(() => {
+    if (view.current && place?.line !== undefined && text !== "") goTo(view.current, place.line);
+  }, [place, text, view]);
+
   return <div ref={host} className={styles.text} data-testid="code-text" />;
 }
 
@@ -132,6 +161,7 @@ export function CodeViewer({
   language = "text",
   readOnly = true,
   bare = false,
+  place,
   onChange,
   loading = false,
   error,
@@ -151,7 +181,7 @@ export function CodeViewer({
     );
   } else if (loading) body = <LoadingState rows={6} label="Loading the file" />;
   else if (shown) {
-    body = <Editor {...{ title, text, language, readOnly, bare, onChange, view }} />;
+    body = <Editor {...{ title, text, language, readOnly, bare, onChange, place, view }} />;
   }
   return (
     <article
@@ -189,7 +219,9 @@ export function CodeViewer({
   );
 }
 
-export const languageOf = (path: string): CodeLanguage => (/\.json$/i.test(path) ? "json" : "text");
+/** By the ending, and for `page.json.gz` by the ending of what is inside. One value a line is JSON too. */
+export const languageOf = (path: string): CodeLanguage =>
+  /\.(?:json|jsonl|ndjson|canvas)(?:\.gz)?$/i.test(path) ? "json" : "text";
 
 /** Bytes that aren't UTF-8 are an error: showing them with holes would misquote the file. */
 function textOf(bytes: Uint8Array): string {
@@ -200,10 +232,23 @@ function textOf(bytes: Uint8Array): string {
   }
 }
 
-/** The viewer in a tab: any file of the case, read-only. */
+async function unpackedText(bytes: Uint8Array): Promise<string> {
+  const text = textOf(await gunzip(bytes));
+  // A tar says so at this place. Run together, the files in it would read as one.
+  if (text.startsWith("ustar", 257)) throw new Error("It is several files packed into one.");
+  return text;
+}
+
+/** The viewer in a tab: any file of the case, read-only. The tab has its name, so this has its path. */
 export function CodeTab({ item, read }: ViewerProps) {
-  const { value, ...rest } = useFile(item.id, read, textOf);
+  const { value, ...rest } = useFile(item.id, read, isGzip(item.id) ? unpackedText : textOf);
   return (
-    <CodeViewer title={item.title} text={value ?? ""} language={languageOf(item.id)} {...rest} />
+    <CodeViewer
+      title={item.id}
+      text={value ?? ""}
+      language={languageOf(item.id)}
+      place={item}
+      {...rest}
+    />
   );
 }

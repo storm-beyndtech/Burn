@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { buildIndex, type CaseFile } from "@burn/case-model";
+import { buildIndex, type CaseFile, snapshotIndex } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
 import { defaultArrangement, placeholderViews } from "@burn/shell";
 import { ThemeProvider } from "@burn/themes";
@@ -7,7 +7,7 @@ import { projectProof } from "@burn/viz";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { deskSlice, readRuns } from "./case";
+import { type CaseWorker, deskSlice, loadSampleCase, readRuns } from "./case";
 import { caseViews } from "./views";
 
 // jsdom has no WebGL, and sigma reads WebGL's constants as it loads. No canvas starts here (the
@@ -34,7 +34,7 @@ afterEach(cleanup);
 const pending = () => new Promise<never>(() => {});
 
 describe("App", () => {
-  it("renders the frame: workspace and status bar, with no empty rail", () => {
+  it("renders the frame: the views down the side, the workspace and the status bar", () => {
     // As main.tsx mounts it: the status bar names the theme in use.
     render(
       <ThemeProvider>
@@ -44,7 +44,8 @@ describe("App", () => {
 
     // No empty title bar above the case (BW-06-35).
     expect(screen.queryByRole("banner")).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Views" })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Views" })).toHaveTextContent("");
+    expect(screen.getByRole("button", { name: "files" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toHaveTextContent("Burn Dark");
   });
@@ -85,6 +86,23 @@ describe("the app's views (BW-06-19)", () => {
 });
 
 describe("the sample case", () => {
+  it("comes with its files, to list and to read", async () => {
+    const files = { "a.md": new TextEncoder().encode("# A") };
+    const terminate = vi.fn();
+    const worker: CaseWorker = {
+      addEventListener(type: string, listener: (event: never) => void) {
+        const data = { type: "loaded", snapshot: snapshotIndex(buildIndex([])), runs: [], files };
+        if (type === "message") queueMicrotask(() => listener({ data } as never));
+      },
+      terminate,
+    };
+    const { source } = await loadSampleCase(() => worker);
+
+    expect(await source.list()).toEqual([{ kind: "file", path: "a.md", size: 3 }]);
+    expect(new TextDecoder().decode(await source.read("a.md"))).toBe("# A");
+    expect(terminate).toHaveBeenCalledOnce();
+  });
+
   it("is the desk's notes, its launches and the transfers between the wallets they name", async () => {
     const files = await generateLaunchDesk(1);
     const slice = deskSlice(files);

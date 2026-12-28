@@ -56,12 +56,20 @@
   fill: var(--text-muted);
 }
 
-/* Lane names, as the replay's small labels: muted Mono. */
+/* Lane names, quiet: what they name is what is read. */
 .laneLabels {
   fill: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-xs);
   dominant-baseline: middle;
+}
+
+/* The ticks of the axis, carried up through the wallets. */
+.grid {
+  fill: transparent;
+  stroke: var(--border);
+  stroke-width: var(--border-width);
+  shape-rendering: crispEdges;
 }
 
 .rail {
@@ -70,43 +78,125 @@
   shape-rendering: crispEdges;
 }
 
+/* Bars with room between them, so a busy case is a shape and never a slab. */
+.density,
+.tick,
+.received,
+.sent,
+.dust {
+  fill: transparent;
+  stroke: var(--text-faint);
+  stroke-width: calc(var(--border-width) * 2);
+  stroke-linecap: round;
+}
+
+.density:not(.reported) {
+  opacity: var(--opacity-disabled);
+}
+
+/* The selected or hovered wallets' share of the bars. */
+.tick {
+  stroke: var(--text);
+}
+
+/* Transfers that name no transaction, fainter than those that do. */
+.density.reported {
+  stroke: var(--border-strong);
+}
+
+.life[data-lit] .reported {
+  opacity: var(--opacity-disabled);
+}
+
+.life:not([data-lit]) .reported {
+  stroke: var(--text-faint);
+}
+
+/* A wallet in time: a hairline from its first transfer to its last. */
 .own {
-  stroke: var(--border);
+  stroke: var(--border-strong);
   stroke-width: var(--border-width);
   shape-rendering: crispEdges;
 }
 
-.density {
-  fill: var(--map-node);
+.start {
+  fill: var(--text-muted);
 }
 
-/* Transfers that name no transaction, fainter than those that do. */
-.reported {
+/* Who paid it first. */
+.funded {
+  fill: transparent;
+  stroke: var(--border-strong);
+  stroke-width: var(--border-width);
+}
+
+.funded[data-lit] {
+  stroke: var(--text-muted);
+}
+
+/* Received above the line and sent below. The colours of money are for the wallet being read. */
+.life:not([data-lit]) .received,
+.life:not([data-lit]) .sent {
+  stroke: var(--text);
   opacity: var(--opacity-disabled);
 }
 
-/* A busy wallet's lane: received above its line, sent below, in the map's job colours. */
-.received {
+.life[data-lit] .own {
+  stroke: var(--text-muted);
+}
+
+.life[data-lit] .start {
+  fill: var(--text);
+}
+
+.life[data-lit] .received {
   stroke: var(--job-money-in);
-  stroke-width: calc(var(--border-width) * 2);
 }
 
-.sent {
+.life[data-lit] .sent {
   stroke: var(--job-pays-out);
-  stroke-width: calc(var(--border-width) * 2);
 }
 
-/* Dust in a wallet's lane: short and grey, for it is bait and no money. */
-.dust {
-  stroke: var(--text-faint);
-  stroke-width: calc(var(--border-width) * 2);
+/* Dust: bait and no money, so it never takes the colours of money. */
+.dust,
+.life[data-lit] .dust {
+  stroke: var(--border-strong);
+}
+
+/* A wallet's job, as the map colours it. */
+.job {
+  fill: var(--map-node);
+}
+
+.job[data-job="money-in"] {
+  fill: var(--job-money-in);
+}
+
+.job[data-job="pays-out"] {
+  fill: var(--job-pays-out);
+}
+
+.job[data-job="passes-on"] {
+  fill: var(--job-passes-on);
+}
+
+.job[data-job="collects"] {
+  fill: var(--job-collects);
+}
+
+.job[data-job="end-of-trail"] {
+  fill: var(--job-end-of-trail);
+}
+
+.hit {
+  fill: transparent;
 }
 
 .wallet {
   cursor: pointer;
 }
 
-.wallet:hover,
+.wallet[data-over],
 .wallet[aria-pressed="true"] {
   fill: var(--text);
 }
@@ -135,13 +225,6 @@
   pointer-events: none;
 }
 
-/* The selected or hovered wallets' transfers. */
-.tick {
-  stroke: var(--map-node-selected);
-  stroke-width: var(--border-width);
-  shape-rendering: crispEdges;
-}
-
 /* The shared time window, under everything drawn in it. */
 .window {
   fill: var(--selection-bg);
@@ -156,18 +239,9 @@
   shape-rendering: crispEdges;
 }
 
+/* When the agents worked. What they did is in their own view. */
 .run {
   fill: var(--text-faint);
-}
-
-.run[data-result="ok"],
-.run[data-result="cached"] {
-  fill: var(--success);
-}
-
-.run[data-result="error"],
-.run[data-result="timeout"] {
-  fill: var(--danger);
 }
 
 /* The clock takes presses across the lanes; its ring is drawn on its edge, as SVG has no outline. */
@@ -227,6 +301,18 @@
   transform-box: fill-box;
   transform-origin: center;
   transition: transform var(--motion-panel) var(--ease);
+}
+
+.name {
+  fill: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  dominant-baseline: middle;
+}
+
+.marker:hover .name,
+.marker[data-active] .name {
+  fill: var(--text);
 }
 
 .marker:hover circle,

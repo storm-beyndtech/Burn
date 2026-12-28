@@ -9,6 +9,8 @@ export interface ViewerItem {
   /** Unique within its type: a path for a file. */
   id: string;
   title: string;
+  /** For a file: the line to show, counted from 1. */
+  line?: number;
 }
 
 /** What every viewer is given. A viewer reads the case, and never writes to it. */

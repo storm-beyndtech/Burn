@@ -64,7 +64,12 @@ describe("a case from this machine", () => {
   });
 
   it("opens on its wallets, over the time between its milestones", async () => {
-    const worker = answering({ type: "loaded", snapshot: snapshotIndex(index), runs: [] });
+    const worker = answering({
+      type: "loaded",
+      snapshot: snapshotIndex(index),
+      runs: [],
+      files: {},
+    });
     const { start } = await loadLocalCase("a-trace", () => worker);
     expect(worker.postMessage).toHaveBeenCalledWith("a-trace");
     expect(worker.terminate).toHaveBeenCalled();

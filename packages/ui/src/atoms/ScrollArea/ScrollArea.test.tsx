@@ -47,6 +47,22 @@ describe("ScrollArea", () => {
     });
   });
 
+  it("shows no scrollbar until the pointer is over it", () => {
+    render(<ScrollArea>Rows</ScrollArea>);
+    expect(screen.queryByTestId("scroll-area-thumb")).toBeNull();
+  });
+
+  it("lets the element that scrolls be something else as well", () => {
+    const ref = { current: null as HTMLDivElement | null };
+    render(
+      <ScrollArea viewportRef={ref} viewport={{ role: "tree", "aria-label": "Files" }}>
+        Rows
+      </ScrollArea>,
+    );
+    expect(screen.getByRole("tree", { name: "Files" })).toBe(ref.current);
+    expect(ref.current).toHaveAttribute("tabindex", "0");
+  });
+
   it("passes HTML attributes to the root", () => {
     render(<ScrollArea aria-label="Receipts">Rows</ScrollArea>);
 

@@ -137,7 +137,9 @@ const spawn = (): LocalCaseWorker => {
 
 describe("the local case's worker", () => {
   it("opens a case by its link: only the case's own worker answers its name", async () => {
-    const { index } = await loadLocalCase("a-trace", spawn);
+    const { index, source } = await loadLocalCase("a-trace", spawn);
+    // The Explorer lists the files the index was read from.
+    expect((await source.list()).length).toBeGreaterThan(2);
     expect(index.graph.hasNode(`tx:ethereum:${TX}`)).toBe(true);
     expect(index.nodesByKind.get("wallet")?.size).toBe(2);
   });

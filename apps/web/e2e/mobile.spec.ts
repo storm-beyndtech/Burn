@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
 /** Every view that is always there; the Inspector comes with a selection. */
-const VIEWS = ["map", "graph", "proof", "campaign", "agents", "timeline"];
+const VIEWS = ["files", "map", "graph", "proof", "campaign", "agents", "timeline"];
 
 const group = (page: Page, tab: string) =>
   page.locator(".dv-groupview").filter({ has: page.locator(".dv-tab", { hasText: tab }) });
@@ -30,9 +30,12 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("frame")).toHaveAttribute("data-layout", "mobile");
 
-  // The Workspace alone, until the ActivityBar has items to hold (BW-07-13). No StatusBar.
+  // The Workspace over the ActivityBar. No StatusBar.
   const workspace = await page.getByTestId("workspace").boundingBox();
-  expect(workspace).toMatchObject({ x: 0, y: 0, ...phone });
+  const bar = await page.getByTestId("activity-bar").boundingBox();
+  expect(workspace).toMatchObject({ x: 0, y: 0, width: phone.width });
+  expect(bar?.y).toBe(workspace?.height);
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(phone.height);
   await expect(page.getByTestId("statusbar")).toBeHidden();
 
   // One group, every view a tab in it, the centre view still in front.
@@ -40,8 +43,8 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
   expect((await tabs(page)).sort()).toEqual([...VIEWS].sort());
   await expect(map(page)).toBeVisible();
 
-  // The group's own tab strip switches views until ActivityBarItem lands.
-  await page.locator(".dv-tab", { hasText: "proof" }).click();
+  // The bar switches views, as the tabs do.
+  await page.getByTestId("activity-bar").getByRole("button", { name: "proof" }).click();
   await expect(page.getByTestId("proof-view")).toBeVisible();
   await expect(map(page)).toBeHidden();
 });
@@ -108,8 +111,8 @@ test("what was picked on a phone is beside the views once it is wide again", asy
   expect(await tabs(page)).toContain("Inspector");
 
   await page.setViewportSize(desktop);
-  await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(4);
   await expect(inspector).toBeVisible();
   await inspector.getByRole("button", { name: "Close" }).click();
-  await expect(page.locator(".dv-groupview:visible")).toHaveCount(2);
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
 });

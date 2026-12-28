@@ -1,0 +1,60 @@
+import { AgentRun, buildIndex, type CaseFile } from "@burn/case-model";
+
+// What the sample case's worker needs, apart from the page's own code: a worker has no document, and
+// the views ask for one as they load.
+
+/** The launch desk's seed: the one CI generates the fixtures with. */
+export const SAMPLE_SEED = 1;
+
+const TRANSFERS = "data/derived/transfers.csv";
+const LAUNCHES = "data/derived/desk_coins.json";
+const RUNS = "agent-runs.jsonl";
+
+/**
+ * The desk's own slice of its files: every note, its launch list, and the transfer rows whose source and target
+ * are both wallets the notes name, as the index reads them, or whose transaction a note cites: a
+ * receipt left out here would show as a gap the case doesn't have. The other rows run through wallets
+ * the case never names; the whole desk is the perf harnesses' (BW-06-14, BW-06-16).
+ */
+export function deskSlice(files: readonly CaseFile[]): CaseFile[] {
+  const notes = files.filter((file) => file.path.endsWith(".md"));
+  const named = buildIndex(notes);
+  const desk = new Set(
+    [...(named.nodesByKind.get("wallet") ?? [])].map(
+      (id) => (named.graph.getNodeAttributes(id) as { address: string }).address,
+    ),
+  );
+  // With no transfers beside them, every transaction the notes cite is a link to nothing yet.
+  const cited = new Set(
+    [...(named.nodesByKind.get("unresolved") ?? [])].map(
+      (id) => (named.graph.getNodeAttributes(id) as { target: string }).target,
+    ),
+  );
+  const table = files.find((file) => file.path === TRANSFERS);
+  const launches = files.filter((file) => file.path === LAUNCHES);
+  if (!table) return [...notes, ...launches];
+  const [header = "", ...rows] = table.content.trimEnd().split("\n");
+  const columns = header.split(",");
+  const source = columns.indexOf("source");
+  const target = columns.indexOf("target");
+  const signature = columns.indexOf("signature");
+  if (source < 0 || target < 0 || signature < 0)
+    throw new Error(`${TRANSFERS} has no signature, source or target column`);
+  const kept = rows.filter((row) => {
+    const cells = row.split(",");
+    return (
+      cited.has(cells[signature] ?? "") ||
+      (desk.has(cells[source] ?? "") && desk.has(cells[target] ?? ""))
+    );
+  });
+  return [...notes, ...launches, { path: TRANSFERS, content: `${[header, ...kept].join("\n")}\n` }];
+}
+
+/** The case's agent runs, one per line of `agent-runs.jsonl`. */
+export function readRuns(files: readonly CaseFile[]): AgentRun[] {
+  const log = files.find((file) => file.path === RUNS)?.content ?? "";
+  return log
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => AgentRun.parse(JSON.parse(line)));
+}

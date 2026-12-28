@@ -9,6 +9,7 @@ import { promoterCase } from "../../../test/promoter-case";
 import { type ClockBreak, createCaseClock } from "../../projections/clock";
 import { projectTimeline, type TimelineEvent } from "../../projections/timeline";
 import { createSelectionStore, type SelectionStore, selection } from "../../store/selection";
+import { pickLanes, walletLanes } from "./lanes";
 import { TimelineView, type TimelineViewProps, windowLabel } from "./TimelineView";
 
 let index: CaseIndex;
@@ -146,7 +147,7 @@ describe("TimelineView", () => {
           `${count("transfer")} transfers · ${count("observation")} observations · ${undated.length} undated`,
         ),
       ).toBeInTheDocument();
-      expect(screen.getByTestId("timeline-density").getAttribute("d")).toMatch(/^M0 46L/);
+      expect(screen.getByTestId("timeline-density").getAttribute("d")).toMatch(/^M[\d.]+ 41V/);
       expect(screen.getAllByTestId("timeline-marker")).toHaveLength(count("observation"));
     });
 
@@ -166,7 +167,7 @@ describe("TimelineView", () => {
     it("is a strip in a slim panel: the density, the markers and the clock, and no names", () => {
       sized(66);
       setup({ runs });
-      expect(screen.getByTestId("timeline-density").getAttribute("d")).toMatch(/^M0 24L/);
+      expect(screen.getByTestId("timeline-density").getAttribute("d")).toMatch(/^M[\d.]+ 23V/);
       expect(screen.getAllByTestId("timeline-marker").length).toBeGreaterThan(0);
       expect(clock()).toBeInTheDocument();
       expect(screen.queryByTestId("timeline-run")).not.toBeInTheDocument();
@@ -176,23 +177,69 @@ describe("TimelineView", () => {
       ).toBeLessThanOrEqual(66);
     });
 
-    it("gives the busiest wallets a lane each once there is room, busiest first", () => {
+    it("gives the busiest wallets a line each once there is room, in the order they appear", () => {
       sized(400);
       const store = setup();
       const lanes = screen.getAllByTestId("timeline-wallet");
       expect(lanes.length).toBeGreaterThan(3);
-      const counts = lanes.map((lane) =>
-        (lane.getAttribute("aria-label")?.match(/received (\d+), sent (\d+)/) ?? [])
-          .slice(1)
-          .reduce((sum, each) => sum + Number(each), 0),
+      const transfers = timeline().events.filter((event) => event.kind === "transfer");
+      const all = walletLanes(index, transfers);
+      const busiest = pickLanes(all, lanes.length, new Set());
+      expect(lanes.map((lane) => lane.getAttribute("aria-label"))).toEqual(
+        busiest.map(({ id, received, sent }) =>
+          expect.stringContaining(
+            `${index.graph.getNodeAttributes(id).label}, received ${received}, sent ${sent}, `,
+          ),
+        ),
       );
-      expect(counts).toEqual([...counts].sort((a, b) => b - a));
+      expect(
+        screen.getByText(new RegExp(`${lanes.length} of ${all.length} wallets`)),
+      ).toBeVisible();
       fireEvent.click(lanes[0] as Element);
       expect(store.getState().selectedIds).toHaveLength(1);
       expect(lanes[0]).toHaveAttribute("aria-pressed", "true");
       expect(
         Number(screen.getByTestId("timeline-chart").getAttribute("height")),
       ).toBeLessThanOrEqual(400 - 36);
+    });
+
+    it("gives the colours of money only to the wallet picked or pointed at", () => {
+      sized(400);
+      const store = setup();
+      const lit = () =>
+        screen.getAllByTestId("timeline-lane").map((lane) => lane.hasAttribute("data-lit"));
+      const names = screen.getAllByTestId("timeline-wallet");
+      expect(lit()).not.toContain(true);
+      fireEvent.pointerEnter(names[1] as Element);
+      expect(lit().indexOf(true)).toBe(1);
+      fireEvent.pointerLeave(names[1] as Element);
+      expect(lit()).not.toContain(true);
+      fireEvent.click(names[2] as Element);
+      expect(lit().filter(Boolean)).toHaveLength(1);
+      expect(store.getState().hoveredId).toBeNull();
+    });
+
+    it("says what a wallet moved under the pointer, and its first and last time where it moved nothing", () => {
+      sized(400);
+      setup();
+      const observed = 28;
+      const first = observed + 44 + 13;
+      fireEvent.pointerMove(clock(), { clientX: 104 + 1, clientY: first });
+      const tip = () => screen.getByTestId("viz-tooltip");
+      expect(tip()).toHaveTextContent("Wallet");
+      fireEvent.pointerMove(clock(), { clientX: 104 + 754, clientY: first });
+      expect(tip()).toHaveTextContent(/Wallet.*(Largest|First seen)/);
+      fireEvent.pointerLeave(clock());
+      expect(screen.queryByTestId("viz-tooltip")).toBeNull();
+    });
+
+    it("links a wallet to whoever paid it first, when both are shown", () => {
+      sized(700);
+      setup({ index: buildIndex(promoterCase().files) });
+      expect(screen.getAllByTestId("timeline-funded").length).toBeGreaterThan(0);
+      // Nobody has observed anything in it, so there is no lane for that.
+      expect(screen.queryByText("Observations")).toBeNull();
+      expect(screen.queryByText(/observation/)).toBeNull();
     });
   });
 

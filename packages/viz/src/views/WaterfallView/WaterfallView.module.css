@@ -1,5 +1,6 @@
 /* The view fills its panel: the axis, the calls under it, and what they add up to at the foot. The
-   three share one set of columns, so a total stands under what it adds up. */
+   three share one set of columns, so a total stands under what it adds up; in a narrow panel the
+   foot is two lines instead, with the results on the second (BW-10-10). */
 .root {
   position: absolute;
   inset: var(--space-0);
@@ -28,6 +29,12 @@
   flex: 1;
   min-block-size: 0;
   overflow: hidden auto;
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+
+.scroll:hover {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .rows {
@@ -58,8 +65,7 @@
   content: "";
 }
 
-.row,
-.totals {
+.row {
   display: grid;
   grid-template-columns: var(--tool) minmax(0, 1fr) var(--cost);
   align-items: center;
@@ -163,22 +169,61 @@
 }
 
 .totals {
+  display: flex;
   flex: none;
+  align-items: center;
   min-block-size: var(--control-md);
   border-block-start: var(--border-width) solid var(--border);
   background: var(--surface-1);
 }
 
-.sums {
+.totals :is(.tool, .cost) {
+  box-sizing: border-box;
+}
+
+.totals .tool {
+  flex: none;
+  inline-size: var(--tool);
+}
+
+.totals .cost {
+  flex: none;
+  inline-size: var(--cost);
+}
+
+.sums,
+.spent {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
   align-items: center;
-  padding-block: var(--space-1);
+}
+
+.spent {
+  flex: 1;
+  padding-inline-start: var(--space-2);
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-variant-numeric: var(--numeric);
+}
+
+.totals[data-lines="2"] {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+.totals[data-lines="2"] :is(.tool, .cost) {
+  inline-size: auto;
+}
+
+.totals[data-lines="2"] .sums {
+  flex: 0 0 100%;
+  order: 1;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  padding-inline: var(--space-3);
 }
 
 .message {

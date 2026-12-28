@@ -518,6 +518,50 @@ BW-06-48 and BW-06-49 come from Storm's review on 2026-12-24: zoomed out the nam
 - **Out of scope:** What a name says; which names come first; names of links
 - **Estimate:** S
 
+BW-06-55 comes from Storm on 2026-12-26: opened up, the timeline was the worst view of the app, too heavy and too green, and was to be thought through again as the timeline of an investigation.
+
+### BW-06-55 · Wallets in time
+
+- **Goal:** Opened up, the timeline was a wall of green and coral ticks that said nothing. Now each of the busiest wallets has one thin line from its first transfer to its last, in the order the wallets appear, with a link from whoever paid it first. What it received stands above the line and what it sent below, as tall as the amount, in grey. The colours of money are for the wallet picked or pointed at. The transfers of the whole case are bars with room between them, in the strip too.
+- **Files touched:** `packages/viz/src/views/TimelineView/**`, `packages/viz/test/**`, `apps/web/e2e/**`, `apps/workshop/__vis__/**`, `docs/**`
+- **Depends on:** BW-06-39, BW-07-22, BW-12-05
+- **Acceptance:** A wallet runs from its first money to its last, and knows who paid it first (tests); the rows are the selected wallets and then the busiest, in the order they appear, and the counts say how many there are in all (tests); amounts of two assets are never set against each other (test); only the wallet picked or pointed at has colour (test); the job by a name is the one the map gives (test); a transfer with no signature is still fainter, dust still takes no colour, and a day is still only a day (tests); a lane with nothing in it isn't there (test); on the launch desk, hovering and picking are no slower than before. Plus the Definition of Done.
+- **Out of scope:** Scrolling through every wallet; launches on the timeline
+- **Estimate:** M
+
+BW-06-56 comes from Storm on 2026-12-27, who saw that the dots did not run down the middle of their lines.
+
+### BW-06-56 · A current inside its line
+
+- **Goal:** The dots on a picked path looked off the middle of their line. Each was as wide as the line, so it hung over one edge by part of a pixel. Close up, a long steep link was also drawn in too few straight pieces, up to two pixels off the curve its dots run on. Now the line has room for the dots, and is drawn finer the longer it is on screen.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-44, BW-06-52
+- **Acceptance:** A dot is at least half a pixel narrower than its line at every zoom (test); measured on screen at three pixel ratios, no dot is more than a quarter of a pixel off the middle of its line; the map is no slower on the launch desk. Plus the Definition of Done.
+- **Out of scope:** The comets of a replay
+- **Estimate:** XS
+
+BW-06-57 comes from Storm on 2026-12-27, who could barely see the dots of BW-06-56.
+
+### BW-06-57 · Dots that can be seen
+
+- **Goal:** The dots of a picked path were lost on it: made smaller to fit their line, and in a warm off-white the ember showed through. They have the size they had before, 2.4 pixels, and the grey-white of the labels at full strength.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `packages/tokens/src/color.ts`, `packages/themes/src/themes/*.json`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-56
+- **Acceptance:** A dot close up is 2.4 pixels wide, no wider than its line, and opaque on a path of a few links (tests); it is in the colour of the labels in every theme; many paths at once are dimmer. Plus the Definition of Done.
+- **Out of scope:** The comets of a replay
+- **Estimate:** XS
+
+BW-06-58 comes from Storm on 2026-12-27: the workstation must not become an orange hub.
+
+### BW-06-58 · A busy node without the glare
+
+- **Goal:** Pointing at a busy wallet in the graph, picking it or dragging it lit every link it has at full strength. Hundreds of payments between the same two wallets lie on one line, so the graph turned into beams of ember. Past 40 links, one is lit for each node the wallet deals with, thinner and at half strength.
+- **Files touched:** `packages/viz/src/views/GraphView/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-45, BW-06-57
+- **Acceptance:** Every node the wallet deals with keeps a lit link, and there is never more than one between the same two; money comes before a plain link, and a proven one first; a wallet of 40 links or fewer looks as it did (tests); the graph is no slower on the launch desk. Plus the Definition of Done.
+- **Out of scope:** How strong the ribbons of the map are
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)

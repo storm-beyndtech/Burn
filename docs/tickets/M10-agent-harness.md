@@ -91,6 +91,17 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Out of scope:** The limits themselves; the benchmarks (BW-04-16)
 - **Estimate:** XS
 
+BW-10-10 comes from Storm on 2026-12-27, on the agents tab with the pane open.
+
+### BW-10-10 · The totals in a narrow panel
+
+- **Goal:** With the pane open the foot of the waterfall stacked its results three deep between two empty columns, and took their height from the calls. It has two lines there: the calls, their time and their cost, then the results side by side. A tooltip open while the panel narrows stays inside it.
+- **Files touched:** `packages/viz/src/views/WaterfallView/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-10-C03
+- **Acceptance:** At 1440px with the pane open the foot is two lines on the made-up case of 2,000 calls, and one line in a wide panel (test); no figure is left out. Plus the Definition of Done.
+- **Out of scope:** The list of runs beside it
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-10-C01 · ProgressBar (atom)

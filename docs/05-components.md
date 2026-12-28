@@ -15,12 +15,12 @@ No component depends on a component from a later milestone; the generator fails 
 | Atoms | 29 | `packages/ui/src/atoms` |
 | Molecules | 42 | `packages/ui/src/molecules` |
 | Organisms | 12 | `packages/ui/src/organisms` |
-| Viewers | 8 | `packages/viewers/src` |
+| Viewers | 9 | `packages/viewers/src` |
 | Viz parts and views | 11 | `packages/viz/src/{parts,views}` |
 | Shell views | 10 | `packages/shell/src/views` |
 | Chrome | 4 | `packages/shell/src/chrome` |
 | Modes | 5 | `packages/shell/src/modes` |
-| **Total** | **121** | |
+| **Total** | **122** | |
 
 ## Atoms
 
@@ -32,12 +32,12 @@ The smallest pieces. They import only tokens, icons and one Radix primitive at m
 | **Text** | 2 | Text on the type scale, with no free font sizes. | `size: 'xs'|'sm'|'md'|'lg'|'h2'|'h1'`, `weight?: 'regular'|'semibold'`, `tone?: 'default'|'muted'|'faint'|'accent'|'danger'|'success'`, `truncate?: boolean`, `as?` | default · disabled | – | BW-02-C02 |
 | **Mono** | 2 | Monospace text with tabular digits, for code-like values. | `size: 'xs'|'sm'|'md'`, `tone?`, `children` | default · disabled | – | BW-02-C03 |
 | **Separator** | 2 | A `--border-width` rule in `--border` between groups of items. | `orientation: 'horizontal'|'vertical'`, `inset?: 0|1|2` | default | – | BW-02-C04 |
-| **ScrollArea** | 2 | A scroll container with `--scrollbar-size` scrollbars in `--scrollbar-thumb` / `--scrollbar-thumb-hover` on a transparent track (Radix ScrollArea). | `axis?: 'y'|'x'|'both'`, `children` | default · hover | – | BW-02-C05 |
+| **ScrollArea** | 2 | A scroll container with `--scrollbar-size` scrollbars in `--scrollbar-thumb` / `--scrollbar-thumb-hover` on a transparent track, shown while the pointer is over it (Radix ScrollArea). | `axis?: 'y'|'x'|'both'`, `children`, `viewportRef?`, `viewport?` (what else the scrolling element is) | default · hover | – | BW-02-C05 |
 | **VisuallyHidden** | 2 | Content for screen readers only. | `children` | default | – | BW-02-C06 |
 | **Swatch** | 3 | A colour sample for the theme picker and legends. | `token: ColorToken`, `size?: 'sm'|'md'`, `shape?: 'square'|'circle'|'line'` | default | – | BW-03-C01 |
 | **Tooltip** | 3 | A Radix tooltip: `--tooltip-delay` (500ms) first delay, then instant for `--tooltip-skip` (800ms) while moving between triggers. | `content: ReactNode`, `side?`, `kbd?: string[]`, `children` | default · focus | – | BW-03-C02 |
 | **Icon** | 3 | Renders a UI icon by name from the icon registry. This is the only way to draw a UI icon. | `name: IconName`, `size?: 'sm'|'md'|'lg'` (14/16/20), `tone?`, `label?: string` (omitted means aria-hidden) | default · disabled | BW-03-08 | BW-03-C03 |
-| **FileIcon** | 7 | Renders the file or folder icon from the active file-icon theme. | `path: string`, `kind: 'file'|'folder'`, `open?: boolean`, `size?: 'sm'|'md'` | default · disabled | BW-07-01, BW-07-02 | BW-07-C01 |
+| **FileIcon** | 7 | The glyph for a file, in the colour of its kind, or for a folder. | `path: string`, `kind: 'file'|'folder'`, `open?: boolean`, `size?: 'sm'|'md'` | default | Icon (BW-03-C03), BW-03-08 | BW-07-C01 |
 | **Badge** | 6 | A small count or label. | `tone?: 'neutral'|'accent'|'danger'|'warning'|'success'`, `children` | default | – | BW-06-C01 |
 | **StatusDot** | 7 | A `--dot-size` (6px) state dot. No animation. | `tone`, `pulse?: boolean`, `label: string` | default · loading | – | BW-07-C02 |
 | **Spinner** | 7 | A `--spinner-sm` or `--spinner-md` (12 or 16px) activity indicator. Reduced motion shows a static ring. | `size?: 'sm'|'md'`, `label?: string` | loading | – | BW-07-C03 |
@@ -67,14 +67,14 @@ A few atoms with one job. They import atoms and may compose other molecules (for
 | **Address** | 9 | An on-chain address or signature: Mono plus MiddleTruncate. Display only. | `value: string`, `kind?: 'wallet'|'token'|'program'|'tx'`, `head?`, `tail?` | default · hover · empty | Mono (BW-02-C03), MiddleTruncate (BW-08-C01), Tooltip (BW-03-C02) | BW-09-C01 |
 | **StatusBarItem** | 3 | Icon plus text in the status bar, optionally clickable, with a tooltip. | `icon?`, `children`, `tooltip?`, `onClick?` | default · hover · focus · active | Icon (BW-03-C03), Text (BW-02-C02), Tooltip (BW-03-C02) | BW-03-C04 |
 | **ThemeOption** | 3 | A row in the theme picker: swatch strip, name and polarity. | `themeId`, `name`, `polarity: 'dark'|'light'`, `swatches: ColorToken[]`, `selected?` | default · hover · focus · active | Swatch (BW-03-C01), Text (BW-02-C02) | BW-03-C05 |
-| **TreeRow** | 7 | One row of the tree: indent, twistie, FileIcon, label and trailing decorations. | `depth`, `label`, `path`, `kind`, `expanded?`, `selected?`, `focused?`, `decorations?: ReactNode`, `childrenState?: 'idle'|'loading'|'error'` | default · hover · focus · active · disabled · loading · empty · error | FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02), Badge (BW-06-C01), Spinner (BW-07-C03) | BW-07-C07 |
+| **TreeRow** | 7 | One row of the tree: indent, a chevron or a FileIcon, the name, and what stands at the end when it is asked. | `depth`, `label`, `path`, `kind`, `expanded?`, `selected?`, `focused?`, `decorations?: ReactNode` | default · hover · focus · active | FileIcon (BW-07-C01), Icon (BW-03-C03), Text (BW-02-C02) | BW-07-C07 |
 | **ListRow** | 7 | A generic row: icon, primary and secondary text, trailing meta. | `icon?`, `primary`, `secondary?`, `meta?`, `selected?` | default · hover · focus · active · disabled | Icon (BW-03-C03), Text (BW-02-C02) | BW-07-C08 |
 | **SectionHeader** | 6 | A collapsible header for sidebar and inspector sections, with an action slot. The chevron shows with the pointer or the keyboard, and stays when it is shut. | `title`, `collapsed?`, `onToggle`, `actions?: ReactNode`, `count?: number` | default · hover · focus · active | Icon (BW-03-C03) | BW-06-C06 |
 | **EmptyState** | 7 | Icon, one-line title, body and an optional action. Used by every pane. | `icon`, `title`, `body?`, `action?: {label, onClick}` | empty | Icon (BW-03-C03), Text (BW-02-C02), Button (BW-07-C05) | BW-07-C09 |
 | **ErrorState** | 7 | Icon, title, copyable error detail and a retry action. | `title`, `detail?: string`, `onRetry?` | error | Icon (BW-03-C03), Text (BW-02-C02), Button (BW-07-C05), Mono (BW-02-C03) | BW-07-C10 |
 | **LoadingState** | 7 | Skeleton rows. Shows a label only after 300ms, to avoid flashing. | `rows?: number`, `label?` | loading | Skeleton (BW-07-C04), Text (BW-02-C02) | BW-07-C11 |
 | **Menu** | 7 | Radix dropdown and context menus. Exports Menu, ContextMenu, MenuItem, MenuCheckboxItem, MenuSeparator and MenuSub. | `items` or children, with MenuItem taking `icon?`, `label`, `kbd?`, `disabled?`, `danger?` | default · hover · focus · disabled | Icon (BW-03-C03), Text (BW-02-C02), Kbd (BW-07-C06), Separator (BW-02-C04) | BW-07-C12 |
-| **ActivityBarItem** | 7 | One view in the ActivityBar: icon, badge, active marker, hidden dot; draggable onto the Workspace. | `viewId`, `icon`, `label`, `active?`, `hidden?`, `badge?` | default · hover · focus · active | IconButton (BW-06-C02), Badge (BW-06-C01), StatusDot (BW-07-C02) | BW-07-C13 |
+| **ActivityBarItem** | 7 | One view in the ActivityBar: its glyph, a mark while it is the one in use, a dot when it is put away; draggable onto the Workspace. | `viewId`, `icon`, `label`, `place` (shown, behind or hidden), `active?`, `kbd?`, `bar?` (side or bottom), `onClick` | default · hover · focus · active | Icon (BW-03-C03), Tooltip (BW-03-C02) | BW-07-C13 |
 | **SearchField** | 7 | TextInput plus a search icon, clear button and a Kbd hint. | `value`, `onChange`, `placeholder`, `kbd?`, `loading?` | default · hover · focus · loading · empty · error | TextInput (BW-06-C03), Icon (BW-03-C03), IconButton (BW-06-C02), Kbd (BW-07-C06), Spinner (BW-07-C03) | BW-07-C14 |
 | **CommandItem** | 7 | A cmdk row: icon, title, category and keybinding. | `icon?`, `title`, `category?`, `kbd?`, `disabled?` | default · active · disabled | Icon (BW-03-C03), Text (BW-02-C02), Kbd (BW-07-C06) | BW-07-C15 |
 | **Popover** | 7 | A Radix popover with our surface level 3. | `trigger`, `children`, `side?` | default · focus | Surface (BW-02-C01) | BW-07-C16 |
@@ -113,7 +113,7 @@ Bigger, still domain-free pieces. They import molecules and atoms, never other o
 
 | Name | M | Purpose | Props | States | Uses | Ticket |
 |---|---|---|---|---|---|---|
-| **FileTree** | 7 | A virtualised tree (react-arborist) with keyboard parity with VS Code, a context menu and a type-ahead. | `nodes: TreeNode[]`, `selectedIds`, `onOpen`, `onSelect`, `loadChildren?` | default · hover · focus · active · disabled · loading · empty · error | TreeRow (BW-07-C07), Menu (BW-07-C12), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11) | BW-07-C20 |
+| **FileTree** | 7 | A tree of files that draws only the rows in view, moved through with the keys of VS Code and a type-ahead. The folders a row is in stay at the top. | `nodes: TreeNode[]`, `label`, `expanded`, `onExpandedChange`, `selected?`, `onOpen(path, {pin})`, `viewportRef?` | default · hover · focus · active | ScrollArea (BW-02-C05), TreeRow (BW-07-C07) | BW-07-C20 |
 | **CommandPalette** | 7 | Ctrl/Cmd-K for commands and Ctrl/Cmd-P for files (cmdk), with recent items first. | `mode: 'commands'|'files'`, `open`, `onOpenChange` | default · loading · empty · error | SearchField (BW-07-C14), CommandItem (BW-07-C15), EmptyState (BW-07-C09) | BW-07-C21 |
 | **TabStrip** | 7 | The custom dockview tab header: overflow menu, scroll, drag affordance, and the GroupActions slot. | `TabStripProps`: `tabs: {id, title, path?, icon?, active, dirty?, preview?}[]`, `onSelect(id)`, `onClose(id)`, `onReorder?(from, to)`, `actions?: ReactNode` (our own type; the dockview adapter lives in `shell/chrome/Workspace`) | default · hover · focus · active | TabItem (BW-07-C17), IconButton (BW-06-C02), Menu (BW-07-C12), GroupActions (BW-07-C19) | BW-07-C22 |
 | **DataTable** | 9 | A virtualised table (TanStack Table + Virtual) with sort, column resize, sticky header and numeric alignment. | `columns`, `rows`, `sort?`, `onRowOpen?`, `rowHeight` is fixed by the token | default · hover · focus · active · disabled · loading · empty · error | TableHeaderCell (BW-09-C09), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11) | BW-09-C13 |
@@ -136,10 +136,11 @@ One file type each, in `packages/viewers`. They may import ui, case-model, theme
 | **MarkdownViewer** | 9 | unified/remark/rehype rendering with GFM, sanitising, Shiki code blocks, wikilinks and claim blocks with tier gutter marks (from M9). In M9 wikilinks render as plain Links; M9 swaps in EntityChip and claim marks. | `source`, `onLinkOpen` | default · loading · empty · error | Callout (BW-08-C02), Link (BW-09-C03) | BW-09-C19 |
 | **JsonViewer** | 9 | CodeMirror JSON mode with folding, plus a "copy path" action. | `text` | default · loading · empty · error | CodeViewer parts (BW-09-C18), Toolbar (BW-06-C07) | BW-09-C20 |
 | **CsvViewer** | 9 | A CSV or TSV file in a DataTable, with types detected (address, amount, time). | `text`, `delimiter?` | default · loading · empty · error | DataTable (BW-09-C13), Address (BW-09-C01), Amount (BW-09-C02), Timestamp (BW-06-C04) | BW-09-C21 |
-| **ImageViewer** | 9 | Image with fit/actual size, zoom and pan. | `src`, `alt` | default · loading · error | Toolbar (BW-06-C07) | BW-09-C22 |
+| **ImageViewer** | 9 | A picture of the case, whole in the pane until it is asked for larger, and then scrolled. | `src: string|null`, `alt`, `loading?`, `error?`, `onRetry?` | default · loading · error | PaneHeader (BW-09-C06), Toolbar (BW-06-C07), IconButton (BW-06-C02), ScrollArea (BW-02-C05) | BW-09-C22 |
 | **ReceiptViewer** | 9 | One transaction or observation receipt: fields, accounts and links to entities. | `receipt: Receipt|null`, `response?: string` (the file of its bytes), `entities?: {kind, id, label?}[]`, `onOpenEntity`, `onOpenFile`, `loading?`, `error?`, `onRetry?` | default · loading · empty · error | PropertyRow (BW-09-C10), EntityChip (BW-09-C11), ReceiptChip (BW-08-C03) | BW-09-C23 |
 | **AgentCallViewer** | 10 | One agent or API call: request, response, timing, cost and result. | `call: AgentRun`, `onClose?` | default · loading · error | SubjectHeader (BW-09-C27), SectionHeader (BW-06-C06), Badge (BW-06-C01), PropertyRow (BW-09-C10), CodeViewer (BW-09-C18), Amount (BW-09-C02), Timestamp (BW-06-C04) | BW-10-C02 |
 | **QueryResultViewer** | 11 | Result of a pivot, query or trace: DataTable plus a header with the query, counts, cost and 'save as query'. | `result: QueryResult` | default · loading · empty · error | DataTable (BW-09-C13), PaneHeader (BW-09-C06), Toolbar (BW-06-C07), Amount (BW-09-C02) | BW-11-C06 |
+| **PdfViewer** | 9 | A PDF of the case in the browser's own reader, with its pages, search and zoom. No library. | `src: string|null`, `title`, `loading?`, `error?`, `onRetry?`, `supported?` | default · loading · error | PaneHeader (BW-09-C06), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11) | BW-09-C29 |
 
 ## Viz parts and views
 
@@ -165,7 +166,7 @@ App-level views in `packages/shell/src/views`. Like viewers and viz views, each 
 
 | Name | M | Purpose | Props | States | Uses | Ticket |
 |---|---|---|---|---|---|---|
-| **Explorer** | 7 | The case's files as a tree, from the active CaseSource. | none | default · loading · empty · error | FileTree (BW-07-C20), BW-06-01 | BW-07-C23 |
+| **Explorer** | 7 | The case's files as a tree, from the active CaseSource. | `source`, `error?`, `stateKey`, `shown?`, `onOpen(item, {pin})` | default · loading · empty · error | FileTree (BW-07-C20), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11), BW-06-01 | BW-07-C23 |
 | **Search** | 7 | Filename and content search over the open case, results grouped by file. | none | default · loading · empty · error | SearchField (BW-07-C14), ListRow (BW-07-C08), BW-07-07 | BW-07-C24 |
 | **Inspector** | 9 | What the case says about the current selection: what it is, its money and who with, the claims about it by tier, where it is written. Nothing selected, no pane; a part with nothing to say is not drawn. | `index: CaseIndex|null`, `error?`, `headings?` (the note in front; without one there is no Outline), `onJump?`, `store?` (the shared selection) | default · loading | SubjectHeader (BW-09-C27), FlowSection (BW-09-C28), PropertiesSection (BW-09-C14), ClaimsSection (BW-09-C17), ReceiptsSection (BW-08-C04), BacklinksSection (BW-09-C15), OutlineSection (BW-09-C16) | BW-09-C24 |
 | **Entities** | 9 | Wallets, tokens, programs and txs in the case, filterable by kind and tier. | none | default · loading · empty · error | ListRow (BW-07-C08), EntityChip (BW-09-C11), SearchField (BW-07-C14) | BW-09-C25 |
@@ -183,7 +184,7 @@ The fixed frame in `packages/shell/src/chrome`: three bars and the Workspace (th
 | Name | M | Purpose | Props | States | Uses | Ticket |
 |---|---|---|---|---|---|---|
 | **TitleBar** | 2 | Case name, breadcrumbs, palette trigger, mode switch, layout menu. Window drag area on desktop. | none (reads shell state) | default | Breadcrumbs (BW-07-C18), IconButton (BW-06-C02), SegmentedControl (BW-13-C01) | via concern tickets |
-| **ActivityBar** | 2 | 48px rail listing every registered view: click shows or focuses it, a dot marks hidden views, drag a view out onto the Workspace. Bottom bar on mobile. | none | default | ActivityBarItem (BW-07-C13) | via concern tickets |
+| **ActivityBar** | 2 | 48px rail listing every registered view: click brings it into use and a second click puts it away, a dot marks hidden views, drag a view out onto the Workspace. Bottom bar on mobile. | none | default | ActivityBarItem (BW-07-C13) | via concern tickets |
 | **StatusBar** | 2 | 24px row of StatusBarItems: source, case clock, selection count, credit meter, theme, sync. | none | default | StatusBarItem (BW-03-C04), CostMeter (BW-11-C05) | via concern tickets |
 | **Workspace** | 2 | The one dockview instance between the bars. Every view lives in its layout tree; the default arrangement is just its starting JSON. Uses dockview's default tab header until TabStrip and GroupActions land in M7. | none (reads layout state) | default · empty | – | via concern tickets |
 

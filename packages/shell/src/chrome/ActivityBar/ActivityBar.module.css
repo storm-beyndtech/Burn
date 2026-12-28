@@ -1,0 +1,31 @@
+.root {
+  grid-area: activity;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: var(--activitybar-width);
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-0);
+}
+
+/* The line to the panes. The view in use covers it, and so is joined to them. */
+.root::before {
+  position: absolute;
+  inset-block: var(--space-0);
+  inset-inline-end: var(--space-0);
+  border-inline-end: var(--border-width) solid var(--border);
+  content: "";
+}
+
+:global([data-layout="mobile"]) > .root {
+  flex-direction: row;
+  inline-size: 100%;
+  height: var(--activitybar-width);
+}
+
+:global([data-layout="mobile"]) > .root::before {
+  inset: var(--space-0) var(--space-0) auto;
+  border-inline-end: 0;
+  border-block-start: var(--border-width) solid var(--border);
+}

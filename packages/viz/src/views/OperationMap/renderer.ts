@@ -82,13 +82,21 @@ const FLOW_LATE = 34;
 export const flowStep = (ms: number, k: number) =>
   (Math.min(FLOW_LATE, Math.max(0, ms)) * FLOW_SPEED) / Math.max(1, k);
 /** How strong the dots are on a path of a few links, and on one of hundreds, where they add up. */
-const FLOW_INK = [0.72, 0.4] as const;
+const FLOW_INK = [1, 0.6] as const;
 const FLOW_MANY = [12, 240] as const;
 const flowInk = (paths: number) => {
   const [few, many] = FLOW_MANY;
   const share = Math.min(1, Math.max(0, Math.log(paths / few) / Math.log(many / few)));
   return FLOW_INK[0] + (FLOW_INK[1] - FLOW_INK[0]) * share;
 };
+
+/**
+ * A picked path is no narrower than its dots, so none hangs over one edge of it and looks off its
+ * middle (BW-06-56). `DOT` is its radius on a lone line; it is told from the ember
+ * by its colour, at full strength, and not by its size (BW-06-57).
+ */
+const LIT_WIDTH = 2.5;
+const DOT = 1.2;
 
 /** How strongly a lit path is drawn. */
 const LIT = 0.95;
@@ -474,11 +482,12 @@ export function drawMap(
       const count = Math.sqrt(many || firsts.length);
       const wide = role ? Math.min(6, 0.75 + count * 0.6) : Math.min(18, 0.75 + count * 1.25);
       // Each width is a pass over the whole canvas: a dense case has whole pixels only.
-      const width = thread
+      const plain = thread
         ? 1
         : tangled && !role
           ? Math.max(1, Math.round(wide * thin))
           : Math.round(wide * 2) / 2;
+      const width = lit ? Math.max(LIT_WIDTH, plain) : plain;
       const [on = 0, off = 0] = layer === "dust" ? DUST_DASH : TIER_DASH[ribbon.tier ?? "observed"];
       // A dash's round ends reach half the ribbon's width: a wide one needs a wider gap to show.
       const gap = ribbon.tier === "reported" ? off + width : off;
@@ -517,7 +526,7 @@ export function drawMap(
           strength(tier) *
           (late ? FUTURE_LINK : lit ? LIT : focus ? 0.1 : 0.45) *
           (lit ? 1 : detail);
-        const wide = lit && !late ? 2 : 1.25;
+        const wide = lit && !late ? LIT_WIDTH : 1.25;
         const dash = layer === "dust" ? DUST_DASH : dashes ? TIER_DASH[tier ?? "observed"] : [];
         const lines = set.lines(colour, alpha, wide, dash);
         look = { colour, alpha, lines, heads: null };
@@ -846,7 +855,7 @@ export function drawFlow(
   // As thin as the replay's: thinner close up, where each wire has its own, than on the ribbons,
   // and thinner again once the columns stand close together.
   const near = Math.min(1, Math.max(0.6, gapOf(scene, camera.k) / 90));
-  const r = (1.2 + 0.4 * mix) * near * ink;
+  const r = (DOT + 0.4 * mix) * near * ink;
   const skip =
     camera.k >= 2
       ? 2 ** -Math.floor(Math.log2(camera.k))
