@@ -17,6 +17,7 @@ export const sizes = {
   inspectorMin: "320px",
   inspectorMax: "480px",
   paletteWidth: "640px",
+  proseWidth: "720px",
   dotSize: "6px",
   scrollbarSize: "8px",
   spinnerSm: "12px",

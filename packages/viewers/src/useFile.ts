@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ViewerProps } from "./types";
 
+/** Bytes that aren't UTF-8 are an error: showing them with holes would misquote the file. */
+export function textOf(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("It isn't text (UTF-8).");
+  }
+}
+
 type Read<T> = { path: string; value?: T; error?: string };
 
 /**

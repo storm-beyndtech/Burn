@@ -15,6 +15,7 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 | `language` | `'json' \| 'text'`       | `'text'` | `json` has colours and folds, also for one value a line (`.jsonl`)                  |
 | `readOnly` | `boolean`                | `true`   |                                                                                     |
 | `bare`     | `boolean`                | `false`  | Only the text, for a few lines inside another pane: no title, line numbers or folds |
+| `untitled` | `boolean`                | `false`  | No header, under one that another viewer shows                                      |
 | `place`    | `{ line?: number }`      | –        | The line to bring into view and mark, counted from 1. A new object goes there again |
 | `onChange` | `(text: string) => void` | –        | Called with the whole text after an edit                                            |
 | `loading`  | `boolean`                | `false`  | Holds the place                                                                     |

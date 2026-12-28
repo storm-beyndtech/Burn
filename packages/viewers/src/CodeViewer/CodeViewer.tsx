@@ -22,7 +22,7 @@ import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers } from 
 import { type RefObject, useEffect, useRef } from "react";
 import { gunzip, isGzip } from "../gunzip";
 import type { ViewerProps } from "../types";
-import { useFile } from "../useFile";
+import { textOf, useFile } from "../useFile";
 import styles from "./CodeViewer.module.css";
 
 export type CodeLanguage = "json" | "text";
@@ -37,6 +37,8 @@ export type CodeViewerProps = {
   readOnly?: boolean;
   /** Only the text, for a few lines inside another pane: no title, line numbers or folds. */
   bare?: boolean;
+  /** Leave the title out, for a viewer that shows its own over the text. */
+  untitled?: boolean;
   /** The line to bring into view and mark, counted from 1. A new object goes there again. */
   place?: { line?: number } | undefined;
   /** Called with the whole text after an edit, when `readOnly` is false. */
@@ -161,6 +163,7 @@ export function CodeViewer({
   language = "text",
   readOnly = true,
   bare = false,
+  untitled = false,
   place,
   onChange,
   loading = false,
@@ -190,7 +193,7 @@ export function CodeViewer({
       aria-label={title}
       className={[styles.root, bare && styles.bare, className].filter(Boolean).join(" ")}
     >
-      {!bare && (
+      {!bare && !untitled && (
         <PaneHeader
           title={title}
           {...(shown &&
@@ -222,15 +225,6 @@ export function CodeViewer({
 /** By the ending, and for `page.json.gz` by the ending of what is inside. One value a line is JSON too. */
 export const languageOf = (path: string): CodeLanguage =>
   /\.(?:json|jsonl|ndjson|canvas)(?:\.gz)?$/i.test(path) ? "json" : "text";
-
-/** Bytes that aren't UTF-8 are an error: showing them with holes would misquote the file. */
-function textOf(bytes: Uint8Array): string {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    throw new Error("It isn't text (UTF-8).");
-  }
-}
 
 async function unpackedText(bytes: Uint8Array): Promise<string> {
   const text = textOf(await gunzip(bytes));
