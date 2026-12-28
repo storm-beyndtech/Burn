@@ -1,6 +1,6 @@
 # ADR-017: TanStack Table + Virtual for tables
 
-- **Status:** accepted
+- **Status:** accepted. ADR-049 (proposed) would supersede it
 - **Date:** 2026-11-27
 - **Deciders:** Storm (Victor Nwachukwu)
 

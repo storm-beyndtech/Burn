@@ -137,7 +137,7 @@ The tokens are in [04-design-tokens](04-design-tokens.md), and they land in M2.
 | Library | Skin | Checked by |
 |---|---|---|
 | dockview | `themes/skins/dockview.css` (maps its `--dv-*` variables to ours, including sashes, drop overlays, floating and popout groups) | Theme coverage test with a Workspace open |
-| CodeMirror 6 | `themes/skins/codemirror.ts` (EditorView theme plus HighlightStyle) | Coverage, plus a pixel test against Shiki |
+| CodeMirror 6 | `themes/skins/codemirror.ts` (one EditorView theme for code, one for notes, and one HighlightStyle) | Coverage |
 | Radix | Styled only through our atoms and molecules | Coverage |
 | sonner (toasts) | `themes/skins/sonner.css` | Coverage |
 | sigma | `themes/skins/sigma.ts` (reads `tokens.js`, updates on `themechange`) | Map screenshot per theme |

@@ -20,8 +20,7 @@ If a token is missing, loading fails and the error names the missing token.
 
 1. `ThemeProvider` writes the colour tokens as CSS variables on `:root`. Nothing remounts.
 2. It fires a `themechange` event. The sigma and visx skins listen and update their colours in place: sigma refreshes its settings. The CodeMirror skin is written in our CSS variables, so step 1 already recoloured it.
-3. The Shiki theme is regenerated from the syntax tokens, so code blocks get re-highlighted lazily, only where they're visible.
-4. The choice is saved to localStorage. The first run follows `prefers-color-scheme`.
+3. The choice is saved to localStorage. The first run follows `prefers-color-scheme`.
 
 The budget is under 100ms to visible switch, with open tabs and scroll positions kept.
 

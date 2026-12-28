@@ -243,6 +243,7 @@ Named uses (each is its own token, so components never pick a space step themsel
 | `--sidebar-min` / `--sidebar-max` | 240px / 360px |
 | `--inspector-min` / `--inspector-width` / `--inspector-max` | 320px / 360px / 480px (the right side: narrowest, as it opens, widest) |
 | `--palette-width` | 640px |
+| `--prose-width` | 720px (the column a note is read in) |
 | `--dot-size` | 6px (StatusDot) |
 | `--scrollbar-size` | 8px (ScrollArea thumb and hit area) |
 | `--spinner-sm` / `--spinner-md` | 12px / 16px |

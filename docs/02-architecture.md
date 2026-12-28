@@ -35,7 +35,7 @@ Rules, enforced by dependency-cruiser (see [03-folder-structure](03-folder-struc
 |---|---|---|
 | `packages/config` | `@burn/config` | Shared tsconfig, stylelint, dependency-cruiser configs |
 | `packages/tokens` | `@burn/tokens` | Token source in TypeScript, plus generated `tokens.css` and `tokens.js` |
-| `packages/themes` | `@burn/themes` | Theme schema, built-in themes, ThemeProvider, third-party skins, Shiki bridge, VS Code importer |
+| `packages/themes` | `@burn/themes` | Theme schema, built-in themes, ThemeProvider, third-party skins, VS Code importer |
 | `packages/icons` | `@burn/icons` | Icon names, registry, Lucide set, the file icons from Seti, the Burn set later |
 | `packages/ui` | `@burn/ui` | Atoms, molecules, organisms |
 | `packages/case-model` | `@burn/case-model` | Schemas, the prepared-case v2 import (ADR-021), models, the `CaseSource` interface and FixtureSource, the knowledge-graph index (extractors, indexer, query API), pivots, queries, traces, analyst log, audits, pure state machines |
@@ -235,12 +235,12 @@ Each library is fenced to one place by lint, so swapping one later touches one p
 | lucide-react | ISC | `packages/icons/src/sets/lucide.ts` only |
 | dockview-react (not dockview-enterprise) | MIT | `shell/chrome/Workspace`, `shell/layout`, `themes/skins/dockview.css` |
 | react-arborist | MIT | Not installed. The tree is our own code (ADR-047) |
-| @tanstack/react-table, @tanstack/react-virtual | MIT | `ui/organisms/DataTable` |
+| @tanstack/react-table, @tanstack/react-virtual | MIT | Not installed. The table is our own code (ADR-049) |
 | cmdk | MIT | `ui/organisms/CommandPalette` |
 | sonner | MIT | `ui/molecules/Toast` |
-| @codemirror/*, @lezer/highlight | MIT | `packages/viewers`, `themes/skins/codemirror.ts` |
-| shiki | MIT | `packages/viewers`, `themes/syntax` |
-| unified, remark-*, rehype-* | MIT | `viewers/MarkdownViewer` |
+| @codemirror/*, @lezer/* | MIT | `packages/viewers`, `themes/skins/codemirror.ts` |
+| shiki | MIT | Not installed. Code takes the CodeMirror skin (ADR-048) |
+| unified, remark-*, rehype-* | MIT | Not installed. `@lezer/markdown` reads notes (ADR-048) |
 | sigma | MIT | `packages/viz` |
 | graphology | MIT | `case-model/src/graph` (index), `packages/viz` |
 | @visx/*, d3-* | MIT / ISC | `packages/viz` |

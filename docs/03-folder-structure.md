@@ -87,7 +87,6 @@ packages/
 │       ├── themes/                # rugburn-dark.json … imported/ (M18)
 │       ├── provider/{ThemeProvider.tsx, useTheme.ts}
 │       ├── skins/{dockview.css, codemirror.ts, sigma.ts, visx.ts, sonner.css}
-│       ├── syntax/shiki-theme.ts
 │       └── importer/vscode.ts     # M18
 └── icons/
     └── src/
