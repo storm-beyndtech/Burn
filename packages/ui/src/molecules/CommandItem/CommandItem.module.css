@@ -1,0 +1,57 @@
+.root {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--palette-item-height);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-ui);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The column is there with or without a glyph, so titles line up. */
+.icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: var(--icon-md);
+}
+
+.title {
+  flex: none;
+  max-inline-size: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+/* A folder gives way before the name does, and keys stay at the end. */
+.category {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typed {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+.root[aria-selected="true"] {
+  background: var(--selection-bg);
+  color: var(--text);
+}
+
+.root[aria-disabled="true"] {
+  cursor: default;
+  opacity: var(--opacity-disabled);
+}

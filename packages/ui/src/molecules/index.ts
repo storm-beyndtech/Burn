@@ -4,6 +4,7 @@ export * from "./Address";
 export * from "./Callout";
 export * from "./ClaimRow";
 export * from "./ColorGroupRow";
+export * from "./CommandItem";
 export * from "./CopyableValue";
 export * from "./EmptyState";
 export * from "./EntityChip";
