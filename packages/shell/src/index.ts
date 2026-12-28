@@ -12,6 +12,7 @@ export {
   type ProposalDesk,
   proposalCommands,
 } from "./commands/proposals";
+export { type ContextKeys, holds } from "./context-keys";
 export { Frame, type FrameProps } from "./Frame";
 export {
   bindKeys,

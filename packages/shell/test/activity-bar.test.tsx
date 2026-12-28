@@ -16,7 +16,7 @@ vi.hoisted(() => {
   scope.WebGL2RenderingContext ??= constants;
 });
 
-const state = { places: {}, active: undefined };
+const state = { places: {} as Record<string, string>, active: undefined };
 const layout = { subscribe: () => () => {}, getState: () => state } as unknown as Layout;
 const views = createViewsRegistry(placeholderViews(defaultArrangement));
 const bar = (mobile: boolean) =>
@@ -26,7 +26,10 @@ const bar = (mobile: boolean) =>
     </TooltipProvider>,
   );
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  state.places = {};
+});
 
 it("ends with the mark, which has no name and is no button", () => {
   bar(false);
@@ -39,4 +42,23 @@ it("ends with the mark, which has no name and is no button", () => {
 it("leaves the whole bar to the views on a phone", () => {
   bar(true);
   expect(screen.queryByTestId("burn-mark")).toBeNull();
+});
+
+// BW-07-34: Files and Search share the left side.
+it("says a view is put away only when it is", () => {
+  const explorer = views.list().find(({ id }) => id === "explorer")?.title ?? "";
+  const item = (name: string) => screen.queryByRole("button", { name });
+  state.places = { explorer: "shown", search: "hidden", map: "hidden" };
+  bar(false);
+  expect(item("search")).toBeInTheDocument();
+  expect(item("map, hidden")).toBeInTheDocument();
+  cleanup();
+  state.places = { explorer: "hidden", search: "shown" };
+  bar(false);
+  expect(item(explorer)).toBeInTheDocument();
+  cleanup();
+  state.places = { explorer: "hidden", search: "hidden" };
+  bar(false);
+  expect(item(`${explorer}, hidden`)).toBeInTheDocument();
+  expect(item("search")).toBeInTheDocument();
 });

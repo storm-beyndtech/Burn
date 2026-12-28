@@ -13,30 +13,46 @@ export function ActivityBar({
   layout,
   views,
   mobile,
+  onPress = layout.press,
 }: {
   layout: Layout;
   views: ViewsRegistry;
   mobile: boolean;
+  /** A click on a view's item. */
+  onPress?: (id: string) => void;
 }) {
   const { places, active } = useSyncExternalStore(layout.subscribe, layout.getState);
   const listed = useSyncExternalStore(views.subscribe, views.list).filter(
     ({ defaultPlacement }) => defaultPlacement !== "right",
   );
+  // The left side shows one view at a time, so the others there are behind it, not put away. Search
+  // is never put away: nothing of a case is missing while it isn't open.
+  const left = listed.some(
+    ({ id, defaultPlacement }) => defaultPlacement === "left" && places[id] === "shown",
+  );
+  const placeOf = ({ id, defaultPlacement }: (typeof listed)[number]) =>
+    places[id] === "hidden" && (id === "search" || (left && defaultPlacement === "left"))
+      ? "behind"
+      : (places[id] ?? "behind");
   return (
     <nav className={styles.root} aria-label="Views" data-testid="activity-bar">
-      {listed.map(({ id, title, icon }) => (
-        <ActivityBarItem
-          key={id}
-          viewId={id}
-          icon={icon}
-          label={title}
-          place={places[id] ?? "behind"}
-          active={active === id}
-          bar={mobile ? "bottom" : "side"}
-          {...(id === "explorer" && !mobile && { kbd: ["Ctrl", "B"] })}
-          onClick={() => layout.press(id)}
-        />
-      ))}
+      {listed.map((view) => {
+        const { id, title, icon } = view;
+        return (
+          <ActivityBarItem
+            key={id}
+            viewId={id}
+            icon={icon}
+            label={title}
+            place={placeOf(view)}
+            active={active === id}
+            bar={mobile ? "bottom" : "side"}
+            {...(id === "explorer" && !mobile && { kbd: ["Ctrl", "B"] })}
+            {...(id === "search" && !mobile && { kbd: ["Ctrl", "Shift", "F"] })}
+            onClick={() => onPress(id)}
+          />
+        );
+      })}
       {!mobile && <BurnMark />}
     </nav>
   );

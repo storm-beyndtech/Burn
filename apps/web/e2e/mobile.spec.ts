@@ -30,11 +30,12 @@ test("at 390px the frame matches the mobile wireframe", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("frame")).toHaveAttribute("data-layout", "mobile");
 
-  // The Workspace over the ActivityBar. No StatusBar.
+  // The title bar, the Workspace, the ActivityBar. No StatusBar.
+  const top = (await page.getByRole("banner").boundingBox())?.height ?? 0;
   const workspace = await page.getByTestId("workspace").boundingBox();
   const bar = await page.getByTestId("activity-bar").boundingBox();
-  expect(workspace).toMatchObject({ x: 0, y: 0, width: phone.width });
-  expect(bar?.y).toBe(workspace?.height);
+  expect(workspace).toMatchObject({ x: 0, y: top, width: phone.width });
+  expect(bar?.y).toBe(top + (workspace?.height ?? 0));
   expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(phone.height);
   await expect(page.getByTestId("statusbar")).toBeHidden();
 

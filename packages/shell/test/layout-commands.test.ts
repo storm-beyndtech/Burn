@@ -33,7 +33,9 @@ describe("the layout's commands", () => {
   });
 
   it("are all there for the keys that ask for them", () => {
-    const ids = new Set([...commandsOf().map(({ id }) => id), "view.toggle.inspector"]);
+    // What the Frame adds beside the layout's own.
+    const frames = ["view.toggle.inspector", "palette.commands", "palette.files", "search.case"];
+    const ids = new Set([...commandsOf().map(({ id }) => id), ...frames]);
     expect(defaultKeybindings.filter(({ command }) => !ids.has(command))).toEqual([]);
   });
 

@@ -4,6 +4,8 @@ import { sizes } from "@burn/tokens";
 export interface ArrangedView {
   id: string;
   title: string;
+  /** In the bar until it is asked for. */
+  away?: true;
 }
 
 /** An edge group: a dockview group docked to one side of the Workspace, sized from tokens. */
@@ -39,8 +41,11 @@ export const defaultArrangement: Arrangement = {
     initialSize: px(sizes.sidebarMin),
     minimumSize: px(sizes.sidebarMin),
     maximumSize: px(sizes.sidebarMax),
-    // Search and Entities join here as they are built.
-    views: [{ id: "explorer", title: "files" }],
+    // One at a time: the bar goes from one to the other. Entities joins them when it is built.
+    views: [
+      { id: "explorer", title: "files" },
+      { id: "search", title: "search", away: true },
+    ],
   },
   centre: [
     { id: "map", title: "map" },

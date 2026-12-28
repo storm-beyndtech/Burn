@@ -8,6 +8,7 @@ import {
   type ItemViewProps,
   placeholderViews,
   Runs,
+  Search,
   useItems,
   useViewState,
   type ViewEntry,
@@ -137,6 +138,26 @@ function ExplorerPanel({ stateKey }: ViewProps) {
   );
 }
 
+/** Words in any file. A compressed one is searched as what is inside it, as its viewer shows it. */
+function SearchPanel({ stateKey }: ViewProps) {
+  const { source, error } = useCase();
+  const { open } = useItems();
+  const readable = useMemo(
+    () =>
+      source && {
+        list: () => source.list(),
+        watch: source.watch.bind(source),
+        read: async (path: string) => {
+          const bytes = await source.read(path);
+          if (!/\.gz$/i.test(path)) return bytes;
+          return (await import("@burn/viewers")).gunzip(bytes);
+        },
+      },
+    [source],
+  );
+  return <Search source={readable} error={error} stateKey={stateKey} onOpen={open} />;
+}
+
 /** Loaded with the first file opened: the viewers bring the text editor. */
 const FileViewer = lazy(async () => {
   const { viewers } = await import("@burn/viewers");
@@ -230,6 +251,7 @@ const real: Record<string, ComponentType<ViewProps>> = {
   inspector: InspectorPanel,
   map: MapPanel,
   proof: ProofPanel,
+  search: SearchPanel,
   timeline: TimelinePanel,
   waterfall: WaterfallPanel,
 };
@@ -253,6 +275,13 @@ export function caseViews(): ViewsRegistry {
   );
 }
 
+/** What the case's own first note calls it. A note without a title has only its file's name. */
+function caseTitle(index: LoadedCase["index"] | null): string | undefined {
+  const about = "note:00_CASE.md";
+  const label = index?.graph.hasNode(about) ? index.graph.getNodeAttributes(about).label : "";
+  return label === "" || label === "00_CASE" ? undefined : label;
+}
+
 /** The frame on the open case: its right side is there while something the case holds is picked. */
 export function CaseFrame({
   views,
@@ -262,10 +291,20 @@ export function CaseFrame({
   /** What the case's layout is kept under. */
   name?: string;
 }) {
-  const { index, runs } = useCase();
+  const { index, runs, source } = useCase();
   const picked = useSelection((state) => state.selectedIds.at(-1));
   const detail =
     picked !== undefined &&
     (index?.graph.hasNode(picked) || runs?.some((call) => callNode(call) === picked) || false);
-  return <Frame views={views} viewers={itemViewers} detail={detail} name={name} />;
+  const title = useMemo(() => caseTitle(index), [index]);
+  return (
+    <Frame
+      views={views}
+      viewers={itemViewers}
+      detail={detail}
+      name={name}
+      files={source}
+      {...(title !== undefined && { title })}
+    />
+  );
 }

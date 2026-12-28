@@ -206,6 +206,19 @@ describe("the bar", () => {
     await waitFor(() => expect(bar("files, hidden")).toBeInTheDocument());
   });
 
+  it("shows the files or the search at the left, one at a time (BW-07-34)", async () => {
+    setup();
+    await pick("a.md");
+    // Closed until asked for, and that isn't said as if someone had put it away.
+    expect(bar("search")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.keyDown(window, { code: "KeyF", ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(bar("search")).toHaveAttribute("aria-pressed", "true"));
+    expect(bar("files")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(bar("files"));
+    await waitFor(() => expect(bar("files")).toHaveAttribute("aria-pressed", "true"));
+    expect(bar("search")).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("has no strip over the files until another view stands with them (BW-07-30)", async () => {
     setup();
     await pick("a.md");

@@ -4,6 +4,7 @@ import type { ViewEntry } from "../registries/views";
 
 /** The layout commands without keys, and why. */
 export const LAYOUT_WITHOUT_KEYS: Readonly<Record<string, string>> = {
+  "layout.stretch": "Dragging the timeline's edge or its own button is nearer.",
   "layout.reset": "It moves everything at once: too much for a key pressed by mistake.",
 };
 
@@ -24,9 +25,9 @@ export function layoutCommands(layout: Layout, views: readonly ViewEntry[]): rea
     ["popout", "Open in a window", () => layout.popOut()],
   ] as const;
   const whole = [
-    ["undo", "Undo layout change", layout.undo],
-    ["redo", "Redo layout change", layout.redo],
-    ["reset", "Reset layout", layout.reset],
+    ["undo", "Undo layout change", layout.undo, "canUndo"],
+    ["redo", "Redo layout change", layout.redo, "canRedo"],
+    ["reset", "Reset layout", layout.reset, "!mobile"],
   ] as const;
   return [
     ...views
@@ -37,6 +38,7 @@ export function layoutCommands(layout: Layout, views: readonly ViewEntry[]): rea
           title: `Show ${title}`,
           category: "View",
           icon,
+          inPalette: `view.${id} != shown`,
           run: () => layout.show(id),
         },
         {
@@ -44,6 +46,7 @@ export function layoutCommands(layout: Layout, views: readonly ViewEntry[]): rea
           title: `Hide ${title}`,
           category: "View",
           icon,
+          when: `view.${id} == shown`,
           run: () => layout.hide(id),
         },
         {
@@ -51,6 +54,7 @@ export function layoutCommands(layout: Layout, views: readonly ViewEntry[]): rea
           title: `Show or hide ${title}`,
           category: "View",
           icon,
+          inPalette: false as const,
           run: () => layout.toggle(id),
         },
       ]),
@@ -59,8 +63,23 @@ export function layoutCommands(layout: Layout, views: readonly ViewEntry[]): rea
       id: `group.${id}`,
       title,
       category: "Layout",
+      when: "!mobile",
       run,
     })),
-    ...whole.map(([id, title, run]) => ({ id: `layout.${id}`, title, category: "Layout", run })),
+    {
+      id: "layout.stretch",
+      title: "Expand or shrink the timeline",
+      category: "Layout",
+      icon: "timeline" as const,
+      when: "!mobile && view.timeline != hidden",
+      run: () => layout.stretch(),
+    },
+    ...whole.map(([id, title, run, when]) => ({
+      id: `layout.${id}`,
+      title,
+      category: "Layout",
+      when,
+      run,
+    })),
   ];
 }
