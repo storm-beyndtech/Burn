@@ -26,9 +26,9 @@
 | `.ws` `background: var(--study-recess)` | `Frame.module.css` background `--surface-2` (Burn Dark recess) |
 | `.ws` `grid-template-rows: 44px …` (layer) | `--titlebar-height` 44px (BW-02-13) |
 | `.ws-title` `background: --study-chrome`, `border-bottom: 1px --line` | TitleBar on Surface level 0, `border-block-end: --border-width --border` |
-| `.ws-title` `display: flex; align-items: center; gap: .75rem; padding: 0 .75rem 0 .5rem` | flex, centred, `gap: --space-3`, `padding-inline: --space-2 --space-3` |
+| `.ws-title` `display: flex; align-items: center; gap: .75rem; padding: 0 .75rem 0 .5rem` | a grid of three, so the button stands in the middle whatever the title is, `gap: --space-3`, `padding-inline: --space-4` (BW-07-10) |
 | `.ws-title strong` editorial face, `.875rem`, weight 600, ellipsis | Text `size="lg"` (14px), semibold, truncate, `font-family: --font-editorial` |
-| `.ws-title__id` mono muted | not yet: no case before M4; the question slot shows the product name |
+| `.ws-title__id` mono muted | left out: the case's own title says which it is (BW-07-10). The button for the palette is ours; the replay has none |
 | `.ws-rail` `background: --study-chrome`, `border-right: 1px --line` | ActivityBar on Surface level 0, `border-inline-end` |
 | `.ws-rail` column, centred, `gap: .25rem`, `padding-top: .5rem` | column, centred, `gap: --space-1`, `padding-block-start: --space-2` |
 | `.ws-dock` `background: --study-chrome`, `border-top: 1px --line` | StatusBar on Surface level 0, `border-block-start` |

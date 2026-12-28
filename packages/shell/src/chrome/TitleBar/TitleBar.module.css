@@ -1,0 +1,73 @@
+/* Replay `.ws-title` on the chrome surface: the case at the start, one line under the row. The
+   way to find things stands in the middle of the window, whatever the title's length. */
+.root {
+  box-sizing: border-box;
+  grid-area: title;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--sidebar-max)) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--titlebar-height);
+  padding-inline: var(--space-4);
+  border-block-end: var(--border-width) solid var(--border);
+}
+
+.title {
+  margin: var(--space-0);
+  font-family: var(--font-editorial);
+}
+
+/* A quiet field to press: it reads as somewhere to type, and typing happens in the palette. */
+.find {
+  box-sizing: border-box;
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  height: var(--control-md);
+  padding-inline: var(--space-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.words {
+  flex: 1;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+
+.find:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* On a phone the title takes the row, and the words and keys go: the glass is enough. */
+:global([data-layout="mobile"]) > .root {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:global([data-layout="mobile"]) .find {
+  justify-content: center;
+  inline-size: var(--control-md);
+}
+
+:global([data-layout="mobile"]) :is(.words, .keys) {
+  position: absolute;
+  overflow: hidden;
+  width: var(--border-width);
+  height: var(--border-width);
+  clip-path: inset(50%);
+}
