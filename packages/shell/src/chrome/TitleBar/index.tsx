@@ -16,9 +16,11 @@ export type TitleBarProps = {
 export function TitleBar({ title, kbd, onFind }: TitleBarProps) {
   return (
     <Surface level={0} as="header" className={styles.root} data-testid="titlebar">
-      <Text as="h1" size="lg" weight="semibold" truncate className={styles.title} title={title}>
-        {title}
-      </Text>
+      {title !== undefined && (
+        <Text as="h1" size="lg" weight="semibold" truncate className={styles.title} title={title}>
+          {title}
+        </Text>
+      )}
       <button type="button" className={styles.find} aria-haspopup="dialog" onClick={onFind}>
         <Icon name="search" size="sm" />
         <span className={styles.words}>Find a file or a command</span>

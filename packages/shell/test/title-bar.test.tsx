@@ -18,5 +18,5 @@ it("says which case is open, and opens the palette", () => {
 
 it("puts nothing in place of a title it doesn't have", () => {
   render(<TitleBar kbd={["Mod", "P"]} onFind={() => {}} />);
-  expect(screen.queryByText(/untitled|loading|no case/i)).toBeNull();
+  expect(screen.queryByRole("heading")).toBeNull();
 });
