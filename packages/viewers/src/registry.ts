@@ -1,4 +1,5 @@
 import { CodeTab } from "./CodeViewer";
+import { isTableFile, TableTab } from "./CsvViewer";
 import { ImageTab, isImageFile } from "./ImageViewer";
 import { isNoteFile, NoteTab } from "./MarkdownViewer";
 import { isPdfFile, PdfTab } from "./PdfViewer";
@@ -37,6 +38,13 @@ export const viewers: readonly Viewer[] = [
     icon: "open-file",
     canOpen: ({ type, id }) => type === "file" && isNoteFile(id),
     component: NoteTab,
+  },
+  {
+    id: "table",
+    title: "Table",
+    icon: "open-file",
+    canOpen: ({ type, id }) => type === "file" && isTableFile(id),
+    component: TableTab,
   },
   // Any file is text until it says it isn't, so this one comes last.
   {

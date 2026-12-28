@@ -1,5 +1,6 @@
 export * from "./AgentCallViewer";
 export * from "./CodeViewer";
+export * from "./CsvViewer";
 export * from "./ImageViewer";
 export type { CaseLinks } from "./links";
 export * from "./MarkdownViewer";
