@@ -58,6 +58,7 @@ describe("views registry", () => {
     expect(ids).toEqual([
       "explorer",
       "search",
+      "entities",
       "map",
       "graph",
       "proof",
