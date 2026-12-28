@@ -100,6 +100,29 @@ const DOT = 1.2;
 
 /** How strongly a lit path is drawn. */
 const LIT = 0.95;
+/**
+ * Lit at full strength, the hundreds of links of a busy wallet are one block of ember. Past the
+ * first of these many pairs of wallets they soften and their ribbons narrow, down to `LIT_SOFT` and
+ * a single line's width at the second (BW-06-59).
+ */
+const LIT_MANY = [40, 120] as const;
+const LIT_SOFT = 0.4;
+const crowding = new WeakMap<Focus, number>();
+/** 0 is a path to read in full, 1 a wallet that deals with so many that its links add up. */
+function crowded(focus: Focus, scene: Scene): number {
+  let share = crowding.get(focus);
+  if (share === undefined) {
+    const pairs = new Set<string>();
+    for (const id of focus.edges) {
+      const edge = scene.edge.get(id);
+      if (edge) pairs.add(`${edge.from}|${edge.to}`);
+    }
+    const [few, many] = LIT_MANY;
+    share = Math.min(1, Math.max(0, Math.log(pairs.size / few) / Math.log(many / few)));
+    crowding.set(focus, share);
+  }
+  return share;
+}
 const FUTURE_NODE = 0.07;
 const FUTURE_LINK = 0.035;
 /** Half a capsule's width, in pixels. */
@@ -380,6 +403,8 @@ export function drawMap(
   const single = scene.funds <= SINGLE_LINKS;
   /** Dashes are costly over many links, and unreadable from afar: there the colour says the tier. */
   const dashes = camera.k >= 0.5;
+  const crowd = focus ? crowded(focus, scene) : 0;
+  const litInk = LIT + (LIT_SOFT - LIT) * crowd;
   const isLit = (id: string) => focus?.edges.has(id) ?? false;
   const inWindow = (id: string) => brushed === null || brushed.edges.has(id);
   const jobColour = (job: JobKind) => (job === "unknown" ? skin.node.rest : skin.job[job]);
@@ -470,7 +495,7 @@ export function drawMap(
         (many === 0
           ? FUTURE_LINK * 1.7
           : lit
-            ? LIT
+            ? litInk
             : focus
               ? 0.1
               : role
@@ -487,7 +512,7 @@ export function drawMap(
         : tangled && !role
           ? Math.max(1, Math.round(wide * thin))
           : Math.round(wide * 2) / 2;
-      const width = lit ? Math.max(LIT_WIDTH, plain) : plain;
+      const width = lit ? Math.max(LIT_WIDTH, Math.round(plain * (1 - crowd) * 2) / 2) : plain;
       const [on = 0, off = 0] = layer === "dust" ? DUST_DASH : TIER_DASH[ribbon.tier ?? "observed"];
       // A dash's round ends reach half the ribbon's width: a wide one needs a wider gap to show.
       const gap = ribbon.tier === "reported" ? off + width : off;
@@ -524,7 +549,7 @@ export function drawMap(
         const colour = colourOf(layer, tier);
         const alpha =
           strength(tier) *
-          (late ? FUTURE_LINK : lit ? LIT : focus ? 0.1 : 0.45) *
+          (late ? FUTURE_LINK : lit ? litInk : focus ? 0.1 : 0.45) *
           (lit ? 1 : detail);
         const wide = lit && !late ? LIT_WIDTH : 1.25;
         const dash = layer === "dust" ? DUST_DASH : dashes ? TIER_DASH[tier ?? "observed"] : [];

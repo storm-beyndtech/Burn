@@ -308,6 +308,35 @@ describe("a tangled case (BW-06-49)", () => {
     const lit = runsOf({ focus }).filter(({ alpha }) => alpha > 0.5);
     expect(lit.reduce((sum, { count }) => sum + count, 0)).toBe(13);
   });
+
+  // BW-06-59: what a pick of these links looks like, against the rest of the map.
+  const picked = (of: (edge: MapEdge) => boolean) => {
+    const lit = edges.filter(of);
+    const nodes = new Set(lit.flatMap(({ from, to }) => [from, to]));
+    const runs = runsOf({ focus: { nodes, edges: new Set(lit.map(({ id }) => id)) } });
+    const strong = Math.max(...runs.map(({ alpha }) => alpha));
+    return { strong, wide: Math.max(...runs.map(({ width }) => width)), runs };
+  };
+
+  it("softens and narrows the links of a wallet that has very many, and still tells them apart", () => {
+    const few = picked(({ from }) => from === "a3");
+    const some = picked(({ from }) => payers.indexOf(from) < 5);
+    const all = picked(() => true);
+    expect(few.strong).toBe(0.95);
+    expect(some.strong).toBeLessThan(few.strong);
+    expect(all.strong).toBeLessThan(some.strong);
+    expect(all.wide).toBeLessThan(few.wide);
+    // What is off the path is at 0.1.
+    expect(all.strong).toBeGreaterThanOrEqual(0.4);
+    // The dots are 2.4 pixels across from afar, and stay inside their line.
+    expect(all.wide).toBeGreaterThanOrEqual(2.4);
+  });
+
+  it("goes by how many wallets are dealt with, not by how often they paid", () => {
+    // 52 links, between 13 pairs.
+    const across = picked(({ from, to }) => from.slice(1) === to.slice(1));
+    expect(across.strong).toBe(0.95);
+  });
 });
 
 describe("looks", () => {
