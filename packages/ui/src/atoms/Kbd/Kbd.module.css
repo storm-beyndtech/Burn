@@ -1,0 +1,16 @@
+/* The same chips as the keys in a Tooltip. */
+.root {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-half);
+}
+
+.key {
+  padding: var(--space-0) var(--space-1);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+}
