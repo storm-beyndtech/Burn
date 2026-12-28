@@ -4,7 +4,7 @@ Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-10, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10. BW-09-11, BW-09-C22 and BW-09-C29 come with the Explorer, so that the files it lists open. BW-09-04, BW-09-C19, BW-09-C13 and BW-09-C21 come next, so that notes and tables read as what they are.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-10, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10. BW-09-11, BW-09-C22 and BW-09-C29 come with the Explorer, so that the files it lists open. BW-09-04, BW-09-C19, BW-09-C13 and BW-09-C21 come next, so that notes and tables read as what they are. BW-09-C25 and BW-09-12 follow, and BW-09-C26 closes with them.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -113,6 +113,15 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 - **Depends on:** BW-09-C18, BW-09-01
 - **Acceptance:** What shows is every byte of the file inside (test); one that is cut short, isn't gzip, isn't text or holds several files says so, and shows nothing else (tests); one that unpacks to more than 256 MB stops there, and says so; `.jsonl` and `.canvas` have the colours and folds of JSON (test). Plus the Definition of Done.
 - **Out of scope:** The files inside a `.tar.gz`; other kinds of archive
+- **Estimate:** S
+
+### BW-09-12 · Entities in the workspace
+
+- **Goal:** Entities takes its place at the left, with the files and the search: one at a time, and in the bar until it is asked for. Its icon is ours, a wallet shut by its clasp.
+- **Files touched:** `packages/shell/src/layout/default-arrangement.ts`, `packages/shell/src/chrome/{ActivityBar,Workspace}/index.tsx`, `packages/shell/test/views-registry.test.ts`, `packages/icons/src/sets/burn.ts`, `packages/icons/test/**`, `packages/ui/src/molecules/ActivityBarItem/ActivityBarItem.module.css` (the clasp closes as the view comes into use), `apps/web/src/views.tsx`, `apps/web/e2e/{entities,workspace}.spec.ts`, `apps/web/e2e/{frame,theme-picker}.spec.ts-snapshots/**`
+- **Depends on:** Entities (BW-09-C25), BW-07-34
+- **Acceptance:** A wallet found by its job and picked in the list is picked in the map and shown in the Inspector (e2e); a missing name opens its file at the line (e2e); the dot in the bar never marks it as put away (test). Plus the Definition of Done.
+- **Out of scope:** Keys of its own; the palette shows it by name
 - **Estimate:** S
 
 ## Component tickets
@@ -335,17 +344,17 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 
 ### BW-09-C25 · Entities (view)
 
-- **Goal:** Wallets, tokens, programs and txs in the case, filterable by kind and tier.
-- **Files touched:** `packages/shell/src/views/Entities/{Entities.tsx,Entities.module.css,Entities.test.tsx,Entities.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** ListRow (BW-07-C08), EntityChip (BW-09-C11), SearchField (BW-07-C14); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; 1,400-row list scrolls at budget; selecting writes the shared selection. Plus the Definition of Done.
+- **Goal:** What the case has on the chain, a kind at a time: wallets with their job, tokens, programs and transactions, found by name, address or job; and the names its notes use that it has nothing for.
+- **Files touched:** `packages/shell/src/views/Entities/{Entities.tsx,Entities.module.css,Entities.test.tsx,Entities.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/shell/src/views/Entities/{Rows.tsx,Missing.tsx,list.ts}` (the rows, the missing names, and what the index has), `packages/shell/src/jobs.ts` and `packages/shell/src/views/Inspector/inspect.ts` (each wallet's job, shared with the Inspector)
+- **Depends on:** SearchField (BW-07-C14), ScrollArea (BW-02-C05), MiddleTruncate (BW-08-C01), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11), BW-04-15; scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, active, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring; Only the rows in view are drawn, whatever the size of the case; picking writes the shared selection, and what another view picks shows here; a kind the case has none of is not drawn; a missing name opens where it is written and goes once the case has it. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
 ### BW-09-C26 · Unresolved (view)
 
-- **Goal:** Wikilinks and receipts that point at nothing yet, with their sources; click jumps to the source.
-- **Files touched:** `packages/shell/src/views/Unresolved/{Unresolved.tsx,Unresolved.module.css,Unresolved.test.tsx,Unresolved.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Goal:** Folded into Entities (BW-09-C25). Most cases have no name that points at nothing, so a view of its own would stand empty. A claim's citation of an observation the case lacks is another gap (BW-04-15), and stays with the claim.
+- **Files touched:** none of its own
 - **Depends on:** ListRow (BW-07-C08), Callout (BW-08-C02), BW-04-15; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, empty plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Creating a missing note removes its entry live. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components

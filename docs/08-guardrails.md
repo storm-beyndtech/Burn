@@ -44,7 +44,7 @@ The timeline opens as a strip to move the clock by, so the main views keep the r
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-The right side is there only while something is selected, and closing it, or Escape, gives its room back. It is one pane without a tab strip. Ctrl+Alt+B puts it away while something stays selected. The left side holds the files or the search, one at a time, and the bar goes between them; Entities joins them when it is built. The search waits in the bar until it is asked for (BW-07-34). Runs is in the agents tab. Nothing unbuilt or empty has a place on screen (BW-09-09).
+The right side is there only while something is selected, and closing it, or Escape, gives its room back. It is one pane without a tab strip. Ctrl+Alt+B puts it away while something stays selected. The left side holds the files, the search or the entities, one at a time, and the bar goes between them. The last two wait in the bar until they are asked for (BW-07-34, BW-09-12). Runs is in the agents tab. Nothing unbuilt or empty has a place on screen (BW-09-09).
 
 ### The same Workspace after the user rearranged it
 
@@ -62,7 +62,7 @@ The right side is there only while something is selected, and closing it, or Esc
 ├────┴───────────────────────────────┴─────────────────────────────────────┤
 │ StatusBar                                                                │
 └──────────────────────────────────────────────────────────────────────────┘
-• = a view put away: parked in the ActivityBar with a dot, state kept. Search has no dot.
+• = a view put away: parked in the ActivityBar with a dot, state kept. Search and Entities have no dot.
 ```
 
 ### Maximised and popped out
