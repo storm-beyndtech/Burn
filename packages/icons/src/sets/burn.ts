@@ -67,6 +67,17 @@ export const burn: IconSet = {
     ),
     solid("M7.75 15h4a1 1 0 0 1 0 2h-4a1 1 0 0 1 0-2z"),
   ),
+  // A wallet, shut by its clasp.
+  entities: drawn(
+    "entities",
+    lines(
+      "M17.25 8.25v-2a1.5 1.5 0 0 0-1.5-1.5H6a2.25 2.25 0 0 0-2.25 2.25v10A2.75 2.75 0 0 0 6.5 19.75h11A2.75 2.75 0 0 0 20.25 17M20.25 11A2.75 2.75 0 0 0 17.5 8.25H6A2.25 2.25 0 0 1 3.75 6",
+    ),
+    solid("M16 11.25h5.25a.75.75 0 0 1 .75.75v4a.75.75 0 0 1-.75.75H16a2.75 2.75 0 0 1 0-5.5z", {
+      part: "clasp",
+      origin: "22px 14px",
+    }),
+  ),
   // One source going out to several wallets, with the way to one of them picked.
   map: drawn(
     "map",

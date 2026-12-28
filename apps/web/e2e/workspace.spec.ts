@@ -17,7 +17,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   expect((await banner.boundingBox())?.height).toBe(TITLE);
   // One item for every view but the Inspector, which comes with a selection.
   const bar = page.getByRole("navigation", { name: "Views" });
-  await expect(bar.getByRole("button")).toHaveCount(8);
+  await expect(bar.getByRole("button")).toHaveCount(9);
   expect((await bar.boundingBox())?.width).toBe(48);
   await expect(page.getByRole("contentinfo")).toBeVisible();
 

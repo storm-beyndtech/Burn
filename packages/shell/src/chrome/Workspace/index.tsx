@@ -57,6 +57,7 @@ import styles from "./Workspace.module.css";
 const placeholderIcons: Record<string, IconName> = {
   explorer: "explorer",
   search: "search",
+  entities: "entities",
   map: "map",
   graph: "graph",
   proof: "proof",

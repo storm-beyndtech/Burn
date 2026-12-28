@@ -15,7 +15,8 @@ import {
   textWords,
 } from "@burn/case-model";
 import type { Backlink, Claim, ClaimReceipt } from "@burn/ui";
-import { type Job, jobsOf, proofLabel, type When, whenOf } from "@burn/viz";
+import { type Job, proofLabel, type When, whenOf } from "@burn/viz";
+import { jobsIn } from "../../jobs";
 import { type Flow, flowOf, keyOf, type Party, partyOf } from "./money";
 
 /** What the Inspector says about one node of the case, each part with the nodes it can go to. */
@@ -74,21 +75,6 @@ const LINK: Partial<Record<EdgeKind, string>> = {
   contradicts: "Contradicts it",
   "derived-from": "Derived from it",
 };
-
-/** Every wallet's job, worked out once for a case. */
-const known = new WeakMap<CaseIndex, Map<string, Job>>();
-export function jobsIn(index: CaseIndex): Map<string, Job> {
-  let jobs = known.get(index);
-  if (!jobs) {
-    const links: { from: string; to: string }[] = [];
-    index.graph.forEachEdge((_edge, { kind }, from, to) => {
-      if (kind === "funds") links.push({ from, to });
-    });
-    jobs = jobsOf([...(index.nodesByKind.get("wallet") ?? [])], links);
-    known.set(index, jobs);
-  }
-  return jobs;
-}
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 

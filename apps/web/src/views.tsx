@@ -1,6 +1,7 @@
 import {
   createViewsRegistry,
   defaultArrangement,
+  Entities,
   Explorer,
   Frame,
   Inspector,
@@ -123,6 +124,21 @@ function TimelinePanel(_: ViewProps) {
   return <TimelineView index={index} error={error} {...(runs && { runs })} />;
 }
 
+/** Opens a file of the case, at a line when there is one. */
+function useOpenFile() {
+  const { open } = useItems();
+  return useCallback(
+    (file: string, line?: number) =>
+      open({
+        type: "file",
+        id: file,
+        title: file.slice(file.lastIndexOf("/") + 1),
+        ...(line !== undefined && { line }),
+      }),
+    [open],
+  );
+}
+
 /** The case's files. One picked opens beside the map, in the viewer that reads it. */
 function ExplorerPanel({ stateKey }: ViewProps) {
   const { source, error } = useCase();
@@ -156,6 +172,13 @@ function SearchPanel({ stateKey }: ViewProps) {
     [source],
   );
   return <Search source={readable} error={error} stateKey={stateKey} onOpen={open} />;
+}
+
+/** What the case has on the chain, to pick from; a name it lacks opens where it is written. */
+function EntitiesPanel({ stateKey }: ViewProps) {
+  const { index, error } = useCase();
+  const openFile = useOpenFile();
+  return <Entities index={index} error={error} stateKey={stateKey} onOpenFile={openFile} />;
 }
 
 /** Loaded with the first file opened: the viewers bring the text editor. */
@@ -204,7 +227,7 @@ function InspectorPanel(_: ViewProps) {
   const { index, runs, error } = useCase();
   const picked = useSelection((state) => state.selectedIds.at(-1));
   const close = useSelection((state) => state.clearSelection);
-  const { open } = useItems();
+  const openFile = useOpenFile();
   const call = useMemo(() => runs?.find((each) => callNode(each) === picked), [runs, picked]);
   if (call)
     return (
@@ -212,20 +235,7 @@ function InspectorPanel(_: ViewProps) {
         <AgentCallViewer call={call} onClose={close} />
       </Suspense>
     );
-  return (
-    <Inspector
-      index={index}
-      error={error}
-      onOpenFile={(file, line) =>
-        open({
-          type: "file",
-          id: file,
-          title: file.slice(file.lastIndexOf("/") + 1),
-          ...(line !== undefined && { line }),
-        })
-      }
-    />
-  );
+  return <Inspector index={index} error={error} onOpenFile={openFile} />;
 }
 
 /** The agents' calls: added up at the side, and over time beside it. No calls, no side. */
@@ -246,6 +256,7 @@ function WaterfallPanel(_: ViewProps) {
 /** The views BW-06-19, BW-09-07 and BW-10-08 put in the default arrangement's slots. The selection store is the session's. */
 const real: Record<string, ComponentType<ViewProps>> = {
   campaign: CampaignPanel,
+  entities: EntitiesPanel,
   explorer: ExplorerPanel,
   graph: GraphPanel,
   inspector: InspectorPanel,

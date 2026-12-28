@@ -70,6 +70,7 @@
   animation-name: trace;
 }
 
+.root[aria-current] [data-part="clasp"],
 .root[aria-current] [data-part="web"] {
   animation-name: open;
 }

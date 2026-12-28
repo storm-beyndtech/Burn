@@ -41,10 +41,11 @@ export const defaultArrangement: Arrangement = {
     initialSize: px(sizes.sidebarMin),
     minimumSize: px(sizes.sidebarMin),
     maximumSize: px(sizes.sidebarMax),
-    // One at a time: the bar goes from one to the other. Entities joins them when it is built.
+    // One at a time: the bar goes from one to the other.
     views: [
       { id: "explorer", title: "files" },
       { id: "search", title: "search", away: true },
+      { id: "entities", title: "entities", away: true },
     ],
   },
   centre: [
