@@ -1,0 +1,32 @@
+.root {
+  display: block;
+  position: relative;
+}
+
+/* The end is kept for the button, so words never run under it. */
+.field {
+  padding-inline-end: var(--space-8);
+}
+
+/* Beside keys the placeholder gives way. */
+.root[data-keys] .field input {
+  margin-inline-end: var(--space-8);
+  text-overflow: ellipsis;
+}
+
+.end {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-half);
+  display: flex;
+  align-items: center;
+}
+
+.end[data-hint] {
+  inset-inline-end: var(--space-2);
+  pointer-events: none;
+}
+
+.root:focus-within .end[data-hint] {
+  visibility: hidden;
+}

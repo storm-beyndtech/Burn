@@ -1,5 +1,6 @@
 // BW-07-05: keys to commands, from one list. `Mod` is Ctrl, or Cmd on a Mac. Keys are matched by
 // their place on the keyboard, so Alt doesn't change what a letter is.
+import { type ContextKeys, holds } from "../context-keys";
 import type { CommandsRegistry } from "../registries/commands";
 import defaults from "./defaults.json";
 
@@ -41,13 +42,15 @@ export function bindKeys(
   commands: CommandsRegistry,
   bindings: readonly Keybinding[] = defaultKeybindings,
   target: Window = window,
+  context: ContextKeys = () => undefined,
 ): () => void {
   const byKeys = new Map(bindings.map(({ key, command }) => [key, command]));
   const onKeyDown = (event: KeyboardEvent) => {
     // AltGr is Ctrl+Alt to the browser, and types characters.
     if (event.altKey && (event.getModifierState("AltGraph") || typing(event))) return;
     const command = commands.get(byKeys.get(keysOf(event)) ?? "");
-    if (!command) return;
+    // One that doesn't apply leaves the keys to whoever else has a use for them.
+    if (!command || !holds(command.when, context)) return;
     event.preventDefault();
     void command.run();
   };

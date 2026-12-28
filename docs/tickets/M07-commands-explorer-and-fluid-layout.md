@@ -4,7 +4,7 @@ File icons and the Explorer, the command registry, keybindings, context keys, Ct
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-33.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-07-04, BW-07-09, BW-07-C04, BW-07-C05, BW-07-C08, BW-07-C09, BW-07-C10 and BW-07-C11. Everything else is part 2 and ships after M10, the Explorer first: BW-07-C01, BW-07-C07, BW-07-C20, BW-07-03, BW-07-C23, BW-07-24, BW-07-01 and BW-07-25. The layout comes next: BW-07-C13, BW-07-05, BW-07-14 to BW-07-18, BW-07-13, BW-07-12 and BW-07-20, with BW-07-26 to BW-07-33. Finding things follows: BW-07-C06, BW-07-C14, BW-07-C15, BW-07-C21, BW-07-C24, BW-07-06, BW-07-07, BW-07-10, BW-07-34, BW-07-08 and BW-07-19.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -59,28 +59,28 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-06 · Context keys
 
-- **Goal:** Minimal `when` clause support (focusedRegion, activeViewer, hasSelection).
-- **Files touched:** `packages/shell/src/context-keys.ts`
+- **Goal:** A command says when it applies, in a few plain terms about the workspace: what is in front, whether there is something to undo, whether it is a phone. One that does not apply is not in the palette, and its keys are left to whatever else uses them.
+- **Files touched:** `packages/shell/src/context-keys.ts`, `packages/shell/src/registries/commands.ts`, `packages/shell/src/keybindings/index.ts`, `packages/shell/test/context-keys.test.ts`
 - **Depends on:** BW-07-04
-- **Acceptance:** Commands hide or disable correctly in tests. Plus the Definition of Done.
+- **Acceptance:** Commands hide and disable correctly in tests; a clause that cannot be read throws, wherever in it the mistake is (test). Plus the Definition of Done.
 - **Out of scope:** Full VS Code when-grammar
 - **Estimate:** S
 
-### BW-07-07 · File quick-open
+### BW-07-07 · The finder
 
-- **Goal:** Ctrl/Cmd-P fuzzy file search over the case (fuzzysort).
-- **Files touched:** `packages/shell/src/palette/files.ts`
-- **Depends on:** CommandPalette (BW-07-C21)
-- **Acceptance:** 10k-file fixture returns results in < 50ms. Plus the Definition of Done.
-- **Out of scope:** Full-text search
+- **Goal:** What the palette finds. Ctrl+P: the files of the case by a few letters of their name, then of their path, with a few commands after them. Ctrl+K: every command, by its name. What was used last comes first (fuzzysort).
+- **Files touched:** `packages/shell/src/palette/**`, `packages/shell/test/palette-find.test.ts`, `packages/shell/package.json`
+- **Depends on:** CommandPalette (BW-07-C21), BW-07-06, Search (BW-07-C24) for the list of files
+- **Acceptance:** 10,000 files are searched in under 50ms (test); letters found in the name beat letters found in the folder (test). Plus the Definition of Done.
+- **Out of scope:** Search inside files (BW-07-C24)
 - **Estimate:** S
 
 ### BW-07-08 · Palette parity test
 
-- **Goal:** Every command reachable from a menu or button is also in the palette.
-- **Files touched:** `packages/shell/test/palette-parity.test.ts`
-- **Depends on:** BW-07-04
-- **Acceptance:** Test lists offenders by id. Plus the Definition of Done.
+- **Goal:** Whatever a button of the frame or the menu of a tab does, the palette does too.
+- **Files touched:** `packages/shell/test/palette-parity.test.tsx`
+- **Depends on:** BW-07-34
+- **Acceptance:** The test reads the buttons and the menu as they are drawn, and names each one the palette lacks. Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** XS
 
@@ -95,11 +95,11 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-10 · TitleBar content
 
-- **Goal:** Bring the TitleBar back to the Frame (BW-06-35 took it out while it was empty), with breadcrumbs, palette trigger (opens nothing until M7) and layout toggles.
-- **Files touched:** `packages/shell/src/chrome/TitleBar/*`, `packages/shell/src/{Frame.tsx,Frame.module.css}`
-- **Depends on:** Breadcrumbs (BW-07-C18), IconButton (BW-06-C02)
-- **Acceptance:** Matches the wireframe; every button has a tooltip and a command. Plus the Definition of Done.
-- **Out of scope:** Mode switch (M13)
+- **Goal:** The TitleBar as it comes back (BW-06-35 took it out while it was empty): what the case calls itself, and one field-like button that opens the palette. Breadcrumbs are left out (BW-07-C18), and so are layout buttons, which each group has in its own header.
+- **Files touched:** `packages/shell/src/chrome/TitleBar/**`, `packages/shell/test/title-bar.test.tsx`, `docs/intake/replay-chrome.md`
+- **Depends on:** Kbd (BW-07-C06)
+- **Acceptance:** It is the banner, 44px high, with the case as the heading of the page; nothing stands in for a title that is not known (test); on a phone the button is its glass alone. Plus the Definition of Done.
+- **Out of scope:** Mode switch (M13); putting it in the Frame (BW-07-34)
 - **Estimate:** S
 
 ### BW-07-11 · dockview tab adapter
@@ -176,10 +176,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-07-19 · Overlay allowlist check
 
-- **Goal:** CI check that bans drawer and sheet libraries and only allows Dialog, Popover, Menu, Tooltip, Toast and CommandPalette in an allowlist of files.
-- **Files touched:** `tools/overlay-check/**`, `.github/workflows/ci.yml`
+- **Goal:** Two more fences in the boundary check instead of a tool of its own: a library that lays something over the workspace is imported only by the CommandPalette, Dialog, Menu and Popover folders of `ui`, and a drawer or sheet library by nothing.
+- **Files touched:** `packages/config/depcruise.cjs`, `tools/lint-fixtures/run.mjs`
 - **Depends on:** BW-02-03
-- **Acceptance:** Importing `vaul` or using Dialog in an unlisted file fails with the file named. Plus the Definition of Done.
+- **Acceptance:** Importing `vaul`, or a Radix dialog outside those folders, fails with the file named, and a fixture proves each. Plus the Definition of Done.
 - **Out of scope:** anything not named above
 - **Estimate:** XS
 
@@ -331,6 +331,17 @@ BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay
 - **Out of scope:** The poses that follow the evidence, a link to the landing, the title bar (BW-07-10)
 - **Estimate:** S
 
+BW-07-34 puts together what BW-07-07, BW-07-10 and BW-07-C24 build, so that each of them stays in its own files.
+
+### BW-07-34 · Finding things in the workspace
+
+- **Goal:** The title bar stands over the workspace, and the palette and the search are in it. Ctrl+K has every command, Ctrl+P every file, and Ctrl+Shift+F the text inside them. Search shares the left side with the files, one at a time, and waits in the bar until it is asked for. A layout kept before there was a search comes back as it was.
+- **Files touched:** `packages/shell/src/{Frame.tsx,Frame.module.css,index.ts}`, `packages/shell/src/commands/{layout.ts,theme.ts}`, `packages/shell/src/keybindings/defaults.json`, `packages/shell/src/layout/{layout.ts,default-arrangement.ts}`, `packages/shell/src/chrome/{ActivityBar,Workspace}/index.tsx`, `packages/shell/test/{activity-bar,workspace-items}.test.tsx`, `packages/shell/test/{layout-commands,views-registry}.test.ts`, `packages/viewers/src/index.ts` (`gunzip`, for packed files), `apps/web/src/{views.tsx,App.test.tsx}`, `apps/web/e2e/{finding,workspace,mobile}.spec.ts`, `apps/web/e2e/{frame,theme-picker}.spec.ts-snapshots/**`
+- **Depends on:** BW-07-07, BW-07-10, Search (BW-07-C24)
+- **Acceptance:** By keys alone a file is found and opened, a command is run, and words are found inside a file, which opens there (e2e); Escape leaves everything as it was (e2e); a layout kept without the search keeps its arrangement (e2e); the dot in the bar marks only a view that was put away (test); the search loads nothing until it is opened. Plus the Definition of Done.
+- **Out of scope:** Replacing text; searching more than one case; the mode switch (M13)
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-07-C01 · FileIcon (atom)
@@ -380,7 +391,7 @@ BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay
 
 ### BW-07-C06 · Kbd (atom)
 
-- **Goal:** A keyboard shortcut chip that renders the right glyphs per OS.
+- **Goal:** Keys that do what stands beside them, one chip a key, named as on this machine.
 - **Files touched:** `packages/ui/src/atoms/Kbd/{Kbd.tsx,Kbd.module.css,Kbd.test.tsx,Kbd.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/atoms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
 - **Depends on:** tokens; scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
@@ -452,18 +463,18 @@ BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay
 
 ### BW-07-C14 · SearchField (molecule)
 
-- **Goal:** TextInput plus a search icon, clear button and a Kbd hint.
-- **Files touched:** `packages/ui/src/molecules/SearchField/{SearchField.tsx,SearchField.module.css,SearchField.test.tsx,SearchField.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** TextInput (BW-06-C03), Icon (BW-03-C03), IconButton (BW-06-C02), Kbd (BW-07-C06), Spinner (BW-07-C03); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, hover, focus, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
+- **Goal:** TextInput plus a search icon, clear button and a Kbd hint. How a search is going is said beside its results.
+- **Files touched:** `packages/ui/src/molecules/SearchField/{SearchField.tsx,SearchField.module.css,SearchField.test.tsx,SearchField.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/ui/src/atoms/TextInput/{TextInput.tsx,README.md}` (`ref` and `onKeyDown`)
+- **Depends on:** TextInput (BW-06-C03), IconButton (BW-06-C02), Kbd (BW-07-C06); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, hover, focus, active, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
 
 ### BW-07-C15 · CommandItem (molecule)
 
-- **Goal:** A cmdk row: icon, title, category and keybinding.
+- **Goal:** A row of the palette: a command or a file, the letters typed marked in its title, and its keys.
 - **Files touched:** `packages/ui/src/molecules/CommandItem/{CommandItem.tsx,CommandItem.module.css,CommandItem.test.tsx,CommandItem.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** Icon (BW-03-C03), Text (BW-02-C02), Kbd (BW-07-C06); scaffolder BW-02-06; workshop BW-02-05
+- **Depends on:** Icon (BW-03-C03), FileIcon (BW-07-C01), Kbd (BW-07-C06); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, active, disabled plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S
@@ -488,8 +499,8 @@ BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay
 
 ### BW-07-C18 · Breadcrumbs (molecule)
 
-- **Goal:** Case › folder › file. Middle items collapse into a menu when it overflows.
-- **Files touched:** `packages/ui/src/molecules/Breadcrumbs/{Breadcrumbs.tsx,Breadcrumbs.module.css,Breadcrumbs.test.tsx,Breadcrumbs.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Goal:** Closed without being built. A tab names its file and its tooltip has the whole path, the Explorer marks the file on screen, and the palette goes to any other, so a trail across the top would say the same thing a fourth time.
+- **Files touched:** none of its own
 - **Depends on:** Text (BW-02-C02), Icon (BW-03-C03), Menu (BW-07-C12); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
@@ -515,10 +526,10 @@ BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay
 
 ### BW-07-C21 · CommandPalette (organism)
 
-- **Goal:** Ctrl/Cmd-K for commands and Ctrl/Cmd-P for files (cmdk), with recent items first.
+- **Goal:** Type a few letters, press Enter (cmdk in a Radix dialog). It shows groups of items; whoever opens it does the finding.
 - **Files touched:** `packages/ui/src/organisms/CommandPalette/{CommandPalette.tsx,CommandPalette.module.css,CommandPalette.test.tsx,CommandPalette.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** SearchField (BW-07-C14), CommandItem (BW-07-C15), EmptyState (BW-07-C09); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
+- **Depends on:** CommandItem (BW-07-C15), Text (BW-02-C02), VisuallyHidden (BW-02-C06); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, active, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring; Focus goes back to where it was before the pick is done. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** M
 
@@ -542,9 +553,9 @@ BW-07-33 comes from Storm on 2026-12-27: the moving mark, as it is on the replay
 
 ### BW-07-C24 · Search (view)
 
-- **Goal:** Filename and content search over the open case, results grouped by file.
-- **Files touched:** `packages/shell/src/views/Search/{Search.tsx,Search.module.css,Search.test.tsx,Search.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** SearchField (BW-07-C14), ListRow (BW-07-C08), BW-07-07; scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; Results in < 100ms on the fixture; Enter opens at the match. Plus the Definition of Done.
+- **Goal:** Words, an address or an amount, found in the names and the text of every file of the open case, grouped by file, notes first.
+- **Files touched:** `packages/shell/src/views/Search/{Search.tsx,Search.module.css,Search.test.tsx,Search.stories.tsx,index.ts,README.md}`, export line in `packages/shell/src/views/index.ts`, `packages/shell/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table), `packages/shell/src/views/Search/{find.ts,find.test.ts}` (the finding, in turns of 8ms), `packages/shell/src/files/useEntries.ts` and `packages/shell/src/views/Explorer/Explorer.tsx` (the list of files, shared with the Explorer)
+- **Depends on:** SearchField (BW-07-C14), FileIcon (BW-07-C01), ScrollArea (BW-02-C05), EmptyState (BW-07-C09), ErrorState (BW-07-C10); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Stories for default, active, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring; First results within 100ms of a pause in the typing on the sample case, shown while the rest is read, with no task over 50ms; Enter opens at the match; it says which files it could not search. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
 - **Estimate:** S

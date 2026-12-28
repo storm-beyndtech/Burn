@@ -1,14 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useTheme } from "@burn/themes";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityBar } from "./chrome/ActivityBar";
 import { StatusBar } from "./chrome/StatusBar";
-import { type ItemViewer, placeholders, Workspace } from "./chrome/Workspace";
+import { TitleBar } from "./chrome/TitleBar";
+import { type Items, type ItemViewer, placeholders, Workspace } from "./chrome/Workspace";
 import { layoutCommands } from "./commands/layout";
+import { themeCommands } from "./commands/theme";
+import type { ContextKeys } from "./context-keys";
 import styles from "./Frame.module.css";
-import { bindKeys } from "./keybindings";
+import type { FileList } from "./files/useEntries";
+import { bindKeys, defaultKeybindings } from "./keybindings";
 import { createLayout } from "./layout/layout";
 import { useMobileLayout } from "./layout/mobile";
+import { viewState } from "./layout/view-state";
+import { Palette, type PaletteMode } from "./palette/Palette";
 import { createCommandsRegistry } from "./registries/commands";
 import type { ViewsRegistry } from "./registries/views";
+import { askedKey } from "./views/Search";
 
 export interface FrameProps {
   /** The views the Workspace renders; a placeholder for each view in the default arrangement by default. */
@@ -19,14 +27,30 @@ export interface FrameProps {
   detail?: boolean;
   /** The case: its layout is kept under this name, and comes back with it. */
   name?: string;
+  /** What the case calls itself, for the TitleBar. */
+  title?: string;
+  /** The case's files, for the palette to find; null while the case loads. */
+  files?: FileList | null;
 }
 
+const SEARCH = "search";
+const FIND = "palette.files";
+const keysFor = (id: string) =>
+  defaultKeybindings.find(({ command }) => command === id)?.key.split("+") ?? [];
+
 /**
- * The fixed frame: the ActivityBar beside the Workspace, over the StatusBar (08-guardrails, "The
- * frame"). The TitleBar joins them when it has something to hold (BW-07-10). Under `bp-mobile` it
- * carries `data-layout="mobile"`, which the bars read (BW-02-10).
+ * The fixed frame: the TitleBar over the ActivityBar and the Workspace, over the StatusBar
+ * (08-guardrails, "The frame"), and the one palette. Under `bp-mobile` it carries
+ * `data-layout="mobile"`, which the bars read (BW-02-10).
  */
-export function Frame({ views = placeholders, viewers, detail = false, name }: FrameProps = {}) {
+export function Frame({
+  views = placeholders,
+  viewers,
+  detail = false,
+  name,
+  title,
+  files = null,
+}: FrameProps = {}) {
   const mobile = useMobileLayout();
   const [layout] = useState(createLayout);
   // Ctrl+Alt+B puts the right side away, and it stays away while things are picked, until the keys
@@ -37,17 +61,82 @@ export function Frame({ views = placeholders, viewers, detail = false, name }: F
   const toggleDetail = useCallback(() => {
     if (selected.current) setAway((was) => !was);
   }, []);
+  const [palette, setPalette] = useState<PaletteMode | null>(null);
+  const [items, setItems] = useState<Items>();
+  const { themes, setTheme } = useTheme();
+  const onPhone = useRef(mobile);
+  onPhone.current = mobile;
+  const theme = useTheme().theme.id;
+  const worn = useRef(theme);
+  worn.current = theme;
+  const context = useCallback<ContextKeys>(
+    (key) => {
+      const { places, canUndo, canRedo, full } = layout.getState();
+      if (key.startsWith("view.")) return places[key.slice("view.".length)] ?? "hidden";
+      const now = { canUndo, canRedo, full, hasSelection: selected.current };
+      if (key in now) return now[key as keyof typeof now];
+      if (key === "mobile") return onPhone.current;
+      return key === "theme" ? worn.current : undefined;
+    },
+    [layout],
+  );
+  /** Brings the Search view and puts the keys in its field. */
+  const searchCase = useCallback(() => {
+    const key = askedKey(views.get(SEARCH)?.stateKey ?? SEARCH);
+    layout.show(SEARCH);
+    viewState.set(key, (viewState.get<number>(key) ?? 0) + 1);
+  }, [layout, views]);
+  const press = useCallback(
+    (id: string) => {
+      if (id === SEARCH && layout.getState().places[id] !== "shown") searchCase();
+      else layout.press(id);
+    },
+    [layout, searchCase],
+  );
+  const commands = useMemo(
+    () =>
+      createCommandsRegistry([
+        {
+          id: FIND,
+          title: "Go to file",
+          category: "Go",
+          icon: "open-file",
+          run: () => setPalette("files"),
+        },
+        ...(views.get(SEARCH)
+          ? [
+              {
+                id: "search.case",
+                title: "Search every file",
+                category: "Go",
+                icon: SEARCH,
+                run: searchCase,
+              } as const,
+            ]
+          : []),
+        {
+          id: "palette.commands",
+          title: "Show every command",
+          category: "Go",
+          inPalette: false,
+          run: () => setPalette("commands"),
+        },
+        // Showing the search is searching: one command, and not two.
+        ...layoutCommands(layout, views.list()).filter(({ id }) => id !== `view.show.${SEARCH}`),
+        {
+          id: "view.toggle.inspector",
+          title: "Show or hide the Inspector",
+          category: "View",
+          icon: "info",
+          when: "hasSelection",
+          run: toggleDetail,
+        },
+        ...themeCommands(themes, setTheme),
+      ]),
+    [layout, views, toggleDetail, searchCase, themes, setTheme],
+  );
   useEffect(() => {
-    const commands = createCommandsRegistry([
-      ...layoutCommands(layout, views.list()),
-      {
-        id: "view.toggle.inspector",
-        title: "Show or hide the Inspector",
-        category: "View",
-        run: toggleDetail,
-      },
-    ]);
-    const unbind = bindKeys(commands);
+    const unbind = bindKeys(commands, defaultKeybindings, window, context);
     // Escape leaves the full screen, unless something nearer had a use for it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && layout.getState().full)
@@ -58,20 +147,37 @@ export function Frame({ views = placeholders, viewers, detail = false, name }: F
       unbind();
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [layout, views, toggleDetail]);
+  }, [layout, commands, context]);
   return (
     <div className={styles.root} data-testid="frame" data-layout={mobile ? "mobile" : undefined}>
-      <ActivityBar layout={layout} views={views} mobile={mobile} />
+      <TitleBar
+        kbd={keysFor(FIND)}
+        onFind={() => setPalette("files")}
+        {...(title !== undefined && { title })}
+      />
+      <ActivityBar layout={layout} views={views} mobile={mobile} onPress={press} />
       <Workspace
         key={name}
         layout={layout}
         views={views}
         detail={detail}
         away={away}
+        onItems={setItems}
         {...(viewers && { viewers })}
         {...(name !== undefined && { name })}
       />
       <StatusBar />
+      <Palette
+        key={`palette/${name}`}
+        mode={palette}
+        onModeChange={setPalette}
+        commands={commands.list()}
+        bindings={defaultKeybindings}
+        context={context}
+        files={files}
+        shown={items?.shown?.type === "file" ? items.shown.id : undefined}
+        onOpenFile={(item) => items?.open(item, { pin: true })}
+      />
     </div>
   );
 }

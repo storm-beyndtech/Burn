@@ -41,6 +41,8 @@ export interface LayoutHost {
   name: string | undefined;
   /** How tall a group under the main one opens. */
   below: number;
+  /** How tall it is once it is expanded. */
+  tall: number;
   /** Fills an empty dock with the first layout a case gets. */
   arrange(): void;
   /** Puts a kept layout in place of the one there is, with the files opened since. */
@@ -88,6 +90,8 @@ export interface Layout {
   toggleFull(id?: string): void;
   toggleFloat(id?: string): void;
   popOut(id?: string): void;
+  /** The group under the main one opens to its full height, or goes back to a strip. */
+  stretch(): void;
   undo(): void;
   redo(): void;
   reset(): void;
@@ -139,6 +143,9 @@ export function createLayout(): Layout {
       if (!id) continue;
       const view = on.views.get(id);
       if (view && view.defaultPlacement !== "right") return id;
+      // A file is of what found it: the search while that is at the left, else the file list.
+      const left = on.dock.groups.find((each) => edgeOf(each) === "left")?.activePanel?.id;
+      if (!view && left && places[left] === "shown" && on.views.get(left)) return left;
       if (!view && on.views.get("explorer")) return "explorer";
       // What came with a selection: the view it was made in is still the one in use.
       if (state.active && places[state.active] === "shown") return state.active;
@@ -223,15 +230,28 @@ export function createLayout(): Layout {
     lifted = saved.lifted;
     on.replaced();
   };
-  /** What was kept can be shown: every tab has something to draw it, and no view is lost. */
-  const usable = (on: LayoutHost, { dockview, hidden }: Envelope) => {
-    const there = new Set([...Object.keys(dockview.panels), ...hidden.map(({ view }) => view)]);
-    return (
-      entries(on).every(({ id }) => there.has(id)) &&
-      Object.values(dockview.panels).every(({ contentComponent }) =>
-        on.draws(contentComponent ?? ""),
-      )
+  /**
+   * What was kept can be shown: every tab has something to draw it. A view that came with a later
+   * version isn't in it: it waits in the bar, and nobody's arrangement is lost for it.
+   */
+  const usable = (on: LayoutHost, { dockview }: Envelope) =>
+    Object.values(dockview.panels).every(({ contentComponent }) =>
+      on.draws(contentComponent ?? ""),
     );
+  /**
+   * The left side shows one of its own views at a time, and the bar goes between them: the one that
+   * was there is put away. A view dragged there from elsewhere keeps its tab beside them.
+   */
+  const alone = (on: LayoutHost, panel: DockPanel | undefined) => {
+    if (!panel || edgeOf(panel.group) !== "left") return;
+    const others = panel.group.panels.filter((each) => each !== panel);
+    const home = ({ id }: DockPanel) => on.views.get(id)?.defaultPlacement === "left";
+    if (!home(panel) || !others.every(home)) return;
+    for (const other of others) {
+      const spot = { view: other.id, group: panel.group.id, index: 0 };
+      parked = [...parked.filter(({ view }) => view !== other.id), spot];
+      on.dock.removePanel(other);
+    }
   };
   /** The tab something is done to: the one named, else the one in front of the group in use. */
   const target = (on: LayoutHost, id?: string): DockPanel | undefined => {
@@ -301,6 +321,11 @@ export function createLayout(): Layout {
           return;
         }
         parked = showView(on.dock, view, parked, on.below);
+        const opened = on.dock.getPanel(id);
+        // A phone has no sides: what would stand at one joins the rest.
+        if (on.mobile() && main && opened && edgeOf(opened.group))
+          opened.api.moveTo({ group: main, position: "center" });
+        else alone(on, opened);
       });
     },
     hide(id) {
@@ -402,6 +427,17 @@ export function createLayout(): Layout {
       if (panel.group.api.location.type === "popout") return;
       lifted = { ...lifted, [panel.id]: originOf(panel, panel.group.api.height) };
       void popOut(host.dock, panel, host.windowClass).then(changed);
+    },
+    stretch() {
+      const group = host?.dock.groups.find(
+        (each) =>
+          inGrid(each) &&
+          each.panels.length > 0 &&
+          each.panels.every(({ id }) => host?.views.get(id)?.defaultPlacement === "below"),
+      );
+      if (!host || !group || hid) return;
+      const { below, tall } = host;
+      group.api.setSize({ height: group.api.height > (below + tall) / 2 ? below : tall });
     },
     undo: () => step(past, future),
     redo: () => step(future, past),

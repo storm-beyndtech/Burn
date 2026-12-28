@@ -7,6 +7,7 @@ export * from "./EvidenceTag";
 export * from "./FileIcon";
 export * from "./Icon";
 export * from "./IconButton";
+export * from "./Kbd";
 export * from "./MiddleTruncate";
 export * from "./Mono";
 export * from "./ProgressBar";

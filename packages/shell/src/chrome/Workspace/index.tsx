@@ -56,6 +56,7 @@ import styles from "./Workspace.module.css";
 
 const placeholderIcons: Record<string, IconName> = {
   explorer: "explorer",
+  search: "search",
   map: "map",
   graph: "graph",
   proof: "proof",
@@ -203,7 +204,10 @@ function Tab(props: IDockviewPanelHeaderProps) {
 type TabAction = "separator" | { label: string; disabled?: boolean; action: () => void };
 
 /** What can be done to a tab, from a right click on it. */
-function tabMenu(layout: Layout, { panel, group }: GetTabContextMenuItemsParams): TabAction[] {
+export function tabMenu(
+  layout: Layout,
+  { panel, group }: GetTabContextMenuItemsParams,
+): TabAction[] {
   const { type } = group.api.location;
   const { full, canUndo } = layout.getState();
   const out = type === "floating" || type === "popout";
@@ -290,7 +294,7 @@ function GroupActions({ api, containerApi, panels, activePanel }: IDockviewHeade
           size="sm"
           icon={open ? "move-down" : "move-up"}
           label={open ? "Shrink" : "Expand"}
-          onClick={() => api.setSize({ height: open ? initialHeight : expandedHeight })}
+          onClick={() => layout.stretch()}
         />
       )}
       {panels.length > 1 && !full && (
@@ -321,7 +325,7 @@ function addStack(
 ): DockviewGroupPanel | undefined {
   // A view the registry doesn't hold has nothing to render it, so the arrangement skips it.
   const views = arranged.flatMap((view) => {
-    const entry = registry.get(view.id);
+    const entry = view.away ? undefined : registry.get(view.id);
     return entry ? [{ ...view, renderer: entry.renderer }] : [];
   });
   const [first, ...rest] = views;
@@ -492,6 +496,8 @@ export interface WorkspaceProps {
   layout?: Layout;
   /** The case the layout is kept for. Without it the layout holds for this visit. */
   name?: string;
+  /** Hears how to open an item, and which one is on screen, for what stands outside the dock. */
+  onItems?: (items: Items) => void;
   /** The right side was put away with the keys, and stays away while things are picked. */
   away?: boolean;
 }
@@ -505,6 +511,7 @@ export function Workspace({
   detail = false,
   layout: given,
   name,
+  onItems,
   away = false,
 }: WorkspaceProps) {
   const [own] = useState(createLayout);
@@ -528,6 +535,7 @@ export function Workspace({
     }),
     [openers, shown],
   );
+  useEffect(() => onItems?.(items), [items, onItems]);
   useEffect(() => {
     if (!dock.current) return;
     fitLayout(dock.current, mobile, desktop);
@@ -544,6 +552,7 @@ export function Workspace({
       views,
       name,
       below: defaultArrangement.below.initialHeight,
+      tall: defaultArrangement.below.expandedHeight,
       windowClass: styles.window as string,
       arrange: () => applyArrangement(api, defaultArrangement, views),
       restore: (saved) => leaveMobile(api, saved as unknown as SerializedDockview),

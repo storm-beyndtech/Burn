@@ -61,6 +61,13 @@ module.exports = {
       { path: `${packagePath}[^/]+/src/(?!index\\.[cm]?[jt]sx?$).+\\.[cm]?[jt]sx?$` },
     ),
     fence("radix", "@radix-ui/[^/]+", sourcePath("ui")),
+    // BW-07-19: what may stand over the workspace (08-guardrails, "The fence"), and nothing else.
+    fence(
+      "overlays",
+      "@radix-ui/react-(?:dialog|alert-dialog|popover|hover-card|dropdown-menu|context-menu)",
+      `${sourcePath("ui")}(?:organisms/CommandPalette|molecules/(?:Dialog|Menu|Popover))/`,
+    ),
+    fence("drawers", "vaul|react-modal-sheet|react-spring-bottom-sheet", "^$"),
     fence("lucide", "lucide-react", `${sourcePath("icons")}sets/lucide\\.ts$`),
     fence("material-icons", "material-icon-theme", `${packagePath}icons/scripts/`),
     fence("dockview", "dockview-react", `${sourcePath("shell")}chrome/Workspace/`),

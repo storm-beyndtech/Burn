@@ -1,4 +1,7 @@
 [
+  { "key": "Mod+K", "command": "palette.commands" },
+  { "key": "Mod+P", "command": "palette.files" },
+  { "key": "Mod+Shift+F", "command": "search.case" },
   { "key": "Mod+B", "command": "view.toggle.explorer" },
   { "key": "Mod+Alt+B", "command": "view.toggle.inspector" },
   { "key": "Alt+1", "command": "view.show.explorer" },

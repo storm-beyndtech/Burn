@@ -57,6 +57,7 @@ describe("views registry", () => {
     const ids = placeholderViews(defaultArrangement).map((view) => view.id);
     expect(ids).toEqual([
       "explorer",
+      "search",
       "map",
       "graph",
       "proof",

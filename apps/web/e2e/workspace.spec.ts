@@ -3,15 +3,21 @@ import { expect, type Page, test } from "@playwright/test";
 const group = (page: Page, tab: string) =>
   page.locator(".dv-groupview").filter({ has: page.locator(".dv-tab", { hasText: tab }) });
 
+/** The title bar, over everything. */
+const TITLE = 44;
+
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test("opens the default arrangement between the fixed bars", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("banner")).toHaveCount(0);
+  // The title bar over everything: the way to any file or command.
+  const banner = page.getByRole("banner");
+  await expect(banner.getByRole("button", { name: "Find a file or a command" })).toBeVisible();
+  expect((await banner.boundingBox())?.height).toBe(TITLE);
   // One item for every view but the Inspector, which comes with a selection.
   const bar = page.getByRole("navigation", { name: "Views" });
-  await expect(bar.getByRole("button")).toHaveCount(7);
+  await expect(bar.getByRole("button")).toHaveCount(8);
   expect((await bar.boundingBox())?.width).toBe(48);
   await expect(page.getByRole("contentinfo")).toBeVisible();
 
@@ -26,7 +32,7 @@ test("opens the default arrangement between the fixed bars", async ({ page }) =>
   await expect(page.getByTestId("placeholder-view")).toHaveCount(0);
 
   const box = async (testId: string) => page.getByTestId(testId).boundingBox();
-  expect((await box("workspace"))?.y).toBe(0);
+  expect((await box("workspace"))?.y).toBe(TITLE);
   expect((await box("workspace"))?.x).toBe(48);
   expect((await box("statusbar"))?.height).toBe(24);
   expect((await box("explorer"))?.width).toBe(240);
@@ -60,7 +66,7 @@ test("the timeline opens as a strip that fits, and its edge drags", async ({ pag
   await expect(view).toHaveAttribute("data-state", "default", { timeout: 30_000 });
   const height = async (tab: string) => (await group(page, tab).boundingBox())?.height ?? 0;
   expect(await height("timeline")).toBeLessThanOrEqual(110);
-  expect(await height("map")).toBeGreaterThanOrEqual(900 * 0.84);
+  expect(await height("map")).toBeGreaterThanOrEqual((900 - TITLE) * 0.84);
   // Every lane and the axis show: nothing in the view is cut off or scrolls.
   const cut = await view.evaluate((root) => {
     const bottom = root.getBoundingClientRect().bottom;
@@ -101,7 +107,7 @@ test("the timeline expands to its lanes, fills the window, and goes back", async
   await expect(page.getByTestId("timeline-wallet").first()).toBeVisible();
 
   await own.getByRole("button", { name: "Full screen" }).click();
-  await expect.poll(height).toBe(900 - 24);
+  await expect.poll(height).toBe(900 - TITLE - 24);
   expect((await own.boundingBox())?.width).toBe(1440 - 48);
   await own.getByRole("button", { name: "Exit full screen" }).click();
   await expect(group(page, "map")).toBeVisible();

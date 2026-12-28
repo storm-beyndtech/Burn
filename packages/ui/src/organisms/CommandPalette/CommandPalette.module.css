@@ -1,0 +1,69 @@
+/* A press anywhere else closes it. The case stays as it was behind it, undimmed. */
+.around {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+}
+
+/* Over the button that opens it, so there is one field on screen and not two. */
+.root {
+  position: fixed;
+  inset-block-start: var(--space-1);
+  inset-inline: 0;
+  justify-self: center;
+  z-index: var(--z-palette);
+  box-sizing: border-box;
+  inline-size: min(var(--palette-width), calc(100vw - 2 * var(--space-4)));
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-popover);
+  outline: 0;
+  background: var(--surface-3);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+/* The field is the head of the palette, and has the focus as long as it is open. */
+.field {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  height: var(--titlebar-height);
+  padding: var(--space-0) var(--space-4);
+  border: 0;
+  border-block-end: var(--border-width) solid var(--border);
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+}
+
+.field::placeholder {
+  color: var(--text-muted);
+}
+
+.list {
+  max-block-size: min(calc(12 * var(--palette-item-height)), 60vh);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.group {
+  padding: var(--space-1);
+}
+
+.group + .group {
+  border-block-start: var(--border-width) solid var(--border);
+}
+
+.group :global([cmdk-group-heading]) {
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.note {
+  padding: var(--space-3) var(--space-4);
+}

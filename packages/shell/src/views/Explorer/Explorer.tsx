@@ -1,6 +1,6 @@
-import type { CaseEntry, CaseSource } from "@burn/case-model";
 import { EmptyState, ErrorState, FileTree, foldersOf, LoadingState } from "@burn/ui";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
+import { type FileList, useEntries } from "../../files/useEntries";
 import {
   useScrollMemory,
   useViewState,
@@ -13,7 +13,7 @@ import { treeOf } from "./tree";
 
 export type ExplorerProps = {
   /** Lists the open case's files, and says when one comes or goes; null while the case loads. */
-  source: Pick<CaseSource, "list" | "watch"> | null;
+  source: FileList | null;
   /** Why the case couldn't be read. Shown instead of the files. */
   error?: string | null;
   /** The key its open folders and its place are kept under. */
@@ -27,46 +27,6 @@ export type ExplorerProps = {
 };
 
 const none: readonly string[] = [];
-const wordsOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
-
-/** The entries of a source, listed again when a file comes or goes. */
-function useEntries(source: ExplorerProps["source"]) {
-  const [state, setState] = useState<{
-    of: ExplorerProps["source"];
-    entries?: readonly CaseEntry[];
-    error?: string;
-  }>({ of: null });
-  const [tries, setTries] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another try lists the same source again.
-  useEffect(() => {
-    if (!source) return;
-    let asked = 0;
-    const list = () => {
-      asked += 1;
-      const own = asked;
-      // Only the last list asked for counts: an earlier one may answer later.
-      source.list().then(
-        (entries) => own === asked && setState({ of: source, entries }),
-        (reason: unknown) => own === asked && setState({ of: source, error: wordsOf(reason) }),
-      );
-    };
-    list();
-    const stop = source.watch((changes) => {
-      if (changes.some(({ type }) => type !== "changed")) list();
-    });
-    return () => {
-      asked = -1;
-      stop();
-    };
-  }, [source, tries]);
-  const retry = useCallback(() => {
-    setState({ of: null });
-    setTries((now) => now + 1);
-  }, []);
-  const current = source !== null && state.of === source ? state : undefined;
-  return { entries: current?.entries, error: current?.error, retry };
-}
-
 /** The open case's files as a tree. A file opens in the viewer that reads it. */
 export function Explorer({
   source,

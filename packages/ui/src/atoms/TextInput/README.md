@@ -20,6 +20,8 @@ Ported from the replay's note field (rugburn-client `case-workstation.css`, `.ws
 | `invalid`     | `boolean`                | `false`  | Danger line and `aria-invalid`                      |
 | `disabled`    | `boolean`                | `false`  |                                                     |
 | `aria-label`  | `string`                 | –        | The name when no visible label points at the field  |
+| `onKeyDown`   | `(event) => void`        | –        | For a field that does something on Enter or Escape  |
+| `ref`         | `Ref<HTMLInputElement>`  | –        | The input, to focus it                              |
 
 ## States
 

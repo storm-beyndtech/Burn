@@ -9,8 +9,13 @@ export interface Command {
   /** The heading it stands under in the palette, e.g. "Graph". */
   category: string;
   icon?: IconName;
-  /** When it applies: a clause over the context keys (BW-07-06). Without one, always. */
+  /** When it applies: a clause over the context keys (`holds`). Without one, always. */
   when?: string;
+  /**
+   * When the palette lists it, if that is less often than it applies: a clause, or false for one
+   * only keys ask for. Alt+2 goes to a map already on screen; "Show map" would be noise then.
+   */
+  inPalette?: false | string;
   run: () => void | Promise<void>;
 }
 

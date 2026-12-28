@@ -6,7 +6,7 @@
 |---|---|---|---|
 | All UI icons (toolbars, tabs, menus, palette, status bar, inspector, map controls) | Lucide, through `<Icon name>` | 16px (`md`), 14px (`sm`) in dense rows | `strokeWidth 1.5`, `absoluteStrokeWidth`, colour `currentColor` from `--icon-fg` |
 | The views, in the ActivityBar and wherever a view is named by its icon | Our own seven, through `<Icon name>` | 24px (`activity`) in the bar | The grid of Burn Icons below: 1.5px strokes and one part that carries the mark, which is the ember while the view is in use |
-| Files (tree, tabs, palette results, breadcrumbs) | 25 glyphs of Seti, the icons VS Code and Cursor start with, through `<FileIcon path>` | 16px | One flat shape in the colour of its kind, a `--file-*` token |
+| Files (tree, tabs, palette and search results) | 25 glyphs of Seti, the icons VS Code and Cursor start with, through `<FileIcon path>` | 16px | One flat shape in the colour of its kind, a `--file-*` token |
 
 That's three sources, each with one job. Lucide is our only library of UI icons; the seven views have their own, because Lucide has nothing that says what they do (BW-07-28). In the tree a folder has only its chevron, as in both editors; elsewhere it has Lucide's `folder`. A receipt is Burn's own kind of file, so it has Lucide's `receipt`, as in the rest of the app.
 
