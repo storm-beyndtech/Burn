@@ -16,6 +16,7 @@ export * from "./LoadingState";
 export * from "./PaneHeader";
 export * from "./PropertyRow";
 export * from "./ReceiptChip";
+export * from "./SearchField";
 export * from "./SectionHeader";
 export * from "./StatusBarItem";
 export * from "./SubjectHeader";

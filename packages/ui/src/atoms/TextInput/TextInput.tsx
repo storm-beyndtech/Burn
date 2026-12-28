@@ -1,5 +1,5 @@
 import type { IconName } from "@burn/icons";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, KeyboardEvent, Ref } from "react";
 import { Icon } from "../Icon";
 import styles from "./TextInput.module.css";
 
@@ -17,6 +17,9 @@ export type TextInputProps = {
   "aria-label"?: string;
   "aria-describedby"?: string;
   id?: string;
+  /** The field itself, to give it the focus. */
+  ref?: Ref<HTMLInputElement>;
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   className?: string;
 };
 
