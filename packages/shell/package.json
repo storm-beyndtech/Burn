@@ -21,7 +21,8 @@
     "@burn/tokens": "workspace:*",
     "@burn/ui": "workspace:*",
     "@burn/viz": "workspace:*",
-    "dockview-react": "8.11.1"
+    "dockview-react": "8.11.1",
+    "fuzzysort": "4.1.0"
   },
   "devDependencies": {
     "@burn/fixtures": "workspace:*",
