@@ -42,8 +42,12 @@ describe("App", () => {
       </ThemeProvider>,
     );
 
-    // No empty title bar above the case (BW-06-35).
-    expect(screen.queryByRole("banner")).toBeNull();
+    // The title bar goes to anything (BW-07-34), and names no case before there is one.
+    const banner = screen.getByRole("banner");
+    expect(banner).toContainElement(
+      screen.getByRole("button", { name: /^Find a file or a command/ }),
+    );
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByRole("navigation", { name: "Views" })).toHaveTextContent("");
     expect(screen.getByRole("button", { name: "files" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
