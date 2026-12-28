@@ -74,7 +74,7 @@ module.exports = {
     fence("sonner", "sonner", `${sourcePath("ui")}molecules/Toast/`),
     fence(
       "codemirror",
-      "@codemirror/[^/]+",
+      "@codemirror/[^/]+|@lezer/[^/]+",
       `${sourcePath("viewers")}|${sourcePath("themes")}skins/codemirror\\.ts$`,
     ),
     fence("shiki", "shiki", `${sourcePath("viewers")}|${sourcePath("themes")}syntax/`),

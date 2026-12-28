@@ -53,13 +53,13 @@ const fileOrder = (a: CaseFile, b: CaseFile) => compareFilePaths(a.path, b.path)
  * shortest path wins a tie), then transactions by signature and wallets by address. An address that
  * several chains use names nothing by itself: `base:0x…` says which one is meant (ADR-046).
  */
-function resolver(nodes: Map<string, IndexedNode>): (name: string) => string | undefined {
+function resolver(nodes: Iterable<IndexedNode>): (name: string) => string | undefined {
   const records = new Map<string, string>();
   const paths = new Map<string, string>();
   const stems = new Map<string, { id: string; path: string }>();
   const keys = new Map<string, string>();
   const addresses = new Map<string, { id: string; chain: Chain } | null>();
-  for (const node of nodes.values()) {
+  for (const node of nodes) {
     if (node.kind === "observation" || node.kind === "hypothesis") {
       const id = node.id.slice(node.kind.length + 1);
       if (!records.has(id)) records.set(id, node.id);
@@ -95,6 +95,18 @@ function resolver(nodes: Map<string, IndexedNode>): (name: string) => string | u
       addresses.get(name)?.id
     );
   };
+}
+
+const resolvers = new WeakMap<CaseIndex, (name: string) => string | undefined>();
+
+/** What a name written in the case points at, by the rule its links were read with. */
+export function resolveName(index: CaseIndex, name: string): string | undefined {
+  let resolve = resolvers.get(index);
+  if (!resolve) {
+    resolve = resolver(index.graph.mapNodes((_, node) => node));
+    resolvers.set(index, resolve);
+  }
+  return resolve(chainKey(name));
 }
 
 /** An EVM address with its chain in front, which one address on several chains needs. */
@@ -299,7 +311,7 @@ function* assemble(extractions: [path: string, Extraction][]): Generator<void, C
     }
   }
 
-  const resolve = resolver(nodes);
+  const resolve = resolver(nodes.values());
   const endpoint = (id: string, source: SourcePosition) => {
     const named = id.startsWith(UNRESOLVED);
     if (!named && nodes.has(id)) return id;

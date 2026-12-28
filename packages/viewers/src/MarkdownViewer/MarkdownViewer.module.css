@@ -1,0 +1,13 @@
+/* The note fills its panel, and scrolls inside it. How its words look is the skin's (@burn/themes). */
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.text {
+  flex: 1;
+  min-block-size: 0;
+}

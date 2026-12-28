@@ -4,7 +4,7 @@ Code, Markdown, JSON, CSV and image viewers, the domain display atoms, DataTable
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-10, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10. BW-09-11, BW-09-C22 and BW-09-C29 come with the Explorer, so that the files it lists open.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-09-01, BW-09-02, BW-09-06 to BW-09-10, BW-09-C01, BW-09-C02, BW-09-C04, BW-09-C05, BW-09-C06, BW-09-C07, BW-09-C10, BW-09-C11, BW-09-C12, BW-09-C14, BW-09-C15, BW-09-C16, BW-09-C17, BW-09-C18, BW-09-C23, BW-09-C24, BW-09-C27 and BW-09-C28. Everything else is part 2 and ships after M10. BW-09-11, BW-09-C22 and BW-09-C29 come with the Explorer, so that the files it lists open. BW-09-04, BW-09-C19, BW-09-C13 and BW-09-C21 come next, so that notes and tables read as what they are.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -32,26 +32,28 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-09-03 · Shiki theme bridge
 
-- **Goal:** Generate a TextMate theme from syntax tokens so Shiki and CM6 match.
+- **Goal:** Closed without being built. Code in a note takes the CodeMirror skin, so there is no second highlighter to match (ADR-048).
 - **Files touched:** `packages/themes/src/syntax/shiki-theme.ts`
 - **Depends on:** BW-09-02
 - **Acceptance:** Same keyword colour in CodeViewer and a Markdown code block (pixel test). Plus the Definition of Done.
 - **Out of scope:** Bundling every grammar (lazy-load per language)
 - **Estimate:** S
 
-### BW-09-04 · Wikilink remark plugin
+BW-09-04, BW-09-C13, BW-09-C19 and BW-09-C21 as they stand now come from Storm on 2026-12-27: opening a note should not look like engineering. BW-09-03, BW-09-05 and BW-09-C09 close with them.
 
-- **Goal:** `[[ID]]` and `[[ID|label]]` resolve to entities, notes or receipts.
-- **Files touched:** `packages/viewers/src/MarkdownViewer/wikilinks.ts`, `packages/viewers/src/MarkdownViewer/MarkdownViewer.tsx`
-- **Depends on:** MarkdownViewer (BW-09-C19), EntityChip (BW-09-C11)
-- **Acceptance:** Entity links render as EntityChip (they were plain Links in M9); unresolved links render in the missing style; tests. Plus the Definition of Done.
-- **Out of scope:** Link autocompletion
+### BW-09-04 · Links in files
+
+- **Goal:** What a file names opens. A `[[link]]`, an address, a signature, the id of a record or the path of a file goes where the graph says it goes: a note opens beside the map, anything else is picked, so the map, the graph and the Inspector show it. case-model exports the rule its index resolves names with, so there is no second one.
+- **Files touched:** `packages/case-model/src/graph/index.ts`, `packages/case-model/test/**`, `packages/viewers/src/{links.ts,types.ts}`, `apps/web/src/views.tsx`, `apps/web/e2e/**`
+- **Depends on:** BW-04-12, BW-07-26
+- **Acceptance:** A name opens what the index resolved it to (test); one that nothing has is drawn as missing, and not before the case is read (test); an ordinary word that is also the name of a note is not taken for a link outside `[[ ]]` (test); in the app a click on a wallet in a note picks it, and one on a note opens it (e2e). Plus the Definition of Done.
+- **Out of scope:** Link autocompletion; editing (M11)
 - **Estimate:** S
 
 ### BW-09-05 · Claims in notes
 
-- **Goal:** Markdown claim syntax `> [!claim derived 0.8] text ^c-12` with receipts as wikilinks; extractor adds claim nodes and cites/supports edges.
-- **Files touched:** `packages/case-model/src/graph/extract/claims.ts`, `packages/viewers/src/MarkdownViewer/claims.ts`
+- **Goal:** Folded into MarkdownViewer (BW-09-C19). The extractor has read claims since BW-04-11, and the note view draws them from the same parser, with the tier and the confidence in words and a claim without a receipt saying so.
+- **Files touched:** none of its own
 - **Depends on:** BW-04-11, MarkdownViewer (BW-09-C19)
 - **Acceptance:** Claims render with tier gutter marks; a claim with no receipt renders the missing style; golden tests. Plus the Definition of Done.
 - **Out of scope:** Claim editing UI
@@ -189,8 +191,8 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 
 ### BW-09-C09 · TableHeaderCell (molecule)
 
-- **Goal:** A sortable column header with a sort icon and resize handle.
-- **Files touched:** `packages/ui/src/molecules/TableHeaderCell/{TableHeaderCell.tsx,TableHeaderCell.module.css,TableHeaderCell.test.tsx,TableHeaderCell.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/molecules/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
+- **Goal:** Folded into DataTable (BW-09-C13), the only thing that would use it. Dragging a column wider waits until a table needs it.
+- **Files touched:** none of its own
 - **Depends on:** Text (BW-02-C02), Icon (BW-03-C03); scaffolder BW-02-06; workshop BW-02-05
 - **Acceptance:** Stories for default, hover, focus, active plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
 - **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
@@ -225,11 +227,11 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 
 ### BW-09-C13 · DataTable (organism)
 
-- **Goal:** A virtualised table (TanStack Table + Virtual) with sort, column resize, sticky header and numeric alignment.
-- **Files touched:** `packages/ui/src/organisms/DataTable/{DataTable.tsx,DataTable.module.css,DataTable.test.tsx,DataTable.stories.tsx,index.ts,README.md}`, export line in `packages/ui/src/organisms/index.ts`, `packages/ui/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** TableHeaderCell (BW-09-C09), EmptyState (BW-07-C09), ErrorState (BW-07-C10), LoadingState (BW-07-C11); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, hover, focus, active, disabled, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean; fully keyboard operable with a visible focus ring. Plus the Definition of Done.
-- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Goal:** Rows and columns, of which only those in view are drawn, on our own code (ADR-049). The header stays, a column sorts up, down and back to the order of the file, and numbers line up at the end.
+- **Files touched:** `packages/ui/src/organisms/DataTable/**`, `packages/ui/src/organisms/index.ts` (its export line)
+- **Depends on:** Icon (BW-03-C03), ScrollArea (BW-02-C05); scaffolder BW-02-06; workshop BW-02-05
+- **Acceptance:** Ten thousand rows draw fewer than eighty (test); a row keeps its line number when sorted (test); it goes to the row asked for and marks it (test); stories for default, hover, focus and all states; a11y addon reports zero violations; stylelint and boundary lint clean; every sort can be done from the keyboard. Plus the Definition of Done.
+- **Out of scope:** Loading, empty and error, which the viewer shows; dragging columns; filters
 - **Estimate:** L
 
 ### BW-09-C14 · PropertiesSection (organism)
@@ -279,11 +281,11 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 
 ### BW-09-C19 · MarkdownViewer (viewer)
 
-- **Goal:** unified/remark/rehype rendering with GFM, sanitising, Shiki code blocks, wikilinks and claim blocks with tier gutter marks (from M9). In M9 wikilinks render as plain Links; M9 swaps in EntityChip and claim marks.
-- **Files touched:** `packages/viewers/src/MarkdownViewer/{MarkdownViewer.tsx,MarkdownViewer.module.css,MarkdownViewer.test.tsx,MarkdownViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** Callout (BW-08-C02), Link (BW-09-C03); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
-- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Goal:** A note reads as a note (ADR-048). Its Markdown is drawn on the CodeMirror page it will later be edited on: headings, lists, tables, quotes, code, properties and claims, in a column that can be read. Nothing in it is run or fetched. The text of the file, with its line numbers, is one button away. A `.txt` takes the same page as it is.
+- **Files touched:** `packages/viewers/src/MarkdownViewer/**`, `packages/viewers/src/CodeViewer/**` (its text without a header), `packages/viewers/src/{index.ts,registry.ts,useFile.ts}`, `packages/viewers/test/**`, `packages/viewers/package.json` and `pnpm-lock.yaml` (`@lezer/markdown`), `packages/themes/src/skins/codemirror.ts` and `packages/themes/src/index.ts` (the look of a note), `packages/tokens/src/size.ts` (`--prose-width`), `packages/tokens/test/**`, `packages/icons/src/{names.ts,sets/lucide.ts}` (its glyph), `packages/config/depcruise.cjs`
+- **Depends on:** BW-09-C18, BW-09-04
+- **Acceptance:** Every character of the file stays in the page (test); marks are hidden and brackets that are not a link stay (test); a table keeps its empty cells (test); a break someone meant stays and a paragraph wrapped by an editor flows (test); a claim says its tier in words, and that it has no receipt (test); a link with another scheme is text, and a picture on the web is not fetched (test); it opens at a line in the text, a table or the properties (test); stories for default, loading, empty and error; a11y addon reports zero violations. Plus the Definition of Done.
+- **Out of scope:** Editing, and saving to the case (M11); pictures drawn inside a note; colours for code that is not JSON
 - **Estimate:** M
 
 ### BW-09-C20 · JsonViewer (viewer)
@@ -297,11 +299,11 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 
 ### BW-09-C21 · CsvViewer (viewer)
 
-- **Goal:** A CSV or TSV file in a DataTable, with types detected (address, amount, time).
-- **Files touched:** `packages/viewers/src/CsvViewer/{CsvViewer.tsx,CsvViewer.module.css,CsvViewer.test.tsx,CsvViewer.stories.tsx,index.ts,README.md}`, export line in `packages/viewers/src/index.ts`, `packages/viewers/package.json` only to add a library this component wraps, with the ADR that covers it (02-architecture, library table)
-- **Depends on:** DataTable (BW-09-C13), Address (BW-09-C01), Amount (BW-09-C02), Timestamp (BW-06-C04); scaffolder BW-02-06; workshop BW-02-05
-- **Acceptance:** Stories for default, loading, empty, error plus `AllStates`; visual snapshot passes in all three built-in themes at 1x and 2x; a11y addon reports zero violations; unit tests cover each prop in 05-components; README spec filled from the template; stylelint and boundary lint clean. Plus the Definition of Done.
-- **Out of scope:** Using it inside a view or chrome (that's a concern ticket); new tokens (open a token ticket); props or variants not in 05-components
+- **Goal:** A CSV or TSV file as a table: every value as the file has it, addresses and signatures by their ends, numbers lined up, and what the case knows a click away. A file that is not a table after all shows as text, and says why.
+- **Files touched:** `packages/viewers/src/CsvViewer/**`, `packages/viewers/src/{index.ts,registry.ts}`, `packages/viewers/test/**`
+- **Depends on:** BW-09-C13, BW-09-C01, BW-09-C18, BW-09-04
+- **Acceptance:** Quoted values may hold the separator, a quote and line breaks (test); each row has the line it starts on (test); numbers too long for a float sort by value (test); it opens at a line, marked (test); a quote left open is said, over the text (test); stories for default, loading, empty and error; a11y addon reports zero violations. Plus the Definition of Done.
+- **Out of scope:** Totals, filters and changing the file
 - **Estimate:** S
 
 ### BW-09-C22 · ImageViewer (viewer)

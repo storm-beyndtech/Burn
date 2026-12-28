@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createIncrementalIndex } from "../src/graph/incremental";
-import { buildIndex, type CaseFile } from "../src/graph/index";
+import { buildIndex, type CaseFile, resolveName } from "../src/graph/index";
 import { createQueryApi } from "../src/graph/query";
 import { nodeId } from "../src/graph/types";
 import { unresolvedLinks } from "../src/graph/unresolved";
@@ -115,5 +115,15 @@ describe("the query API's unresolved list", () => {
       ]),
     );
     expect(seen).toEqual([["Nowhere", "OBS-007"], ["OBS-007"], [], ["Elsewhere"]]);
+  });
+});
+
+describe("resolveName", () => {
+  it("finds what a link to the name points at, and nothing for a name the case lacks", () => {
+    const index = buildIndex(files);
+    expect(resolveName(index, "OBS-001")).toBe("observation:OBS-001");
+    expect(resolveName(index, "B")).toBe("note:notes/b.md");
+    expect(resolveName(index, "notes/a.md")).toBe("note:notes/a.md");
+    expect(resolveName(index, "OBS-007")).toBeUndefined();
   });
 });

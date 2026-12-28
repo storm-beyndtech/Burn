@@ -4,9 +4,9 @@ import type { ComponentType } from "react";
 
 /** Something in the case that opens in a tab, as the shell's openers registry has it. */
 export interface ViewerItem {
-  /** What it is, e.g. `file` or `receipt`. */
+  /** What it is: a `file`, or a `node` of the case's graph, which is picked and not opened. */
   type: string;
-  /** Unique within its type: a path for a file. */
+  /** Unique within its type: a path for a file, its id for a node. */
   id: string;
   title: string;
   /** For a file: the line to show, counted from 1. */

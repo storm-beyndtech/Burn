@@ -31,7 +31,15 @@ import {
   useSelection,
   WaterfallView,
 } from "@burn/viz";
-import { type ComponentType, createContext, lazy, Suspense, useContext, useMemo } from "react";
+import {
+  type ComponentType,
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useMemo,
+} from "react";
 import type { LoadedCase } from "./case";
 import styles from "./views.module.css";
 
@@ -143,12 +151,19 @@ const FileViewer = lazy(async () => {
 function FilePanel({ item }: ItemViewProps) {
   const { source, index } = useCase();
   const { open } = useItems();
+  const select = useSelection((state) => state.select);
   const read = useMemo(() => source && ((path: string) => source.read(path)), [source]);
+  // A file's links open another file, or pick what the case's graph has.
+  const follow = useCallback(
+    (next: Parameters<ViewerProps["onOpen"]>[0]) =>
+      next.type === "node" ? select([next.id]) : open(next),
+    [select, open],
+  );
   const waiting = <LoadingState rows={6} label="Loading the file" />;
   if (!read) return waiting;
   return (
     <Suspense fallback={waiting}>
-      <FileViewer item={item} index={index} read={read} onOpen={(next) => open(next)} />
+      <FileViewer item={item} index={index} read={read} onOpen={follow} />
     </Suspense>
   );
 }

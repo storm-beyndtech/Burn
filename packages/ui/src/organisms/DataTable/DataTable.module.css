@@ -1,0 +1,103 @@
+.root {
+  block-size: 100%;
+}
+
+.view:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* A grid in table's clothes: rows out of view aren't drawn, so the browser can't fit the columns. */
+.table {
+  --fit: max-content;
+
+  display: block;
+  inline-size: var(--fit);
+  min-inline-size: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  min-inline-size: 100%;
+  block-size: var(--row-height);
+}
+
+.head {
+  position: sticky;
+  z-index: var(--z-sticky);
+  top: 0;
+  display: block;
+  border-block-end: var(--border-width) solid var(--border);
+  color: var(--text-muted);
+  background: var(--surface-1);
+}
+
+/* As tall as every row, so the scrollbar tells the truth. */
+.body {
+  position: relative;
+  display: block;
+  block-size: calc(var(--rows) * var(--row-height));
+}
+
+.body .row {
+  position: absolute;
+  top: calc(var(--row) * var(--row-height));
+}
+
+.body .row:hover {
+  background: var(--hover-bg);
+}
+
+.body .row[data-place] {
+  background: var(--selection-bg);
+}
+
+.cell,
+.number {
+  overflow: hidden;
+  padding-inline: var(--space-3);
+  font-weight: var(--weight-regular);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell[data-align="end"] {
+  text-align: end;
+}
+
+.number {
+  color: var(--text-faint);
+  text-align: end;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sort:hover {
+  color: var(--text);
+}
+
+.sort:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

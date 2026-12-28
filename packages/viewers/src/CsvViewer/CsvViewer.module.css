@@ -1,0 +1,36 @@
+/* The viewer fills its panel, and the table scrolls inside it. */
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.body {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.link {
+  overflow: hidden;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: var(--space-half);
+  background: transparent;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-color: var(--text);
+}
+
+.link:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
