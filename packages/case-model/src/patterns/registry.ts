@@ -11,7 +11,7 @@ export interface MixerAddress {
   mixer: string;
   /** A pool takes one size only; the router passes a deposit on to the pool of its size. */
   role: "router" | "pool";
-  /** The size a pool takes, in the chain's own coin. */
+  /** The size a pool takes, in the chain's own coin. One without takes any. */
   denomination?: string;
 }
 
@@ -42,6 +42,15 @@ export const MIXER_ADDRESSES: readonly MixerAddress[] = [
     role: "pool",
     address: "0xa160cdab225685da1d56aa342ad8841c3b53f291",
     denomination: "100",
+  },
+  // Privacy Cash holds everyone's SOL in one account and takes any amount. The account is the one its
+  // program (9fhQBbumKEFuXtMBDw8AaQyAjCorLGJQiS3skWZdQyQD) derives from the seed "tree_token", as
+  // its public documents describe it.
+  {
+    chain: "solana",
+    mixer: "Privacy Cash",
+    role: "pool",
+    address: "4AV2Qzp3N4c9RfzyEbNZs2wqWfW4EwKnnxFAZCndvfGh",
   },
 ];
 

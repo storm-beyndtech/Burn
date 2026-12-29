@@ -13,7 +13,8 @@ export type PatternRuleId =
   | "inflow-forwarding"
   | "near-complete-outflow"
   | "lookalike-transfers"
-  | "bridge-crossing";
+  | "bridge-crossing"
+  | "mixer-both-sides";
 
 export interface PatternRule {
   id: PatternRuleId;
@@ -32,7 +33,7 @@ export interface PatternAmount {
 }
 
 export interface PatternTotal extends PatternAmount {
-  of: "deposited" | "received" | "sent" | "set aside";
+  of: "deposited" | "received" | "sent" | "set aside" | "withdrawn";
   /** The wallet that sent or received it. */
   wallet: string;
   transfers: number;
@@ -76,7 +77,7 @@ export interface PatternConfig {
    * isn't one.
    */
   chains: readonly Chain[];
-  /** The chains the lookalike filter and bridge records are read on. */
+  /** The chains the lookalike filter, bridge records and the two sides of a mixer are read on. */
   linkChains: readonly Chain[];
   /** The most of each asset that is a speck and no payment, by its symbol. */
   dustAtMost: Readonly<Record<string, string>>;
@@ -86,6 +87,8 @@ export interface PatternConfig {
   lookalikeWindowSeconds: number;
   /** How far one chain's clock may be behind another's before a payout came before its deposit. */
   chainClockSeconds: number;
+  /** The share of what a wallet paid out, in percent, that the case has to show coming in. */
+  accountedPercent: number;
   /** Transfers further apart than this are two bursts. */
   burstGapSeconds: number;
   /** How many transfers of one size make a repeat. */

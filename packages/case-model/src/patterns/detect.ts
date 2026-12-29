@@ -3,6 +3,7 @@ import { nodeId } from "../graph/types";
 import { CHAIN_NAME, type Chain } from "../schema/chain";
 import { sayCrossings } from "./crossings";
 import { chainsOf, findLookalikes, type Lookalikes, sayLookalikes } from "./lookalikes";
+import { sayMixerLinks } from "./mixer-links";
 import {
   between,
   byText,
@@ -36,8 +37,8 @@ import type { PatternConfig, PatternFinding, PatternRule, PatternRuleId } from "
  * service to reach another wallet.
  *
  * Six read behaviour, one wallet's own transfers on one chain (ADR-050). The others read what is on
- * record: near-copies of an address, set aside before any other rule looks; and a
- * bridge's two sides (ADR-051).
+ * record: near-copies of an address, set aside before any other rule looks; a bridge's two sides;
+ * and a wallet on both sides of a mixer (ADR-051).
  *
  * Left out of every rule, and counted in a finding's gaps where that matters: a transfer with no
  * exact time, one that names no transaction, and one the index can't tell apart from another
@@ -88,6 +89,12 @@ export const PATTERN_RULES: Readonly<Record<PatternRuleId, PatternRule>> = {
     description:
       "Money into a bridge or swap service and out on the far side, joined by the service's own record or left unmatched.",
   },
+  "mixer-both-sides": {
+    id: "mixer-both-sides",
+    version: 1,
+    description:
+      "A wallet a mixer paid out to also paid into it, or was paid directly by a wallet that did.",
+  },
 };
 
 export const DEFAULT_PATTERN_CONFIG: PatternConfig = {
@@ -107,6 +114,7 @@ export const DEFAULT_PATTERN_CONFIG: PatternConfig = {
   dustBeside: 10_000,
   lookalikeWindowSeconds: 7 * 24 * 60 * 60,
   chainClockSeconds: 300,
+  accountedPercent: 90,
   burstGapSeconds: 120,
   minRepeats: 3,
   minDescending: 3,
@@ -203,6 +211,7 @@ class Detector extends Findings {
     }
     this.overlaps(bursts);
     sayCrossings(this);
+    sayMixerLinks(this);
     return this.made.sort(
       (a, b) =>
         Date.parse(a.start) - Date.parse(b.start) ||
@@ -886,12 +895,21 @@ class Detector extends Findings {
 }
 
 /**
- * The chains with something to read. The six rules read their own; the filter and the bridge
- * records need another only where the case has some of it there.
+ * The chains with something to read. The six rules read their own; the filter, the bridge records
+ * and the two sides of a mixer need another only where the case has some of it there.
  */
 function chainsToRead(index: CaseIndex, config: PatternConfig, lookalikes: Lookalikes): Set<Chain> {
   const { graph } = index;
   const chains = new Set<Chain>([...config.chains, ...chainsOf(lookalikes)]);
+  for (const chain of config.linkChains) {
+    if (chains.has(chain)) continue;
+    if (
+      MIXER_ADDRESSES.some(
+        (each) => each.chain === chain && graph.hasNode(nodeId.wallet(chain, each.address)),
+      )
+    )
+      chains.add(chain);
+  }
   for (const edge of index.edgesByKind.get("funds") ?? []) {
     const { bridge, amount } = graph.getEdgeAttributes(edge) as Funds;
     if (bridge && config.linkChains.includes(amount.chain)) chains.add(amount.chain);
