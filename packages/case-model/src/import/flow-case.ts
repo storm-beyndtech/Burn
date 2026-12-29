@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { CaseFile } from "../graph/index";
-import { TransferEvent } from "../graph/types";
+import { BridgeRecord, TransferEvent } from "../graph/types";
 import {
   CHAIN_NAME,
   decimalToUnits,
@@ -62,6 +62,8 @@ export const FlowEvent = z.object({
   nonce: Ordinal.optional(),
   /** A failed transaction moved nothing: its sender's note lists it, and it is never a transfer. */
   status: z.enum(["success", "failed"]).optional(),
+  /** What the bridge or swap service it went through recorded with it (ADR-051). */
+  bridge: BridgeRecord.optional(),
 });
 export type FlowEvent = z.infer<typeof FlowEvent>;
 
@@ -214,13 +216,29 @@ const TABLE = [
   "block_time",
 ];
 
-/** What a source may add to a transfer (ADR-050). A column none of its events fill isn't written. */
+/** What a source may add to a transfer (ADR-050, ADR-051). A column none of its events fill isn't written. */
 const CONTEXT = {
   event_kind: ({ kind }: FlowEvent) => TransferEvent.safeParse(kind).data,
   block_number: ({ block }: FlowEvent) => block,
   transaction_index: ({ transaction_index: index }: FlowEvent) => index,
   nonce: ({ nonce }: FlowEvent) => nonce,
+  bridge_service: ({ bridge }: FlowEvent) => bridge?.service,
+  bridge_side: ({ bridge }: FlowEvent) => bridge?.side,
+  bridge_id: ({ bridge }: FlowEvent) => bridge?.id,
+  bridge_memo: ({ bridge }: FlowEvent) => bridge?.memo,
+  other_chain: ({ bridge }: FlowEvent) => bridge?.other?.chain,
+  other_tx: ({ bridge }: FlowEvent) => bridge?.other?.tx,
+  other_address: ({ bridge }: FlowEvent) => bridge?.other?.address,
+  other_asset: ({ bridge }: FlowEvent) => bridge?.other?.asset,
+  other_amount: ({ bridge }: FlowEvent) => bridge?.other?.amount,
+  other_time: ({ bridge }: FlowEvent) => bridge?.other?.time,
+  other_id: ({ bridge }: FlowEvent) => bridge?.other?.id,
+  other_memo: ({ bridge }: FlowEvent) => bridge?.other?.memo,
 } as const;
+
+/** A value as a table's cell: quoted when it holds what would end the cell (RFC 4180). */
+const quoted = (value: string | number) =>
+  /[",]/.test(`${value}`) ? `"${`${value}`.replaceAll('"', '""')}"` : value;
 
 /** The context columns some event fills, and one event's cells under them. */
 function contextOf(events: readonly FlowEvent[]) {
@@ -229,7 +247,7 @@ function contextOf(events: readonly FlowEvent[]) {
   );
   return {
     names: used.map(([name]) => name),
-    cells: (event: FlowEvent) => used.map(([, read]) => read(event) ?? ""),
+    cells: (event: FlowEvent) => used.map(([, read]) => quoted(read(event) ?? "")),
   };
 }
 

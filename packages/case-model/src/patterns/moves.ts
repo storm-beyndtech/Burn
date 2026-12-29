@@ -1,5 +1,6 @@
 import type { CaseIndex } from "../graph/index";
 import {
+  type BridgeRecord,
   type FailedTransfer,
   type GraphEdgeOf,
   nodeId,
@@ -55,6 +56,8 @@ export interface Move {
   txIndex: number | undefined;
   nonce: number | undefined;
   event: TransferEvent | undefined;
+  /** What the bridge or swap service it went through recorded with it (ADR-051). */
+  bridge: BridgeRecord | undefined;
 }
 
 /** Why a wallet's transfers were left out of the rules. */
@@ -170,7 +173,9 @@ export function moveOf(edge: string, funds: Funds, from: string, to: string): Mo
     block: funds.block,
     txIndex: funds.txIndex,
     nonce: funds.nonce,
-    event: funds.event,
+    // What came out of a bridge arrived from one, whether or not the source calls it that.
+    event: funds.event ?? (funds.bridge?.side === "out" ? "bridge_arrival" : undefined),
+    bridge: funds.bridge,
   };
 }
 

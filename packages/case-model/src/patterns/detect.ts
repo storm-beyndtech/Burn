@@ -1,6 +1,7 @@
 import type { CaseIndex } from "../graph/index";
 import { nodeId } from "../graph/types";
 import { CHAIN_NAME, type Chain } from "../schema/chain";
+import { sayCrossings } from "./crossings";
 import { chainsOf, findLookalikes, type Lookalikes, sayLookalikes } from "./lookalikes";
 import {
   between,
@@ -34,8 +35,9 @@ import type { PatternConfig, PatternFinding, PatternRule, PatternRuleId } from "
  * whole units, and no rule walks through a mixer, a wrapped-coin contract or any other shared
  * service to reach another wallet.
  *
- * Six read behaviour, one wallet's own transfers on one chain (ADR-050). Before them, a
- * filter sets near-copies of an address aside (ADR-051).
+ * Six read behaviour, one wallet's own transfers on one chain (ADR-050). The others read what is on
+ * record: near-copies of an address, set aside before any other rule looks; and a
+ * bridge's two sides (ADR-051).
  *
  * Left out of every rule, and counted in a finding's gaps where that matters: a transfer with no
  * exact time, one that names no transaction, and one the index can't tell apart from another
@@ -80,6 +82,12 @@ export const PATTERN_RULES: Readonly<Record<PatternRuleId, PatternRule>> = {
     description:
       "Transfers with a near-copy of an address the wallet had just dealt with, kept from every other rule.",
   },
+  "bridge-crossing": {
+    id: "bridge-crossing",
+    version: 1,
+    description:
+      "Money into a bridge or swap service and out on the far side, joined by the service's own record or left unmatched.",
+  },
 };
 
 export const DEFAULT_PATTERN_CONFIG: PatternConfig = {
@@ -98,6 +106,7 @@ export const DEFAULT_PATTERN_CONFIG: PatternConfig = {
   },
   dustBeside: 10_000,
   lookalikeWindowSeconds: 7 * 24 * 60 * 60,
+  chainClockSeconds: 300,
   burstGapSeconds: 120,
   minRepeats: 3,
   minDescending: 3,
@@ -163,7 +172,7 @@ class Detector extends Findings {
     // Before anything else: no rule reads what this sets aside.
     const lookalikes = findLookalikes(index, config);
     super(
-      readWallets(index, config, chainsToRead(config, lookalikes), lookalikes.setAside),
+      readWallets(index, config, chainsToRead(index, config, lookalikes), lookalikes.setAside),
       config,
       PATTERN_RULES,
     );
@@ -193,6 +202,7 @@ class Detector extends Findings {
       this.emptied(wallet);
     }
     this.overlaps(bursts);
+    sayCrossings(this);
     return this.made.sort(
       (a, b) =>
         Date.parse(a.start) - Date.parse(b.start) ||
@@ -673,6 +683,7 @@ class Detector extends Findings {
       wallet.in.filter(
         (move) =>
           move.event !== "bridge_arrival" &&
+          !move.bridge &&
           move.event !== "unwrap" &&
           move.event !== "aggregated_drain" &&
           inOrder(move, first(moves)) < 0,
@@ -685,7 +696,9 @@ class Detector extends Findings {
         weak: false,
         moves: funders.flatMap(([, moves]) => moves),
       });
-    const recipients = shared(one.out, other.out, "to");
+    // Money into a bridge goes to its vault, which everyone who uses it pays.
+    const paidTo = (wallet: Wallet) => wallet.out.filter(({ bridge }) => !bridge);
+    const recipients = shared(paidTo(one), paidTo(other), "to");
     if (recipients.length > 0)
       signals.push({
         kind: "shared recipient",
@@ -876,8 +889,14 @@ class Detector extends Findings {
  * The chains with something to read. The six rules read their own; the filter and the bridge
  * records need another only where the case has some of it there.
  */
-function chainsToRead(config: PatternConfig, lookalikes: Lookalikes): Set<Chain> {
-  return new Set<Chain>([...config.chains, ...chainsOf(lookalikes)]);
+function chainsToRead(index: CaseIndex, config: PatternConfig, lookalikes: Lookalikes): Set<Chain> {
+  const { graph } = index;
+  const chains = new Set<Chain>([...config.chains, ...chainsOf(lookalikes)]);
+  for (const edge of index.edgesByKind.get("funds") ?? []) {
+    const { bridge, amount } = graph.getEdgeAttributes(edge) as Funds;
+    if (bridge && config.linkChains.includes(amount.chain)) chains.add(amount.chain);
+  }
+  return chains;
 }
 
 /** Deposits in a row, and what came in before the first of them. */

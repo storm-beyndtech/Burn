@@ -233,6 +233,38 @@ export const TransferEvent = z.enum([
 export type TransferEvent = z.infer<typeof TransferEvent>;
 const Ordinal = z.number().int().nonnegative();
 
+/** One line of text: a cell of a table, or what a service wrote with a transaction. */
+const Line = z.string().regex(/^[^\r\n]*\S[^\r\n]*$/, "must be one line that is not blank");
+
+/**
+ * What a bridge or a cross-chain swap service recorded with a transfer (ADR-051): which service,
+ * whether the money went `in` to it or came `out` of it, the id it gives both sides, and the memo
+ * the transaction carries. It is as the case states it. `other` is the transaction on the far side,
+ * for a chain a case can't hold; it says where to look and is matched like any other record.
+ */
+export const BridgeRecord = z.strictObject({
+  service: Line,
+  side: z.enum(["in", "out"]),
+  id: Line.optional(),
+  memo: Line.optional(),
+  other: z
+    .strictObject({
+      chain: Line,
+      tx: Line,
+      address: Line,
+      asset: Line.optional(),
+      amount: z
+        .string()
+        .regex(/^\d+(?:\.\d{1,30})?$/, "must be a plain decimal")
+        .optional(),
+      time: Timestamp.optional(),
+      id: Line.optional(),
+      memo: Line.optional(),
+    })
+    .optional(),
+});
+export type BridgeRecord = z.infer<typeof BridgeRecord>;
+
 /**
  * Value moved from one wallet to another: an integer in the asset's base unit (lamports for
  * SOL, wei for ETH) with the chain, the asset and its decimals, and the transaction when there is one.
@@ -259,6 +291,8 @@ export const FundsEdge = edge("funds", {
   txIndex: Ordinal.optional(),
   /** The sending account's count of its transactions, which orders two in one block. */
   nonce: Ordinal.optional(),
+  /** What the bridge or swap service it went through recorded with it (ADR-051). */
+  bridge: BridgeRecord.optional(),
   /** The network the source declares; absent is unknown. */
   network: Text.optional(),
   /** Added by the index (./identity.ts): the transfer's durable identity. */

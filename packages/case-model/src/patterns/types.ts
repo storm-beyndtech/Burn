@@ -12,7 +12,8 @@ export type PatternRuleId =
   | "overlapping-deposits"
   | "inflow-forwarding"
   | "near-complete-outflow"
-  | "lookalike-transfers";
+  | "lookalike-transfers"
+  | "bridge-crossing";
 
 export interface PatternRule {
   id: PatternRuleId;
@@ -45,6 +46,7 @@ export interface PatternFinding {
   tier: "derived";
   /** What the transfers show, as counted. */
   statement: string;
+  /** Where it began. A crossing ends on another chain: `txNodes` says which each transaction is on. */
   chain: Chain;
   /** The wallets it is about, as node ids. Two are two wallets: they are never merged. */
   subjects: string[];
@@ -63,7 +65,7 @@ export interface PatternFinding {
   gaps: string[];
   /**
    * What it says of one of its wallets or transactions, by node, where that isn't the whole: which
-   * address one lookalike copies (ADR-051).
+   * address one lookalike copies, or which payout belongs to one deposit (ADR-051).
    */
   notes?: Record<string, string>;
 }
@@ -74,7 +76,7 @@ export interface PatternConfig {
    * isn't one.
    */
   chains: readonly Chain[];
-  /** The chains the lookalike filter is read on. */
+  /** The chains the lookalike filter and bridge records are read on. */
   linkChains: readonly Chain[];
   /** The most of each asset that is a speck and no payment, by its symbol. */
   dustAtMost: Readonly<Record<string, string>>;
@@ -82,6 +84,8 @@ export interface PatternConfig {
   dustBeside: number;
   /** How long after a real transfer a near-copy's speck is taken to be about it. */
   lookalikeWindowSeconds: number;
+  /** How far one chain's clock may be behind another's before a payout came before its deposit. */
+  chainClockSeconds: number;
   /** Transfers further apart than this are two bursts. */
   burstGapSeconds: number;
   /** How many transfers of one size make a repeat. */
