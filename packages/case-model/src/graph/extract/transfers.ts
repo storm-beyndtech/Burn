@@ -10,7 +10,7 @@ import {
   Ticker,
 } from "../../schema/chain";
 import { Timestamp } from "../../schema/primitives";
-import { type GraphEdgeOf, nodeId } from "../types";
+import { type GraphEdgeOf, nodeId, TransferEvent } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
 
 /**
@@ -46,6 +46,11 @@ const COLUMNS = {
   /** `ETH`, a token's contract, or its ticker when the source gives no contract. */
   asset: ["asset"],
   symbol: ["symbol"],
+  /** What the source says a transfer was, and where its transaction stands (ADR-050). */
+  event: ["event_kind"],
+  block: ["block_number"],
+  txIndex: ["transaction_index"],
+  nonce: ["nonce"],
 } as const;
 type Role = keyof typeof COLUMNS;
 
@@ -271,6 +276,25 @@ export function extractTransfers(
     } else funds.position = leg ? `${written}#${leg}` : written;
   };
 
+  /** What the table adds to an EVM transfer. A cell it can't read is a problem; the money still moved. */
+  const readContext = (funds: Funds, line: number, cell: CellOf) => {
+    const problem = (where: Cell | undefined, message: string) =>
+      out.problems.push({ source: at(path, line, where?.column ?? 1), message });
+    const event = cell("event")?.value.trim();
+    if (event) {
+      const known = TransferEvent.safeParse(event);
+      if (known.success) funds.event = known.data;
+      else problem(cell("event"), `event kind not read: ${event}`);
+    }
+    for (const role of ["block", "txIndex", "nonce"] as const) {
+      const written = cell(role)?.value.trim();
+      if (!written) continue;
+      const value = Number(written);
+      if (/^\d+$/.test(written) && Number.isSafeInteger(value)) funds[role] = value;
+      else problem(cell(role), `${COLUMNS[role][0]} must be a whole number`);
+    }
+  };
+
   const onEvm = new Set<string>();
   /** A row on an EVM chain (ADR-046). */
   const readEvm = (chain: EvmChain, line: number, cell: CellOf) => {
@@ -350,6 +374,7 @@ export function extractTransfers(
     };
     if (kind === DUST) funds.dust = true;
     readPosition(funds, line, cell);
+    readContext(funds, line, cell);
     out.edges.push(funds);
   };
 

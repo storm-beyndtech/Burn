@@ -109,15 +109,41 @@ export const Statement = z.strictObject({
 });
 export type Statement = z.infer<typeof Statement>;
 
+/** A balance the case states for a wallet: the figure as written, in one asset, at one time. */
+export const StatedBalance = z.strictObject({
+  asset: Text,
+  amount: z.string().regex(/^\d+(?:\.\d{1,30})?$/, "must be a plain decimal"),
+  time: Timestamp,
+});
+export type StatedBalance = z.infer<typeof StatedBalance>;
+
+/** A transaction that failed: what it would have sent, and where. It moved nothing (ADR-050). */
+export const FailedTransfer = z.strictObject({
+  to: ChainAddress,
+  asset: Text,
+  amount: z.string().regex(/^\d+(?:\.\d{1,30})?$/, "must be a plain decimal"),
+  time: Timestamp,
+  tx: TransactionId,
+  nonce: z.number().int().nonnegative().optional(),
+});
+export type FailedTransfer = z.infer<typeof FailedTransfer>;
+
 export const NoteNode = node("note", { path: RelativePath, statement: Statement.optional() });
 /**
  * `part` and `stage` are what the case says of the wallet, never what Burn found: the part it plays
  * in words, and where the case map stands it. Neither says who owns it (ADR-046).
+ *
+ * `ledgers` are the assets whose every transfer of this wallet the case says it holds, and
+ * `balances` what it says the wallet held, and when (ADR-050). Absent is unknown, never complete.
+ * `failed` are its transactions that failed: they are no edge, because nothing moved.
  */
 export const WalletNode = node("wallet", {
   ...addressed,
   part: Text.optional(),
   stage: z.number().int().min(0).max(99).optional(),
+  ledgers: z.array(Text).optional(),
+  balances: z.array(StatedBalance).optional(),
+  failed: z.array(FailedTransfer).optional(),
 }).refine(onItsChain, NOT_ON_CHAIN);
 export const TokenNode = node("token", addressed).refine(onItsChain, NOT_ON_CHAIN);
 export const ProgramNode = node("program", addressed).refine(onItsChain, NOT_ON_CHAIN);
@@ -191,6 +217,22 @@ const edge = <K extends EdgeKind, S extends z.ZodRawShape>(kind: K, shape: S) =>
     .refine(seenInOrder, { message: "lastSeen must not be before firstSeen", path: ["lastSeen"] });
 
 export const WikilinkEdge = edge("wikilink", {});
+
+/**
+ * What the source says a transfer was (ADR-050): money arriving from a bridge, a wrapped coin
+ * turned back into the coin, the chain's coin moved inside a transaction or by one, or several
+ * transfers added up in one row.
+ */
+export const TransferEvent = z.enum([
+  "bridge_arrival",
+  "unwrap",
+  "internal_native",
+  "native_transfer",
+  "aggregated_drain",
+]);
+export type TransferEvent = z.infer<typeof TransferEvent>;
+const Ordinal = z.number().int().nonnegative();
+
 /**
  * Value moved from one wallet to another: an integer in the asset's base unit (lamports for
  * SOL, wei for ETH) with the chain, the asset and its decimals, and the transaction when there is one.
@@ -211,6 +253,12 @@ export const FundsEdge = edge("funds", {
     .string()
     .regex(/^\d+(\.\d+)?(#\d+)?$/)
     .optional(),
+  /** What the source says it was, and where its transaction stands on the chain (ADR-050). */
+  event: TransferEvent.optional(),
+  block: Ordinal.optional(),
+  txIndex: Ordinal.optional(),
+  /** The sending account's count of its transactions, which orders two in one block. */
+  nonce: Ordinal.optional(),
   /** The network the source declares; absent is unknown. */
   network: Text.optional(),
   /** Added by the index (./identity.ts): the transfer's durable identity. */
