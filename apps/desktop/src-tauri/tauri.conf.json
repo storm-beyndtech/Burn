@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Burn",
+  "version": "0.0.0",
+  "identifier": "io.rugburn.burn",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @burn/web dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "pnpm -w build",
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [
+      { "title": "Burn", "width": 1440, "height": 900, "minWidth": 390, "minHeight": 480 }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

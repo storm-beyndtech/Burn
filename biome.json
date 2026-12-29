@@ -19,7 +19,8 @@
       "!crates/burn-core/tests/case-folder",
       "!crates/burn-core/tests/window-folder",
       "!crates/burn-mcp/tests/run-log",
-      "!target"
+      "!**/target",
+      "!apps/desktop/src-tauri/gen"
     ]
   },
   "formatter": {
