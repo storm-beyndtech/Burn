@@ -549,7 +549,7 @@ describe("Inspector on what the pattern rules find (ADR-050)", () => {
     const api = createQueryApi(index);
     const [finding] = api.patterns(id(A));
     if (!finding) throw new Error("no pattern to take a transaction from");
-    const lost = { ...finding, txs: [hash(99), ...finding.txs] };
+    const lost = { ...finding, txNodes: [tx(99), ...finding.txNodes] };
     const claim = inspect(index, id(A), { ...api, patterns: () => [lost] })?.claims.at(-1);
     expect(claim?.receipts).toHaveLength(5);
     expect(claim?.receipts.filter(({ missing }) => missing)).toEqual([
@@ -561,5 +561,90 @@ describe("Inspector on what the pattern rules find (ADR-050)", () => {
   it("leaves the wallet as the case describes it", () => {
     expect(inspect(index, id(A))?.node).toMatchObject({ part: "Cluster wallet", stage: 1 });
     expect(index.nodesByKind.get("wallet")?.size).toBe(4);
+  });
+});
+
+describe("Inspector on lookalikes and crossings (ADR-051)", () => {
+  // Synthetic: every address, hash, time and amount is made up.
+  const V = `0x${"a1".repeat(20)}`;
+  const REAL = `0xc0de${"3".repeat(32)}7f7f`;
+  const COPY = `0xc0de${"5".repeat(32)}7f7f`;
+  const VAULT = `0x${"ee".repeat(20)}`;
+  const hash = (at: number) => `0x${String(at).padStart(64, "0")}`;
+  type Event = FlowCase["events"][number];
+  const sent = (at: number, from: string, to: string, amount: string, more?: Partial<Event>) => ({
+    id: `E${at}`,
+    chain: "ethereum" as const,
+    timestamp_utc: new Date(Date.parse("2026-11-02T12:00:00Z") + at * 30_000).toISOString(),
+    tx: hash(at),
+    from,
+    to,
+    asset: "ETH",
+    amount,
+    amount_units: null,
+    ...more,
+  });
+  const flow: FlowCase = {
+    case: { id: "synthetic", title: "Synthetic" },
+    nodes: [V, REAL, COPY, VAULT].map((address) => ({
+      address,
+      role: "counterparty",
+      label: null,
+      chains: ["ethereum", "base"],
+    })),
+    events: [
+      sent(1, V, REAL, "40"),
+      sent(2, COPY, V, "0.0001"),
+      sent(3, V, VAULT, "50", { bridge: { service: "THORChain", side: "in", memo: `=:f:${V}` } }),
+      sent(9, VAULT, V, "49.8", {
+        chain: "base",
+        bridge: { service: "THORChain", side: "out", memo: `OUT:${hash(3).slice(2)}` },
+      }),
+    ],
+    timeline: [],
+  };
+  const index = buildIndex(importFlowCase(flow));
+  const claims = (node: string, rule: string) =>
+    (inspect(index, node)?.claims ?? []).filter(({ name }) => name === `${rule}@1`);
+
+  it("tells the wallet what was set aside, and the lookalike which address it copies", () => {
+    const [whole] = claims(nodeId.wallet("ethereum", V), "lookalike-transfers");
+    expect(whole?.text).toMatch(/^1 transfer between .* is set aside, so no other rule counts it/);
+    expect(whole).toMatchObject({ tier: "derived", confidence: null });
+    const [own, ...others] = claims(nodeId.wallet("ethereum", COPY), "lookalike-transfers");
+    expect(others).toEqual([]);
+    expect(own?.text).toMatch(/^Set aside: 0xc0de5+7f7f matches the first 4 and last 4 characters/);
+    expect(own?.receipts.map(({ id }) => id)).toEqual([hash(1), hash(2)]);
+  });
+
+  it("cites a crossing's transactions on the chain each is on, and is under both", () => {
+    const into = nodeId.tx("ethereum", hash(3));
+    const out = nodeId.tx("base", hash(9));
+    for (const node of [into, out, nodeId.wallet("base", V)]) {
+      const [claim, ...others] = claims(node, "bridge-crossing");
+      expect(others).toEqual([]);
+      expect(claim?.receipts).toEqual([
+        { node: into, id: hash(3), type: "tx" },
+        { node: out, id: hash(9), type: "tx" },
+      ]);
+    }
+    expect(claims(into, "bridge-crossing")[0]?.text).toContain(`in ${hash(3)}, and 49.8 ETH`);
+  });
+
+  it("shows both in the Derived list, with their receipts and nothing said of how sure", () => {
+    const store = createSelectionStore();
+    store.getState().select([nodeId.wallet("ethereum", V)]);
+    render(
+      <TooltipProvider>
+        <Inspector index={index} store={store} />
+      </TooltipProvider>,
+    );
+    const [derived, ...others] = screen.getAllByTestId("claims-tier");
+    expect(others).toEqual([]);
+    expect(derived).toHaveTextContent("lookalike-transfers@1");
+    expect(derived).toHaveTextContent("bridge-crossing@1");
+    expect(derived).not.toHaveTextContent(/confidence|verified|missing/i);
+    fireEvent.click(screen.getByRole("button", { name: /paid 50 ETH into THORChain/ }));
+    expect(store.getState().selectedIds).toEqual([nodeId.tx("ethereum", hash(3))]);
   });
 });

@@ -256,8 +256,9 @@ export function inspect(
   // What the rules find is worked out from the transfers, so it is derived, and it rests on every
   // transaction it counted. Its name is its rule: the case didn't write it. No rule says how sure.
   const patterns = api.patterns(id).map((finding): InspectedClaim => {
-    const receipts = finding.txs.map((tx): InspectedReceipt => {
-      const node = nodeId.tx(finding.chain, tx);
+    // Each on its own chain: what crossed a bridge has transactions on two.
+    const receipts = finding.txNodes.map((node): InspectedReceipt => {
+      const tx = node.slice(node.lastIndexOf(":") + 1);
       if (graph.hasNode(node)) return { node, id: tx, type: "tx" };
       const named = nodeId.unresolved(tx);
       return { node: graph.hasNode(named) ? named : node, id: tx, type: "tx", missing: true };
@@ -267,7 +268,8 @@ export function inspect(
       // It has no node of its own: it opens at the first transaction the case holds.
       node: (receipts.find(({ missing }) => !missing) ?? receipts[0])?.node ?? id,
       name: `${finding.rule}@${finding.version}`,
-      text: [finding.statement, ...finding.gaps].join(" "),
+      // What it says of this wallet or transaction alone, where that isn't the whole (ADR-051).
+      text: finding.notes?.[id] ?? [finding.statement, ...finding.gaps].join(" "),
       tier: finding.tier,
       confidence: null,
       receipts,
