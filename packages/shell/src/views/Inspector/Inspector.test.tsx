@@ -1,5 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { buildIndex } from "@burn/case-model";
+import {
+  buildIndex,
+  createQueryApi,
+  type FlowCase,
+  importFlowCase,
+  nodeId,
+} from "@burn/case-model";
 import { TooltipProvider } from "@burn/ui";
 import { createSelectionStore } from "@burn/viz";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -419,5 +425,141 @@ describe("Inspector on an EVM chain (ADR-046)", () => {
     expect(root).toHaveTextContent("not read from a chain");
     expect(root).toHaveTextContent("Said byA tracker");
     expect(root).not.toHaveTextContent("Observed");
+  });
+});
+
+describe("Inspector on what the pattern rules find (ADR-050)", () => {
+  // Synthetic: every wallet, hash, time and amount is made up. The recipient of B's deposits is the
+  // mixer router the rules know.
+  const [A, B, C] = ["a1", "b2", "c3"].map((byte) => `0x${byte.repeat(20)}`) as [
+    string,
+    string,
+    string,
+  ];
+  const ROUTER = "0xd90e2f925da726b50c4ed8d0fb90ad053324f31b";
+  const hash = (at: number) => `0x${String(at).padStart(64, "0")}`;
+  const sent = (at: number, from: string, to: string, amount: string) => ({
+    id: `E${at}`,
+    chain: "ethereum" as const,
+    timestamp_utc: new Date(Date.parse("2026-11-02T12:00:00Z") + at * 30_000).toISOString(),
+    tx: hash(at),
+    from,
+    to,
+    asset: "ETH",
+    amount,
+    amount_units: `${amount}${"0".repeat(18)}`,
+  });
+  const flow: FlowCase = {
+    case: { id: "synthetic", title: "Synthetic" },
+    nodes: [A, B, C, ROUTER].map((address) => ({
+      address,
+      role: "cluster",
+      label: address === ROUTER ? "a contract" : `made up ${address.slice(2, 4)}`,
+      chains: ["ethereum"],
+    })),
+    events: [
+      ...[1, 2, 3, 4].map((at) => sent(at, A, C, "100")),
+      ...["10", "10", "10", "1"].map((amount, turn) => sent(20 + turn, B, ROUTER, amount)),
+      sent(40, C, A, "7"),
+    ],
+    timeline: [],
+  };
+  const index = buildIndex([
+    ...importFlowCase(flow),
+    {
+      path: "notes/said.md",
+      content: `# Said\n\n> [!claim derived 0.6] made up a1 pays in rounds. [[${hash(1)}]]\n> ^c-1\n`,
+    },
+  ]);
+  const id = (address: string) => nodeId.wallet("ethereum", address);
+  const tx = (at: number) => nodeId.tx("ethereum", hash(at));
+  const written = "claim:notes/said.md#^c-1";
+  const PATTERN = /@\d+$/;
+  const patternsIn = (node: string) =>
+    (inspect(index, node)?.claims ?? []).filter(({ name }) => PATTERN.test(name ?? ""));
+  const show = (node: string) => {
+    const store = createSelectionStore();
+    store.getState().select([node]);
+    render(
+      <TooltipProvider>
+        <Inspector index={index} store={store} />
+      </TooltipProvider>,
+    );
+    return store;
+  };
+
+  it("lists a wallet's as derived, after what the case says, with no confidence of its own", () => {
+    const claims = inspect(index, id(A))?.claims ?? [];
+    expect(claims.map(({ id: claim }) => claim)[0]).toBe(written);
+    expect(claims[0]).toMatchObject({ confidence: 0.6, node: written });
+    expect(claims.slice(1)).toEqual([
+      {
+        id: expect.stringContaining("pattern:fixed-size-transfers@1:ethereum:"),
+        node: tx(1),
+        name: "fixed-size-transfers@1",
+        text: expect.stringContaining("sent 4 transfers of 100 ETH to 0xc3c3…c3c3 on Ethereum"),
+        tier: "derived",
+        confidence: null,
+        receipts: [1, 2, 3, 4].map((at) => ({ node: tx(at), id: hash(at), type: "tx" })),
+      },
+    ]);
+
+    show(id(A));
+    const [derived, ...others] = screen.getAllByTestId("claims-tier");
+    expect(others).toEqual([]);
+    expect(derived?.dataset.tier).toBe("derived");
+    const row = within(derived as HTMLElement)
+      .getAllByTestId("claim-row")
+      .at(-1);
+    expect(row).toHaveTextContent("fixed-size-transfers@14 receipts");
+    expect(row).not.toHaveTextContent(/confidence|verified|missing/i);
+  });
+
+  it("goes to the first transaction it rests on, which lists it too", () => {
+    const store = show(id(A));
+    fireEvent.click(screen.getByRole("button", { name: /sent 4 transfers of 100 ETH/ }));
+    expect(store.getState().selectedIds).toEqual([tx(1)]);
+    expect(screen.getByTestId("inspector")).toHaveTextContent("sent 4 transfers of 100 ETH");
+
+    act(() => store.getState().select([id(A)]));
+    fireEvent.click(screen.getByRole("button", { name: /pays in rounds/ }));
+    expect(store.getState().selectedIds).toEqual([written]);
+  });
+
+  it("is under each transaction it cites, and no other", () => {
+    for (const at of [1, 2, 3, 4]) expect(patternsIn(tx(at))).toEqual(patternsIn(id(A)));
+    expect(patternsIn(tx(40))).toEqual([]);
+  });
+
+  it("names a mixer's deposits as that, and says nothing of who only received them", () => {
+    const texts = patternsIn(id(B)).map(({ name, text }) => `${name} ${text}`);
+    expect(texts).toEqual([
+      expect.stringMatching(/^fixed-size-transfers@1 .* made 3 deposits of 10 ETH to Tornado Cash/),
+      expect.stringMatching(/^descending-denominations@1 .* the split wasn't checked\.$/),
+      expect.stringMatching(/^deposit-cadence@1 .* The middle gap between them was 30 seconds/),
+    ]);
+    expect(patternsIn(id(ROUTER))).toEqual([]);
+    expect(patternsIn(id(C))).toEqual([]);
+    show(id(ROUTER));
+    expect(screen.queryByTestId("claims-section")).toBeNull();
+  });
+
+  it("counts a transaction the case doesn't hold as missing, and opens at one it does", () => {
+    // Every transfer the index holds has its transaction, so a finding that lost one is made here.
+    const api = createQueryApi(index);
+    const [finding] = api.patterns(id(A));
+    if (!finding) throw new Error("no pattern to take a transaction from");
+    const lost = { ...finding, txs: [hash(99), ...finding.txs] };
+    const claim = inspect(index, id(A), { ...api, patterns: () => [lost] })?.claims.at(-1);
+    expect(claim?.receipts).toHaveLength(5);
+    expect(claim?.receipts.filter(({ missing }) => missing)).toEqual([
+      { node: tx(99), id: hash(99), type: "tx", missing: true },
+    ]);
+    expect(claim?.node).toBe(tx(1));
+  });
+
+  it("leaves the wallet as the case describes it", () => {
+    expect(inspect(index, id(A))?.node).toMatchObject({ part: "Cluster wallet", stage: 1 });
+    expect(index.nodesByKind.get("wallet")?.size).toBe(4);
   });
 });

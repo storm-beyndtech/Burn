@@ -21,6 +21,8 @@ It is redone from the replay's drawer, which stays the floor to compare it with.
 
 `inspect(index, id)` reads one node. A claim is about a node when it cites it, names it, or is in the node's own note. An observation or a hypothesis is about it when its note links to it or names it. A note already told as a claim isn't listed again under "Mentioned in".
 
+What Burn's pattern rules find in a wallet's transfers (ADR-050) comes after what the case says, always as derived: `inspect` asks the query API for it and works nothing out itself. Each names its rule and version, such as `fixed-size-transfers@1`, where a record has its own name, so nobody takes it for the case's words. It rests on every transaction it counted, one the case doesn't hold counts as missing, what was left out is said in its text, and it has no confidence. A transaction lists the findings that rest on it. Pressing one goes to the first transaction it rests on that the case holds.
+
 `flowOf` adds up the money of one side. Totals are exact and of one asset: SOL when it moved, or the asset that moved most often. Transfers that two files may both record, or disagree on, are left out of the total and counted in words. Transfers with no signature are only ever counted under "Not counted" (ADR-031).
 
 On an EVM chain (ADR-046) it names the chain beside the kind, and a wallet rests on the hash of every transfer it made or got, in time order. Amounts are in the chain's own coin when it moved. Dust is counted in words and is in no total and no list. The part a case gives a wallet shows as **The case calls it**: the case's own label, not a finding. A public statement says who said it and that it wasn't read from a chain.
@@ -35,7 +37,7 @@ On an EVM chain (ADR-046) it names the chain beside the kind, and a wallet rests
 
 ## Keyboard
 
-Tab moves through the copy and close buttons, the parties, the claims, the receipts and the links. Enter or Space folds a part, or does what a click does: a party, a claim or a receipt of the chain is selected, and a mention, a file it rests on or "Written in" opens the file at its line. Escape clears the selection.
+Tab moves through the copy and close buttons, the parties, the claims, the receipts and the links. Enter or Space folds a part, or does what a click does: a party, a claim or a receipt of the chain is selected, a pattern goes to its first transaction, and a mention, a file it rests on or "Written in" opens the file at its line. Escape clears the selection.
 
 ## Accessibility
 
