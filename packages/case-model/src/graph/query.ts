@@ -8,7 +8,6 @@ import {
   type EdgeKind,
   type GraphEdge,
   type NodeKind,
-  nodeId,
   type Standing,
   standingOf,
 } from "./types";
@@ -602,10 +601,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     if (byNode?.of !== all) {
       const at = new Map<string, PatternFinding[]>();
       for (const finding of all)
-        for (const node of [
-          ...finding.subjects,
-          ...finding.txs.map((tx) => nodeId.tx(finding.chain, tx)),
-        ]) {
+        for (const node of [...finding.subjects, ...finding.txNodes]) {
           const list = at.get(node);
           if (list) list.push(finding);
           else at.set(node, [finding]);

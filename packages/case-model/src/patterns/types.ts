@@ -11,7 +11,8 @@ export type PatternRuleId =
   | "deposit-cadence"
   | "overlapping-deposits"
   | "inflow-forwarding"
-  | "near-complete-outflow";
+  | "near-complete-outflow"
+  | "lookalike-transfers";
 
 export interface PatternRule {
   id: PatternRuleId;
@@ -30,7 +31,7 @@ export interface PatternAmount {
 }
 
 export interface PatternTotal extends PatternAmount {
-  of: "deposited" | "received" | "sent";
+  of: "deposited" | "received" | "sent" | "set aside";
   /** The wallet that sent or received it. */
   wallet: string;
   transfers: number;
@@ -51,6 +52,8 @@ export interface PatternFinding {
   edges: string[];
   /** Their transactions, each once, in the same order. */
   txs: string[];
+  /** The same transactions as the graph's nodes, each on its own chain. */
+  txNodes: string[];
   /** When what it describes began and ended, in UTC. */
   start: string;
   end: string;
@@ -58,11 +61,27 @@ export interface PatternFinding {
   metrics: Record<string, string | number | boolean | null>;
   /** What the case doesn't hold, or what was left out, that a reader needs to weigh it. */
   gaps: string[];
+  /**
+   * What it says of one of its wallets or transactions, by node, where that isn't the whole: which
+   * address one lookalike copies (ADR-051).
+   */
+  notes?: Record<string, string>;
 }
 
 export interface PatternConfig {
-  /** The chains the rules read. They count on what an EVM transfer is, so Solana isn't one. */
+  /**
+   * The chains the six rules on behaviour read. They count on what an EVM transfer is, so Solana
+   * isn't one.
+   */
   chains: readonly Chain[];
+  /** The chains the lookalike filter is read on. */
+  linkChains: readonly Chain[];
+  /** The most of each asset that is a speck and no payment, by its symbol. */
+  dustAtMost: Readonly<Record<string, string>>;
+  /** For any other asset, a speck is this many times smaller than the real transfer it follows. */
+  dustBeside: number;
+  /** How long after a real transfer a near-copy's speck is taken to be about it. */
+  lookalikeWindowSeconds: number;
   /** Transfers further apart than this are two bursts. */
   burstGapSeconds: number;
   /** How many transfers of one size make a repeat. */

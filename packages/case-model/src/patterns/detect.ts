@@ -1,30 +1,45 @@
 import type { CaseIndex } from "../graph/index";
+import { nodeId } from "../graph/types";
+import { CHAIN_NAME, type Chain } from "../schema/chain";
+import { chainsOf, findLookalikes, type Lookalikes, sayLookalikes } from "./lookalikes";
 import {
-  type FailedTransfer,
-  type GraphEdgeOf,
-  nodeId,
-  type StatedBalance,
-  type TransferEvent,
-} from "../graph/types";
-import { CHAIN_NAME, type Chain, decimalToUnits } from "../schema/chain";
+  between,
+  byText,
+  clock,
+  coin,
+  count,
+  Findings,
+  type Funds,
+  figure,
+  first,
+  inOrder,
+  isMixerSize,
+  last,
+  listed,
+  type Move,
+  ordered,
+  plural,
+  readWallets,
+  seconds,
+  sum,
+  type Wallet,
+  WHOLE,
+} from "./moves";
 import { denominationsOf, isWrappedCoin, MIXER_ADDRESSES, mixerAt } from "./registry";
-import type {
-  PatternConfig,
-  PatternFinding,
-  PatternRule,
-  PatternRuleId,
-  PatternTotal,
-} from "./types";
+import type { PatternConfig, PatternFinding, PatternRule, PatternRuleId } from "./types";
 
 /**
- * Six rules that read patterns off a case's transfers (ADR-050). They are pure and deterministic:
- * the same transfers give the same findings, whatever order the files hold them in. Everything is
- * counted in whole units. A rule reads one wallet's own transfers on one chain, and never walks
- * through a mixer, a wrapped-coin contract or any other shared service to reach another wallet.
+ * Rules that read patterns off a case's transfers. They are pure and deterministic: the same
+ * transfers give the same findings, whatever order the files hold them in. Everything is counted in
+ * whole units, and no rule walks through a mixer, a wrapped-coin contract or any other shared
+ * service to reach another wallet.
+ *
+ * Six read behaviour, one wallet's own transfers on one chain (ADR-050). Before them, a
+ * filter sets near-copies of an address aside (ADR-051).
  *
  * Left out of every rule, and counted in a finding's gaps where that matters: a transfer with no
  * exact time, one that names no transaction, and one the index can't tell apart from another
- * (ADR-032). Dust, transfers to or from a lookalike and transfers of nothing are left out too.
+ * (ADR-032).
  */
 export const PATTERN_RULES: Readonly<Record<PatternRuleId, PatternRule>> = {
   "fixed-size-transfers": {
@@ -59,10 +74,30 @@ export const PATTERN_RULES: Readonly<Record<PatternRuleId, PatternRule>> = {
     version: 1,
     description: "A wallet's transfers out left next to nothing, by a known balance.",
   },
+  "lookalike-transfers": {
+    id: "lookalike-transfers",
+    version: 1,
+    description:
+      "Transfers with a near-copy of an address the wallet had just dealt with, kept from every other rule.",
+  },
 };
 
 export const DEFAULT_PATTERN_CONFIG: PatternConfig = {
   chains: ["ethereum", "base", "optimism"],
+  linkChains: ["solana", "ethereum", "base", "optimism"],
+  dustAtMost: {
+    ETH: "0.001",
+    WETH: "0.001",
+    SOL: "0.001",
+    USDC: "0.01",
+    USDT: "0.01",
+    DAI: "0.01",
+    USDS: "0.01",
+    WBTC: "0.00001",
+    cbBTC: "0.00001",
+  },
+  dustBeside: 10_000,
+  lookalikeWindowSeconds: 7 * 24 * 60 * 60,
   burstGapSeconds: 120,
   minRepeats: 3,
   minDescending: 3,
@@ -87,215 +122,8 @@ export const DEFAULT_PATTERN_CONFIG: PatternConfig = {
   lookalikeParts: ["Lookalike"],
 };
 
-const COIN = "ETH";
-/** Amounts compare at the most places an amount can have, so 1.0 at 1 place is 1 at 18. */
-const PLACES = 30;
 const RULE_ORDER = Object.keys(PATTERN_RULES);
-
-type Funds = GraphEdgeOf<"funds">;
-
-/** One transfer as the rules read it. */
-interface Move {
-  edge: string;
-  /** Its identity across files (ADR-032), or its edge when the index gave none. */
-  transfer: string;
-  from: string;
-  to: string;
-  chain: Chain;
-  asset: string;
-  symbol: string;
-  /** At `PLACES` places. */
-  value: bigint;
-  decimals: number;
-  displayed: boolean;
-  tx: string;
-  ms: number;
-  block: number | undefined;
-  txIndex: number | undefined;
-  nonce: number | undefined;
-  event: TransferEvent | undefined;
-}
-
-/** Why a wallet's transfers were left out of the rules. */
-interface LeftOut {
-  undated: number;
-  unsigned: number;
-  uncertain: number;
-}
-
-interface Wallet {
-  id: string;
-  chain: Chain;
-  address: string;
-  service: boolean;
-  lookalike: boolean;
-  ledgers: readonly string[];
-  balances: readonly StatedBalance[];
-  failed: readonly FailedTransfer[];
-  in: Move[];
-  out: Move[];
-  /** Everything that changed what it held, dust and transfers with a lookalike included. */
-  all: Move[];
-  leftOut: LeftOut;
-}
-
-const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const sum = (moves: readonly Move[]) => moves.reduce((total, { value }) => total + value, 0n);
-const seconds = (from: Move, to: Move) => (to.ms - from.ms) / 1000;
-const first = (moves: readonly Move[]) => moves[0] as Move;
-const last = (moves: readonly Move[]) => moves[moves.length - 1] as Move;
-
-/** In the order they happened. Where the case can't say, by transaction, so it is always the same. */
-const inOrder = (a: Move, b: Move) =>
-  a.ms - b.ms ||
-  (a.block ?? -1) - (b.block ?? -1) ||
-  (a.txIndex ?? -1) - (b.txIndex ?? -1) ||
-  (a.nonce ?? -1) - (b.nonce ?? -1) ||
-  byText(a.tx, b.tx) ||
-  byText(a.transfer, b.transfer);
-
-/** Whether the case says which of one wallet's two transfers came first. */
-const ordered = (a: Move, b: Move) => {
-  if (a.ms !== b.ms) return true;
-  const says = (x: number | undefined, y: number | undefined) =>
-    x !== undefined && y !== undefined && x !== y;
-  return says(a.block, b.block) || says(a.txIndex, b.txIndex) || says(a.nonce, b.nonce);
-};
-
-const coin = (written: string) => decimalToUnits(written, PLACES) ?? 0n;
-const WHOLE = 10n ** BigInt(PLACES);
-/** Whether some mixer the rules know takes this amount of the coin. */
-const isMixerSize = (value: bigint) =>
-  MIXER_ADDRESSES.some(
-    ({ denomination }) => denomination !== undefined && coin(denomination) === value,
-  );
-
-/** An amount in full, with its thousands marked and no zeros after its last digit. */
-function figure(value: bigint): string {
-  const digits = value.toString().padStart(PLACES + 1, "0");
-  const whole = digits.slice(0, -PLACES).replace(/\B(?=(\d{3})+$)/g, ",");
-  const fraction = digits.slice(-PLACES).replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : whole;
-}
-
-const iso = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
-const clock = (ms: number) => iso(ms).replace("T", " ").replace("Z", "");
-/** `between 2026-11-02 12:00:00 and 12:05:00 UTC`: the day once when it is the same day. */
-function between(from: number, to: number): string {
-  if (from === to) return `at ${clock(from)} UTC`;
-  const [start, end] = [clock(from), clock(to)];
-  return `between ${start} and ${end.slice(0, 10) === start.slice(0, 10) ? end.slice(11) : end} UTC`;
-}
-const count = (n: number) => n.toLocaleString("en-US");
-const plural = (n: number, word: string) => `${count(n)} ${word}${n === 1 ? "" : "s"}`;
-const listed = (parts: readonly string[]) =>
-  parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-
-/** The case's transfers on the chains the rules read, by wallet. */
-function readWallets(index: CaseIndex, config: PatternConfig): Map<string, Wallet> {
-  const { graph } = index;
-  const chains = new Set<Chain>(config.chains);
-  const wallets = new Map<string, Wallet>();
-  // A Solana desk has a hundred thousand transfers and none to read: its wallets' ids say so.
-  const starts = config.chains.map((chain) => nodeId.wallet(chain, ""));
-  let any = false;
-  for (const id of index.nodesByKind.get("wallet") ?? [])
-    if (starts.some((start) => id.startsWith(start))) {
-      any = true;
-      break;
-    }
-  if (!any) return wallets;
-  const walletOf = (id: string): Wallet | undefined => {
-    const known = wallets.get(id);
-    if (known) return known;
-    const node = graph.getNodeAttributes(id);
-    if (node.kind !== "wallet") return undefined;
-    const parts = node.part?.split(", ") ?? [];
-    const made: Wallet = {
-      id,
-      chain: node.chain,
-      address: node.address,
-      service:
-        mixerAt(node.chain, node.address) !== undefined ||
-        isWrappedCoin(node.chain, node.address) ||
-        parts.some((part) => config.serviceParts.includes(part)),
-      lookalike: parts.some((part) => config.lookalikeParts.includes(part)),
-      ledgers: node.ledgers ?? [],
-      balances: node.balances ?? [],
-      failed: node.failed ?? [],
-      in: [],
-      out: [],
-      all: [],
-      leftOut: { undated: 0, unsigned: 0, uncertain: 0 },
-    };
-    wallets.set(id, made);
-    return made;
-  };
-
-  const moves: { move: Move; from: Wallet; to: Wallet; bait: boolean }[] = [];
-  const seen = new Set<string>();
-  for (const id of index.edgesByKind.get("funds") ?? []) {
-    const funds = graph.getEdgeAttributes(id) as Funds;
-    const { amount } = funds;
-    if (!chains.has(amount.chain)) continue;
-    const from = walletOf(graph.source(id));
-    const to = walletOf(graph.target(id));
-    if (!from || !to || amount.units === 0n) continue;
-    // A day is not a time: only a transfer seen at one moment has a place in an order.
-    const dated = funds.firstSeen !== null && funds.firstSeen === funds.lastSeen;
-    const why: keyof LeftOut | null =
-      funds.tx === null
-        ? "unsigned"
-        : funds.identity === "uncertain" || funds.identity === "conflict"
-          ? "uncertain"
-          : dated
-            ? null
-            : "undated";
-    if (why !== null || funds.tx === null || funds.firstSeen === null) {
-      if (why === null) continue;
-      from.leftOut[why] += 1;
-      if (to !== from) to.leftOut[why] += 1;
-      continue;
-    }
-    const transfer = funds.transfer ?? id;
-    if (seen.has(transfer)) continue;
-    seen.add(transfer);
-    moves.push({
-      from,
-      to,
-      bait: funds.dust === true || from.lookalike || to.lookalike,
-      move: {
-        edge: id,
-        transfer,
-        from: from.id,
-        to: to.id,
-        chain: amount.chain,
-        asset: amount.asset,
-        symbol: ("symbol" in amount && amount.symbol) || amount.asset,
-        value: amount.units * 10n ** BigInt(PLACES - amount.decimals),
-        decimals: amount.decimals,
-        displayed: "displayed" in amount && amount.displayed === true,
-        tx: funds.tx,
-        ms: Date.parse(funds.firstSeen),
-        block: funds.block,
-        txIndex: funds.txIndex,
-        nonce: funds.nonce,
-        event: funds.event,
-      },
-    });
-  }
-  moves.sort((a, b) => inOrder(a.move, b.move));
-  for (const { move, from, to, bait } of moves) {
-    // What a wallet sends itself changes nothing it holds.
-    if (from === to) continue;
-    from.all.push(move);
-    to.all.push(move);
-    if (bait) continue;
-    from.out.push(move);
-    to.in.push(move);
-  }
-  return wallets;
-}
+const COIN = "ETH";
 
 /** Splits transfers, in order, where the next is more than `gap` seconds after the one before. */
 function burstsOf(moves: readonly Move[], gap: number): Move[][] {
@@ -328,19 +156,25 @@ function sizesOf(moves: readonly Move[]): [value: bigint, times: number][] {
 const sizeWords = (sizes: readonly [bigint, number][], symbol: string) =>
   listed(sizes.map(([value, times]) => `${count(times)} of ${figure(value)} ${symbol}`));
 
-class Detector {
-  private readonly wallets: Map<string, Wallet>;
-  private readonly config: PatternConfig;
-  private readonly findings: PatternFinding[] = [];
+class Detector extends Findings {
+  private readonly lookalikes: Lookalikes;
 
   constructor(index: CaseIndex, config: PatternConfig) {
-    this.config = config;
-    this.wallets = readWallets(index, config);
+    // Before anything else: no rule reads what this sets aside.
+    const lookalikes = findLookalikes(index, config);
+    super(
+      readWallets(index, config, chainsToRead(config, lookalikes), lookalikes.setAside),
+      config,
+      PATTERN_RULES,
+    );
+    this.lookalikes = lookalikes;
   }
 
   run(): PatternFinding[] {
+    sayLookalikes(this, this.lookalikes);
     const bursts: Burst[] = [];
     for (const wallet of this.wallets.values()) {
+      if (!this.config.chains.includes(wallet.chain)) continue;
       // A mixer's and a wrapped coin's own transfers are everyone's who uses it.
       if (this.isContract(wallet)) continue;
       this.fixedSizes(wallet);
@@ -359,7 +193,7 @@ class Detector {
       this.emptied(wallet);
     }
     this.overlaps(bursts);
-    return this.findings.sort(
+    return this.made.sort(
       (a, b) =>
         Date.parse(a.start) - Date.parse(b.start) ||
         RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule) ||
@@ -369,11 +203,6 @@ class Detector {
 
   private isContract = ({ chain, address }: Wallet) =>
     mixerAt(chain, address) !== undefined || isWrappedCoin(chain, address);
-
-  private name(id: string): string {
-    const { address } = this.wallets.get(id) as Wallet;
-    return `${address.slice(0, 6)}…${address.slice(-4)}`;
-  }
 
   private mixerTo(move: Move) {
     const { chain, address } = this.wallets.get(move.to) as Wallet;
@@ -396,82 +225,6 @@ class Detector {
       else deposits.set(at.mixer, [move]);
     }
     return deposits;
-  }
-
-  private total(of: PatternTotal["of"], wallet: string, moves: readonly Move[]): PatternTotal {
-    const { chain, asset, symbol } = first(moves);
-    const decimals = Math.max(...moves.map((move) => move.decimals));
-    const units = sum(moves) / 10n ** BigInt(PLACES - decimals);
-    return { of, wallet, chain, asset, symbol, units, decimals, transfers: moves.length };
-  }
-
-  private add(
-    rule: PatternRuleId,
-    /** What tells this finding from another of the same rule and wallets. */
-    key: string,
-    subjects: readonly Wallet[],
-    moves: readonly Move[],
-    span: readonly [from: number, to: number],
-    statement: string,
-    totals: PatternTotal[],
-    metrics: PatternFinding["metrics"],
-    gaps: readonly string[] = [],
-  ) {
-    const { version } = PATTERN_RULES[rule];
-    const cited = [...new Map(moves.map((move) => [move.transfer, move])).values()].sort(inOrder);
-    const chain = first(cited).chain;
-    const who = subjects.map(({ address }) => address).join("+");
-    this.findings.push({
-      id: `pattern:${rule}@${version}:${chain}:${who}:${key}:${iso(span[0])}:${first(cited).tx}`,
-      rule,
-      version,
-      tier: "derived",
-      statement,
-      chain,
-      subjects: subjects.map(({ id }) => id),
-      edges: cited.map(({ edge }) => edge),
-      txs: [...new Set(cited.map(({ tx }) => tx))],
-      start: iso(span[0]),
-      end: iso(span[1]),
-      totals,
-      metrics,
-      gaps: [...gaps, ...this.gapsOf(subjects, cited)],
-    });
-  }
-
-  private gapsOf(subjects: readonly Wallet[], cited: readonly Move[]): string[] {
-    const gaps: string[] = [];
-    const say = (n: number, one: string, many: string) => {
-      if (n > 0) gaps.push(`${count(n)} ${n === 1 ? one : many}`);
-    };
-    const of = (why: keyof LeftOut) => subjects.reduce((n, { leftOut }) => n + leftOut[why], 0);
-    const [has, have] = ["other transfer here has", "other transfers here have"];
-    say(
-      of("undated"),
-      `${has} no exact time and is left out.`,
-      `${have} no exact time and are left out.`,
-    );
-    say(
-      of("unsigned"),
-      `${has} no transaction and is left out.`,
-      `${have} no transaction and are left out.`,
-    );
-    say(
-      of("uncertain"),
-      `${has} sources that disagree and is left out.`,
-      `${have} sources that disagree and are left out.`,
-    );
-    say(
-      cited.filter(({ displayed }) => displayed).length,
-      "amount is a figure as its source shows it, not base units.",
-      "amounts are figures as their source shows them, not base units.",
-    );
-    say(
-      cited.filter(({ event }) => event === "aggregated_drain").length,
-      "row adds several transfers up under one transaction.",
-      "rows add several transfers up under one transaction each.",
-    );
-    return gaps;
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1117,6 +870,14 @@ class Detector {
     }
     close();
   }
+}
+
+/**
+ * The chains with something to read. The six rules read their own; the filter and the bridge
+ * records need another only where the case has some of it there.
+ */
+function chainsToRead(config: PatternConfig, lookalikes: Lookalikes): Set<Chain> {
+  return new Set<Chain>([...config.chains, ...chainsOf(lookalikes)]);
 }
 
 /** Deposits in a row, and what came in before the first of them. */

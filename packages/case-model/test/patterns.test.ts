@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressFits,
   buildIndex,
   type CaseFile,
   type CaseIndex,
+  chainKey,
   createIncrementalIndex,
   createQueryApi,
   DEFAULT_PATTERN_CONFIG,
@@ -12,6 +14,7 @@ import {
   type FlowCase,
   type GraphEdgeOf,
   importFlowCase,
+  KNOWN_TOKENS,
   MIXER_ADDRESSES,
   mixerAt,
   nodeId,
@@ -119,8 +122,8 @@ describe("the mixer list", () => {
     expect(mixerAt("ethereum", ROUTER)).toMatchObject({ mixer: "Tornado Cash", role: "router" });
     expect(mixerAt("base", ROUTER)).toBeUndefined();
     expect(denominationsOf("ethereum", "Tornado Cash")).toEqual(["100", "10", "1", "0.1"]);
-    for (const { address } of [...MIXER_ADDRESSES, ...WRAPPED_COINS])
-      expect(address).toMatch(/^0x[0-9a-f]{40}$/);
+    for (const { chain, address } of [...MIXER_ADDRESSES, ...WRAPPED_COINS, ...KNOWN_TOKENS])
+      expect(addressFits(chain, address) && address === chainKey(address)).toBe(true);
   });
 });
 
@@ -678,12 +681,14 @@ describe("what the rules leave out", () => {
     });
   });
 
-  it("skips dust and anything to or from a lookalike", () => {
+  it("skips what a marked lookalike sent, and still counts money sent to one", () => {
     const fake = { address: C, role: "lookalike" } as const;
     const bait = [0, 10, 20, 30].map((seconds) => send(seconds, C, A, "0.0001"));
     const lured = [40, 50, 60].map((seconds) => send(seconds, A, C, "5"));
-    expect(find([...bait, ...lured], [fake])).toEqual([]);
-    expect(find([...bait, ...lured]).length).toBeGreaterThan(0);
+    expect(find(bait, [fake]).map(({ rule }) => rule)).toEqual(["lookalike-transfers"]);
+    const found = find([...bait, ...lured], [fake]);
+    expect(found.map(({ rule }) => rule)).toEqual(["lookalike-transfers", "fixed-size-transfers"]);
+    expect(found[1]?.txs).toEqual(lured.map(({ tx }) => tx));
   });
 
   it("never reads one chain's mixer, or transfers, into another's", () => {
@@ -732,12 +737,12 @@ describe("what the rules leave out", () => {
     expect(finding.gaps[0]).toContain("sources that disagree");
   });
 
-  it("leaves Solana to its own rules", () => {
+  it("leaves Solana out of the six rules on behaviour", () => {
     expect(DEFAULT_PATTERN_CONFIG.chains).toEqual(["ethereum", "base", "optimism"]);
   });
 });
 
-/** A case that sets off all six rules. */
+/** A case that sets off all six rules on behaviour. */
 const everything = () => [
   send(-900, B, A, "212.15", { kind: "bridge_arrival", block: 90 }),
   ...["100", "100", "10", "1", "1", "0.1"].map((size, turn) =>
@@ -753,8 +758,10 @@ const known = [ledger(A)];
 describe("a finding", () => {
   const findings = find(everything(), known);
 
-  it("comes from each of the six rules here", () => {
-    expect(new Set(findings.map(({ rule }) => rule))).toEqual(new Set(Object.keys(PATTERN_RULES)));
+  it("comes from each of the six rules on behaviour here", () => {
+    const six = Object.keys(PATTERN_RULES).slice(0, 6);
+    const rules = new Set<string>(findings.map(({ rule }) => rule));
+    expect(six.filter((rule) => !rules.has(rule))).toEqual([]);
   });
 
   it("is the same however the transfers are ordered", () => {
