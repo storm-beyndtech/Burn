@@ -562,6 +562,17 @@ BW-06-58 comes from Storm on 2026-12-27: the workstation must not become an oran
 - **Out of scope:** How strong the ribbons of the map are
 - **Estimate:** S
 
+BW-06-59 comes from Storm on 2026-12-29: soften the orange of the busy wallets on the map.
+
+### BW-06-59 · A busy wallet without the glare
+
+- **Goal:** Picked on the map, a wallet with a lot of links lit them all at full strength, and they added up to one block of ember, most of all on the light theme. The list of entities makes such a wallet easy to pick. Past 40 pairs of wallets a lit path softens and narrows, and the more there are the more it does.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-57, BW-06-58
+- **Acceptance:** A path between 40 pairs of wallets or fewer looks as it did, however often they paid; the more there are past that the softer it is, never as faint as what is off the path; no line is narrower than its dots, which stay as they are (tests). Plus the Definition of Done.
+- **Out of scope:** The colours; the graph (BW-06-58)
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
