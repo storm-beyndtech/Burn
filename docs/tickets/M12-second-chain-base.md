@@ -99,3 +99,39 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 - **Acceptance:** Written claims stay as they were and come first; each finding names its rule, cites every transaction it counted, counts one the case doesn't hold as missing and shows no confidence; pressing it goes to its first transaction. Plus the Definition of Done.
 - **Out of scope:** Drawing a pattern on the map, the graph or the timeline
 - **Estimate:** S
+
+### BW-12-11 · Lookalikes set aside before the rules
+
+- **Goal:** Transfers with a near-copy of an address a wallet has just dealt with are kept from every other pattern rule, and a finding says which, how many and why. Money sent to a near-copy still counts (ADR-051).
+- **Files touched:** `packages/case-model/src/patterns/**`, `packages/case-model/src/index.ts`, `packages/case-model/src/graph/query.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/test/{patterns,lookalikes}.test.ts`, `packages/case-model/test/flows.ts`
+- **Depends on:** BW-12-09
+- **Acceptance:** A speck, a transfer of nothing and a made-up token from or to a near-copy are set aside; a payment to one, more than a speck from one, an address the wallet had dealt with, and three thousand strangers sending specks are not; any order gives the same findings. Plus the Definition of Done.
+- **Out of scope:** Changing what the views count as dust; looking an address up
+- **Estimate:** L
+
+### BW-12-12 · Both sides of a bridge, by its record
+
+- **Goal:** A flow file and a transfer table can hold what a bridge or swap service recorded with a transfer, and deposits and payouts are joined by that record alone or left unmatched with the reason (ADR-051).
+- **Files touched:** `packages/case-model/src/import/flow-case.ts`, `packages/case-model/src/graph/types.ts`, `packages/case-model/src/graph/README.md`, `packages/case-model/src/graph/extract/transfers.ts`, `packages/case-model/src/patterns/**`, `packages/case-model/test/crossings.test.ts`
+- **Depends on:** BW-12-11
+- **Acceptance:** A payout joins its deposit by hash or by id, across chains and to a chain a case can't hold; the same time and amount without a record joins nothing; a shared id and records that disagree join nothing and say so; a file with no record imports to the same table as before. Plus the Definition of Done.
+- **Out of scope:** Asking a service for its record; Bitcoin as a chain
+- **Estimate:** L
+
+### BW-12-13 · The same wallet on both sides of a mixer
+
+- **Goal:** A wallet a mixer paid out to is a finding when it also paid in, or when a wallet on the paying side paid it directly (ADR-051).
+- **Files touched:** `packages/case-model/src/patterns/**`, `packages/case-model/test/{patterns,mixer-links}.test.ts`
+- **Depends on:** BW-12-11
+- **Acceptance:** Each variant is found on Ethereum, and on Solana for Privacy Cash; a fee beside a withdrawal, a shared mixer alone, a service, a bridge's payout and a payer whose money the case doesn't show are not. Plus the Definition of Done.
+- **Out of scope:** Matching a deposit to a withdrawal; a likelihood
+- **Estimate:** M
+
+### BW-12-14 · Lookalikes, crossings and mixer links in the Inspector
+
+- **Goal:** The Inspector shows the three as derived claims, tells one wallet or transaction its own part, and cites a crossing's transactions on the chain each is on (ADR-051).
+- **Files touched:** `packages/shell/src/views/Inspector/**`
+- **Depends on:** BW-12-12, BW-12-13, BW-12-10
+- **Acceptance:** A lookalike's page says which address it copies; a crossing is under both its transactions and both wallets, with two receipts that open; nothing says how sure. Plus the Definition of Done.
+- **Out of scope:** Drawing a crossing on the map or the graph
+- **Estimate:** S
