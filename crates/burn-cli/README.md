@@ -19,6 +19,7 @@ burn case show <dir>
   Each block of a window is one more read to verify. It's listed only when something is wrong, with the gaps the window states for itself.
 
   `unavailable` is a gap, never a pass. Sources the case cites from off the chain (`evidence.json`) are listed as cited, not chain-verifiable. `--json` prints every outcome.
+- `burn case init` makes the folder, with a `.gitattributes` that keeps git from rewriting the evidence on Windows.
 - `burn case show` counts what a folder holds and checks every receipt: its file name, its digests and its response bytes.
 - Every command has `--help`.
 
