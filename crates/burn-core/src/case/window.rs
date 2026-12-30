@@ -274,6 +274,23 @@ impl WindowRecord {
         }
     }
 
+    /// Whether these blocks give this record: the same slots read, proved empty and missing, and
+    /// the same counts. The reasons for the gaps are taken as stated.
+    pub fn follows_from(&self, blocks: &BTreeMap<u64, BlockRecord>) -> bool {
+        let gaps = self.settled.gaps.iter();
+        let why = gaps
+            .flat_map(|gap| (gap.from..gap.to).map(|slot| (slot, gap.why.clone())))
+            .collect();
+        *self
+            == Self::new(
+                self.from.clone(),
+                self.to.clone(),
+                blocks,
+                self.closing.clone(),
+                &why,
+            )
+    }
+
     pub fn slots(&self) -> u64 {
         self.to.number - self.from.number
     }
@@ -433,7 +450,16 @@ impl WindowFolder {
     /// Reads a block's record back and checks its table against it. `None` when the block isn't
     /// there.
     pub fn read_block(&self, number: u64) -> Result<Option<BlockRecord>, CaseError> {
-        let [csv, json] = self.block_paths(number);
+        let record = self.read_record(number)?;
+        if let Some(record) = &record {
+            self.check_table(record)?;
+        }
+        Ok(record)
+    }
+
+    /// Reads a block's record back without looking at its table.
+    pub fn read_record(&self, number: u64) -> Result<Option<BlockRecord>, CaseError> {
+        let [_, json] = self.block_paths(number);
         let file = match File::read(&CaseFolder::new(&self.case), &json) {
             Err(CaseError::Io(e)) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             other => other?,
@@ -445,8 +471,17 @@ impl WindowFolder {
         if file.text("network")? != self.network || file.text("finality")? != self.finality {
             return Err(file.invalid("belongs to another window"));
         }
+        Ok(Some(record))
+    }
+
+    /// Whether a block's table is the one its record names.
+    pub fn check_table(&self, record: &BlockRecord) -> Result<(), CaseError> {
+        let [csv, _] = self.block_paths(record.link.number);
         let table = fs::read(self.case.join(&csv)).map_err(|e| match e.kind() {
-            io::ErrorKind::NotFound => file.invalid("its table is missing"),
+            io::ErrorKind::NotFound => CaseError::Invalid {
+                path: csv.clone(),
+                why: "the block's table is missing".into(),
+            },
             _ => CaseError::Io(e),
         })?;
         if Sha256Digest::of(&table) != record.table {
@@ -455,7 +490,7 @@ impl WindowFolder {
                 what: "the table's SHA-256",
             });
         }
-        Ok(Some(record))
+        Ok(())
     }
 
     /// The numbers of the blocks that have a record, sorted.

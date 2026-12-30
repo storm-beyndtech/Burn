@@ -16,6 +16,8 @@ burn case show <dir>
   - **stored**: are these the bytes the receipt names? `match`, `mismatch` or `missing`;
   - **chain**: does a new read agree? `match`, `mismatch` (with a diff of the paths that differ), `unavailable` (a JSON-RPC error such as pruned history, a timeout, or another cluster), or `not requested` with `--offline`.
 
+  Each block of a window is one more read to verify. It's listed only when something is wrong, with the gaps the window states for itself.
+
   `unavailable` is a gap, never a pass. Sources the case cites from off the chain (`evidence.json`) are listed as cited, not chain-verifiable. `--json` prints every outcome.
 - `burn case show` counts what a folder holds and checks every receipt: its file name, its digests and its response bytes.
 - Every command has `--help`.
@@ -61,6 +63,9 @@ The comparison rules are `burn-compare/1`, versioned per RPC method (ADR-025 ame
 
 - A **fixed read** (a transaction, a block at a slot, a history page pinned with `--before`) must come back the same once the JSON-RPC `id` and `jsonrpc` are set aside. Any other difference is a `mismatch`.
 - A **moving read** answers only for the moment it was asked: the chain head (`getSlot`), account state (`getAccountInfo`), and the newest page of an address's history. A standard RPC node can't answer it as it was at the recorded slot. So an identical answer is a `match`, and a changed one is `unavailable` with the reason. It's neither a pass nor a contradiction. An address fetched with `burn fetch` therefore verifies with exit 3 once anything about it has changed; its transactions are the fixed reads that carry the evidence.
+
+- **A window's block** is compared by what the window keeps of it (`burn-window/1`, ADR-053): the block's hash, parent and time, its counts, and the SHA-256 of the table made from the new answer. The answer's wording is no part of it, so a second provider, or another version of the node, can confirm a window. A block whose table another version of the decoder made is `unavailable`: fetch the window again.
+- **`window.json`** must follow from the blocks beside it and the receipts it cites, and the chain must still have the block that closes the window.
 
 ## The endpoint
 

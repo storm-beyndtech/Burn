@@ -172,7 +172,7 @@ fn kept(error: &AdapterError) -> String {
     }
 }
 
-type Running<'a, O> = Vec<(u64, Pin<Box<dyn Future<Output = O> + 'a>>)>;
+pub(crate) type Running<'a, O> = Vec<(u64, Pin<Box<dyn Future<Output = O> + 'a>>)>;
 
 /// Waits for whichever read finishes first and takes it out.
 pub(crate) async fn first_done<O>(running: &mut Running<'_, O>) -> Option<(u64, O)> {
@@ -464,6 +464,15 @@ async fn read_blocks<T: Transport>(
     }
 }
 
+/// `[from, to)` as a reader counts it, both ends included.
+pub(crate) fn slots_text(from: u64, to: u64) -> String {
+    if to - from == 1 {
+        format!("slot {from}")
+    } else {
+        format!("slots {from} to {}", to - 1)
+    }
+}
+
 fn report(
     reading: &Reading,
     window: &WindowRecord,
@@ -492,11 +501,7 @@ fn report(
         )?;
     }
     for gap in &settled.gaps {
-        let slots = if gap.to - gap.from == 1 {
-            format!("slot {}", gap.from)
-        } else {
-            format!("slots {} to {}", gap.from, gap.to - 1)
-        };
+        let slots = slots_text(gap.from, gap.to);
         summary.incomplete.push(format!("{slots}: {}", gap.why));
     }
     for (slot, block) in &reading.blocks {

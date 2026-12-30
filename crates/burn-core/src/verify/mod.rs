@@ -8,13 +8,15 @@
 //! Verification takes a [`Reader`] and nothing else: there is no cache to answer from, so every
 //! receipt is read again. Within one run an identical request is sent once. `unavailable` is a
 //! gap, never a pass. Off-chain sources a case cites are listed as cited, not chain-verifiable.
+//!
+//! A window's blocks (ADR-053) are verified by what the case keeps of them: [`compare_block`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::future::Future;
 use std::io;
 
-use crate::case::{CaseError, CaseFolder};
+use crate::case::{BlockRecord, CaseError, CaseFolder, Gap};
 use crate::receipt::{ChainKind, Json, Receipt, parse};
 
 /// Sends one JSON-RPC request again and returns the response body exactly as it arrived. An
@@ -104,12 +106,18 @@ pub fn moving_read(method: &str, params: &str) -> Option<&'static str> {
     }
 }
 
+/// The rule a window's blocks are compared under (ADR-053): the block's hash, parent and time, its
+/// counts, and the SHA-256 of the table made from the new answer. How a provider words the block
+/// is no part of it, so two providers can agree.
+pub const WINDOW_RULES: &str = "burn-window/1";
+
 /// How many differences a diff lists.
 pub const MAX_DIFFERENCES: usize = 20;
 
 /// One receipt's two answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
+    /// The digest of the read. Empty where there's no one read to name.
     pub digest: String,
     pub method: Option<String>,
     /// The first parameter, when it's a string: the signature, address or slot read.
@@ -129,19 +137,40 @@ pub struct OffChain {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Report {
     pub receipts: Vec<Outcome>,
+    pub windows: Vec<WindowCheck>,
     pub off_chain: Vec<OffChain>,
     /// Files verification couldn't read, beside the receipts themselves.
     pub notes: Vec<String>,
     pub offline: bool,
 }
 
+/// What verification found of one window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowCheck {
+    /// The window's folder, relative to the case.
+    pub path: String,
+    /// `window.json`: whether it follows from the blocks beside it and the receipts it cites, and
+    /// whether the chain still has the block that closes the window.
+    pub summary: Outcome,
+    pub blocks: Vec<Outcome>,
+    /// What the window itself says it doesn't cover. Listed, never counted as a failed check.
+    pub gaps: Vec<Gap>,
+}
+
 /// Exit codes (ADR-025 amendment 4): a mismatch outranks an incomplete check.
 impl Report {
+    /// Every outcome: the receipts', then each window's.
+    pub fn outcomes(&self) -> impl Iterator<Item = &Outcome> {
+        let windows = self.windows.iter();
+        let windows = windows.flat_map(|w| std::iter::once(&w.summary).chain(&w.blocks));
+        self.receipts.iter().chain(windows)
+    }
+
     pub fn exit_code(&self) -> i32 {
-        let mismatch = self.receipts.iter().any(|o| {
+        let mismatch = self.outcomes().any(|o| {
             matches!(o.stored, Stored::Mismatch(_)) || matches!(o.chain, ChainCheck::Mismatch(_))
         });
-        let incomplete = self.receipts.iter().any(|o| {
+        let incomplete = self.outcomes().any(|o| {
             matches!(o.stored, Stored::Missing(_)) || matches!(o.chain, ChainCheck::Unavailable(_))
         });
         if mismatch {
@@ -327,6 +356,52 @@ fn compare(
     ChainCheck::Mismatch(out)
 }
 
+/// Compares what a window keeps of a block with what a new read of it gives.
+pub fn compare_block(stored: &BlockRecord, now: &BlockRecord) -> ChainCheck {
+    if stored.decoder != now.decoder {
+        return ChainCheck::Unavailable(format!(
+            "its table was made by {}, and this build reads as {}: fetch the window again",
+            stored.decoder, now.decoder
+        ));
+    }
+    let undecoded = |block: &BlockRecord| {
+        let ids: Vec<&str> = block.undecoded.iter().map(|tx| tx.id.0.as_str()).collect();
+        ids.join(" ")
+    };
+    let fields = |block: &BlockRecord| {
+        [
+            ("hash", block.link.hash.clone()),
+            ("parent.slot", block.link.parent_number.to_string()),
+            ("parent.hash", block.link.parent_hash.clone()),
+            (
+                "time",
+                block.link.time.map_or("null".into(), |t| t.to_string()),
+            ),
+            ("transactions", block.transactions.to_string()),
+            ("failed", block.failed.to_string()),
+            ("transfers", block.transfers.to_string()),
+            ("undecoded", undecoded(block)),
+            ("unstated", block.unstated.to_string()),
+            ("table", format!("sha256:{}", block.table)),
+        ]
+    };
+    let mut diff = Diff::default();
+    for ((path, stored), (_, now)) in fields(stored).into_iter().zip(fields(now)) {
+        if stored != now {
+            diff.differences.push(Difference {
+                path: path.into(),
+                stored: Some(shorten(stored)),
+                now: Some(shorten(now)),
+            });
+        }
+    }
+    if diff.differences.is_empty() {
+        ChainCheck::Match
+    } else {
+        ChainCheck::Mismatch(diff)
+    }
+}
+
 fn difference(path: &str, stored: Option<&Json>, now: Option<&Json>, out: &mut Diff) {
     match (stored, now) {
         (Some(Json::Object(a)), Some(Json::Object(b))) => {
@@ -400,55 +475,82 @@ fn off_chain(folder: &CaseFolder, report: &mut Report) {
     }
 }
 
+fn outcome_json(o: &Outcome) -> Json {
+    // A window's summary, and a block whose record can't be read, name no read of their own.
+    let digest = match o.digest.as_str() {
+        "" => Json::Null,
+        digest => Json::String(format!("sha256:{digest}")),
+    };
+    let s = |t: &str| Json::String(t.into());
+    let opt = |t: &Option<String>| t.as_deref().map_or(Json::Null, s);
+    let (stored, stored_why) = match &o.stored {
+        Stored::Match => ("match", None),
+        Stored::Mismatch(why) => ("mismatch", Some(why.clone())),
+        Stored::Missing(why) => ("missing", Some(why.clone())),
+    };
+    let mut chain = BTreeMap::new();
+    let result = match &o.chain {
+        ChainCheck::Match => "match",
+        ChainCheck::NotRequested => "not requested",
+        ChainCheck::Unavailable(why) => {
+            chain.insert("reason".into(), s(why));
+            "unavailable"
+        }
+        ChainCheck::Mismatch(diff) => {
+            let differences = diff
+                .differences
+                .iter()
+                .map(|d| {
+                    Json::Object(BTreeMap::from([
+                        ("path".into(), s(&d.path)),
+                        ("stored".into(), opt(&d.stored)),
+                        ("now".into(), opt(&d.now)),
+                    ]))
+                })
+                .collect();
+            chain.insert("differences".into(), Json::Array(differences));
+            chain.insert("more".into(), Json::Number(diff.more.to_string()));
+            "mismatch"
+        }
+    };
+    chain.insert("result".into(), s(result));
+    let mut stored_json = BTreeMap::from([("result".into(), s(stored))]);
+    if let Some(why) = stored_why {
+        stored_json.insert("reason".into(), s(&why));
+    }
+    Json::Object(BTreeMap::from([
+        ("digest".into(), digest),
+        ("method".into(), opt(&o.method)),
+        ("subject".into(), opt(&o.subject)),
+        ("stored".into(), Json::Object(stored_json)),
+        ("chain".into(), Json::Object(chain)),
+    ]))
+}
+
 /// The report as JSON, every outcome listed (`--json`).
 pub fn to_json(report: &Report) -> Json {
     let s = |t: &str| Json::String(t.into());
-    let opt = |t: &Option<String>| t.as_deref().map_or(Json::Null, s);
-    let receipts = report
-        .receipts
+    let receipts = report.receipts.iter().map(outcome_json).collect();
+    let windows = report
+        .windows
         .iter()
-        .map(|o| {
-            let (stored, stored_why) = match &o.stored {
-                Stored::Match => ("match", None),
-                Stored::Mismatch(why) => ("mismatch", Some(why.clone())),
-                Stored::Missing(why) => ("missing", Some(why.clone())),
-            };
-            let mut chain = BTreeMap::new();
-            let result = match &o.chain {
-                ChainCheck::Match => "match",
-                ChainCheck::NotRequested => "not requested",
-                ChainCheck::Unavailable(why) => {
-                    chain.insert("reason".into(), s(why));
-                    "unavailable"
-                }
-                ChainCheck::Mismatch(diff) => {
-                    let differences = diff
-                        .differences
-                        .iter()
-                        .map(|d| {
-                            Json::Object(BTreeMap::from([
-                                ("path".into(), s(&d.path)),
-                                ("stored".into(), opt(&d.stored)),
-                                ("now".into(), opt(&d.now)),
-                            ]))
-                        })
-                        .collect();
-                    chain.insert("differences".into(), Json::Array(differences));
-                    chain.insert("more".into(), Json::Number(diff.more.to_string()));
-                    "mismatch"
-                }
-            };
-            chain.insert("result".into(), s(result));
-            let mut stored_json = BTreeMap::from([("result".into(), s(stored))]);
-            if let Some(why) = stored_why {
-                stored_json.insert("reason".into(), s(&why));
-            }
+        .map(|w| {
+            let gaps = w.gaps.iter().map(|gap| {
+                Json::Object(BTreeMap::from([
+                    ("from".into(), s(&gap.from.to_string())),
+                    ("to".into(), s(&gap.to.to_string())),
+                    ("why".into(), s(&gap.why)),
+                ]))
+            });
             Json::Object(BTreeMap::from([
-                ("digest".into(), s(&format!("sha256:{}", o.digest))),
-                ("method".into(), opt(&o.method)),
-                ("subject".into(), opt(&o.subject)),
-                ("stored".into(), Json::Object(stored_json)),
-                ("chain".into(), Json::Object(chain)),
+                ("path".into(), s(&w.path)),
+                ("rules".into(), s(WINDOW_RULES)),
+                ("summary".into(), outcome_json(&w.summary)),
+                (
+                    "blocks".into(),
+                    Json::Array(w.blocks.iter().map(outcome_json).collect()),
+                ),
+                ("gaps".into(), Json::Array(gaps.collect())),
             ]))
         })
         .collect();
@@ -472,6 +574,7 @@ pub fn to_json(report: &Report) -> Json {
             Json::Number(report.exit_code().to_string()),
         ),
         ("receipts".into(), Json::Array(receipts)),
+        ("windows".into(), Json::Array(windows)),
         ("offChain".into(), Json::Array(off_chain)),
         (
             "notes".into(),

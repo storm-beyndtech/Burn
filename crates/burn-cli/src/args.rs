@@ -380,6 +380,11 @@ address's history) answers only for now: if it has changed, it's reported
 unavailable with the reason, not as a mismatch. Sources the case cites from
 off the chain (evidence.json) are listed as cited, not chain-verifiable.
 
+Every block of a window (<case>/windows/) is read again too, and compared by
+its hash, its parent, its time and the transfers in it, so a different
+provider can confirm it. Only blocks with something to say are listed, and
+the gaps the window states for itself.
+
 Options:
   --rpc <url>        Your JSON-RPC endpoint. Burn never prints or stores it.
   --network <name>   The cluster the endpoint should serve. Default: read from
