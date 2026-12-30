@@ -21,11 +21,12 @@
   outline: 0;
 }
 
-/* The ring sits inside the canvas, over sigma's layers, since the view clips its edges. */
+/* The ring sits inside the canvas, over sigma's layers, since the view clips its edges and
+   the line between two panes lies over the first pixel. */
 .stage:focus-visible::after {
   content: "";
   position: absolute;
-  inset: var(--space-0);
+  inset: var(--border-width);
   border: var(--focus-width) solid var(--focus-ring);
   pointer-events: none;
 }

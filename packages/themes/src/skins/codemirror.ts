@@ -20,13 +20,22 @@ const syntax = () =>
     { tag: [tags.attributeName, tags.propertyName], color: "var(--syntax-attribute)" },
   ]);
 
+/**
+ * Where the keyboard is. A click draws nothing: the whole pane lit up for it. A step further in
+ * than other rings, as the line between two panes lies over a pane's first pixel.
+ */
+const ring = {
+  "&.cm-focused": { outline: "none" },
+  "&.cm-focused:has(.cm-content:focus-visible)": {
+    outline: "var(--focus-width) solid var(--focus-ring)",
+    outlineOffset: "calc(var(--focus-offset) - var(--border-width))",
+  },
+};
+
 const theme = () =>
   EditorView.theme({
     "&": { height: "100%", color: "var(--text)", backgroundColor: "transparent" },
-    "&.cm-focused": {
-      outline: "var(--focus-width) solid var(--focus-ring)",
-      outlineOffset: "var(--focus-offset)",
-    },
+    ...ring,
     ".cm-scroller": {
       fontFamily: "var(--font-mono)",
       fontSize: "var(--text-sm)",
@@ -66,10 +75,7 @@ export const codeSkin = (): Extension => [theme(), syntaxHighlighting(syntax())]
 const prose = () =>
   EditorView.theme({
     "&": { height: "100%", color: "var(--text)", backgroundColor: "transparent" },
-    "&.cm-focused": {
-      outline: "var(--focus-width) solid var(--focus-ring)",
-      outlineOffset: "var(--focus-offset)",
-    },
+    ...ring,
     ".cm-scroller": {
       fontFamily: "var(--font-ui)",
       fontSize: "var(--text-lg)",

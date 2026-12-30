@@ -101,7 +101,7 @@ type Story = StoryObj<typeof meta>;
 /** One wallet behind eight of twelve launches, and a likely service set aside. */
 export const Default: Story = {};
 
-/** A mark picked: the transfers behind it, from the backer down to the launch. */
+/** A launch picked: the transfers behind it, from the backer down to the launch. */
 export const Reason: Story = {
   render: (args, { loaded }) => {
     const { crew, backer, launch } = loaded.cases as Cases;
@@ -116,7 +116,7 @@ export const Reason: Story = {
   },
 };
 
-/** Every third transfer names no transaction: a mark that rests on one is hollow (BW-07-23). */
+/** Every third transfer names no transaction: a mark that rests on one is broken (BW-07-23). */
 export const Reported: Story = {
   loaders: [
     async () => ({
@@ -135,6 +135,11 @@ export const Reported: Story = {
       />
     );
   },
+};
+
+/** The launches no wallet is behind, and why each has none. */
+export const Nothing: Story = {
+  args: { state: { mark: { wallet: "", launch: "" } } },
 };
 
 /** The launch desk, creators only: the wallets that launched more than one token themselves. */

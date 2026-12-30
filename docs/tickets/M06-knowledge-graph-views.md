@@ -573,6 +573,37 @@ BW-06-59 comes from Storm on 2026-12-29: soften the orange of the busy wallets o
 - **Out of scope:** The colours; the graph (BW-06-58)
 - **Estimate:** XS
 
+BW-06-60 comes from Storm on 2026-12-30: the campaign page is weak and messy.
+
+### BW-06-60 · A campaign reads by wallet
+
+- **Goal:** The campaign view was a long grid of launches against wallets, mostly empty, with its answer spread across it. It becomes one row for each wallet behind more than one launch, with a mark for each launch, first to last, and under the rows the open wallet's launches and the transfers behind the one picked (ADR-045, amended). The projection doesn't change.
+- **Files touched:** `packages/viz/src/views/CampaignView/**`, `apps/web/e2e/views.spec.ts`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-C20, BW-06-34
+- **Acceptance:** On the crew fixture each mark is at its launch's place and taller the nearer the wallet is; the first wallet is open without anything being picked, so the lower half is never empty; the launches that share nothing are counted by reason and can be opened; a mark that rests on a transfer with no signature is broken; an undated launch is given no time; each list is one Tab stop; the launch desk draws at most 32 wallets and lists 50 launches until asked for more; ember is only on the open wallet (tests and pictures). Plus the Definition of Done.
+- **Out of scope:** Buyers, promoters and exits (ADR-045); saving the analyst's word to the case
+- **Estimate:** M
+
+BW-06-61 and BW-06-62 come from Storm on 2026-12-30: the campaign page still looks cluttered and its lower half can't be adjusted, and the labels at the top right of the map are still there in some cases.
+
+### BW-06-61 · A campaign that keeps to itself
+
+- **Goal:** The campaign view said more than it was asked. Its line of counts goes: what it leaves out, or can't check, is one line under the rows, there only when it is true. The first rows show and a button brings the rest, the marks are thinner, and the open wallet isn't named twice. The line between the two halves can be dragged.
+- **Files touched:** `packages/viz/src/views/CampaignView/**`, `apps/web/e2e/views.spec.ts`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-60
+- **Acceptance:** The lower half takes the height it is dragged to, by pointer or by keys, between 15% and 85%, and a double-click gives it back to the rows (tests); the height stays with the view's own state; a crowded case shows 8 wallets until asked for more, and the open one is always among them; what is left out and transfers with no signature are still said without asking (tests); 'Set aside' is offered on the row the pointer or the keyboard is on. Plus the Definition of Done.
+- **Out of scope:** The projection, and what the view claims
+- **Estimate:** S
+
+### BW-06-62 · The map's link types wait in the key
+
+- **Goal:** A case with more than one type of link wrote them all over the map's top right corner. They move into the key, beside what they switch. Keys 1 to 5 still switch them. The ring that shows the keyboard is on the map or the graph sits one pixel further in, clear of the line between two panes.
+- **Files touched:** `packages/viz/src/views/OperationMap/**`, `packages/viz/src/views/GraphView/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-50, BW-06-53
+- **Acceptance:** No type of link is named on the map until the key is open (test); the key offers those the case has, and none when there is one (tests); the keys switch them with the key closed (test). Plus the Definition of Done.
+- **Out of scope:** New types of link
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)

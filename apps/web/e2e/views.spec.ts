@@ -145,7 +145,7 @@ test("a call picked in Runs shows its bar in the waterfall and what it asked", a
   await expect(call).toHaveCount(0);
 });
 
-test("a campaign mark's wallets are selected in the map and the graph, and it stays open", async ({
+test("a campaign launch's wallets are selected in the map and the graph, and it stays open", async ({
   page,
 }) => {
   await open(page);
@@ -158,17 +158,31 @@ test("a campaign mark's wallets are selected in the map and the graph, and it st
 
   // The desk's creators launch again and again: the wallets that did it themselves.
   await campaign.getByRole("button", { name: "Creators only" }).click();
-  await campaign.locator("[data-mark]").first().click();
-  const reason = campaign.getByRole("region", { name: "Transfers behind the mark" });
-  await expect(reason).toBeVisible();
+  await campaign.getByTestId("campaign-launch").nth(1).click();
+  const picked = campaign.getByTestId("campaign-launch").nth(1);
+  await expect(picked).toHaveAttribute("aria-current", "true");
   await expect(focusSelection(map(page))).toBeEnabled();
   await expect(focusSelection(graph(page))).toBeEnabled();
 
   await page.locator(".dv-tab", { hasText: "map" }).click();
   await page.locator(".dv-tab", { hasText: "campaign" }).click();
-  await expect(reason).toBeVisible();
+  await expect(picked).toHaveAttribute("aria-current", "true");
   await expect(campaign.getByRole("button", { name: "Creators only" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+
+  // The lower half takes what it is dragged to.
+  const lower = campaign.getByRole("region").last();
+  const before = (await lower.boundingBox())?.height ?? 0;
+  const divider = campaign.getByRole("separator", { name: "Resize" });
+  const line = await divider.boundingBox();
+  if (!line) throw new Error("the divider is drawn");
+  await page.mouse.move(line.x + line.width / 2, line.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(line.x + line.width / 2, line.y - 78, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Math.round(((await lower.boundingBox())?.height ?? 0) - before))
+    .toBeGreaterThan(60);
 });

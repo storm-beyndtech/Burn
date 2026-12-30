@@ -1,10 +1,11 @@
 import { type CaseIndex, type GraphEdgeOf, isReported } from "@burn/case-model";
 import { ScrollArea } from "@burn/ui";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   memo,
+  type PointerEvent,
   type ReactNode,
-  useCallback,
   useMemo,
   useRef,
   useState,
@@ -32,14 +33,20 @@ export interface CampaignViewState {
   steps: number;
   /** The analyst's word on a wallet, over the likely-service rule: true sets it aside. */
   aside: Readonly<Record<string, boolean>>;
-  /** The mark whose transfers are open. */
+  /**
+   * The wallet whose launches are open, and the launch whose transfers are. With `NOTHING` for the
+   * wallet, the launches that share nothing. Null opens the first wallet.
+   */
   mark: { wallet: string; launch: string } | null;
+  /** The lower half's share of the height, once someone has dragged it. */
+  split: number | null;
 }
 
 export const defaultCampaignViewState: CampaignViewState = {
   steps: CREW_STEPS,
   aside: {},
   mark: null,
+  split: null,
 };
 
 export type CampaignViewProps = {
@@ -55,24 +62,36 @@ export type CampaignViewProps = {
   className?: string;
 };
 
-/** The most columns drawn: wallets that count, then those set aside. The rest are counted in words. */
+/** The most wallets drawn: those that count, then those set aside. The rest are counted in words. */
 const COUNTED = 24;
 const ASIDE = 8;
+/** And before more are asked for: enough to see who leads. */
+const FIRST = { counted: 6, aside: 2 };
+/** The most launches listed until more are asked for: each looks its transfers up. */
+const LISTED = 50;
+/** Past this many launches the dots between marks would run together, so only the marks are drawn. */
+const DOTTED = 160;
 const LAMPORTS = 1_000_000_000n;
+/** The least either half can be dragged to, as a share of the height, and a key's step. */
+const LEAST = 0.15;
+const STEP = 0.05;
+/** In place of a wallet: the launches that share nothing. No node has an empty id. */
+const NOTHING = "";
 
-/** Why a launch has no mark, in the words of what the case holds. */
+/** Why no wallet stands behind a launch, in the words of what the case holds. */
 const TRACE: Record<LaunchTrace, string> = {
-  funded: "nothing shared",
-  "paid-after": "creator paid only after launch",
-  "undated-funds": "funding has no dates",
-  "no-funds": "no funding on record",
-  "undated-launch": "launch time not in the case",
-  "unknown-creator": "creator not in the case",
+  funded: "whose funding leads to no other launch",
+  "paid-after": "paid only after launch",
+  "undated-funds": "with undated funding",
+  "no-funds": "with no funding on record",
+  "undated-launch": "with no launch time",
+  "unknown-creator": "with no creator address",
 };
 
 const number = (n: number) => n.toLocaleString("en-US");
 const count = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
 const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
+const stepWords = (steps: number) => (steps === 1 ? "1 step" : `${steps} steps`);
 
 /** Lamports as SOL, cut (never rounded up) to three decimals. */
 function sol(units: bigint): string {
@@ -115,45 +134,27 @@ function columnsWithin(
     .map(({ column }) => column);
 }
 
-/** A drawn column, with the rows its line runs between. */
-interface Drawn extends Column {
-  first: number;
-  last: number;
-}
-
 interface Picture {
   columns: readonly Column[];
-  drawn: readonly Drawn[];
-  /** Per launch, each drawn wallet's mark. */
-  cells: ReadonlyMap<string, ReadonlyMap<string, CrewMark>>;
-  /** Per launch, the nearest link that counts, or failing that one set aside. */
-  links: ReadonlyMap<string, Link>;
+  drawn: readonly Column[];
+  /** The launches no wallet of `columns` stands behind. */
+  nothing: readonly CrewLaunch[];
 }
 
-type Link = { label: string; steps: number; aside: boolean; reported: boolean };
-
-function picture(projection: CrewProjection, state: CampaignViewState): Picture {
+function picture(
+  projection: CrewProjection,
+  state: Pick<CampaignViewState, "steps" | "aside">,
+): Picture {
   const columns = columnsWithin(projection, state);
-  const rows = new Map(projection.launches.map(({ id }, at) => [id, at]));
-  const links = new Map<string, Link>();
-  for (const { backer, marks, aside } of columns)
-    for (const { launch, steps, reported } of marks)
-      if (!links.has(launch)) links.set(launch, { label: backer.label, steps, aside, reported });
-  const drawn = [
-    ...columns.filter(({ aside }) => !aside).slice(0, COUNTED),
-    ...columns.filter(({ aside }) => aside).slice(0, ASIDE),
-  ].map((column) => {
-    // Marks are in launch order, as the rows are.
-    const row = (mark: CrewMark | undefined) => (mark && rows.get(mark.launch)) ?? -1;
-    return { ...column, first: row(column.marks[0]), last: row(column.marks.at(-1)) };
-  });
-  const cells = new Map<string, Map<string, CrewMark>>();
-  for (const { backer, marks } of drawn)
-    for (const mark of marks) {
-      const row = cells.get(mark.launch) ?? new Map<string, CrewMark>();
-      cells.set(mark.launch, row.set(backer.id, mark));
-    }
-  return { columns, drawn, cells, links };
+  const linked = new Set(columns.flatMap(({ marks }) => marks.map(({ launch }) => launch)));
+  return {
+    columns,
+    drawn: [
+      ...columns.filter(({ aside }) => !aside).slice(0, COUNTED),
+      ...columns.filter(({ aside }) => aside).slice(0, ASIDE),
+    ],
+    nothing: projection.launches.filter(({ id }) => !linked.has(id)),
+  };
 }
 
 /** The wallets behind the most launches: more than one when they are level. */
@@ -173,24 +174,53 @@ function headline(shown: Picture, launches: number): string {
     : `${number(level.length + 1)} wallets each stand behind ${behind}`;
 }
 
-/** What else there is: the other wallets, those set aside, and any the view leaves out. */
-function rest(shown: Picture, steps: number): string {
-  const { columns, drawn } = shown;
-  const counted = columns.filter(({ aside }) => !aside).length;
-  const others = counted - leaders(shown).length;
-  const aside = columns.length - counted;
+/** What the rows alone would hide: wallets left out, and transfers nobody can check. */
+function caveats({ columns, drawn }: Picture, steps: number, reported: number): string {
   const parts: string[] = [];
-  if (others > 0) parts.push(`${count(others, "other wallet")} behind more than one`);
-  if (aside > 0) parts.push(`${number(aside)} set aside`);
-  if (drawn.length < columns.length) {
-    parts.push(`showing ${number(drawn.length)} of ${number(columns.length)}`);
+  if (drawn.length < columns.length)
     // Money reaches everyone in a dense case, so a wallet behind most launches says little there.
-    if (steps > 0) parts.push("too many to single one out: try fewer steps");
-  }
+    parts.push(
+      `${number(columns.length - drawn.length)} other wallets left out${steps > 0 ? ": too many to single one out, try fewer steps" : ""}`,
+    );
+  if (reported > 0) parts.push(reportedWords(reported));
   return parts.join(" · ");
 }
 
-const stepWords = (steps: number) => (steps === 1 ? "1 step" : `${steps} steps`);
+/** How a wallet stands behind its launches. */
+function how({ backer, marks, aside }: Column): string {
+  if (aside)
+    return `${backer.likelyService ? "likely a service" : "set aside"}, pays ${number(backer.pays)}`;
+  const steps = marks.map((mark) => mark.steps);
+  const least = Math.min(...steps);
+  const most = Math.max(...steps);
+  if (most === 0) return "launched them itself";
+  if (least === most) return `${stepWords(most)} up`;
+  return least === 0
+    ? `launched some, up to ${stepWords(most)} up`
+    : `${least} to ${stepWords(most)} up`;
+}
+
+/** Why nothing is shared, within the reach the analyst chose. */
+function why({ trace }: CrewLaunch, steps: number): string {
+  if (steps === 0 && trace !== "unknown-creator") return "whose creator has no other launch";
+  if (trace === "funded" && steps < CREW_STEPS)
+    return `with nothing shared within ${stepWords(steps)}`;
+  return TRACE[trace];
+}
+
+/** Every reason, with how many launches it is true of: the most common first. */
+function reasons(launches: readonly CrewLaunch[], steps: number): string {
+  const tally = new Map<string, number>();
+  for (const launch of launches) {
+    const words = why(launch, steps);
+    tally.set(words, (tally.get(words) ?? 0) + 1);
+  }
+  return [...tally]
+    .sort((a, b) => b[1] - a[1])
+    .map(([words, n]) => `${number(n)} ${words}`)
+    .join(" · ");
+}
+
 const REACH = Array.from({ length: CREW_STEPS + 1 }, (_, steps) => ({
   steps,
   label: steps === 0 ? "Creators" : String(steps),
@@ -201,224 +231,364 @@ const REACH = Array.from({ length: CREW_STEPS + 1 }, (_, steps) => ({
 interface Actions {
   pick(ids: readonly string[]): void;
   hover(id: string | null): void;
-  mark(wallet: string, launch: string): void;
-  focus(wallet: string, launch: string): void;
+  open(wallet: string, launch?: string): void;
+  aside(wallet: string, set: boolean): void;
 }
 
-/** What every button that stands for a node shares: the selection and the hover. */
-const nodeProps = (id: string, selected: boolean, hovered: boolean, actions: Actions) => ({
+/** What every button that stands for a node shares: the hover, both ways. */
+const nodeProps = (id: string, hovered: boolean, actions: Actions) => ({
   type: "button" as const,
   "data-node-id": id,
-  "aria-pressed": selected,
   "data-hovered": hovered,
-  onClick: () => actions.pick([id]),
   onPointerEnter: () => actions.hover(id),
   onPointerLeave: () => actions.hover(null),
   onFocus: () => actions.hover(id),
   onBlur: () => actions.hover(null),
 });
 
+/** A list is one Tab stop, at its open row. Up and Down move between the rows. */
+function rove(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+  const from = event.target as HTMLElement;
+  if (!from.matches("[data-row]")) return;
+  event.preventDefault();
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-row]")];
+  rows[rows.indexOf(from) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+}
+
+/** The strip's height, in its own units: its row's, in pixels. */
+const HIGH = 24;
+/** Half a mark's height for 0, 1, 2 and 3 steps: the nearer the wallet, the taller. */
+const HALF = [9, 7, 5, 3];
+
+/**
+ * One wallet's launches: a mark for each it stands behind, a dot for each it doesn't, first to
+ * last. A picture of the list under it, so a screen reader is given the list and not this.
+ */
+const Strip = memo(function Strip({
+  marks,
+  places,
+  onOpen,
+  onHover,
+}: {
+  marks: readonly CrewMark[];
+  places: ReadonlyMap<string, number>;
+  onOpen: (launch: string) => void;
+  onHover: (launch: string | null) => void;
+}) {
+  const total = places.size;
+  const [dots, lines] = useMemo(() => {
+    const own = new Set<number>();
+    let lines = "";
+    for (const { launch, steps, reported } of marks) {
+      const at = places.get(launch) as number;
+      own.add(at);
+      const half = HALF[steps] as number;
+      const [top, bottom] = [HIGH / 2 - half, HIGH / 2 + half];
+      // Broken in the middle when it rests on a transfer with no signature.
+      lines += reported
+        ? `M${at + 0.5} ${top}V${top + 1}M${at + 0.5} ${bottom - 1}V${bottom}`
+        : `M${at + 0.5} ${top}V${bottom}`;
+    }
+    let dots = "";
+    if (total <= DOTTED)
+      for (let at = 0; at < total; at++) if (!own.has(at)) dots += `M${at + 0.5} ${HIGH / 2}h0`;
+    return [dots, lines];
+  }, [marks, places, total]);
+
+  /** The launch whose mark is nearest the pointer. */
+  const nearest = ({ clientX, currentTarget }: { clientX: number; currentTarget: Element }) => {
+    const box = currentTarget.getBoundingClientRect();
+    const at = ((clientX - box.left) / (box.width || 1)) * total - 0.5;
+    const far = ({ launch }: CrewMark) => Math.abs((places.get(launch) as number) - at);
+    return marks.reduce((best, mark) => (far(mark) < far(best) ? mark : best)).launch;
+  };
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      className={styles.strip}
+      data-testid="campaign-strip"
+      onClick={(event) => onOpen(nearest(event))}
+      onPointerMove={(event: PointerEvent) => onHover(nearest(event))}
+      onPointerLeave={() => onHover(null)}
+    >
+      <svg
+        viewBox={`0 0 ${total} ${HIGH}`}
+        preserveAspectRatio="none"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path className={styles.dots} d={dots} />
+        <path className={styles.marks} d={lines} data-many={total > DOTTED} />
+      </svg>
+    </button>
+  );
+});
+
 type RowProps = {
-  launch: CrewLaunch;
-  at: number;
-  /** Each creator's label, in the launch's order. */
-  creators: readonly string[];
-  drawn: readonly Drawn[];
-  cells: ReadonlyMap<string, CrewMark> | undefined;
-  link: string;
-  linked: boolean;
-  /** This row's selected nodes, joined, so the row only changes when they do. */
-  selected: string;
-  hovered: string | null;
-  /** The wallet whose mark is open in this row, and the one the Tab key lands on. */
-  open: string | null;
-  stop: string | null;
+  column: Column;
+  places: ReadonlyMap<string, number>;
+  /** The first of those set aside: a line parts them from the wallets that count. */
+  parted: boolean;
+  open: boolean;
+  selected: boolean;
+  hovered: boolean;
   actions: Actions;
 };
 
 const Row = memo(function Row({
-  launch,
-  at,
-  creators,
-  drawn,
-  cells,
-  link,
-  linked,
+  column,
+  places,
+  parted,
+  open,
   selected,
   hovered,
-  open,
-  stop,
   actions,
 }: RowProps) {
-  const picked = selected.split(" ");
+  const { backer, marks, aside } = column;
+  const { id, label } = backer;
   return (
-    <tr data-testid="campaign-row" data-launch={launch.id}>
-      <th scope="row" className={styles.launch}>
-        <span className={styles.lead}>
-          <button
-            {...nodeProps(launch.id, picked.includes(launch.id), hovered === launch.id, actions)}
-            className={styles.node}
-            title={launch.label}
-          >
-            {launch.label}
-          </button>
-          {launch.time === null ? (
-            <span className={styles.date}>undated</span>
-          ) : (
-            <time
-              className={styles.date}
-              dateTime={new Date(launch.time).toISOString()}
-              title={whenText(launch.time, launch.dayOnly)}
-            >
-              {new Date(launch.time).toISOString().slice(0, 10)}
-            </time>
-          )}
-        </span>
+    <tr
+      className={styles.row}
+      data-testid="campaign-wallet"
+      data-open={open}
+      data-aside={aside}
+      data-parted={parted}
+    >
+      <th scope="row" className={styles.name}>
+        <button
+          {...nodeProps(id, hovered, actions)}
+          aria-pressed={selected}
+          data-row
+          tabIndex={open ? 0 : -1}
+          aria-current={open}
+          className={styles.whole}
+          title={label}
+          onClick={() => actions.open(id)}
+        >
+          {label}
+        </button>
       </th>
-      {drawn.map(({ backer, aside, first, last }, column) => {
-        const mark = cells?.get(backer.id);
-        const steps = mark?.steps;
-        const line =
-          at < first || at > last || first === last
-            ? undefined
-            : at === first
-              ? "start"
-              : at === last
-                ? "end"
-                : "through";
-        return (
-          <td key={backer.id} className={styles.cell} data-line={line} data-aside={aside}>
-            {steps !== undefined && (
-              <button
-                type="button"
-                className={styles.mark}
-                data-mark
-                data-reported={mark?.reported}
-                data-column={column}
-                aria-pressed={open === backer.id}
-                aria-label={
-                  steps === 0
-                    ? `${backer.label}, 0 steps: the creator of ${launch.label}`
-                    : `${backer.label}, ${stepWords(steps)} behind ${launch.label}${mark?.reported ? ", by a transfer with no signature" : ""}`
-                }
-                tabIndex={stop === backer.id ? 0 : -1}
-                onFocus={() => actions.focus(backer.id, launch.id)}
-                onClick={() => actions.mark(backer.id, launch.id)}
-              >
-                {steps}
-              </button>
-            )}
-          </td>
-        );
-      })}
-      <td className={styles.creator}>
-        <span className={styles.lead}>
-          {launch.creators.map((id, each) => (
-            <button
-              key={id}
-              {...nodeProps(id, picked.includes(id), hovered === id, actions)}
-              className={styles.node}
-              title={creators[each]}
-            >
-              {creators[each]}
-            </button>
-          ))}
-          {launch.creatorUnsure && <span className={styles.aside}>or fee payer</span>}
-        </span>
+      <td className={styles.tally}>{number(marks.length)}</td>
+      <td className={styles.launches}>
+        <Strip
+          marks={marks}
+          places={places}
+          onOpen={(launch) => actions.open(id, launch)}
+          onHover={actions.hover}
+        />
       </td>
-      <td className={styles.link} data-linked={linked}>
-        {link}
+      <td className={styles.how} title={backer.rule}>
+        {how(column)}
+      </td>
+      <td className={styles.act}>
+        <button
+          type="button"
+          className={styles.quiet}
+          tabIndex={open ? 0 : -1}
+          aria-label={aside ? `Count it: ${label}` : `Set aside: ${label}`}
+          onClick={() => actions.aside(id, !aside)}
+        >
+          {aside ? "Count it" : "Set aside"}
+        </button>
       </td>
     </tr>
   );
 });
 
-/** From the wallet that paid down to the creator: each transfer, with its amount and time. */
-function Reason({
+/** When something was, short enough for a list: to the minute, or the day alone. */
+const shortTime = (time: number, dayOnly: boolean) =>
+  new Date(time)
+    .toISOString()
+    .slice(0, dayOnly ? 10 : 16)
+    .replace("T", " ");
+
+/** From a wallet down to the launch: each transfer with its amount and time, then the launch. */
+function Chain({
+  index,
+  from,
+  path,
+  launch,
+  actions,
+}: {
+  index: CaseIndex;
+  from: string;
+  path: readonly string[];
+  launch: CrewLaunch;
+  actions: Actions;
+}) {
+  const node = (id: string, end?: "start" | "token") => (
+    <>
+      <span className={styles.dot} data-end={end} />
+      <button
+        type="button"
+        className={styles.node}
+        title={index.graph.getNodeAttribute(id, "label")}
+        onClick={() => actions.pick([id])}
+        onPointerEnter={() => actions.hover(id)}
+        onPointerLeave={() => actions.hover(null)}
+      >
+        {index.graph.getNodeAttribute(id, "label")}
+      </button>
+    </>
+  );
+  const edges = path.map((id) => index.graph.getEdgeAttributes(id) as GraphEdgeOf<"funds">);
+  return (
+    <ol className={styles.chain}>
+      {edges.map((edge, at) => {
+        const when = whenOf(edge);
+        return (
+          <li key={path[at]} data-testid="campaign-transfer">
+            {node(edge.from, at === 0 ? "start" : undefined)}
+            <span className={styles.leg}>
+              <span className={styles.paid}>{sol(edge.amount.units)}</span>
+              <span className={styles.when}>
+                {when && whenText(when.time, !!when.day)}
+                {isReported(edge) && (when ? ", no signature" : "no signature")}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+      <li>
+        {node(edges.at(-1)?.to ?? from, path.length === 0 ? "start" : undefined)}
+        <span className={styles.leg}>
+          <span className={styles.paid}>launched</span>
+          <span className={styles.when}>
+            {launch.time === null ? "no time in the case" : whenText(launch.time, launch.dayOnly)}
+          </span>
+        </span>
+      </li>
+      <li>{node(launch.id, "token")}</li>
+    </ol>
+  );
+}
+
+/** One row's launches, and how the open one was paid for. */
+function Detail({
   index,
   projection,
-  mark,
-  launch,
-  onClose,
+  column,
+  launches,
+  open,
+  steps,
+  hovered,
   actions,
 }: {
   index: CaseIndex;
   projection: CrewProjection;
-  mark: { wallet: string; launch: string };
-  launch: CrewLaunch;
-  onClose: () => void;
+  /** Null for the launches that share nothing. */
+  column: Column | null;
+  launches: readonly CrewLaunch[];
+  open: CrewLaunch;
+  steps: number;
+  hovered: string | null;
   actions: Actions;
 }) {
+  const [all, setAll] = useState(false);
+  const wallet = column?.backer.id ?? NOTHING;
+  // The open launch is always in the list, though it may be further down.
+  const listed = all || launches.indexOf(open) >= LISTED ? launches : launches.slice(0, LISTED);
+  const least = useMemo(
+    () =>
+      new Map(
+        listed.map(({ id }) => [id, wallet && projection.reason(wallet, id)?.least] as const),
+      ),
+    [projection, wallet, listed],
+  );
   const reason = useMemo(
-    () => projection.reason(mark.wallet, mark.launch),
-    [projection, mark.wallet, mark.launch],
+    () => (wallet ? projection.reason(wallet, open.id) : null),
+    [projection, wallet, open],
   );
-  if (!reason) return null;
-  const label = (id: string) => index.graph.getNodeAttribute(id, "label");
-  const wallet = (id: string) => (
-    <button
-      type="button"
-      className={styles.node}
-      onClick={() => actions.pick([id])}
-      onPointerEnter={() => actions.hover(id)}
-      onPointerLeave={() => actions.hover(null)}
-      title={label(id)}
-    >
-      {label(id)}
-    </button>
-  );
+  const label = column?.backer.label;
   return (
-    <section className={styles.reason} aria-label="Transfers behind the mark">
-      <header className={styles.reasonHead}>
-        <p className={styles.words}>
-          {reason.path.length === 0
-            ? `${label(mark.wallet)} is the creator of ${launch.label}`
-            : `${label(mark.wallet)} is ${stepWords(reason.path.length)} behind ${launch.label}`}
-          <span className={styles.aside}>
-            {reason.least === null
-              ? " · no transfers needed"
-              : ` · derived from ${count(reason.path.length, "transfer")}, smallest ${sol(reason.least)}`}
-            {reason.reported > 0 && ` · ${reportedWords(reason.reported)}`}
-          </span>
-        </p>
-        <button type="button" className={styles.control} onClick={onClose}>
-          Close
-        </button>
-      </header>
-      <ol className={styles.path}>
-        <li>{wallet(mark.wallet)}</li>
-        {reason.path.map((id) => {
-          const edge = index.graph.getEdgeAttributes(id) as GraphEdgeOf<"funds">;
-          const when = whenOf(edge);
-          return (
-            <li key={id} data-testid="campaign-transfer">
-              <span className={styles.aside}>
-                paid {sol(edge.amount.units)}
-                {when && ` ${when.day ? "on" : "at"} ${whenText(when.time, !!when.day)}`}
-                {isReported(edge) && ", no signature,"} to
-              </span>
-              {wallet(edge.to)}
-            </li>
-          );
-        })}
-        <li>
-          <span className={styles.aside}>launched</span>
-          {wallet(launch.id)}
-          {launch.time !== null && (
-            <span className={styles.aside}>
-              {launch.dayOnly ? "on" : "at"} {whenText(launch.time, launch.dayOnly)}
-            </span>
+    <section
+      className={styles.detail}
+      data-low
+      aria-label={label ? `Launches of ${label}` : "Nothing shared"}
+    >
+      <div className={styles.columns}>
+        <ScrollArea className={styles.list}>
+          <ul onKeyDown={rove}>
+            {listed.map((launch) => {
+              const amount = least.get(launch.id);
+              return (
+                <li key={launch.id}>
+                  <button
+                    {...nodeProps(launch.id, hovered === launch.id, actions)}
+                    data-row
+                    aria-current={launch === open}
+                    tabIndex={launch === open ? 0 : -1}
+                    className={styles.item}
+                    data-testid="campaign-launch"
+                    onClick={() => actions.open(wallet, launch.id)}
+                  >
+                    <span className={styles.itemName} title={launch.label}>
+                      {launch.label}
+                    </span>
+                    <span className={styles.date}>
+                      {launch.time === null ? "undated" : shortTime(launch.time, launch.dayOnly)}
+                    </span>
+                    <span className={styles.amount}>
+                      {typeof amount === "bigint" ? sol(amount) : ""}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {listed.length < launches.length && (
+            <button type="button" className={styles.quiet} onClick={() => setAll(true)}>
+              {number(launches.length - listed.length)} more
+            </button>
           )}
-        </li>
-      </ol>
+        </ScrollArea>
+        <section className={styles.reason} aria-label="Transfers behind the launch">
+          <p className={styles.words}>
+            {!label
+              ? `${open.label}: a launch ${why(open, steps)}`
+              : reason?.path.length === 0
+                ? `${label} is the creator of ${open.label}`
+                : `${label} is ${stepWords(reason?.path.length ?? 0)} behind ${open.label}`}
+            <span className={styles.muted}>
+              {reason && reason.least !== null && (
+                <>
+                  {" · "}derived from {count(reason.path.length, "transfer")}, smallest{" "}
+                  {sol(reason.least)}
+                </>
+              )}
+              {reason && reason.reported > 0 && ` · ${reportedWords(reason.reported)}`}
+              {open.creatorUnsure && " · the case says creator or fee payer"}
+            </span>
+          </p>
+          <ScrollArea axis="x">
+            {reason ? (
+              <Chain
+                index={index}
+                from={wallet}
+                path={reason.path}
+                launch={open}
+                actions={actions}
+              />
+            ) : (
+              open.creators.map((id) => (
+                <Chain key={id} index={index} from={id} path={[]} launch={open} actions={actions} />
+              ))
+            )}
+          </ScrollArea>
+        </section>
+      </div>
     </section>
   );
 }
 
 /**
- * Is it the same crew again? Launches are rows, in time; the wallets behind more than one of them
- * are columns; a mark says how many transfers upstream of the creator the wallet is (ADR-045).
- * What it shows is derived from transfers. It never says two wallets have the same owner.
+ * Is it the same crew again? One row for each wallet behind more than one launch, with a mark for
+ * each of them, first to last; under the rows, the launches of the open one and the transfers that
+ * put it behind them (ADR-045). What it shows is derived from transfers. It never says two wallets
+ * have the same owner.
  */
 export function CampaignView({
   index,
@@ -429,15 +599,26 @@ export function CampaignView({
   className,
 }: CampaignViewProps) {
   const [own, setOwn] = useState(defaultCampaignViewState);
+  const [all, setAll] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const state = given ?? own;
-  const { steps, aside, mark } = state;
+  const { steps, aside, mark, split } = state;
   const selectedIds = useSelection((s) => s.selectedIds, store);
   const hoveredId = useSelection((s) => s.hoveredId, store);
 
   const projection = useMemo(() => (index && !error ? projectCrew(index) : null), [index, error]);
   const shown = useMemo(
-    () => projection && picture(projection, { steps, aside, mark: null }),
+    () => projection && picture(projection, { steps, aside }),
     [projection, steps, aside],
+  );
+  /** Each launch by its place in time, the undated last. */
+  const places = useMemo(
+    () => new Map(projection?.launches.map(({ id }, at) => [id, at])),
+    [projection],
+  );
+  const byId = useMemo(
+    () => new Map(projection?.launches.map((launch) => [launch.id, launch])),
+    [projection],
   );
 
   const change = (part: Partial<CampaignViewState>) => {
@@ -446,74 +627,65 @@ export function CampaignView({
     onStateChange?.(next);
   };
 
-  /** The mark is open only while it is one of those the chosen reach finds. */
-  const openMark =
-    mark &&
-    shown?.columns.some(
-      ({ backer, marks }) =>
-        backer.id === mark.wallet && marks.some(({ launch }) => launch === mark.launch),
-    )
-      ? mark
-      : null;
+  /** The open row: the one picked while the chosen reach still finds it, or the first there is. */
+  const column =
+    mark?.wallet === NOTHING && shown?.nothing.length
+      ? null
+      : (shown?.drawn.find(({ backer }) => backer.id === mark?.wallet) ?? shown?.drawn[0] ?? null);
+  const openLaunches = useMemo(
+    () =>
+      column
+        ? column.marks.map(({ launch }) => byId.get(launch) as CrewLaunch)
+        : (shown?.nothing ?? []),
+    [column, byId, shown],
+  );
+  const openLaunch = openLaunches.find(({ id }) => id === mark?.launch) ?? openLaunches[0];
 
-  const pickMark = (wallet: string, launch: string) => {
-    if (openMark?.wallet === wallet && openMark.launch === launch) return change({ mark: null });
-    change({ mark: { wallet, launch } });
-    const path = projection?.reason(wallet, launch)?.path ?? [];
+  const open = (wallet: string, launch?: string) => {
+    change({
+      mark: {
+        wallet,
+        launch:
+          launch ??
+          (wallet === NOTHING
+            ? shown?.nothing[0]?.id
+            : shown?.drawn.find(({ backer }) => backer.id === wallet)?.marks[0]?.launch) ??
+          "",
+      },
+    });
+    // A row is its wallet. A launch is every wallet its money went through.
+    if (launch === undefined) return store.getState().select(wallet ? [wallet] : []);
+    const path = (wallet && projection?.reason(wallet, launch)?.path) || [];
+    const { graph } = index as CaseIndex;
     store
       .getState()
-      .select([
-        wallet,
-        ...path.map((id) => (index as CaseIndex).graph.getEdgeAttribute(id, "to") as string),
-      ]);
+      .select(
+        wallet
+          ? [wallet, ...path.map((id) => graph.getEdgeAttribute(id, "to") as string)]
+          : (byId.get(launch)?.creators ?? []),
+      );
   };
-  const latest = useRef(pickMark);
-  latest.current = pickMark;
-
-  const [focused, setFocused] = useState<{ wallet: string; launch: string } | null>(null);
-  const focus = useCallback(
-    (wallet: string, launch: string) =>
-      setFocused((was) =>
-        was?.wallet === wallet && was.launch === launch ? was : { wallet, launch },
-      ),
-    [],
-  );
+  const setAside = (wallet: string, set: boolean) => change({ aside: { ...aside, [wallet]: set } });
+  const latest = useRef({ open, setAside });
+  latest.current = { open, setAside };
   const actions = useMemo<Actions>(
     () => ({
       pick: (ids) => store.getState().select(ids),
-      hover: (id) => store.getState().hover(id),
-      mark: (wallet, launch) => latest.current(wallet, launch),
-      focus,
+      hover: (id) => {
+        if (store.getState().hoveredId !== id) store.getState().hover(id);
+      },
+      open: (wallet, launch) => latest.current.open(wallet, launch),
+      aside: (wallet, set) => latest.current.setAside(wallet, set),
     }),
-    [store, focus],
+    [store],
   );
 
-  /** The one mark the Tab key lands on: the last focused, or the first there is. */
-  const stop = useMemo(() => {
-    if (!projection || !shown) return null;
-    if (focused && shown.cells.get(focused.launch)?.has(focused.wallet)) return focused;
-    for (const { id } of projection.launches) {
-      const row = shown.cells.get(id);
-      const first = row && shown.drawn.find(({ backer }) => row.has(backer.id));
-      if (first) return { wallet: first.backer.id, launch: id };
-    }
-    return null;
-  }, [projection, shown, focused]);
-
-  /** The arrow keys move between marks: along a launch, or down a wallet's line. */
-  const move = (event: KeyboardEvent<HTMLElement>) => {
-    const from = event.target as HTMLElement;
-    if (!from.matches("[data-mark]")) return;
-    const along = event.key === "ArrowLeft" || event.key === "ArrowRight";
-    if (!along && event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-    event.preventDefault();
-    const marks = [
-      ...((along ? from.closest("tr") : event.currentTarget)?.querySelectorAll<HTMLElement>(
-        along ? "[data-mark]" : `[data-column="${from.dataset.column}"]`,
-      ) ?? []),
-    ];
-    const by = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
-    marks[marks.indexOf(from) + by]?.focus();
+  const resize = (share: number) => change({ split: Math.min(1 - LEAST, Math.max(LEAST, share)) });
+  /** The share the lower half has now, dragged or not. */
+  const share = () => {
+    const box = root.current;
+    const low = box?.querySelector<HTMLElement>("[data-low]");
+    return split ?? (box && low ? low.offsetHeight / (box.offsetHeight || 1) : 0.5);
   };
 
   const status = error
@@ -532,33 +704,36 @@ export function CampaignView({
     );
   else if (!index || !projection || !shown)
     body = <p className={styles.message}>Loading the case…</p>;
-  else if (projection.launches.length === 0)
-    body = <p className={styles.message}>This case has no launch list yet.</p>;
+  else if (!openLaunch) body = <p className={styles.message}>This case has no launch list yet.</p>;
   else {
     const { launches } = projection;
     const chosen = new Set(selectedIds);
-    const openLaunch = openMark && launches.find(({ id }) => id === openMark.launch);
-    const more = rest(shown, steps);
+    const notes = caveats(shown, steps, projection.reported);
+    const undated = launches.filter(({ time }) => time === null).length;
+    const counted = shown.drawn.filter((each) => !each.aside);
+    const few = [
+      ...counted.slice(0, FIRST.counted),
+      ...shown.drawn.slice(counted.length, counted.length + FIRST.aside),
+    ];
+    // The open wallet is always among the rows.
+    const rows = all || (column && !few.includes(column)) ? shown.drawn : few;
+    const firstAside = rows.findIndex((each) => each.aside);
     body = (
       <>
         <header className={styles.header}>
-          <p className={styles.words} aria-live="polite" data-testid="campaign-summary">
+          <h2 className={styles.heading} aria-live="polite" data-testid="campaign-summary">
             {headline(shown, launches.length)}
-            {more && <span className={styles.aside}> · {more}</span>}
-            {projection.reported > 0 && (
-              <span className={styles.aside}> · {reportedWords(projection.reported)}</span>
-            )}
-          </p>
+          </h2>
           {/* biome-ignore lint/a11y/useSemanticElements: a run of toggles in a header, not a form's fieldset. */}
           <div className={styles.reach} role="group" aria-label="How far upstream to look">
-            <span className={styles.aside} aria-hidden="true">
+            <span className={styles.reachName} aria-hidden="true">
               Steps upstream
             </span>
             {REACH.map((each) => (
               <button
                 key={each.steps}
                 type="button"
-                className={styles.control}
+                className={styles.quiet}
                 aria-pressed={steps === each.steps}
                 aria-label={each.name}
                 onClick={() => steps !== each.steps && change({ steps: each.steps })}
@@ -573,104 +748,112 @@ export function CampaignView({
             <table className={styles.table} data-testid="campaign-table">
               <thead>
                 <tr>
-                  <th scope="col" className={classes(styles.launch, styles.title)}>
-                    Launch, by day (UTC)
+                  <th scope="col">Wallet</th>
+                  <th scope="col" className={styles.tally}>
+                    Launches
                   </th>
-                  {shown.drawn.map(({ backer, marks, aside: set }) => (
-                    <th
-                      key={backer.id}
-                      scope="col"
-                      className={styles.wallet}
-                      data-aside={set}
-                      data-testid="campaign-wallet"
-                    >
-                      <span className={styles.stack}>
-                        <button
-                          {...nodeProps(
-                            backer.id,
-                            chosen.has(backer.id),
-                            hoveredId === backer.id,
-                            actions,
-                          )}
-                          className={styles.node}
-                          title={backer.label}
-                        >
-                          {backer.label}
-                        </button>
-                        <span className={styles.tally}>
-                          {number(marks.length)} of {number(launches.length)}
-                        </span>
-                        <span className={styles.aside} title={backer.rule}>
-                          {backer.likelyService ? "likely service, " : ""}pays {number(backer.pays)}
-                        </span>
-                        <button
-                          type="button"
-                          className={styles.control}
-                          aria-label={
-                            set ? `Count it: ${backer.label}` : `Set aside: ${backer.label}`
-                          }
-                          onClick={() => change({ aside: { ...aside, [backer.id]: !set } })}
-                        >
-                          {set ? "Count it" : "Set aside"}
-                        </button>
-                      </span>
-                    </th>
-                  ))}
-                  <th scope="col" className={classes(styles.creator, styles.title)}>
-                    Creator
+                  <th scope="col">
+                    {undated === launches.length
+                      ? "Each launch, none of them dated"
+                      : `Each launch, first to last${undated > 0 ? `, then ${number(undated)} undated` : ""}`}
                   </th>
-                  <th scope="col" className={classes(styles.link, styles.title)}>
-                    What links it
+                  <th scope="col" colSpan={2}>
+                    How
                   </th>
                 </tr>
               </thead>
-              <tbody onKeyDown={move}>
-                {launches.map((launch, at) => {
-                  const own = [launch.id, ...launch.creators];
-                  const link = shown.links.get(launch.id);
-                  const words = link
-                    ? `${link.steps === 0 ? "launched by" : `${stepWords(link.steps)} to`} ${link.label}${link.reported ? ", reported" : ""}${link.aside ? ", set aside" : ""}`
-                    : steps === 0 && launch.trace !== "unknown-creator"
-                      ? "creator of no other launch"
-                      : launch.trace === "funded" && steps < CREW_STEPS
-                        ? `${TRACE.funded} within ${stepWords(steps)}`
-                        : TRACE[launch.trace];
-                  return (
-                    <Row
-                      key={launch.id}
-                      launch={launch}
-                      at={at}
-                      creators={labelsOf(index, launch)}
-                      drawn={shown.drawn}
-                      cells={shown.cells.get(launch.id)}
-                      link={words}
-                      linked={link !== undefined && !link.aside}
-                      selected={own.filter((id) => chosen.has(id)).join(" ")}
-                      hovered={hoveredId !== null && own.includes(hoveredId) ? hoveredId : null}
-                      open={openMark?.launch === launch.id ? openMark.wallet : null}
-                      stop={stop?.launch === launch.id ? stop.wallet : null}
-                      actions={actions}
-                    />
-                  );
-                })}
+              <tbody onKeyDown={rove}>
+                {rows.map((each, at) => (
+                  <Row
+                    key={each.backer.id}
+                    column={each}
+                    places={places}
+                    parted={at === firstAside && at > 0}
+                    open={each === column}
+                    selected={chosen.has(each.backer.id)}
+                    hovered={hoveredId === each.backer.id}
+                    actions={actions}
+                  />
+                ))}
+                {shown.nothing.length > 0 && (
+                  <tr
+                    className={styles.row}
+                    data-testid="campaign-nothing"
+                    data-open={column === null}
+                    data-aside="true"
+                    data-parted={firstAside < 0 && rows.length > 0}
+                  >
+                    <th scope="row" className={styles.name}>
+                      <button
+                        type="button"
+                        data-row
+                        tabIndex={column === null ? 0 : -1}
+                        aria-current={column === null}
+                        className={styles.whole}
+                        onClick={() => actions.open(NOTHING)}
+                      >
+                        Nothing shared
+                      </button>
+                    </th>
+                    <td className={styles.tally}>{number(shown.nothing.length)}</td>
+                    <td className={styles.why} colSpan={3}>
+                      {reasons(shown.nothing, steps)}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
+            {(rows.length < shown.drawn.length || notes) && (
+              <p className={styles.notes} data-testid="campaign-notes">
+                {rows.length < shown.drawn.length && (
+                  <button type="button" className={styles.quiet} onClick={() => setAll(true)}>
+                    Show {number(shown.drawn.length - rows.length)} more
+                  </button>
+                )}
+                {notes && <span className={styles.note}>{notes}</span>}
+              </p>
+            )}
           </div>
         </ScrollArea>
-        {openMark && openLaunch ? (
-          <Reason
-            index={index}
-            projection={projection}
-            mark={openMark}
-            launch={openLaunch}
-            onClose={() => change({ mark: null })}
-            actions={actions}
-          />
-        ) : (
-          shown.drawn.length > 0 && (
-            <p className={styles.hint}>Pick a mark to see the transfers behind it.</p>
-          )
-        )}
+        {/* biome-ignore lint/a11y/useSemanticElements: a divider that is dragged, not a rule in a text. */}
+        <div
+          role="separator"
+          aria-label="Resize"
+          aria-orientation="horizontal"
+          aria-valuemin={LEAST * 100}
+          aria-valuemax={(1 - LEAST) * 100}
+          aria-valuenow={Math.round((split ?? 0.5) * 100)}
+          tabIndex={0}
+          className={styles.divider}
+          title="Drag to resize, double-click to reset"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const box = root.current?.getBoundingClientRect();
+            if (box?.height && event.currentTarget.hasPointerCapture(event.pointerId))
+              resize((box.bottom - event.clientY) / box.height);
+          }}
+          onDoubleClick={() => change({ split: null })}
+          onKeyDown={(event) => {
+            const by = event.key === "ArrowUp" ? STEP : event.key === "ArrowDown" ? -STEP : 0;
+            if (by === 0) return;
+            event.preventDefault();
+            resize(share() + by);
+          }}
+        />
+        <Detail
+          key={column?.backer.id ?? NOTHING}
+          index={index}
+          projection={projection}
+          column={column}
+          launches={openLaunches}
+          open={openLaunch}
+          steps={steps}
+          hovered={hoveredId}
+          actions={actions}
+        />
       </>
     );
   }
@@ -678,25 +861,17 @@ export function CampaignView({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a named region of the panel, not a form's fieldset.
     <div
+      ref={root}
       role="group"
       aria-label="Campaign"
       aria-busy={status === "loading"}
       className={classes(styles.root, className)}
       data-testid="campaign-view"
       data-state={status}
+      data-split={split === null ? undefined : ""}
+      style={split === null ? undefined : ({ "--share": `${split * 100}%` } as CSSProperties)}
     >
       {body}
     </div>
   );
-}
-
-/** A launch's creators by name, the same array each time, so its row can stay as it is. */
-const creatorLabels = new WeakMap<CrewLaunch, readonly string[]>();
-function labelsOf(index: CaseIndex, launch: CrewLaunch): readonly string[] {
-  let labels = creatorLabels.get(launch);
-  if (!labels) {
-    labels = launch.creators.map((id) => index.graph.getNodeAttribute(id, "label"));
-    creatorLabels.set(launch, labels);
-  }
-  return labels;
 }

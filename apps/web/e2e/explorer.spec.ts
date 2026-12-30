@@ -182,3 +182,20 @@ test("a note's links open notes, and an address in one picks the wallet", async 
   await expect(page.getByTestId("inspector")).toContainText("WAL-001");
   await expect(tab(page, "WAL-001.md")).toBeVisible();
 });
+
+test("a click into a file draws no border round it, and the keyboard's place shows whole", async ({
+  page,
+}) => {
+  await open(page);
+  await row(page, "00_CASE.md").click();
+  const editor = page
+    .locator(".cm-editor", { has: text(page) })
+    .or(text(page).locator(".cm-editor"));
+  await editor.first().click();
+  await expect(editor.first()).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(editor.first()).toHaveCSS("outline-style", "solid");
+  // Two pixels in: the line between the panes lies over the first.
+  await expect(editor.first()).toHaveCSS("outline-offset", "-2px");
+});
