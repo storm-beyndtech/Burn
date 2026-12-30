@@ -662,6 +662,7 @@ export function OperationMap({
       aria-label="Operation map"
       aria-busy={status === "loading"}
       data-state={status}
+      data-undated={status === "default" && !domain ? "" : undefined}
       data-testid="operation-map"
     >
       <Toolbar label="Operation map" className={styles.toolbar ?? ""}>
@@ -759,23 +760,26 @@ export function OperationMap({
             selection={selectedIds}
             className={styles.camera ?? ""}
           />
-          <div className={styles.dock}>
-            <Scrubber
-              domain={domain ?? [0, 0]}
-              value={at}
-              playing={playing}
-              clock={elastic}
-              disabled={!domain || walletCount === 0}
-              onChange={(next) => {
-                // Playing first, so the move it starts with already burns.
-                setPlaying(next.playing);
-                playingRef.current = next.playing;
-                const outside =
-                  next.playing && run && (next.value < run[0] || next.value >= run[1]);
-                seek(outside ? run[0] : next.value);
-              }}
-            />
-          </div>
+          {/* A case with no dated flow has nothing to replay, so no clock and no invented time (BW-08-08). */}
+          {domain && (
+            <div className={styles.dock}>
+              <Scrubber
+                domain={domain}
+                value={at}
+                playing={playing}
+                clock={elastic}
+                disabled={walletCount === 0}
+                onChange={(next) => {
+                  // Playing first, so the move it starts with already burns.
+                  setPlaying(next.playing);
+                  playingRef.current = next.playing;
+                  const outside =
+                    next.playing && run && (next.value < run[0] || next.value >= run[1]);
+                  seek(outside ? run[0] : next.value);
+                }}
+              />
+            </div>
+          )}
         </>
       )}
 

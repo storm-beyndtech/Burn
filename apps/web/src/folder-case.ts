@@ -1,4 +1,4 @@
-import { type CaseSource, CaseSourceError } from "@burn/case-model";
+import { type CaseSource, CaseSourceError, isWindowFile } from "@burn/case-model";
 import { type CaseWorker, type LoadedCase, readCase } from "./case";
 
 /** What the worker is handed: each file the graph reads, its bytes moved and not copied. */
@@ -13,12 +13,27 @@ const spawnFolderWorker = (): FolderCaseWorker =>
     type: "module",
   }) as FolderCaseWorker;
 
-/** Notes, tables and JSON. A bigger one is a raw download: it is listed and opens, unread here. */
+/**
+ * Notes, tables and JSON. A bigger one is a raw download: it is listed and opens, unread here. So is
+ * a stretch of the chain (ADR-053), which is far more transfers than the case is about.
+ */
 const MOST_BYTES = 30_000_000;
 const forGraph = (path: string, size: number) =>
-  /\.(md|csv|jsonl?)$/i.test(path) && size < MOST_BYTES;
+  /\.(md|csv|jsonl?)$/i.test(path) && size < MOST_BYTES && !isWindowFile(path);
 /** Files asked for at a time: enough to keep the disk busy, few enough to hold in memory. */
 const AT_ONCE = 8;
+
+/** The folder, and the records read out of its flow files: they open, but the folder has no such file. */
+const withRecords = (folder: CaseSource, made: CaseSource): CaseSource => ({
+  list: () => folder.list(),
+  watch: (listener) => folder.watch(listener),
+  read: (path) =>
+    folder.read(path).catch((missing: unknown) =>
+      made.read(path).catch(() => {
+        throw missing;
+      }),
+    ),
+});
 
 /** Opens the case a source holds: a worker builds its index, and the source reads its files. */
 export async function loadFolderCase(
@@ -52,5 +67,6 @@ export async function loadFolderCase(
     files,
     files.map(([, bytes]) => bytes.buffer),
   );
-  return { ...(await loaded), source };
+  const { source: made, ...rest } = await loaded;
+  return { ...rest, source: withRecords(source, made) };
 }
