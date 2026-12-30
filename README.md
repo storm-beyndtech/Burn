@@ -24,7 +24,7 @@ Two wallets pay for almost everything. Pick one and its whole trail lights up, w
 
 ### 2. Find who stands behind the launches
 
-The campaign view walks upstream from every creator and lines the launches up against the wallets behind them.
+The campaign view walks upstream from every creator. Each wallet behind more than one launch gets a row, with a mark for every launch it is behind, and under the rows are the transfers that put it there.
 
 ![The campaign view: WAL-001 stands behind 8 of 12 launches, and WAL-002 is set aside as a likely service](.github/readme/campaign.png)
 
