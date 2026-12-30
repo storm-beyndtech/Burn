@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CaseFile } from "../graph/index";
+import { BridgeRecord, TransferEvent } from "../graph/types";
 import {
   CHAIN_NAME,
   decimalToUnits,
@@ -34,6 +35,9 @@ export const FlowRole = z.enum([
 ]);
 export type FlowRole = z.infer<typeof FlowRole>;
 
+/** A block, an index in it or a nonce: a whole number. */
+const Ordinal = z.number().int().nonnegative();
+
 export const FlowEvent = z.object({
   id: Text,
   chain: EvmChain,
@@ -48,6 +52,18 @@ export const FlowEvent = z.object({
     .string()
     .regex(/^(?:0|[1-9]\d*)$/, "must be whole base units")
     .nullable(),
+  /**
+   * What the source calls it. The kinds the case model knows (`TransferEvent`, ADR-050) are kept on
+   * the transfer; any other word is the source's own and stays in the source file.
+   */
+  kind: Text.optional(),
+  block: Ordinal.optional(),
+  transaction_index: Ordinal.optional(),
+  nonce: Ordinal.optional(),
+  /** A failed transaction moved nothing: its sender's note lists it, and it is never a transfer. */
+  status: z.enum(["success", "failed"]).optional(),
+  /** What the bridge or swap service it went through recorded with it (ADR-051). */
+  bridge: BridgeRecord.optional(),
 });
 export type FlowEvent = z.infer<typeof FlowEvent>;
 
@@ -67,6 +83,19 @@ export const FlowCase = z.object({
       roles: z.array(FlowRole).optional(),
       label: Text.nullable(),
       chains: z.array(EvmChain).min(1),
+      /** The assets whose every transfer of this address the file holds, where it says so. */
+      complete_ledgers: z.array(z.object({ chain: EvmChain, asset: Ticker })).optional(),
+      /** What the address held, read at a time. */
+      balances: z
+        .array(
+          z.object({
+            chain: EvmChain,
+            asset: Ticker,
+            amount: Decimal,
+            timestamp_utc: Timestamp,
+          }),
+        )
+        .optional(),
     }),
   ),
   events: z.array(FlowEvent),
@@ -106,13 +135,17 @@ const PARTS: Record<FlowRole, { part: string; stage: number | null }> = {
 
 const brief = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 const yaml = (text: string) => JSON.stringify(text);
-const front = (fields: Record<string, string | number | null | undefined>) =>
+const front = (fields: Record<string, string | number | readonly string[] | null | undefined>) =>
   [
     "---",
     ...Object.entries(fields).flatMap(([key, value]) =>
       value === null || value === undefined
         ? []
-        : [`${key}: ${typeof value === "number" ? value : yaml(value)}`],
+        : typeof value === "object"
+          ? value.length > 0
+            ? [`${key}: [${value.map(yaml).join(", ")}]`]
+            : []
+          : [`${key}: ${typeof value === "number" ? value : yaml(value)}`],
     ),
     "---",
     "",
@@ -183,6 +216,41 @@ const TABLE = [
   "block_time",
 ];
 
+/** What a source may add to a transfer (ADR-050, ADR-051). A column none of its events fill isn't written. */
+const CONTEXT = {
+  event_kind: ({ kind }: FlowEvent) => TransferEvent.safeParse(kind).data,
+  block_number: ({ block }: FlowEvent) => block,
+  transaction_index: ({ transaction_index: index }: FlowEvent) => index,
+  nonce: ({ nonce }: FlowEvent) => nonce,
+  bridge_service: ({ bridge }: FlowEvent) => bridge?.service,
+  bridge_side: ({ bridge }: FlowEvent) => bridge?.side,
+  bridge_id: ({ bridge }: FlowEvent) => bridge?.id,
+  bridge_memo: ({ bridge }: FlowEvent) => bridge?.memo,
+  other_chain: ({ bridge }: FlowEvent) => bridge?.other?.chain,
+  other_tx: ({ bridge }: FlowEvent) => bridge?.other?.tx,
+  other_address: ({ bridge }: FlowEvent) => bridge?.other?.address,
+  other_asset: ({ bridge }: FlowEvent) => bridge?.other?.asset,
+  other_amount: ({ bridge }: FlowEvent) => bridge?.other?.amount,
+  other_time: ({ bridge }: FlowEvent) => bridge?.other?.time,
+  other_id: ({ bridge }: FlowEvent) => bridge?.other?.id,
+  other_memo: ({ bridge }: FlowEvent) => bridge?.other?.memo,
+} as const;
+
+/** A value as a table's cell: quoted when it holds what would end the cell (RFC 4180). */
+const quoted = (value: string | number) =>
+  /[",]/.test(`${value}`) ? `"${`${value}`.replaceAll('"', '""')}"` : value;
+
+/** The context columns some event fills, and one event's cells under them. */
+function contextOf(events: readonly FlowEvent[]) {
+  const used = Object.entries(CONTEXT).filter(([, read]) =>
+    events.some((event) => read(event) !== undefined),
+  );
+  return {
+    names: used.map(([name]) => name),
+    cells: (event: FlowEvent) => used.map(([, read]) => quoted(read(event) ?? "")),
+  };
+}
+
 export const FLOW_TABLE = "transfers/trace.csv";
 
 /**
@@ -227,16 +295,34 @@ export function importFlowCase(input: unknown): CaseFile[] {
           address: node.address,
           map_part: parts.length > 1 ? parts.join(", ") : part,
           map_stage: stage,
+          ledger_complete: node.complete_ledgers?.flatMap((ledger) =>
+            ledger.chain === chain ? [ledger.asset] : [],
+          ),
+          balances: node.balances?.flatMap((balance) =>
+            balance.chain === chain
+              ? [`${balance.amount} ${balance.asset} at ${balance.timestamp_utc}`]
+              : [],
+          ),
+          failed_transfers: flow.events.flatMap((event) =>
+            event.status === "failed" && event.from === node.address && event.chain === chain
+              ? [
+                  `${event.amount} ${event.asset} to ${event.to} at ${event.timestamp_utc} in ${event.tx}${event.nonce === undefined ? "" : ` nonce ${event.nonce}`}`,
+                ]
+              : [],
+          ),
         })}# ${name}\n\n${said}\n`,
       });
     }
   }
 
   const decimals = decimalsOf(flow.events);
-  const rows = flow.events.map((event) => {
+  for (const event of flow.events)
     for (const end of [event.from, event.to])
       if (!nodes.get(end)?.chains.includes(event.chain))
         throw new Error(`${event.id}: ${end} is not one of the file's addresses on ${event.chain}`);
+  const moved = flow.events.filter(({ status }) => status !== "failed");
+  const context = contextOf(moved);
+  const rows = moved.map((event) => {
     const places = decimals.get(`${event.chain}:${event.asset}`);
     const known = event.amount_units !== null && places !== undefined;
     return [
@@ -251,12 +337,14 @@ export function importFlowCase(input: unknown): CaseFile[] {
       event.amount,
       isDust(event, roles) ? "dust" : "transfer",
       event.timestamp_utc,
+      ...context.cells(event),
     ].join(",");
   });
-  files.push({ path: FLOW_TABLE, content: `${[TABLE.join(","), ...rows].join("\n")}\n` });
+  const header = [...TABLE, ...context.names].join(",");
+  files.push({ path: FLOW_TABLE, content: `${[header, ...rows].join("\n")}\n` });
 
   const txsAt = new Map<string, Set<string>>();
-  for (const { timestamp_utc: time, tx } of flow.events)
+  for (const { timestamp_utc: time, tx } of moved)
     txsAt.set(time, (txsAt.get(time) ?? new Set()).add(tx));
   const count = { onchain: 0, public_post: 0 };
   for (const entry of flow.timeline) {

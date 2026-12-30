@@ -10,7 +10,7 @@ import {
   Ticker,
 } from "../../schema/chain";
 import { Timestamp } from "../../schema/primitives";
-import { type GraphEdgeOf, nodeId } from "../types";
+import { BridgeRecord, type GraphEdgeOf, nodeId, TransferEvent } from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
 
 /**
@@ -46,6 +46,24 @@ const COLUMNS = {
   /** `ETH`, a token's contract, or its ticker when the source gives no contract. */
   asset: ["asset"],
   symbol: ["symbol"],
+  /** What the source says a transfer was, and where its transaction stands (ADR-050). */
+  event: ["event_kind"],
+  block: ["block_number"],
+  txIndex: ["transaction_index"],
+  nonce: ["nonce"],
+  /** What the bridge or swap service it went through recorded with it (ADR-051). */
+  bridgeService: ["bridge_service"],
+  bridgeSide: ["bridge_side"],
+  bridgeId: ["bridge_id"],
+  bridgeMemo: ["bridge_memo"],
+  otherChain: ["other_chain"],
+  otherTx: ["other_tx"],
+  otherAddress: ["other_address"],
+  otherAsset: ["other_asset"],
+  otherAmount: ["other_amount"],
+  otherTime: ["other_time"],
+  otherId: ["other_id"],
+  otherMemo: ["other_memo"],
 } as const;
 type Role = keyof typeof COLUMNS;
 
@@ -271,6 +289,61 @@ export function extractTransfers(
     } else funds.position = leg ? `${written}#${leg}` : written;
   };
 
+  /** What the table adds to an EVM transfer. A cell it can't read is a problem; the money still moved. */
+  const readContext = (funds: Funds, line: number, cell: CellOf) => {
+    const problem = (where: Cell | undefined, message: string) =>
+      out.problems.push({ source: at(path, line, where?.column ?? 1), message });
+    const event = cell("event")?.value.trim();
+    if (event) {
+      const known = TransferEvent.safeParse(event);
+      if (known.success) funds.event = known.data;
+      else problem(cell("event"), `event kind not read: ${event}`);
+    }
+    for (const role of ["block", "txIndex", "nonce"] as const) {
+      const written = cell(role)?.value.trim();
+      if (!written) continue;
+      const value = Number(written);
+      if (/^\d+$/.test(written) && Number.isSafeInteger(value)) funds[role] = value;
+      else problem(cell(role), `${COLUMNS[role][0]} must be a whole number`);
+    }
+  };
+
+  /** What a bridge recorded with a transfer, on any chain. One it can't read is a problem, as above. */
+  const readBridge = (funds: Funds, line: number, cell: CellOf) => {
+    const stated = (roles: Record<string, Role>) =>
+      Object.fromEntries(
+        Object.entries(roles).flatMap(([field, role]) => {
+          const value = cell(role)?.value.trim();
+          return value ? [[field, value]] : [];
+        }),
+      );
+    const own = stated({
+      service: "bridgeService",
+      side: "bridgeSide",
+      id: "bridgeId",
+      memo: "bridgeMemo",
+    });
+    const other = stated({
+      chain: "otherChain",
+      tx: "otherTx",
+      address: "otherAddress",
+      asset: "otherAsset",
+      amount: "otherAmount",
+      time: "otherTime",
+      id: "otherId",
+      memo: "otherMemo",
+    });
+    const far = Object.keys(other).length > 0;
+    if (Object.keys(own).length === 0 && !far) return;
+    const read = BridgeRecord.safeParse({ ...own, ...(far && { other }) });
+    if (read.success) funds.bridge = read.data;
+    else
+      out.problems.push({
+        source: at(path, line, cell("bridgeService")?.column ?? 1),
+        message: `bridge record not read: ${read.error.issues[0]?.path.join(".")} ${read.error.issues[0]?.message}`,
+      });
+  };
+
   const onEvm = new Set<string>();
   /** A row on an EVM chain (ADR-046). */
   const readEvm = (chain: EvmChain, line: number, cell: CellOf) => {
@@ -350,6 +423,8 @@ export function extractTransfers(
     };
     if (kind === DUST) funds.dust = true;
     readPosition(funds, line, cell);
+    readContext(funds, line, cell);
+    readBridge(funds, line, cell);
     out.edges.push(funds);
   };
 
@@ -499,6 +574,7 @@ export function extractTransfers(
     readPosition(funds, line, cell);
     const network = cell("network")?.value.trim();
     if (network) funds.network = network;
+    readBridge(funds, line, cell);
     out.edges.push(funds);
 
     const fee = cell("feePayer");

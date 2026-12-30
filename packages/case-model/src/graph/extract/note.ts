@@ -9,7 +9,14 @@ import {
 } from "../../schema/chain";
 import { HypothesisStatus } from "../../schema/hypothesis";
 import { Confidence, ConfidenceWord, type StatedConfidence, Tier } from "../../schema/primitives";
-import { type EdgeKind, type GraphEdge, nodeId, ObservationStatus } from "../types";
+import {
+  type EdgeKind,
+  FailedTransfer,
+  type GraphEdge,
+  nodeId,
+  ObservationStatus,
+  StatedBalance,
+} from "../types";
 import { at, type Extraction, emptyExtraction, shorten } from "./extraction";
 import { type FrontmatterField, type FrontmatterItem, parseFrontmatter, text } from "./frontmatter";
 import { seenOf } from "./transfers";
@@ -45,6 +52,9 @@ const OWN_FIELDS = new Set([
   "amount_observed",
   "timestamp",
   "receipts",
+  "ledger_complete",
+  "balances",
+  "failed_transfers",
 ]);
 
 /** `evidence_state` as real vaults write it, read as a tier (ADR-031). */
@@ -198,6 +208,35 @@ export function extractNote(path: string, content: string): Extraction {
       const wallet = nodeId.wallet(chain, key);
       const part = text(fields.get("map_part"));
       const stage = Number(fields.get("map_stage")?.value ?? Number.NaN);
+      const ledgers = fields.get("ledger_complete")?.entries.map((entry) => entry.value) ?? [];
+      const balances = (fields.get("balances")?.entries ?? []).flatMap((entry) => {
+        const [, amount, asset, time] = /^(\S+) (\S+) at (\S+)$/.exec(entry.value) ?? [];
+        const stated = StatedBalance.safeParse({ asset: chainKey(asset ?? ""), amount, time });
+        if (stated.success) return [stated.data];
+        out.problems.push({
+          source: at(path, entry.line, entry.column),
+          message: `not a balance (<amount> <asset> at <time>): ${entry.value}`,
+        });
+        return [];
+      });
+      const failed = (fields.get("failed_transfers")?.entries ?? []).flatMap((entry) => {
+        const [, amount, asset, to, time, tx, nonce] =
+          /^(\S+) (\S+) to (\S+) at (\S+) in (\S+)(?: nonce (\d+))?$/.exec(entry.value) ?? [];
+        const stated = FailedTransfer.safeParse({
+          to,
+          asset: chainKey(asset ?? ""),
+          amount,
+          time,
+          tx,
+          ...(nonce !== undefined && { nonce: Number(nonce) }),
+        });
+        if (stated.success) return [stated.data];
+        out.problems.push({
+          source: at(path, entry.line, entry.column),
+          message: `not a failed transfer (<amount> <asset> to <address> at <time> in <tx>): ${entry.value}`,
+        });
+        return [];
+      });
       out.nodes.push({
         id: wallet,
         kind: "wallet",
@@ -206,6 +245,9 @@ export function extractNote(path: string, content: string): Extraction {
         address: key,
         ...(part && { part }),
         ...(Number.isInteger(stage) && stage >= 0 && stage < 100 && { stage }),
+        ...(ledgers.length > 0 && { ledgers: ledgers.map(chainKey) }),
+        ...(balances.length > 0 && { balances }),
+        ...(failed.length > 0 && { failed }),
         source: at(path, address.line, address.column),
       });
       out.subject = wallet;
