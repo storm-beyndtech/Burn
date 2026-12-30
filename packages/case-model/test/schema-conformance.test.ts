@@ -13,6 +13,8 @@ import {
   ProposalReview,
   Receipt,
   RecordReference,
+  WindowBlock,
+  WindowSummary,
 } from "../src";
 
 // The case folder's JSON file formats (ADR-020, ADR-021), one `$defs` entry each. Notes are
@@ -30,6 +32,8 @@ const formats = {
   "record reference": RecordReference,
   "input manifest": InputManifest,
   "coverage record": CoverageRecord,
+  "window summary": WindowSummary,
+  "window block": WindowBlock,
 } as const;
 type Format = keyof typeof formats;
 
@@ -49,6 +53,7 @@ const ZOD_ONLY = [
 const FILE_RULES = [
   "a receipt's digest, requestKey and rawDigest match its files",
   "a receipt file is named by its digest",
+  "a window block's table matches its SHA-256, and window.json follows from the blocks beside it",
 ];
 
 function caseFormatSchema() {
@@ -108,6 +113,14 @@ const receiptSamples = fs
   .filter((name) => /^[0-9a-f]{64}\.json$/.test(name))
   .sort()
   .map((name) => JSON.parse(fs.readFileSync(new URLCtor(name, `${writerReceipts}`), "utf8")));
+
+// The window the Rust writer produced (BW-05-16).
+const writerWindow = new URLCtor(
+  "../../../crates/burn-core/tests/window-folder/windows/mainnet-beta-483134774-483134782/",
+  here,
+);
+const windowFile = (name: string) =>
+  JSON.parse(fs.readFileSync(new URLCtor(name, `${writerWindow}`), "utf8"));
 
 const wallet = "EiSzonxXNpK622F4pKiWUjuUk3upJ8LsFYyydUqA5VQJ";
 const mint = "61A7i2ckXBphMFoadE6AsdkTP4WaZEtotnjsUgSBY3An";
@@ -207,6 +220,13 @@ const samples: Record<Format, unknown[]> = {
       ],
     },
   ],
+  "window summary": [
+    windowFile("window.json"),
+    { ...windowFile("window.json"), closedBy: null, settled: [] },
+  ],
+  "window block": ["774", "776", "777", "779"].map((slot) =>
+    windowFile(`blocks/483134${slot}.json`),
+  ),
   "coverage record": [
     {
       version: 1,

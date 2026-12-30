@@ -18,8 +18,8 @@ export const CoverageRecord = z.strictObject({
   /** A sanitised provider name (`helius`, `public-rpc`), never a URL with a key. */
   provider: Text,
   scope: z.strictObject({
-    /** The addresses whose history this covers. */
-    accounts: z.array(Text).min(1),
+    /** The addresses whose history this covers, or `every` for a whole stretch of chain (ADR-053). */
+    accounts: z.union([z.array(Text).min(1), z.literal("every")]),
     /** Whether the token accounts those addresses own were included. */
     tokenAccounts: z.enum(["included", "excluded", "unknown"]),
   }),

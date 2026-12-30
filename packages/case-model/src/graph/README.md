@@ -65,6 +65,8 @@ ADR-031 is the contract: which files and fields the graph reads, how names resol
 
   Each kept funds edge carries `transfer` (its durable identity), `identity` (`exact`, `matched`, `uncertain` or `conflict`) and `sightings` (every place that records it, in file order). The kept edge is the first sighting, for navigation only: deleting that file changes the edge's local id, never its `transfer`. `transferDiagnostics(graph)` lists conflicts, uncertain copies, ambiguous rows and the networks seen. Burn's own case writer states `instruction` and `network` (ADR-042). A link to nothing is an `unresolved` placeholder listing every place that links to it. Two names spelled with the same words (`Farm B`, `Farm  B`) that point at different things are ambiguous, and neither is matched.
 
+- **Windows are left out** (ADR-053). `windows/` holds every transfer anyone made in a stretch of chain, far more than the graph's budget and nearly all of it nothing to do with the case, so indexing a source skips it. `buildIndex` reads whatever it's handed: pass it a window's `blocks/<slot>.csv` files to ask about the window on its own.
+
 ## Keeping it up to date
 
 `createIncrementalIndex(files)` builds the same index and keeps it live: `apply(changes)` re-extracts only the changed files and patches the graph in place, and `followSource(incremental, source)` applies each `watch()` batch as it comes. Each batch returns what it changed (`IndexChange`: files, and nodes and edges added, changed or removed), which live queries re-check. An edit reaches further than its own file when it changes a name, a wallet note's address, or which file a shared transfer is read from; the indexer keeps the reverse lookups for each of those, so it touches only what can change. A full rebuild and any sequence of edits give the same graph (the property test in `test/incremental.test.ts`). On the launch desk an edited note updates in about a millisecond; the first build takes about 15% longer than `buildIndex` and holds about 200MB.
@@ -94,7 +96,7 @@ A hub can make depth 2 the whole case: on the launch desk the desk wallet pays e
 
 - what it found, and the total moved by matched transfers whose identity is exact or matched (uncertain copies and conflicting positions are counted apart);
 - its scope: the network, the `[from, to)` window and the roles;
-- its coverage, from the case's `CoverageRecord`s (`../schema/coverage.ts`): a hole between records, paging that stopped early, or no record at all, which is `unknown`;
+- its coverage, from the case's `CoverageRecord`s (`../schema/coverage.ts`): a hole between records, paging that stopped early, or no record at all, which is `unknown`. `windowCoverage` turns a window's `window.json` into records that cover every account, one for each run of slots with no gap;
 - what it left out:
   - rows the transfer tables hold that weren't read;
   - confidence it couldn't compare;

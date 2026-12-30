@@ -8,6 +8,7 @@ import { extname, join, relative } from "node:path";
 import {
   buildIndex,
   isTransferTable,
+  isWindowFile,
   parseClaimBlocks,
   parseWikilinks,
 } from "../../packages/case-model/src/index.ts";
@@ -125,7 +126,8 @@ export async function conformanceReport(root) {
 
   const index = buildIndex(
     files
-      .filter((file) => file.ext !== ".txt" && file.ext !== ".sql")
+      // A window's files are counted but not indexed, as in the app (ADR-053).
+      .filter((file) => file.ext !== ".txt" && file.ext !== ".sql" && !isWindowFile(file.path))
       .map(({ path, content }) => ({ path, content })),
   );
   const { graph } = index;
