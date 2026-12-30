@@ -3,13 +3,16 @@
 use std::path::PathBuf;
 
 use crate::budget::{Capabilities, Limits};
+use crate::links::{DEFAULT_LIMIT, MOST, Pick};
 use crate::tools::Group;
+use crate::value::is_address;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Help,
     Version,
     Serve(ServeArgs),
+    ProposeLinks(ServeArgs, Pick),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,9 +32,11 @@ pub const RPC_VARIABLE: &str = "BURN_RPC_URL";
 pub const HELP: &str = "\
 burn-mcp: Burn's core as an MCP server over stdio
 
-Usage: burn-mcp --case <folder> [options]
+Usage:
+  burn-mcp --case <folder> [options]
+  burn-mcp propose-links <links file> --case <folder> [options]
 
-An agent's client starts it and talks to it over stdin and stdout.
+An agent's client starts the first and talks to it over stdin and stdout.
 
   --case <folder>     The case folder the agent works on. It must exist.
   --rpc <url>         Your Solana JSON-RPC endpoint. Without one, the agent can't fetch.
@@ -47,6 +52,17 @@ What one run (one start of the server) may do:
   --credits-per-request <n>
                       What your provider charges for a request; 1 if left out.
   --without <group>   Switch off read, fetch, analyse or propose. Repeat for more.
+
+propose-links is for a person at a terminal. It takes links that another program
+worked out from one of the case's windows, such as `funding-topology links`,
+reads each payment from the chain again, and leaves a proposal for each.
+
+  --wallet <address>  Take the links of an address that was paid. Repeat for more.
+  --payer <address>   Take the links of an address that paid. Repeat for more.
+  --limit <n>         The most proposals to make, up to 50; 20 if left out.
+
+  It ends with 0 when every link picked is a proposal, 1 when it couldn't run,
+  and 3 when some links aren't, with the reason for each.
 
   -h, --help          This text.
   -V, --version       The version.
@@ -64,6 +80,16 @@ pub fn parse(args: &[String], rpc_variable: Option<String>) -> Result<Command, S
         capabilities: Capabilities::default(),
     };
     let mut rest = args.iter();
+    let mut pick = None;
+    if args.first().is_some_and(|arg| arg == "propose-links") {
+        rest.next();
+        pick = Some(Pick {
+            links: PathBuf::new(),
+            wallets: Vec::new(),
+            payers: Vec::new(),
+            limit: DEFAULT_LIMIT,
+        });
+    }
     while let Some(arg) = rest.next() {
         let mut value = || {
             rest.next()
@@ -95,12 +121,47 @@ pub fn parse(args: &[String], rpc_variable: Option<String>) -> Result<Command, S
                     .capabilities
                     .switch_off(group.ok_or("--without is read, fetch, analyse or propose")?);
             }
-            // Not echoed: a mistyped argument could be the endpoint with its key.
-            _ => return Err("an argument isn't one burn-mcp knows; see burn-mcp --help".into()),
+            _ => match &mut pick {
+                Some(pick) if arg == "--wallet" => pick.wallets.push(an_address(arg, value()?)?),
+                Some(pick) if arg == "--payer" => pick.payers.push(an_address(arg, value()?)?),
+                Some(pick) if arg == "--limit" => {
+                    pick.limit = usize::try_from(whole(arg, &value()?)?)
+                        .ok()
+                        .filter(|n| (1..=MOST).contains(n))
+                        .ok_or_else(|| format!("--limit is from 1 to {MOST}"))?;
+                }
+                Some(pick) if !arg.starts_with('-') && pick.links.as_os_str().is_empty() => {
+                    pick.links = PathBuf::from(arg);
+                }
+                // Not echoed: a mistyped argument could be the endpoint with its key.
+                _ => return Err("an argument isn't one burn-mcp knows; see burn-mcp --help".into()),
+            },
         }
     }
     serve.case = case.ok_or("--case <folder> is needed")?;
-    Ok(Command::Serve(serve))
+    let Some(pick) = pick else {
+        return Ok(Command::Serve(serve));
+    };
+    if pick.links.as_os_str().is_empty() {
+        return Err("give the file of links to take proposals from".into());
+    }
+    if pick.wallets.is_empty() && pick.payers.is_empty() {
+        return Err("pick the links with --wallet or --payer: a window holds thousands".into());
+    }
+    if serve.rpc.is_none() {
+        return Err(format!(
+            "--rpc <url> or {RPC_VARIABLE} is needed: each payment is read again"
+        ));
+    }
+    Ok(Command::ProposeLinks(serve, pick))
+}
+
+fn an_address(name: &str, value: String) -> Result<String, String> {
+    if is_address(&value) {
+        Ok(value)
+    } else {
+        Err(format!("{name} is a Solana address, in base58"))
+    }
 }
 
 fn whole(name: &str, value: &str) -> Result<u64, String> {
@@ -170,6 +231,43 @@ mod tests {
             ["--without", "write"],
         ] {
             assert!(read(&["--case", "c", wrong[0], wrong[1]], None).is_err());
+        }
+    }
+
+    #[test]
+    fn reads_which_links_to_take() {
+        let wallet = "ping6gwBZx1ccMMFyLgkVSupUmujYrFidEXuNRPq989";
+        let url = Some("https://a.test");
+        let base = ["propose-links", "links.jsonl", "--case", "c"];
+        let with = |more: &[&str]| read(&[&base[..], more].concat(), url);
+        let Ok(Command::ProposeLinks(serve, pick)) =
+            with(&["--wallet", wallet, "--payer", wallet, "--limit", "5"])
+        else {
+            panic!("should propose");
+        };
+        assert_eq!(serve.case, PathBuf::from("c"));
+        assert_eq!(pick.links, PathBuf::from("links.jsonl"));
+        assert_eq!(
+            (pick.wallets.len(), pick.payers.len(), pick.limit),
+            (1, 1, 5)
+        );
+        for (wrong, why) in [
+            (with(&[]), "--wallet or --payer"),
+            (with(&["--wallet", "someone"]), "base58"),
+            (with(&["--wallet", wallet, "--limit", "51"]), "from 1 to 50"),
+            (with(&["--wallet", wallet, "more.jsonl"]), "isn't one"),
+            (
+                read(&["propose-links", "--case", "c"], url),
+                "give the file",
+            ),
+            (
+                read(&[&base[..], &["--payer", wallet]].concat(), None),
+                "BURN_RPC_URL",
+            ),
+            (read(&["--case", "c", "--wallet", wallet], url), "isn't one"),
+        ] {
+            let error = wrong.unwrap_err();
+            assert!(error.contains(why), "{error}");
         }
     }
 

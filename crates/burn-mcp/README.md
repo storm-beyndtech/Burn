@@ -54,6 +54,20 @@ Each call adds one line to the case's `agent-runs.jsonl`: the tool, its argument
 
 A person's decision goes beside it, in `<id>.review.json`, and the app writes that. An accepted finding becomes a claim or a hypothesis in `findings/`, never an observation.
 
+## Links from another program
+
+`burn-mcp propose-links` is for a person at a terminal, with no agent in it (ADR-054). It takes links that another program worked out from one of the case's windows, such as [Funding Topology](https://github.com/BeyndtechArc/funding-topology):
+
+```sh
+burn fetch --chain solana --rpc <url> --case path/to/case --from <time> --to <time>
+funding-topology links path/to/case/windows/<window> --out links.jsonl
+burn-mcp propose-links links.jsonl --case path/to/case --wallet <address>
+```
+
+`--wallet` takes the links of an address that was paid, `--payer` those of an address that paid. The window has to state each payment, and so does the chain when it's read again: that read is the receipt the proposal cites. The statement is Burn's own, and names what could hide an earlier payment. A payment is proposed once, whatever was decided on it.
+
+It goes through `chain_transaction` and `propose_finding`, so the budget and the run log hold here too.
+
 How MCP is spoken, and why there's no SDK, is in `docs/intake/mcp-server.md`.
 
 ## Hostile text

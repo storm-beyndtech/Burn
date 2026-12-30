@@ -6,25 +6,28 @@ use std::process::ExitCode;
 use burn_cli::default_cache_dir;
 use burn_cli::http::HttpTransport;
 use burn_mcp::args::{self, Command, HELP, RPC_VARIABLE, ServeArgs};
+use burn_mcp::links::{Pick, propose_links};
 use burn_mcp::protocol::{MAX_MESSAGE, answer, too_long};
 use burn_mcp::{Config, Server};
+use tokio::runtime::Runtime;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args::parse(&args, std::env::var(RPC_VARIABLE).ok()) {
         Ok(Command::Help) => {
             print!("{HELP}");
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         Ok(Command::Version) => {
             println!("burn-mcp {}", env!("CARGO_PKG_VERSION"));
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
-        Ok(Command::Serve(args)) => serve(args),
+        Ok(Command::Serve(args)) => serve(args).map(|()| ExitCode::SUCCESS),
+        Ok(Command::ProposeLinks(args, pick)) => propose(args, &pick),
         Err(why) => Err(why),
     };
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(why) => {
             eprintln!("burn-mcp: {why}");
             ExitCode::FAILURE
@@ -32,7 +35,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn serve(args: ServeArgs) -> Result<(), String> {
+/// The runtime and a server on the case, once the case is known to be able to keep a log.
+fn start(args: ServeArgs) -> Result<(Runtime, Server<HttpTransport>), String> {
     let case = args
         .case
         .canonicalize()
@@ -50,11 +54,29 @@ fn serve(args: ServeArgs) -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|e| format!("couldn't start: {e}"))?;
-    let mut server = Server::new(config, transport);
+    let server = Server::new(config, transport);
     server
         .log()
         .check()
         .map_err(|e| format!("agent-runs.jsonl can't be written in the case: {e}"))?;
+    Ok((runtime, server))
+}
+
+fn propose(args: ServeArgs, pick: &Pick) -> Result<ExitCode, String> {
+    let (runtime, mut server) = start(args)?;
+    let done = runtime.block_on(propose_links(&mut server, pick, &mut io::stdout()))?;
+    if done.proposed + done.there + done.refused == 0 {
+        return Err("no link in the file is about the addresses picked".into());
+    }
+    Ok(if done.refused > 0 {
+        ExitCode::from(3)
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
+fn serve(args: ServeArgs) -> Result<(), String> {
+    let (runtime, mut server) = start(args)?;
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     loop {
