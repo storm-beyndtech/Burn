@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use burn_core::chain::{
-    Account, AdapterError, Address, Amount, Asset, Call, Position, Transaction, Transfer, TxId,
+    Account, AdapterError, Address, Amount, Asset, BlockTransfers, Call, Position, Transaction,
+    Transfer, TxId, Undecoded,
 };
 use burn_core::receipt::{Anchor, Json};
 
@@ -49,6 +50,7 @@ pub struct SolanaAccount {
 }
 
 pub type SolanaTx = Transaction<SolanaTransaction, SolanaTransfer, SolanaCall>;
+pub type SolanaBlock = BlockTransfers<SolanaTransaction, SolanaTransfer, SolanaCall>;
 
 fn bad(what: impl Into<String>) -> AdapterError {
     AdapterError::InvalidResponse(what.into())
@@ -122,19 +124,39 @@ struct TokenAccount {
 /// One `getTransaction` result (`jsonParsed`, transaction versions up to 1).
 pub(crate) fn transaction(result: &Json) -> Result<SolanaTx, AdapterError> {
     let tx = object(result, "the transaction")?;
+    let slot = unsigned(field(tx, "slot")?, "slot")?;
+    decode(tx, slot, block_time(tx)?)
+}
+
+/// A response's `blockTime`, in Unix seconds, when the node reports it.
+pub(crate) fn block_time(fields: &BTreeMap<String, Json>) -> Result<Option<i64>, AdapterError> {
+    optional(fields.get("blockTime"), |v| match v {
+        Json::Number(n) => n.parse().map_err(|_| bad("`blockTime` isn't whole")),
+        _ => Err(bad("`blockTime` isn't a number")),
+    })
+}
+
+/// A transaction's first signature, which is its id.
+fn signature(tx: &BTreeMap<String, Json>) -> Result<TxId, AdapterError> {
+    let body = object(field(tx, "transaction")?, "transaction")?;
+    match array(field(body, "signatures")?, "signatures")?.first() {
+        Some(sig) => Ok(TxId(text(sig, "signatures")?)),
+        None => Err(bad("a transaction without a signature")),
+    }
+}
+
+/// One transaction as `getTransaction` and `getBlock` both give it. A block states the slot and
+/// time once, for all of its transactions.
+fn decode(
+    tx: &BTreeMap<String, Json>,
+    slot: u64,
+    time: Option<i64>,
+) -> Result<SolanaTx, AdapterError> {
     let meta = object(field(tx, "meta")?, "meta")?;
     let body = object(field(tx, "transaction")?, "transaction")?;
     let message = object(field(body, "message")?, "message")?;
 
-    let id = match array(field(body, "signatures")?, "signatures")?.first() {
-        Some(sig) => TxId(text(sig, "signatures")?),
-        None => return Err(bad("a transaction without a signature")),
-    };
-    let slot = unsigned(field(tx, "slot")?, "slot")?;
-    let time = optional(tx.get("blockTime"), |v| match v {
-        Json::Number(n) => n.parse().map_err(|_| bad("`blockTime` isn't whole")),
-        _ => Err(bad("`blockTime` isn't a number")),
-    })?;
+    let id = signature(tx)?;
     let version = match field(tx, "version")? {
         Json::String(s) => s.clone(),
         Json::Number(n) => n.clone(),
@@ -206,6 +228,21 @@ pub(crate) fn transaction(result: &Json) -> Result<SolanaTx, AdapterError> {
         }
     }
 
+    // An account opened and closed inside the transaction is in no balance list. The instruction
+    // that opened it names its mint.
+    let mut opened: BTreeMap<String, String> = BTreeMap::new();
+    for (_, ix) in &instructions {
+        if let Some(Json::Object(parsed)) = object(ix, "an instruction")?.get("parsed")
+            && let Some(Json::String(kind)) = parsed.get("type")
+            && kind.starts_with("initializeAccount")
+            && let Some(Json::Object(info)) = parsed.get("info")
+            && let (Some(Json::String(account)), Some(Json::String(mint))) =
+                (info.get("account"), info.get("mint"))
+        {
+            opened.insert(account.clone(), mint.clone());
+        }
+    }
+
     let mut calls = Vec::new();
     let mut transfers = Vec::new();
     for (position, ix) in instructions {
@@ -225,7 +262,8 @@ pub(crate) fn transaction(result: &Json) -> Result<SolanaTx, AdapterError> {
         if succeeded
             && let (Some(parsed), Some(kind)) = (parsed, &kind)
             && let Json::String(name) = field(ix, "program").unwrap_or(&Json::Null)
-            && let Some(transfer) = read_transfer(name, kind, parsed, &position, &token_accounts)?
+            && let Some(transfer) =
+                read_transfer(name, kind, parsed, &position, &token_accounts, &opened)?
         {
             transfers.push(transfer);
         }
@@ -266,6 +304,7 @@ fn read_transfer(
     parsed: &BTreeMap<String, Json>,
     position: &Position,
     token_accounts: &BTreeMap<String, TokenAccount>,
+    opened: &BTreeMap<String, String>,
 ) -> Result<Option<Transfer<SolanaTransfer>>, AdapterError> {
     let info = object(field(parsed, "info")?, "info")?;
     let address = |name: &str| text(field(info, name)?, name);
@@ -304,7 +343,10 @@ fn read_transfer(
                 let mint = token_accounts
                     .get(&source)
                     .or_else(|| token_accounts.get(&destination))
-                    .map(|account| account.mint.clone())
+                    .map(|account| &account.mint)
+                    .or_else(|| opened.get(&source))
+                    .or_else(|| opened.get(&destination))
+                    .cloned()
                     .ok_or_else(|| bad(format!("no mint for token account {source}")))?;
                 (mint, field(info, "amount")?)
             };
@@ -330,6 +372,113 @@ fn read_transfer(
         _ => return Ok(None),
     };
     Ok(Some(transfer))
+}
+
+/// The decoder's name and version, which a window's blocks carry (ADR-053). Reading more kinds of
+/// transfer, or reading one differently, is a new version.
+pub const DECODER: &str = "burn-solana/1";
+
+/// Wrapped SOL: moving it moves the lamports under it between the two token accounts.
+const WRAPPED_SOL: &str = "So11111111111111111111111111111111111111112";
+
+/// One `getBlock` result (`jsonParsed`, `transactionDetails: full`).
+pub(crate) fn block(slot: u64, result: &Json) -> Result<SolanaBlock, AdapterError> {
+    let block = object(result, "the block")?;
+    let time = block_time(block)?;
+    let parent_number = unsigned(field(block, "parentSlot")?, "parentSlot")?;
+    if parent_number >= slot && slot != 0 {
+        return Err(bad(format!(
+            "block {slot} names {parent_number} as its parent"
+        )));
+    }
+    let entries = array(field(block, "transactions")?, "transactions")?;
+    let mut read = SolanaBlock {
+        number: slot,
+        hash: text(field(block, "blockhash")?, "blockhash")?,
+        parent_number,
+        parent_hash: text(field(block, "previousBlockhash")?, "previousBlockhash")?,
+        time,
+        total: entries.len() as u64,
+        failed: 0,
+        transactions: Vec::new(),
+        undecoded: Vec::new(),
+        unstated: 0,
+        decoder: DECODER,
+    };
+    for entry in entries {
+        // A transaction with no signature or no outcome can't be listed or counted: the response
+        // isn't a block.
+        let tx = object(entry, "a transaction")?;
+        let id = signature(tx)?;
+        let meta = object(field(tx, "meta")?, "meta")?;
+        if !matches!(meta.get("err"), None | Some(Json::Null)) {
+            read.failed += 1;
+            continue;
+        }
+        let decoded = decode(tx, slot, time).and_then(|decoded| {
+            let unstated = moves_unstated(&decoded, tx)?;
+            Ok((decoded, unstated))
+        });
+        match decoded {
+            Ok((decoded, unstated)) => {
+                read.unstated += u64::from(unstated);
+                if !decoded.transfers.is_empty() {
+                    read.transactions.push(decoded);
+                }
+            }
+            Err(e) => read.undecoded.push(Undecoded {
+                id,
+                why: e.to_string(),
+            }),
+        }
+    }
+    Ok(read)
+}
+
+/// Whether any account's lamports changed by something other than the transaction's stated
+/// transfers and its fee.
+fn moves_unstated(tx: &SolanaTx, entry: &BTreeMap<String, Json>) -> Result<bool, AdapterError> {
+    let meta = object(field(entry, "meta")?, "meta")?;
+    let body = object(field(entry, "transaction")?, "transaction")?;
+    let message = object(field(body, "message")?, "message")?;
+    let keys = array(field(message, "accountKeys")?, "accountKeys")?;
+    let before = array(field(meta, "preBalances")?, "preBalances")?;
+    let after = array(field(meta, "postBalances")?, "postBalances")?;
+    if keys.len() != before.len() || keys.len() != after.len() {
+        return Err(bad("the balances don't match the accounts"));
+    }
+    let lamports = |amount: &Amount| {
+        amount
+            .base_units()
+            .parse::<i128>()
+            .map_err(|_| bad("an amount of lamports is too large"))
+    };
+    let mut left: BTreeMap<String, i128> = BTreeMap::new();
+    for (i, key) in keys.iter().enumerate() {
+        let key = text(field(object(key, "an account key")?, "pubkey")?, "pubkey")?;
+        let change = i128::from(unsigned(&after[i], "postBalances")?)
+            - i128::from(unsigned(&before[i], "preBalances")?);
+        let fee = if i == 0 { lamports(&tx.fee)? } else { 0 };
+        left.insert(key, change + fee);
+    }
+    for transfer in &tx.transfers {
+        let (from, to) = match (&transfer.asset, &transfer.ext) {
+            (Asset::Native, _) => (&transfer.from, &transfer.to),
+            (
+                Asset::Token(mint),
+                SolanaTransfer {
+                    source_account: Some(from),
+                    destination_account: Some(to),
+                    ..
+                },
+            ) if mint.0 == WRAPPED_SOL => (from, to),
+            _ => continue,
+        };
+        let amount = lamports(&transfer.amount)?;
+        *left.entry(from.0.clone()).or_default() += amount;
+        *left.entry(to.0.clone()).or_default() -= amount;
+    }
+    Ok(left.values().any(|&change| change != 0))
 }
 
 /// One `getAccountInfo` value; `null` is an address with no account.

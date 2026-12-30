@@ -102,6 +102,38 @@ pub struct Transaction<T, X, C> {
     pub ext: T,
 }
 
+/// Every transfer in one block (ADR-053), and what the block says it was built on. The parent is
+/// what lets a later block prove that the numbers between them hold nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockTransfers<T, X, C> {
+    /// The slot or block number.
+    pub number: u64,
+    pub hash: String,
+    pub parent_number: u64,
+    pub parent_hash: String,
+    /// Block time in Unix seconds, when the chain reports it.
+    pub time: Option<i64>,
+    /// How many transactions the block holds, and how many of them failed.
+    pub total: u64,
+    pub failed: u64,
+    /// The successful transactions that state a transfer, in the block's order.
+    pub transactions: Vec<Transaction<T, X, C>>,
+    /// Successful transactions that couldn't be decoded. None of their transfers is above.
+    pub undecoded: Vec<Undecoded>,
+    /// Successful transactions whose native balances changed by more than their transfers and fee
+    /// explain: value moved with no transfer stated.
+    pub unstated: u64,
+    /// The decoder and its version. A version that reads more or differently is a new one.
+    pub decoder: &'static str,
+}
+
+/// A transaction that couldn't be decoded, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Undecoded {
+    pub id: TxId,
+    pub why: String,
+}
+
 /// An address's current state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account<X> {
@@ -200,6 +232,13 @@ impl From<CanonicalError> for AdapterError {
         AdapterError::Canonical(e)
     }
 }
+
+/// A block's transfers with an adapter's extension types.
+pub type BlockTransfersOf<A> = BlockTransfers<
+    <A as ChainAdapter>::TransactionExt,
+    <A as ChainAdapter>::TransferExt,
+    <A as ChainAdapter>::CallExt,
+>;
 
 /// A transaction with an adapter's extension types.
 pub type TransactionOf<A> = Transaction<
