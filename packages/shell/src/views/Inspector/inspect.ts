@@ -33,7 +33,10 @@ export interface Inspected {
   node: IndexedNode;
   /** The node's name, without a link's brackets or a shortened address's ellipsis. */
   title: string;
-  /** Every claim, observation and hypothesis about it, in the order the case has them. */
+  /**
+   * Every claim, observation and hypothesis about it, in the order the case has them, then what
+   * Burn's pattern rules find in its transfers (ADR-050), in the order each began.
+   */
   claims: readonly InspectedClaim[];
   /** What those cite, and the node itself when it is a receipt. Each once. */
   receipts: readonly InspectedReceipt[];
@@ -250,6 +253,29 @@ export function inspect(
       : link,
   );
 
+  // What the rules find is worked out from the transfers, so it is derived, and it rests on every
+  // transaction it counted. Its name is its rule: the case didn't write it. No rule says how sure.
+  const patterns = api.patterns(id).map((finding): InspectedClaim => {
+    // Each on its own chain: what crossed a bridge has transactions on two.
+    const receipts = finding.txNodes.map((node): InspectedReceipt => {
+      const tx = node.slice(node.lastIndexOf(":") + 1);
+      if (graph.hasNode(node)) return { node, id: tx, type: "tx" };
+      const named = nodeId.unresolved(tx);
+      return { node: graph.hasNode(named) ? named : node, id: tx, type: "tx", missing: true };
+    });
+    return {
+      id: finding.id,
+      // It has no node of its own: it opens at the first transaction the case holds.
+      node: (receipts.find(({ missing }) => !missing) ?? receipts[0])?.node ?? id,
+      name: `${finding.rule}@${finding.version}`,
+      // What it says of this wallet or transaction alone, where that isn't the whole (ADR-051).
+      text: finding.notes?.[id] ?? [finding.statement, ...finding.gaps].join(" "),
+      tier: finding.tier,
+      confidence: null,
+      receipts,
+    };
+  });
+
   const record = claimOf(id);
   // On an EVM chain a transfer's receipt is its transaction's hash (ADR-046), so a wallet rests on
   // the transactions of its transfers, in the order they happened.
@@ -316,7 +342,7 @@ export function inspect(
   return {
     node,
     title: titleOf(node),
-    claims,
+    claims: [...claims, ...patterns],
     receipts,
     links: linked,
     job: node.kind === "wallet" ? (jobs.get(id) ?? null) : null,

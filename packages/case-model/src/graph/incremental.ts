@@ -1,5 +1,6 @@
 import { MultiDirectedGraph } from "graphology";
 import { isWindowFile } from "../model/window";
+import { forgetPatterns } from "../patterns/detect";
 import type { CaseChange, CaseSource } from "../sources/CaseSource";
 import { type Extraction, extractFile } from "./extract";
 import { type Member, type Settled, settleGroup, type TransferFields } from "./identity";
@@ -301,7 +302,10 @@ class Engine {
     this.updateEdges(dirty);
     this.updateGroups(dirty);
     this.updateNames(dirty);
-    return this.patch(dirty, fresh);
+    const change = this.patch(dirty, fresh);
+    // The index is the same object with other transfers in it, so what was read off them is old.
+    forgetPatterns(this.index);
+    return change;
   }
 
   // ---------------------------------------------------------------------------------------------
