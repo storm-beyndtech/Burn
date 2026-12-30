@@ -184,3 +184,14 @@ BW-05-15 to BW-05-19 add windows: every transfer between two moments, with each 
 - **Acceptance:** The Rust writer's window validates against the JSON Schema; a case with a window gives the same graph as without it, however its files reach the index; "no path" inside a window with every slot settled is complete, and incomplete across a gap. Plus the Definition of Done.
 - **Out of scope:** Showing windows in a view
 - **Estimate:** M
+
+BW-05-20 lets another program's links from a window into a case, as proposals (ADR-054).
+
+### BW-05-20 · Links from a window as proposals
+
+- **Goal:** `burn-mcp propose-links` takes the links a person picks from a file that Funding Topology wrote, reads each payment from the chain again, and leaves a proposal for each.
+- **Files touched:** `crates/burn-mcp/**`
+- **Depends on:** BW-05-17, BW-10-06
+- **Acceptance:** Tests cover a link that becomes a proposal citing its own transaction, an address that was already spending, a payment the window or the chain doesn't state, a window that changed since, a file that was cut off, more links than the limit, and the same link twice; nothing in the case changes but receipts, transfers, proposals and the run log. Plus the Definition of Done.
+- **Out of scope:** Finding links; other kinds of link; showing them in a view
+- **Estimate:** M

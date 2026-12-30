@@ -61,6 +61,7 @@
 | [048](adr/ADR-048-one-surface-for-notes.md) | Notes are read, and later edited, on one CodeMirror page (drops Shiki from 004) |
 | [049](adr/ADR-049-our-own-table.md) | The data table is our own code (supersedes 017) |
 | [053](adr/ADR-053-windows-of-a-chain.md) | Every transfer between two moments: each slot is read, proved empty by the next block, or a gap |
+| [054](adr/ADR-054-links-from-other-programs.md) | Links that another program found in a window come in as proposals, once the chain states each payment again |
 
 ## Questions you'll get, and short answers
 
