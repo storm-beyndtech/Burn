@@ -666,27 +666,6 @@ export function OperationMap({
       data-testid="operation-map"
     >
       <Toolbar label="Operation map" className={styles.toolbar ?? ""}>
-        {available.length > 1 && (
-          <ToolbarGroup>
-            {available.map((layer) => {
-              const key = operationLayers.indexOf(layer) + 1;
-              return (
-                <button
-                  key={layer}
-                  type="button"
-                  className={styles.layer}
-                  aria-pressed={state.layers[layer]}
-                  aria-keyshortcuts={String(key)}
-                  title={`${LAYER_LABEL[layer]}: ${plural(census[layer], "link")} (${key})`}
-                  onClick={() => toggleLayer(layer)}
-                >
-                  <kbd className={styles.key}>{key}</kbd>
-                  {LAYER_LABEL[layer]}
-                </button>
-              );
-            })}
-          </ToolbarGroup>
-        )}
         <ToolbarGroup>
           <IconButton
             icon="info"
@@ -745,6 +724,28 @@ export function OperationMap({
                 <p className={styles.counts}>
                   traced back to {plural(trail.back, "wallet")}, on to {plural(trail.on, "wallet")}
                 </p>
+              )}
+              {available.length > 1 && (
+                // biome-ignore lint/a11y/useSemanticElements: toggles of the drawing, not a form's fieldset.
+                <div role="group" aria-label="Links shown" className={styles.layers}>
+                  {available.map((layer) => {
+                    const key = operationLayers.indexOf(layer) + 1;
+                    return (
+                      <button
+                        key={layer}
+                        type="button"
+                        className={styles.layer}
+                        aria-pressed={state.layers[layer]}
+                        aria-keyshortcuts={String(key)}
+                        title={`${LAYER_LABEL[layer]}: ${plural(census[layer], "link")} (${key})`}
+                        onClick={() => toggleLayer(layer)}
+                      >
+                        <kbd className={styles.key}>{key}</kbd>
+                        {LAYER_LABEL[layer]}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
               {legend.length > 0 && <Legend items={legend} className={styles.legend ?? ""} />}
             </div>

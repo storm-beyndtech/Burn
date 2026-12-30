@@ -269,6 +269,7 @@ describe("OperationMap", () => {
     it("a layer toggle reports the change and follows the state it's given", () => {
       const onStateChange = vi.fn();
       const { rerender } = setup({ onStateChange }, [], "fixed");
+      openKey();
       const payers = screen.getByRole("button", { name: /Fee payers/ });
       expect(payers).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(payers);
@@ -287,6 +288,7 @@ describe("OperationMap", () => {
 
     it("keeps its own state when none is given", () => {
       setup({}, [], "own");
+      openKey();
       const funds = screen.getByRole("button", { name: /Funds/ });
       fireEvent.click(funds);
       expect(funds).toHaveAttribute("aria-pressed", "false");
@@ -294,10 +296,14 @@ describe("OperationMap", () => {
 
     it("offers only the layers the case has links in, and none when there is one", () => {
       setup();
+      // Nothing about them stands on the drawing: they are in the key.
+      expect(screen.queryByRole("button", { name: /Fee payers/ })).not.toBeInTheDocument();
+      openKey();
       expect(screen.getByRole("button", { name: /^2\s*Fee payers/ })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Signers|Co-signers/ })).not.toBeInTheDocument();
       cleanup();
       setup({ index: promoterIndex });
+      openKey();
       expect(screen.queryByRole("button", { name: /Funds/ })).not.toBeInTheDocument();
     });
 

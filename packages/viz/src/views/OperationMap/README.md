@@ -59,12 +59,12 @@ The store's `cursor` is `null` until something moves the clock, and the map then
 
 ## States
 
-| State   | Looks like                                                                                                                                                                                                | Story     |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| default | The map with nothing written over it but what the drawing would hide; the key, the counts and the trail's reach open from the top right (BW-06-50), beside the layer toggles; camera above the clock dock | `Default` |
-| loading | "Loading the case…", busy                                                                                                                                                                                 | `Loading` |
-| empty   | "This case has no wallets yet."                                                                                                                                                                           | `Empty`   |
-| error   | Why the case couldn't be read, or why the layout failed                                                                                                                                                   | `Error`   |
+| State   | Looks like                                                                                                                                                                                                   | Story     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| default | The map with nothing written over it but what the drawing would hide; the key, the counts, the trail's reach and the layer toggles open from the top right (BW-06-50, BW-06-62); camera above the clock dock | `Default` |
+| loading | "Loading the case…", busy                                                                                                                                                                                    | `Loading` |
+| empty   | "This case has no wallets yet."                                                                                                                                                                              | `Empty`   |
+| error   | Why the case couldn't be read, or why the layout failed                                                                                                                                                      | `Error`   |
 
 The stories use the promoter case of ADR-044's sketches, all synthetic. `Trail` selects the collector, `Replay` stops the clock when the buyers have been funded, `Bundled` is a small panel where each crowd is a capsule, and `Layers` shows the launch desk's hub with its fee payers. `AllStates` shows the four states side by side. The whole desk (1,826 wallets and 99k flows) belongs to the perf harness (BW-06-16).
 
@@ -74,7 +74,7 @@ The canvas is one Tab stop, as the replay's map is. The arrow keys move a cursor
 
 ## Accessibility
 
-The root is a group named `Operation map`. The canvas is an `application` with the role description `operation map`. Its name gives the wallet and link counts and the keys. The wallet under the cursor is announced politely: its label, its job and the rule. A capsule says its size and job. Each layer toggle is a pressed button that names its key. A layer the case has no links in has no toggle, and a case with one layer has none at all. **Key** opens the legend under the toolbar. Pointer hover shows a VizTooltip with the wallet's label, its job, the rule and the day it was first seen.
+The root is a group named `Operation map`. The canvas is an `application` with the role description `operation map`. Its name gives the wallet and link counts and the keys. The wallet under the cursor is announced politely: its label, its job and the rule. A capsule says its size and job. The layer toggles are a group in the key, named Links shown; each is a pressed button that names its key. A layer the case has no links in has no toggle, and a case with one layer has none at all. **Key** opens the legend under the toolbar. Pointer hover shows a VizTooltip with the wallet's label, its job, the rule and the day it was first seen.
 
 ## Tokens used
 

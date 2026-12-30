@@ -1,5 +1,5 @@
-/* The view fills its panel, as the replay's map pane does: the canvas underneath, the layer toggles
-   top right (`.ws-layers`), the counts top left, the camera bottom right and the clock
+/* The view fills its panel, as the replay's map pane does: the canvas underneath, the key top
+   right, what the drawing would hide top left, the camera bottom right and the clock
    docked along the bottom. The panel that holds the view is its positioned box. */
 .root {
   /* The dock's height: the clock and a gap above and below it. */
@@ -31,11 +31,12 @@
   outline: 0;
 }
 
-/* The ring sits inside the canvas, over the drawing, since the view clips its edges. */
+/* The ring sits inside the canvas, over the drawing, since the view clips its edges and
+   the line between two panes lies over the first pixel. */
 .stage:focus-visible::after {
   content: "";
   position: absolute;
-  inset: var(--space-0);
+  inset: var(--border-width);
   border: var(--focus-width) solid var(--focus-ring);
   pointer-events: none;
 }
@@ -60,8 +61,14 @@
   z-index: var(--z-sticky);
 }
 
-/* The replay's layer toggles (`.ws-layers button[aria-pressed]`): the key, then the name; muted
-   text, the hover fill when on. No fade: a theme switch repaints them at once. */
+/* The replay's layer toggles (`.ws-layers button[aria-pressed]`), one under another in the key: the
+   number that toggles it, then its name. No fade: a theme switch repaints them at once. */
+.layers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
 .layer {
   display: inline-flex;
   align-items: center;
