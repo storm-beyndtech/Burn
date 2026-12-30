@@ -9,6 +9,7 @@
 pub mod args;
 pub mod budget;
 pub mod clock;
+pub mod links;
 pub mod protocol;
 pub mod runlog;
 pub mod server;
