@@ -7,8 +7,12 @@ use burn_chain_solana::Transport;
 use reqwest::StatusCode;
 use reqwest::header::{CONTENT_TYPE, HeaderMap, RETRY_AFTER};
 
-/// How long one request may take before it counts as unanswered.
+/// How long an endpoint may say nothing before a request counts as unanswered.
 pub const TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How long one answer may take in all. A whole block is megabytes, and a slow line that's still
+/// receiving isn't a failure.
+pub const LONGEST_ANSWER: Duration = Duration::from_secs(600);
 
 /// How many more times a rate-limited request (HTTP 429) is sent before it counts as
 /// unanswered. Public endpoints limit reads per second, and a case holds many receipts.
@@ -30,7 +34,8 @@ impl HttpTransport {
             return Err("`--rpc` must be an http or https URL".into());
         }
         let client = reqwest::Client::builder()
-            .timeout(TIMEOUT)
+            .read_timeout(TIMEOUT)
+            .timeout(LONGEST_ANSWER)
             .user_agent(concat!("burn/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| format!("couldn't set up HTTPS: {}", e.without_url()))?;

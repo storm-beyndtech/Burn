@@ -18,6 +18,7 @@ path = "src/main.rs"
 burn-core = { path = "../burn-core", version = "=0.0.0" }
 burn-chain-solana = { path = "../burn-chain-solana", version = "=0.0.0" }
 # HTTP to the user's endpoint: rustls on aws-lc-rs (reqwest's own default TLS, with post-quantum
-# key exchange), certificates from the operating system, no OpenSSL.
-reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
+# key exchange), certificates from the operating system, no OpenSSL. `gzip` because a block is
+# five times smaller compressed (ADR-053).
+reqwest = { version = "=0.13.5", default-features = false, features = ["gzip", "rustls"] }
 tokio = { version = "=1.54.2", default-features = false, features = ["rt", "time"] }

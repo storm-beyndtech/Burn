@@ -137,3 +137,50 @@ BW-05-10 to BW-05-14 come from the review of M4 on 2026-12-17 (Storm): identity,
 - **Acceptance:** Missing history, skipped rows, a confidence it couldn't judge, undated transfers and a stopped run are each told apart; "no path" says within what; changing a display limit leaves the analytical result's digest unchanged. Plus the Definition of Done.
 - **Out of scope:** Fetching more pages; billing; controls in views
 - **Estimate:** L
+
+BW-05-15 to BW-05-19 add windows: every transfer between two moments, with each slot settled or listed as a gap (ADR-053).
+
+### BW-05-15 · A whole block's transfers
+
+- **Goal:** The Solana adapter reads every transfer in one block, and which slots a node has blocks for. A block says what it builds on, so a later read can prove a slot was empty.
+- **Files touched:** `crates/burn-chain-solana/**`, `crates/burn-core/src/chain/mod.rs`
+- **Depends on:** BW-05-05
+- **Acceptance:** A transaction in a block reads exactly as it does on its own; failed transactions are counted and give no transfers; one that can't be decoded is listed with its reason and the rest of the block is kept; transactions that moved SOL with no transfer stated are counted; a cleaned-up block is `Unavailable`. Plus the Definition of Done.
+- **Out of scope:** More kinds of transfer; other chains
+- **Estimate:** M
+
+### BW-05-16 · Windows in the case folder
+
+- **Goal:** The case-folder writer writes a window's blocks and its summary, and reads them back checked. Every slot is read, proved empty, or a gap with its reason (ADR-053).
+- **Files touched:** `crates/burn-core/src/case/**`, `crates/burn-core/tests/window.rs`, `crates/burn-core/tests/window-folder/**` (the writer's golden output), `biome.json` (keeps the golden folder out of the formatter)
+- **Depends on:** BW-05-15, BW-05-06
+- **Acceptance:** Tests cover a slot proved empty, a block the node's list left out, a parent whose hash differs, unproved slots at each end, and a changed table; a block's `.json` is never there without its table; the same blocks give the same summary in any order. Plus the Definition of Done.
+- **Out of scope:** Fetching
+- **Estimate:** M
+
+### BW-05-17 · burn fetch, between two moments
+
+- **Goal:** `burn fetch --from <slot|time> --to <slot|time>` reads a window into a case folder, several blocks at once, and carries on from where an earlier run stopped. `burn case show` lists a case's windows.
+- **Files touched:** `crates/burn-cli/**`, `crates/burn-chain-solana/tests/recordings/**`, `Cargo.lock`, `Cargo.toml`, `deny.toml`
+- **Depends on:** BW-05-16, BW-05-07
+- **Acceptance:** Tests cover a time turned into a slot across skipped slots, a block that fails once and one that keeps failing, a stopped run carried on with no block read twice, `--max-blocks`, and a window that reaches past the chain's head; a gap gives exit code 3; the endpoint is never printed. Plus the Definition of Done.
+- **Out of scope:** Running in the background; other chains
+- **Estimate:** L
+
+### BW-05-18 · burn verify, for windows
+
+- **Goal:** `burn verify` reads a window's blocks again and says for each whether the stored table is the one written and whether the chain still gives it, whatever provider answers (ADR-053).
+- **Files touched:** `crates/burn-cli/**`, `crates/burn-core/src/case/**`, `crates/burn-core/src/verify/**`, `crates/burn-core/tests/**`
+- **Depends on:** BW-05-17, BW-05-08
+- **Acceptance:** Tests cover a match, a match from a node that words the same block differently, a changed table, a different block, an unavailable block, `--offline`, and a summary that no longer follows from its blocks; a window's gaps are listed. Plus the Definition of Done.
+- **Out of scope:** Reading the gaps
+- **Estimate:** M
+
+### BW-05-19 · Windows in the case model
+
+- **Goal:** The case format describes a window's files, the knowledge graph leaves windows out unless it's handed one, and an evidence query can take a window as its coverage.
+- **Files touched:** `packages/case-model/src/schema/{window.ts,coverage.ts}`, `packages/case-model/src/model/window.ts`, `packages/case-model/src/graph/**`, `packages/case-model/src/index.ts`, `packages/case-model/schema/case-format.schema.json`, `packages/case-model/test/**`, `tools/conformance/report.mjs` (counts a window's files, and leaves them out of its index too)
+- **Depends on:** BW-05-16, BW-05-14
+- **Acceptance:** The Rust writer's window validates against the JSON Schema; a case with a window gives the same graph as without it, however its files reach the index; "no path" inside a window with every slot settled is complete, and incomplete across a gap. Plus the Definition of Done.
+- **Out of scope:** Showing windows in a view
+- **Estimate:** M

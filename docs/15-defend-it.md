@@ -62,6 +62,7 @@
 | [049](adr/ADR-049-our-own-table.md) | The data table is our own code (supersedes 017) |
 | [050](adr/ADR-050-patterns-in-transfers.md) | Six rules read patterns off a case's EVM transfers, mixer deposits among them, and the Inspector shows them as derived claims that cite every transaction |
 | [051](adr/ADR-051-links-across-lookalikes-bridges-and-mixers.md) | Transfers with a near-copy of a real address are set aside before any rule reads them; the two sides of a bridge are joined by its own record, and the two sides of a mixer by a wallet on both |
+| [053](adr/ADR-053-windows-of-a-chain.md) | Every transfer between two moments: each slot is read, proved empty by the next block, or a gap |
 
 ## Questions you'll get, and short answers
 

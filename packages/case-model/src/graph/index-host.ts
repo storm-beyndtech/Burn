@@ -1,3 +1,4 @@
+import { isWindowFile } from "../model/window";
 import { buildIndex, type CaseIndex } from "./index";
 
 /**
@@ -31,10 +32,12 @@ export function createIndexHost() {
         const started = platform.performance.now();
         const decoder = new platform.TextDecoder();
         index = buildIndex(
-          request.files.map((file) => ({
-            path: file.path,
-            content: decoder.decode(new Uint8Array(file.bytes)),
-          })),
+          request.files
+            .filter((file) => !isWindowFile(file.path))
+            .map((file) => ({
+              path: file.path,
+              content: decoder.decode(new Uint8Array(file.bytes)),
+            })),
         );
         return {
           type: "built",

@@ -5,6 +5,7 @@
 pub mod args;
 pub mod http;
 pub mod verify;
+pub mod window;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -17,8 +18,9 @@ use burn_core::case::{CaseError, CaseFolder, Written};
 use burn_core::chain::{AdapterError, Address, ChainAdapter, Page, TxId};
 use burn_core::receipt::{Json, Receipt, parse};
 
-pub use args::{Command, FetchArgs, Topic, VerifyArgs};
+pub use args::{Command, FetchArgs, TargetArgs, Topic, VerifyArgs, What, WindowArgs};
 pub use verify::verify_command;
+pub use window::fetch_window;
 
 /// The exit codes (ADR-025 amendment 4).
 pub mod exit {
@@ -178,40 +180,40 @@ pub async fn fetch_command<T: Transport>(
         .map_err(|e| FetchError::Read(AdapterError::Transport(e)))?;
     let network = resolve_network(args.network.as_deref(), &genesis).map_err(FetchError::Usage)?;
     let mut adapter = SolanaAdapter::new(transport, network.clone());
-    if let Some(dir) = cache.filter(|_| !args.no_cache) {
-        adapter = adapter.with_cache(ReceiptCache::open(dir)?, CachePolicy::Use);
-    }
     writeln!(
         out,
         "Reading Solana {network} at {} finality.",
         args.finality
     )?;
-    fetch(&adapter, &CaseFolder::new(&args.case), args, out).await
+    let folder = CaseFolder::new(&args.case);
+    match &args.what {
+        What::Target(target) => {
+            if let Some(dir) = cache.filter(|_| !target.no_cache) {
+                adapter = adapter.with_cache(ReceiptCache::open(dir)?, CachePolicy::Use);
+            }
+            fetch(&adapter, &folder, target, &args.finality, out).await
+        }
+        // A window's answers would fill the cache, and its folder already says what's been read.
+        What::Window(window) => fetch_window(&adapter, &folder, window, &args.finality, out).await,
+    }
 }
 
 /// Reads a signature or an address and writes everything into `folder`.
 pub async fn fetch<T: Transport>(
     adapter: &SolanaAdapter<T>,
     folder: &CaseFolder,
-    args: &FetchArgs,
+    args: &TargetArgs,
+    finality: &str,
     out: &mut dyn Write,
 ) -> Result<Summary, FetchError> {
     let mut summary = Summary::default();
     match base58_len(&args.target) {
         Some(64) => {
-            transaction(
-                adapter,
-                folder,
-                &args.target,
-                &args.finality,
-                &mut summary,
-                out,
-            )
-            .await?;
+            transaction(adapter, folder, &args.target, finality, &mut summary, out).await?;
         }
         Some(32) => {
             let address = Address(args.target.clone());
-            match adapter.account(&address, &args.finality).await {
+            match adapter.account(&address, finality).await {
                 Ok(read) => {
                     let (account, receipts) = read.into_parts();
                     write_receipts(folder, &receipts, &mut summary, out)?;
@@ -228,10 +230,7 @@ pub async fn fetch<T: Transport>(
                 limit: args.limit,
                 before: args.before.clone().map(TxId),
             };
-            let ids = match adapter
-                .transactions_for(&address, &page, &args.finality)
-                .await
-            {
+            let ids = match adapter.transactions_for(&address, &page, finality).await {
                 Ok(read) => {
                     let (ids, receipts) = read.into_parts();
                     write_receipts(folder, &receipts, &mut summary, out)?;
@@ -244,7 +243,7 @@ pub async fn fetch<T: Transport>(
                 }
             };
             for id in ids {
-                transaction(adapter, folder, &id.0, &args.finality, &mut summary, out).await?;
+                transaction(adapter, folder, &id.0, finality, &mut summary, out).await?;
             }
         }
         _ => {
@@ -397,10 +396,26 @@ pub fn case_show(dir: &Path, out: &mut dyn Write) -> Result<i32, FetchError> {
         writeln!(out, "    {method}: {count}")?;
     }
     writeln!(out, "  transfer tables: {tables}, {rows} transfers")?;
+    for (window, record) in folder.windows()? {
+        writeln!(
+            out,
+            "  {}: {} blocks read, {} slots proved empty, {} not read, {} transfers",
+            window.path(),
+            record.settled.read,
+            record.settled.skipped,
+            record.not_read(),
+            record.transfers
+        )?;
+        for slot in window.block_numbers()? {
+            if let Err(e) = window.read_block(slot) {
+                problems.push(e.to_string());
+            }
+        }
+    }
     if problems.is_empty() {
         return Ok(exit::OK);
     }
-    writeln!(out, "  receipts that don't match their files:")?;
+    writeln!(out, "  doesn't match its files:")?;
     for problem in &problems {
         writeln!(out, "    {problem}")?;
     }

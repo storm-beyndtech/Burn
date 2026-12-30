@@ -16,7 +16,9 @@ use burn_core::chain::{
 };
 use burn_core::receipt::{Anchor, ChainKind, Json, Receipt, parse};
 
-pub use parse::{SolanaAccount, SolanaCall, SolanaTransaction, SolanaTransfer, SolanaTx};
+pub use parse::{
+    DECODER, SolanaAccount, SolanaBlock, SolanaCall, SolanaTransaction, SolanaTransfer, SolanaTx,
+};
 pub use transport::{Recorded, Transport};
 
 use parse::{field, object, text, unsigned};
@@ -31,6 +33,8 @@ pub struct Block {
     pub slot: u64,
     pub hash: String,
     pub parent_slot: u64,
+    /// The hash of the block it was built on.
+    pub parent_hash: String,
     /// The block height, when the node reports it.
     pub height: Option<u64>,
     /// Block time in Unix seconds, when the node reports it.
@@ -102,6 +106,7 @@ impl<T: Transport> SolanaAdapter<T> {
             slot,
             hash: text(field(fields, "blockhash")?, "blockhash")?,
             parent_slot: unsigned(field(fields, "parentSlot")?, "parentSlot")?,
+            parent_hash: text(field(fields, "previousBlockhash")?, "previousBlockhash")?,
             height: optional("blockHeight")?,
             time: optional("blockTime")?
                 .map(|t| i64::try_from(t).map_err(|_| bad("`blockTime` is out of range")))
@@ -114,6 +119,98 @@ impl<T: Transport> SolanaAdapter<T> {
         Read::new(self, block, vec![receipt])
     }
 
+    /// Every transfer in one block (ADR-053). The receipt holds the whole response, about 12 MB on
+    /// mainnet, so this read never goes through the cache.
+    pub async fn block_transfers(
+        &self,
+        slot: u64,
+        finality: &str,
+    ) -> Result<Read<SolanaBlock>, AdapterError> {
+        let config = config(
+            finality,
+            [
+                ("encoding", Json::String("jsonParsed".into())),
+                ("transactionDetails", Json::String("full".into())),
+                ("rewards", Json::Bool(false)),
+                (
+                    "maxSupportedTransactionVersion",
+                    number(MAX_TRANSACTION_VERSION),
+                ),
+            ],
+        )?;
+        let params = Json::Array(vec![number(slot), config]);
+        let request = self.request("getBlock", &params, finality);
+        let (mut receipt, result) = self.read(&request, &params).await?;
+        if result == Json::Null {
+            return Err(AdapterError::Unavailable(format!(
+                "no block for slot {slot}"
+            )));
+        }
+        let block = parse::block(slot, &result)?;
+        receipt.anchor = Some(Anchor {
+            number: slot,
+            hash: Some(block.hash.clone()),
+        });
+        Read::new(self, block, vec![receipt])
+    }
+
+    /// The slots from `from` up to, but not including, `to` that this node has blocks for. A node
+    /// that lost a block leaves it out and doesn't say so: this says where to start reading, never
+    /// that a slot was empty.
+    pub async fn slots_with_blocks(
+        &self,
+        from: u64,
+        to: u64,
+        finality: &str,
+    ) -> Result<Read<Vec<u64>>, AdapterError> {
+        if from >= to {
+            return Err(bad("a stretch of slots must end after it starts"));
+        }
+        let params = vec![number(from), number(to - 1), config(finality, [])?];
+        self.slots("getBlocks", params, finality).await
+    }
+
+    /// The first slot at or after `slot` that this node has a block for, if there is one yet.
+    pub async fn first_slot_with_block(
+        &self,
+        slot: u64,
+        finality: &str,
+    ) -> Result<Read<Option<u64>>, AdapterError> {
+        let params = vec![number(slot), number(1), config(finality, [])?];
+        let (slots, receipts) = self
+            .slots("getBlocksWithLimit", params, finality)
+            .await?
+            .into_parts();
+        Read::new(self, slots.first().copied(), receipts)
+    }
+
+    async fn slots(
+        &self,
+        method: &str,
+        params: Vec<Json>,
+        finality: &str,
+    ) -> Result<Read<Vec<u64>>, AdapterError> {
+        let (receipt, result) = self.call(method, params, finality).await?;
+        let Json::Array(slots) = result else {
+            return Err(bad("the slots aren't a list"));
+        };
+        let slots = slots
+            .iter()
+            .map(|slot| unsigned(slot, "a slot"))
+            .collect::<Result<Vec<_>, _>>()?;
+        Read::new(self, slots, vec![receipt])
+    }
+
+    fn request(&self, method: &str, params: &Json, finality: &str) -> Request {
+        Request {
+            chain: ChainKind::Solana,
+            network: self.network.clone(),
+            method: method.into(),
+            params: params.to_canonical(),
+            finality: finality.into(),
+        }
+    }
+
     /// Sends one request, or answers it from the cache, and returns its receipt and the
     /// response's `result`.
     async fn call(
@@ -123,18 +220,14 @@ impl<T: Transport> SolanaAdapter<T> {
         finality: &str,
     ) -> Result<(Receipt, Json), AdapterError> {
         let params = Json::Array(params);
-        let request = Request {
-            chain: ChainKind::Solana,
-            network: self.network.clone(),
-            method: method.into(),
-            params: params.to_canonical(),
-            finality: finality.into(),
-        };
+        let request = self.request(method, &params, finality);
         let receipt = match &self.cache {
-            None => self.read(&request, &params).await?,
+            None => return self.read(&request, &params).await,
             Some((cache, policy)) => {
                 cache
-                    .fetch(&request, *policy, || self.read(&request, &params))
+                    .fetch(&request, *policy, || async {
+                        Ok(self.read(&request, &params).await?.0)
+                    })
                     .await
                     .map_err(|e| match e {
                         CacheError::Fetch(e) => e,
@@ -152,7 +245,12 @@ impl<T: Transport> SolanaAdapter<T> {
     }
 
     /// Reads the chain: one request through the transport, checked before it becomes a receipt.
-    async fn read(&self, request: &Request, params: &Json) -> Result<Receipt, AdapterError> {
+    /// Returns the response's `result` with it.
+    async fn read(
+        &self,
+        request: &Request,
+        params: &Json,
+    ) -> Result<(Receipt, Json), AdapterError> {
         let body = Json::Object(BTreeMap::from([
             ("id".into(), Json::Number("1".into())),
             ("jsonrpc".into(), Json::String("2.0".into())),
@@ -165,8 +263,8 @@ impl<T: Transport> SolanaAdapter<T> {
             .post(body.as_bytes())
             .await
             .map_err(AdapterError::Transport)?;
-        result_of(&raw)?;
-        Ok(Receipt {
+        let result = result_of(&raw)?;
+        let receipt = Receipt {
             chain: request.chain,
             network: request.network.clone(),
             method: request.method.clone(),
@@ -175,7 +273,8 @@ impl<T: Transport> SolanaAdapter<T> {
             anchor: None,
             fetched_at: (self.clock)(),
             raw,
-        })
+        };
+        Ok((receipt, result))
     }
 }
 
@@ -371,13 +470,12 @@ fn rpc_error(error: &Json) -> AdapterError {
     };
     let described = format!("JSON-RPC {code}: {message}");
     match code.as_str() {
-        // Block not available, node unhealthy, slot skipped, missing from long-term storage,
+        // Block cleaned up (older than the node keeps), block not available, node unhealthy, slot skipped, missing from long-term storage,
         // transaction history not available, block status not yet available, minimum context
         // slot not reached, and (Agave 4.0) a `before` or `until` signature the node can't find,
         // which is history it can't page through.
-        "-32004" | "-32005" | "-32007" | "-32009" | "-32011" | "-32014" | "-32016" | "-32020" => {
-            AdapterError::Unavailable(described)
-        }
+        "-32001" | "-32004" | "-32005" | "-32007" | "-32009" | "-32011" | "-32014" | "-32016"
+        | "-32020" => AdapterError::Unavailable(described),
         "-32015" => AdapterError::Unsupported("a transaction version newer than 1"),
         // Method not found. Agave 5.0 plans to stop serving most read methods on Agave nodes and
         // leave them to the RPC 2.0 stack, so a node may no longer answer a read Burn needs.

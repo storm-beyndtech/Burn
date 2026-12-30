@@ -1,4 +1,5 @@
 import { MultiDirectedGraph } from "graphology";
+import { isWindowFile } from "../model/window";
 import { forgetPatterns } from "../patterns/detect";
 import type { CaseChange, CaseSource } from "../sources/CaseSource";
 import { type Extraction, extractFile } from "./extract";
@@ -1019,6 +1020,7 @@ export async function applyCaseChanges(
   const decoder = new platform.TextDecoder();
   const batch: FileChange[] = [];
   for (const change of changes) {
+    if (isWindowFile(change.path)) continue;
     if (change.type === "removed") {
       batch.push({ type: "removed", path: change.path });
       continue;

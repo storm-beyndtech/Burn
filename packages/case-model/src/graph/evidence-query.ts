@@ -136,7 +136,8 @@ function gapsFor(
 ): CoverageGap[] {
   const mine = records.filter(
     (record) =>
-      record.scope.accounts.includes(address) && (network === null || record.network === network),
+      (record.scope.accounts === "every" || record.scope.accounts.includes(address)) &&
+      (network === null || record.network === network),
   );
   if (!mine.length)
     return [{ wallet, kind: "unknown", from: window?.from ?? null, to: window?.to ?? null }];

@@ -1,4 +1,5 @@
 import { MultiDirectedGraph } from "graphology";
+import { isWindowFile } from "../model/window";
 import { type Chain, chainKey } from "../schema/chain";
 import type { CaseSource } from "../sources/CaseSource";
 import { type Extraction, extractFile, extractTransfers, isTransferTable } from "./extract";
@@ -523,7 +524,7 @@ export async function buildIndexFromSource(
   const decoder = new platform.TextDecoder();
   const files: CaseFile[] = [];
   for (const entry of await source.list()) {
-    if (entry.kind === "file")
+    if (entry.kind === "file" && !isWindowFile(entry.path))
       files.push({ path: entry.path, content: decoder.decode(await source.read(entry.path)) });
   }
   return buildIndexSliced(files, options);

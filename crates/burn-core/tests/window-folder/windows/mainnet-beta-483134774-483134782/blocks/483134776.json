@@ -1,0 +1,22 @@
+{
+  "chain": "solana",
+  "decoder": "burn-solana/1",
+  "failed": 1,
+  "fetchedAt": "2026-12-30T00:00:00Z",
+  "finality": "finalized",
+  "hash": "hash-483134776",
+  "network": "mainnet-beta",
+  "parent": {
+    "hash": "hash-483134774",
+    "slot": "483134774"
+  },
+  "read": "sha256:c5bf88533ed5758b54afc02b50a2077b42045f90b43ca43274ef62368616a938",
+  "slot": "483134776",
+  "table": "sha256:442ba608c97952dc52dbbb29d8455f443744b853c5e230087202fee6ba1228c9",
+  "time": "2026-12-18T20:21:34Z",
+  "transactions": 3,
+  "transfers": 10,
+  "undecoded": [],
+  "unstated": 1,
+  "version": 1
+}
