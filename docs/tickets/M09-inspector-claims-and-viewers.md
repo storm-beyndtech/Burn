@@ -142,6 +142,26 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 - **Out of scope:** Editing files, autocomplete and lint (M11)
 - **Estimate:** S
 
+BW-09-15 and BW-09-16 come from Storm on 2026-12-30: the tabs in the entities pane look off, and so does the border round the centre, which the left pane half hides.
+
+### BW-09-15 · Entities under headings
+
+- **Goal:** The kinds in the Entities pane were a row of glyphs with numbers that said little. They become headings with their count, one under another, and the open one has its list under it.
+- **Files touched:** `packages/shell/src/views/Entities/**`, `apps/web/e2e/entities.spec.ts`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-09-C25
+- **Acceptance:** Every kind the case has is a heading with its name and count, and says whether it is open; one is open at a time, and the open one closes; words that only another kind has open that kind, and the chosen one comes back when they go; every heading stays in sight while the list scrolls (tests and pictures). Plus the Definition of Done.
+- **Out of scope:** What is listed, and its order
+- **Estimate:** XS
+
+### BW-09-16 · No border round a file for a click
+
+- **Goal:** A click into a note or a code file drew a border round the whole pane, and the line between two panes hid its left side. The border shows only for the keyboard, as every other does, and it is drawn whole.
+- **Files touched:** `packages/themes/src/skins/codemirror.ts`, `apps/web/e2e/explorer.spec.ts`
+- **Depends on:** BW-09-C18, BW-09-C19
+- **Acceptance:** A click into a file draws no border; reached by Tab, the border shows, inside the line between the panes (browser test). Plus the Definition of Done.
+- **Out of scope:** The colours of the ring
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-09-C01 · Address (molecule)

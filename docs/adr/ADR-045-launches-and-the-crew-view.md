@@ -32,6 +32,7 @@ Decision 2 drew launches as rows and wallets as columns. On cases with a hundred
 - **Under the rows, the open wallet's launches**, and the transfers from it down to the launch picked. The first wallet is open from the start.
 - **The launches that share nothing are one row**, with the reasons counted. It opens like the others, so what decision 5 says about each launch can still be read.
 - **Grey at rest.** Ember marks only the open wallet.
+- **Few words, and the height is the analyst's** (BW-06-61). The first rows show, and a button brings the rest. What is left out or can't be checked is one line under the rows, there only when it is true. The line between the halves can be dragged.
 
 What is claimed, the reach, what counts as a service and the analyst's word over it don't change, and neither does the projection.
 
