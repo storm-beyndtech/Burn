@@ -4,7 +4,7 @@ Tauri 2 wrapper, native folder access, custom title bar, native popout windows, 
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-08-C01, BW-08-C02, BW-08-C03 and BW-08-C04. The desktop app itself (BW-08-01 to BW-08-06) is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-08-C01, BW-08-C02, BW-08-C03 and BW-08-C04. The desktop app itself (BW-08-01 to BW-08-07) is part 2 and ships after M10.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -68,6 +68,17 @@ BW-08-06 puts BW-08-02 and BW-08-03 together in the app.
 - **Depends on:** BW-08-02, BW-08-03
 - **Acceptance:** A picked folder opens in every view, and again at the next start; its index is built off the UI thread; a file added to the folder appears in the list by itself; a folder that is gone, or is no case, says so in the views and leaves the way to another; each folder keeps a layout of its own. Plus the Definition of Done.
 - **Out of scope:** Rebuilding the map and the graph when a note changes; indexing a file of 30 MB or more (it is listed and opens); opening a folder in the browser (M16)
+- **Estimate:** M
+
+BW-08-07 comes from Storm on 2026-12-29: the front page should give people a glimpse of the workstation before they try it.
+
+### BW-08-07 · The README, as a case study
+
+- **Goal:** The front page of the repo walks through one made-up investigation with pictures and clips of the real app, says what works today and how to run it. The case it follows is in the repo, for anyone to open.
+- **Files touched:** `README.md`, `.github/readme/**`, `examples/twelve-launches/**`
+- **Depends on:** BW-08-06, ADR-045
+- **Acceptance:** Every picture is of the app on the case in `examples/`, and nothing in it is real; the case says so in its first note; every command in the README runs; nothing is said to work that does not; links pass `pnpm docs:links`. Plus the Definition of Done.
+- **Out of scope:** The landing page; the waitlist
 - **Estimate:** M
 
 ## Component tickets
