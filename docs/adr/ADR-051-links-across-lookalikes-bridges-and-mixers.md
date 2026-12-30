@@ -1,6 +1,6 @@
 # ADR-051: Lookalikes are set aside first, and money is joined across a bridge or a mixer only by what is on record
 
-- **Status:** proposed
+- **Status:** accepted 2026-12-30
 - **Date:** 2026-12-29
 - **Deciders:** Storm (Victor Nwachukwu)
 

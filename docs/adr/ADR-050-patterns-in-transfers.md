@@ -1,6 +1,6 @@
 # ADR-050: Rules read patterns off a case's transfers, as derived claims
 
-- **Status:** proposed
+- **Status:** accepted 2026-12-30
 - **Date:** 2026-12-29
 - **Deciders:** Storm (Victor Nwachukwu)
 
