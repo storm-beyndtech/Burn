@@ -1,6 +1,6 @@
 # ADR-053: Windows, every transfer between two moments
 
-- **Status:** proposed
+- **Status:** accepted 2026-12-30
 - **Date:** 2026-12-30
 - **Deciders:** Storm (Victor Nwachukwu)
 
