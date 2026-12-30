@@ -69,12 +69,13 @@ pub struct Difference {
 /// The comparison rules this build applies (ADR-025 amendment 5): versioned per RPC method.
 ///
 /// - A **fixed read** (a transaction, a block at a slot, a history page pinned with `before`)
-///   must come back the same: any difference is a `mismatch`, with a diff.
+///   must come back the same: any difference is a `mismatch`, with a diff. An endpoint that has
+///   no record of it (`null`) is `unavailable`: a gap, not a contradiction.
 /// - A **moving read** answers for the moment it was asked: the chain head, account state,
 ///   the newest page of an address's history. A standard RPC node can't answer it as it was at
 ///   the recorded slot, so a later answer that differs is `unavailable`, with the reason; it is
 ///   neither a pass nor a contradiction. An identical answer is still a `match`.
-pub const COMPARISON_RULES: &str = "burn-compare/1";
+pub const COMPARISON_RULES: &str = "burn-compare/2";
 
 /// Why a read moves, or `None` for a fixed read.
 pub fn moving_read(method: &str, params: &str) -> Option<&'static str> {
@@ -336,6 +337,14 @@ fn compare(
     )
     .ok()
     .and_then(|raw| Receipt { raw, ..new.clone() }.normalised_response().ok());
+    // `null` is how a node says it has no record of a transaction or a block: it may have dropped
+    // history this old. It holds nothing against what another read found.
+    let empty = |answer: &Json| matches!(answer, Json::Object(fields) if matches!(fields.get("result"), Some(Json::Null)));
+    if empty(&now) && !stored.as_ref().is_some_and(empty) {
+        return ChainCheck::Unavailable(
+            "the endpoint has no record of this read: it may not keep history this old".into(),
+        );
+    }
     let mut out = Diff::default();
     match stored {
         Some(stored) => difference("", Some(&stored), Some(&now), &mut out),
