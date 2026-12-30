@@ -21,7 +21,7 @@ These rules keep the app feeling premium. Each one is backed by a token, a lint 
 
 There are three fixed bars, and the Workspace between them is **one dockview layout tree** (see [02-architecture](02-architecture.md#fluid-layout)). The earlier draft talked about "six regions". The sidebar, dock and inspector were never fixed slots. They're just where the **default arrangement** puts views.
 
-The TitleBar holds two things: what the case calls itself, and one button for the palette, which goes to any file or command (BW-07-10, BW-07-34). It has no breadcrumbs, since a tab already names its file. The ActivityBar is back with its items (BW-07-13): every view but the Inspector, which comes with a selection. Only the view in use is marked there: raised to the surface of the panes and joined to them, with ember stripes on the outer edge (BW-07-28, BW-07-31). A view alone at the left has no tab strip: its item in the bar names it, opens it and closes it (BW-07-30).
+The TitleBar holds two things: what the case calls itself, and one button for the palette, which goes to any file or command (BW-07-10, BW-07-34). In the desktop app it also has the window's own buttons and a button that opens a case folder, and there is no other bar over it (BW-08-03). It has no breadcrumbs, since a tab already names its file. The ActivityBar is back with its items (BW-07-13): every view but the Inspector, which comes with a selection. Only the view in use is marked there: raised to the surface of the panes and joined to them, with ember stripes on the outer edge (BW-07-28, BW-07-31). A view alone at the left has no tab strip: its item in the bar names it, opens it and closes it (BW-07-30).
 
 ### Default arrangement (the first layout a case gets)
 

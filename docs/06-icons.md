@@ -73,7 +73,7 @@ The seven views are drawn (BW-07-28): explorer, map, graph, proof, campaign, age
 | Group | Icons |
 |---|---|
 | Chrome | explorer, search, entities, timeline, graph, settings, close, chevron-right, chevron-down, more, plus |
-| Layout | split-right, split-down, maximise, restore, float, popout, hide (Lucide glyphs from M7; if M20 goes ahead, add them as one more drawing batch) |
+| Layout | split-right, split-down, maximise, restore, float, popout, hide, window-minimise, window-maximise, window-restore (Lucide glyphs from M7; if M20 goes ahead, add them as one more drawing batch) |
 | Ordering | move-up, move-down (Lucide glyphs from M6, for reordering colour groups; if M20 goes ahead, add them to the layout batch) |
 | Camera | zoom-in, zoom-out, fit, focus (Lucide glyphs from M6, for the graph and map camera controls; if M20 goes ahead, add them to the layout batch) |
 | Files | folder, folder-open, open-file (the button that opens the file a record is written in) |

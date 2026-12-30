@@ -68,8 +68,8 @@ apps/
 │   ├── vitest.config.ts
 │   └── test/theme-coverage.spec.ts
 └── desktop/                       # Tauri 2 (M8)
-    ├── src/TauriFolderSource.ts
-    └── src-tauri/{Cargo.toml, tauri.conf.json, capabilities/, src/main.rs}
+    ├── src/{main.tsx, TauriFolderSource.ts}
+    └── src-tauri/{Cargo.toml, tauri.conf.json, capabilities/, src/{main,folder}.rs}
 ```
 
 The low layers of `packages/`:

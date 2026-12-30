@@ -183,7 +183,7 @@ The fixed frame in `packages/shell/src/chrome`: three bars and the Workspace (th
 
 | Name | M | Purpose | Props | States | Uses | Ticket |
 |---|---|---|---|---|---|---|
-| **TitleBar** | 2 | Case name and the way to the palette; the mode switch joins them (M13). Window drag area on desktop. | `title?`, `kbd`, `onFind` | default | Kbd (BW-07-C06), Icon (BW-03-C03), Surface (BW-02-C01), Text (BW-02-C02), SegmentedControl (BW-13-C01) | via concern tickets |
+| **TitleBar** | 2 | Case name, the way to another case where there is one, and the way to the palette; the mode switch joins them (M13). On the desktop, the window is dragged by it and has its buttons there. | `title?`, `kbd`, `onFind`, `open?`, `controls?` | default | Kbd (BW-07-C06), Icon (BW-03-C03), Surface (BW-02-C01), Text (BW-02-C02), SegmentedControl (BW-13-C01) | via concern tickets |
 | **ActivityBar** | 2 | 48px rail listing every registered view: click brings it into use and a second click puts it away, a dot marks hidden views, drag a view out onto the Workspace. Bottom bar on mobile. | none | default | ActivityBarItem (BW-07-C13) | via concern tickets |
 | **StatusBar** | 2 | 24px row of StatusBarItems: source, case clock, selection count, credit meter, theme, sync. | none | default | StatusBarItem (BW-03-C04), CostMeter (BW-11-C05) | via concern tickets |
 | **Workspace** | 2 | The one dockview instance between the bars. Every view lives in its layout tree; the default arrangement is just its starting JSON. Uses dockview's default tab header until TabStrip and GroupActions land in M7. | none (reads layout state) | default · empty | – | via concern tickets |
