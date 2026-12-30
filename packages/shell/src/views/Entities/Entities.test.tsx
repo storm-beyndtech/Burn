@@ -135,19 +135,23 @@ describe("Entities", () => {
 
   it("shows only the kinds the case has, each with how many", () => {
     setup();
-    expect(kind(/^Wallets, 13$/)).toHaveAttribute("aria-pressed", "true");
-    expect(kind(/^Transactions, 12$/)).toBeInTheDocument();
+    expect(kind(/^Wallets\s*13$/)).toHaveAttribute("aria-expanded", "true");
+    expect(kind(/^Transactions\s*12$/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Programs/ })).toBeNull();
     fireEvent.click(kind(/^Transactions/));
     expect(screen.getByRole("listbox", { name: "Transactions" })).toBeInTheDocument();
+    // One is open at a time, and the open one closes.
+    expect(kind(/^Wallets/)).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(kind(/^Transactions/));
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("goes to the kind that has the words, and back to the one chosen", async () => {
     setup();
     fireEvent.change(field(), { target: { value: "obs-404" } });
-    await waitFor(() => expect(kind(/^Missing, 1$/)).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(kind(/^Missing\s*1$/)).toHaveAttribute("aria-expanded", "true"));
     fireEvent.change(field(), { target: { value: "" } });
-    await waitFor(() => expect(kind(/^Wallets/)).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(kind(/^Wallets/)).toHaveAttribute("aria-expanded", "true"));
     fireEvent.change(field(), { target: { value: "zzzz" } });
     await screen.findByText("Nothing in the case is called “zzzz”.");
   });
@@ -187,7 +191,7 @@ describe("Entities", () => {
       ]),
     });
     expect(screen.queryByRole("button", { name: /^Missing/ })).toBeNull();
-    expect(kind(/^Wallets/)).toHaveAttribute("aria-pressed", "true");
+    expect(kind(/^Wallets/)).toHaveAttribute("aria-expanded", "true");
   });
 
   it("keeps what was typed and the kind while it is away", () => {
@@ -195,7 +199,7 @@ describe("Entities", () => {
     fireEvent.click(kind(/^Transactions/));
     cleanup();
     setup({ memory });
-    expect(kind(/^Transactions/)).toHaveAttribute("aria-pressed", "true");
+    expect(kind(/^Transactions/)).toHaveAttribute("aria-expanded", "true");
   });
 
   it("says that it loads, why it can't, and that there is nothing", () => {
