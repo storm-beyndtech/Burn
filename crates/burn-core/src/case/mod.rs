@@ -5,6 +5,8 @@
 //! transaction that already has one, keeps the file that was there first ("earlier receipts are
 //! kept", ADR-025 amendment 1).
 
+mod window;
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
@@ -14,6 +16,11 @@ use std::path::{Path, PathBuf};
 use crate::chain::{Asset, Transaction};
 use crate::receipt::{
     Anchor, CANONICAL_RULES, CanonicalError, ChainKind, Json, Receipt, Sha256Digest, parse,
+};
+
+pub use window::{
+    BlockRecord, Bound, Gap, Link, NOT_SHOWN, Run, Settled, WINDOW_COLUMNS, WindowFolder,
+    WindowRecord, settle, unix_seconds,
 };
 
 /// The receipt file's format version.
@@ -146,38 +153,17 @@ impl CaseFolder {
             return Ok(Written::Kept(file));
         }
         let digest = format!("sha256:{}", receipt.digest()?.to_hex());
-        let time = tx.time.and_then(rfc3339).unwrap_or_default();
-        let fee_payer = tx.signers.first().map(|a| a.0.as_str()).unwrap_or("");
         let mut table = TRANSFER_COLUMNS.join(",");
         table.push('\n');
-        for t in &tx.transfers {
-            // `<outer>` or `<outer>.<inner>` (ADR-032): two identical legs stay two transfers.
-            let instruction = t
-                .position
-                .0
+        for row in transfer_rows(tx, &receipt.network) {
+            // `receipt` sits between `fee_payer` and `instruction`.
+            let (before, after) = row.split_at(9);
+            let row = before
                 .iter()
-                .map(u32::to_string)
-                .collect::<Vec<_>>()
-                .join(".");
-            let (lamports, token, units) = match &t.asset {
-                Asset::Native => (t.amount.base_units(), "", ""),
-                Asset::Token(mint) => ("", mint.0.as_str(), t.amount.base_units()),
-            };
-            let row = [
-                tx.id.0.as_str(),
-                &time,
-                &t.from.0,
-                &t.to.0,
-                lamports,
-                token,
-                units,
-                "transfer",
-                fee_payer,
-                &digest,
-                &instruction,
-                &receipt.network,
-            ];
-            table.push_str(&row.map(csv_field).join(","));
+                .chain([&digest])
+                .chain(after)
+                .map(|field| csv_field(field));
+            table.push_str(&row.collect::<Vec<_>>().join(","));
             table.push('\n');
         }
         fs::create_dir_all(self.root.join("transfers"))?;
@@ -291,6 +277,43 @@ impl CaseFolder {
         }
         Ok(receipt)
     }
+}
+
+/// One row per transfer, in the transaction's order: [`TRANSFER_COLUMNS`] without `receipt`.
+fn transfer_rows<T, X, C>(
+    tx: &Transaction<T, X, C>,
+    network: &str,
+) -> impl Iterator<Item = [String; 11]> {
+    let time = tx.time.and_then(rfc3339).unwrap_or_default();
+    let fee_payer = tx.signers.first().map(|a| a.0.clone()).unwrap_or_default();
+    tx.transfers.iter().map(move |t| {
+        // `<outer>` or `<outer>.<inner>` (ADR-032): two identical legs stay two transfers.
+        let instruction = t
+            .position
+            .0
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join(".");
+        let units = t.amount.base_units().to_string();
+        let (lamports, token, units) = match &t.asset {
+            Asset::Native => (units, String::new(), String::new()),
+            Asset::Token(mint) => (String::new(), mint.0.clone(), units),
+        };
+        [
+            tx.id.0.clone(),
+            time.clone(),
+            t.from.0.clone(),
+            t.to.0.clone(),
+            lamports,
+            token,
+            units,
+            "transfer".into(),
+            fee_payer.clone(),
+            instruction,
+            network.to_string(),
+        ]
+    })
 }
 
 /// The receipt file's fields (ADR-042).

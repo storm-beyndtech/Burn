@@ -1,0 +1,60 @@
+{
+  "chain": "solana",
+  "closedBy": {
+    "hash": "hash-483134783",
+    "parent": {
+      "hash": "hash-483134779",
+      "slot": "483134779"
+    },
+    "receipt": "sha256:d2e6bdb12cc30f7c2c7dd0408e23cb5f2cdf68b0129ad014f2db62dd59456adb",
+    "slot": "483134783",
+    "time": "2026-12-18T20:21:37Z"
+  },
+  "failed": 1,
+  "finality": "finalized",
+  "from": {
+    "receipts": [
+      "sha256:d20d67e4e7bf79d3859adaf9291d40c57ef1877863ca33d0676f5b2b78449b3b"
+    ],
+    "slot": "483134774",
+    "time": "2026-12-18T20:21:33Z"
+  },
+  "gaps": [
+    {
+      "from": "483134778",
+      "to": "483134779",
+      "why": "transport: timed out"
+    }
+  ],
+  "network": "mainnet-beta",
+  "settled": [
+    {
+      "from": "483134774",
+      "fromTime": "2026-12-18T20:21:33Z",
+      "to": "483134778",
+      "toTime": "2026-12-18T20:21:34Z"
+    },
+    {
+      "from": "483134779",
+      "fromTime": "2026-12-18T20:21:36Z",
+      "to": "483134782",
+      "toTime": "2026-12-18T20:21:37Z"
+    }
+  ],
+  "slots": {
+    "asked": 8,
+    "notRead": 1,
+    "read": 4,
+    "skipped": 3
+  },
+  "to": {
+    "receipts": [],
+    "slot": "483134782",
+    "time": null
+  },
+  "transactions": 3,
+  "transfers": 10,
+  "undecoded": 0,
+  "unstated": 1,
+  "version": 1
+}
