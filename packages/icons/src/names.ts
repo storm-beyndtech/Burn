@@ -25,6 +25,9 @@ export const iconNames = [
   "float",
   "popout",
   "hide",
+  "window-minimise",
+  "window-maximise",
+  "window-restore",
   // Actions
   "filter",
   "sort",

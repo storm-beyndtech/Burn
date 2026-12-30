@@ -2,7 +2,7 @@ import { useTheme } from "@burn/themes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityBar } from "./chrome/ActivityBar";
 import { StatusBar } from "./chrome/StatusBar";
-import { TitleBar } from "./chrome/TitleBar";
+import { TitleBar, type WindowControls } from "./chrome/TitleBar";
 import { type Items, type ItemViewer, placeholders, Workspace } from "./chrome/Workspace";
 import { layoutCommands } from "./commands/layout";
 import { themeCommands } from "./commands/theme";
@@ -31,10 +31,15 @@ export interface FrameProps {
   title?: string;
   /** The case's files, for the palette to find; null while the case loads. */
   files?: FileList | null;
+  /** Has the user pick another case. Without it nothing offers to. */
+  onOpenCase?: () => void;
+  /** The window's own buttons, for a desktop window without a bar of its own. */
+  controls?: WindowControls;
 }
 
 const SEARCH = "search";
 const FIND = "palette.files";
+const OPEN = "case.open";
 const keysFor = (id: string) =>
   defaultKeybindings.find(({ command }) => command === id)?.key.split("+") ?? [];
 
@@ -50,6 +55,8 @@ export function Frame({
   name,
   title,
   files = null,
+  onOpenCase,
+  controls,
 }: FrameProps = {}) {
   const mobile = useMobileLayout();
   const [layout] = useState(createLayout);
@@ -121,6 +128,17 @@ export function Frame({
           inPalette: false,
           run: () => setPalette("commands"),
         },
+        ...(onOpenCase
+          ? [
+              {
+                id: OPEN,
+                title: "Open a case folder",
+                category: "Go",
+                icon: "folder-open",
+                run: onOpenCase,
+              } as const,
+            ]
+          : []),
         // Showing the search is searching: one command, and not two.
         ...layoutCommands(layout, views.list()).filter(({ id }) => id !== `view.show.${SEARCH}`),
         {
@@ -133,7 +151,7 @@ export function Frame({
         },
         ...themeCommands(themes, setTheme),
       ]),
-    [layout, views, toggleDetail, searchCase, themes, setTheme],
+    [layout, views, toggleDetail, searchCase, themes, setTheme, onOpenCase],
   );
   useEffect(() => {
     const unbind = bindKeys(commands, defaultKeybindings, window, context);
@@ -154,6 +172,8 @@ export function Frame({
         kbd={keysFor(FIND)}
         onFind={() => setPalette("files")}
         {...(title !== undefined && { title })}
+        {...(onOpenCase && { open: { kbd: keysFor(OPEN), onOpen: onOpenCase } })}
+        {...(controls && { controls })}
       />
       <ActivityBar layout={layout} views={views} mobile={mobile} onPress={press} />
       <Workspace

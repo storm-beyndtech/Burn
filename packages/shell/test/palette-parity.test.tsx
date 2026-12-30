@@ -57,6 +57,7 @@ const does: Record<string, string> = {
   Shrink: "Expand or shrink the timeline",
   "Find a file or a command": "Go to file",
   "Burn Dark": "Use Rugburn Dark",
+  "Open a case folder": "Open a case folder",
   search: "Search every file",
   // A view on screen is put away by its item, and one that isn't is shown by it.
   ...Object.fromEntries(
@@ -71,7 +72,7 @@ it("has everything the frame's buttons and the tabs' menu do", async () => {
   render(
     <ThemeProvider>
       <TooltipProvider>
-        <Frame views={views} />
+        <Frame views={views} onOpenCase={() => {}} />
       </TooltipProvider>
     </ThemeProvider>,
   );
