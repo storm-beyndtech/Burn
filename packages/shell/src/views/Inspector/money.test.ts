@@ -64,6 +64,35 @@ describe("flowOf", () => {
     });
   });
 
+  it("adds figures given as read, however many places each was written with", () => {
+    const read = (units: bigint, decimals: number, displayed = true) =>
+      ({
+        chain: "ethereum",
+        asset: "ETH",
+        units,
+        decimals,
+        ...(displayed && { displayed }),
+      }) as Funds["amount"];
+    const amounts = [read(125n, 1), read(325n, 2), read(5n, 0)];
+    const found = flow(edges.map((edge, at) => ({ ...edge, amount: amounts[at] }) as GraphEdge));
+
+    // 12.5 + 3.25 + 5, one asset, and the largest payer first by what it paid.
+    expect(found).toMatchObject({
+      total: { units: 2075n, decimals: 2, symbol: "ETH" },
+      others: 0,
+    });
+    const sizes = found.parties.map(
+      ({ total }) => Number(total?.units) / 10 ** (total?.decimals ?? 0),
+    );
+    expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
+
+    // Never to one in base units, which is written in another measure.
+    const mixed = [...amounts.slice(0, 2), read(5n, 18, false)];
+    expect(
+      flow(edges.map((edge, at) => ({ ...edge, amount: mixed[at] }) as GraphEdge)),
+    ).toMatchObject({ total: { units: 1575n, decimals: 2 }, others: 1 });
+  });
+
   it("has nothing to say of no transfers", () => {
     expect(flow([])).toEqual({ transfers: 0, total: null, others: 0, uncertain: 0, parties: [] });
   });

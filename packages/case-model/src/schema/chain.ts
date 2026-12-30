@@ -158,6 +158,23 @@ export const MovedAmount = z.discriminatedUnion("chain", [
 export type MovedAmount = z.infer<typeof MovedAmount>;
 
 /**
+ * What an amount is of, the same for two amounts only when they may be added or compared. A figure
+ * given as read (`5 TAOT`) goes with the others given so, however many places each was written
+ * with, and never with one in base units.
+ */
+export const assetKey = (amount: MovedAmount): string =>
+  `${amount.chain}:${amount.asset}:${"displayed" in amount && amount.displayed ? "as read" : amount.decimals}`;
+
+/** The most places an amount can have, so any two of one asset can be set side by side. */
+export const MOST_PLACES = 30;
+
+/** An amount's units with its point `places` from the right: exact, for `places` no fewer than its own. */
+export const unitsAt = (
+  { units, decimals: own }: { units: bigint; decimals: number },
+  places: number = MOST_PLACES,
+): bigint => units * 10n ** BigInt(places - own);
+
+/**
  * A decimal amount as a case writes it (`0.918524820` SOL) in exact base units (918524820
  * lamports), with no floating point on the way. Undefined when it isn't a plain decimal or has more
  * places than the asset's `decimals`; a sign is dropped, because the columns around it give the

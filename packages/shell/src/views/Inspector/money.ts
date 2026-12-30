@@ -1,9 +1,11 @@
 import {
   addressFits,
+  assetKey,
   type CaseIndex,
   type GraphEdge,
   type IndexedNode,
   nodeId,
+  unitsAt,
 } from "@burn/case-model";
 import type { FlowAmount } from "@burn/ui";
 import type { Job } from "@burn/viz";
@@ -34,8 +36,8 @@ export interface Flow {
 
 type Funds = Extract<GraphEdge, { kind: "funds" }>;
 type Moved = Funds["amount"];
-/** By asset. A figure given as read, `5 TAOT`, never adds to one in base units: their decimals differ. */
-type Sums = Map<string, { of: Moved; units: bigint; transfers: number }>;
+/** By asset. A figure given as read, `5 TAOT`, never adds to one in base units. */
+type Sums = Map<string, { of: Moved; units: bigint; decimals: number; transfers: number }>;
 
 const short = (address: string) => `${address.slice(0, 4)}…`;
 
@@ -64,14 +66,16 @@ export function partyOf(index: CaseIndex, id: string, jobs: ReadonlyMap<string, 
   return { node: id, ...nameOf(node), job: jobs.get(id) ?? null, total: null, transfers: 0 };
 }
 
-const keyOfAsset = ({ chain, asset, decimals }: Moved) => `${chain}:${asset}:${decimals}`;
 /** A chain's own coin. */
 const isCoin = ({ chain, asset }: Moved) => asset === (chain === "solana" ? "SOL" : "ETH");
 
 function add(sums: Sums, { amount }: Funds) {
-  const key = keyOfAsset(amount);
-  const sum = sums.get(key) ?? { of: amount, units: 0n, transfers: 0 };
-  sums.set(key, { ...sum, units: sum.units + amount.units, transfers: sum.transfers + 1 });
+  const key = assetKey(amount);
+  const sum = sums.get(key) ?? { of: amount, units: 0n, decimals: 0, transfers: 0 };
+  // `12.5` and `3.25` are the same asset, written with one place and with two.
+  const decimals = Math.max(sum.decimals, amount.decimals);
+  const units = unitsAt(sum, decimals) + unitsAt(amount, decimals);
+  sums.set(key, { of: sum.of, units, decimals, transfers: sum.transfers + 1 });
 }
 
 const mainOf = (sums: Sums) =>
@@ -98,7 +102,7 @@ export function flowOf(
   };
   const amountOf = (sums: Sums, asset = mainOf(sums)): FlowAmount | null => {
     const sum = asset === undefined ? undefined : sums.get(asset);
-    return sum ? { units: sum.units, decimals: sum.of.decimals, symbol: symbolOf(sum.of) } : null;
+    return sum ? { units: sum.units, decimals: sum.decimals, symbol: symbolOf(sum.of) } : null;
   };
 
   const all: Sums = new Map();
@@ -119,7 +123,10 @@ export function flowOf(
     add(party.sums, edge);
   }
   const main = mainOf(all);
-  const weight = (id: string) => (main && by.get(id)?.sums.get(main)?.units) || 0n;
+  const weight = (id: string) => {
+    const sum = main ? by.get(id)?.sums.get(main) : undefined;
+    return sum ? unitsAt(sum) : 0n;
+  };
   const parties = [...by]
     .map(([id, { sums, transfers: count }]) => ({
       ...partyOf(index, id, jobs),
