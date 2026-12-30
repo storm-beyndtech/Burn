@@ -177,6 +177,44 @@ describe("EVM transfer tables", () => {
     expect(funds(out.edges)).toHaveLength(1);
   });
 
+  it("reads what a transfer was and where it stands, and keeps the money when it can't", () => {
+    const header = `${HEADER},event_kind,block_number,transaction_index,nonce`;
+    const { edges, problems } = extractTransfers(
+      "transfers/trace.csv",
+      `${header}\n${row()},unwrap,12345678,4,0\n${row({ tx_hash: TX2 })},gift,0x1,-1,\n`,
+    );
+    const [whole, partial] = funds(edges);
+    expect(whole).toMatchObject({ event: "unwrap", block: 12345678, txIndex: 4, nonce: 0 });
+    for (const edge of edges) expect(GraphEdge.parse(edge)).toEqual(edge);
+    expect(partial).toMatchObject({ tx: TX2 });
+    for (const field of ["event", "block", "txIndex", "nonce"])
+      expect(partial).not.toHaveProperty(field);
+    expect(problems.map(({ source, message }) => [source.line, message])).toEqual([
+      [3, "event kind not read: gift"],
+      [3, "block_number must be a whole number"],
+      [3, "transaction_index must be a whole number"],
+    ]);
+  });
+
+  it("reads what a note says a wallet held, and reports what isn't a balance", () => {
+    const index = bothWays([
+      {
+        path: "wallets/one.md",
+        content: `---\ntype: wallet\nid: One\nchain: base\naddress: "${A}"\nledger_complete: ["ETH", "${mixed(TOKEN)}"]\nbalances: ["1.50 ETH at 2026-12-25T07:00:00Z", "a lot of ETH"]\nfailed_transfers: ["2 ETH to ${mixed(B)} at 2026-12-25T08:00:00Z in ${TX}", "2 ETH to nobody"]\n---\n`,
+      },
+    ]);
+    expect(index.graph.getNodeAttributes(`wallet:base:${A}`)).toMatchObject({
+      ledgers: ["ETH", TOKEN],
+      balances: [{ asset: "ETH", amount: "1.50", time: "2026-12-25T07:00:00Z" }],
+      failed: [{ to: B, asset: "ETH", amount: "2", time: "2026-12-25T08:00:00Z", tx: TX }],
+    });
+    expect(index.graph.hasNode(`tx:base:${TX}`)).toBe(false);
+    expect(index.problems.map(({ message }) => message)).toEqual([
+      "not a balance (<amount> <asset> at <time>): a lot of ETH",
+      "not a failed transfer (<amount> <asset> to <address> at <time> in <tx>): 2 ETH to nobody",
+    ]);
+  });
+
   it("keeps a row with no hash as reported", () => {
     expect(funds(read(row({ tx_hash: "" })).edges)[0]?.tx).toBeNull();
   });

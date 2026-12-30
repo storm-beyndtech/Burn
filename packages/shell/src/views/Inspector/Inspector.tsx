@@ -290,7 +290,12 @@ export function Inspector({
             onPoint={(party) => hover(party?.id ?? null)}
           />
         )}
-        <ClaimsSection title="In the case" claims={found.claims} onOpen={(claim) => go(claim.id)} />
+        <ClaimsSection
+          title="In the case"
+          claims={found.claims}
+          // A claim is its own node; a pattern's is the first transaction it rests on.
+          onOpen={(claim) => go((claim as unknown as At).node)}
+        />
         <ReceiptsSection
           title="Rests on"
           receipts={found.receipts}

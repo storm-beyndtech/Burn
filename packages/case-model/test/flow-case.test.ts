@@ -167,4 +167,81 @@ describe("importFlowCase", () => {
         .map((row) => row.split(",")[0]),
     ).toEqual(["E1", "E2", "E3", "E4", "E5", "E6", "E7"]);
   });
+
+  it("keeps what the source says a transfer was, and where its transaction stands", () => {
+    const flow = synthetic();
+    Object.assign(flow.events[3] as object, {
+      kind: "native_transfer",
+      block: 12345678,
+      transaction_index: 0,
+      nonce: 12,
+      status: "success",
+    });
+    // Another tracer's word for it is no kind the case model knows: the file still imports.
+    Object.assign(flow.events[1] as object, { kind: "token_transfer" });
+    const built = index(flow);
+    expect(built.problems).toEqual([]);
+    const by = new Map(transfers(built).map((edge) => [edge.tx, edge]));
+    expect(by.get(hash("04"))).toMatchObject({
+      event: "native_transfer",
+      block: 12345678,
+      txIndex: 0,
+      nonce: 12,
+    });
+    expect(by.get(hash("02"))).not.toHaveProperty("event");
+    expect(by.get(hash("02"))).not.toHaveProperty("block");
+  });
+
+  it("writes the same table as before for a file that says none of it", () => {
+    const files = importFlowCase(synthetic());
+    expect(files.find(({ path }) => path === FLOW_TABLE)?.content.split("\n")[0]).toBe(
+      "event_id,chain,tx_hash,from_address,to_address,asset,units,decimals,amount,kind,block_time",
+    );
+    for (const { content } of files) expect(content).not.toMatch(/failed|balances|ledger/);
+  });
+
+  it("keeps a failed transaction on its sender's note, and never as money", () => {
+    const flow = synthetic();
+    Object.assign(flow.events[3] as object, { status: "failed", nonce: 7 });
+    const files = importFlowCase(flow);
+    const built = buildIndex(files);
+    expect(built.problems).toEqual([]);
+    expect(transfers(built).map(({ tx }) => tx)).not.toContain(hash("04"));
+    expect(built.graph.hasNode(`tx:ethereum:${hash("04")}`)).toBe(false);
+    expect(built.graph.getNodeAttributes(`wallet:ethereum:${WALLET}`)).toMatchObject({
+      failed: [
+        {
+          to: OUT,
+          asset: "ETH",
+          amount: "0.25",
+          time: "2026-12-02T00:00:00Z",
+          tx: hash("04"),
+          nonce: 7,
+        },
+      ],
+    });
+    for (const id of [`wallet:base:${WALLET}`, `wallet:ethereum:${OUT}`])
+      expect(built.graph.getNodeAttributes(id)).not.toHaveProperty("failed");
+    Object.assign(flow.events[3] as object, { status: "reverted" });
+    expect(() => importFlowCase(flow)).toThrow();
+  });
+
+  it("keeps what a wallet is said to have held, on the chain it is said of", () => {
+    const flow = synthetic();
+    Object.assign(flow.nodes[2] as object, {
+      complete_ledgers: [{ chain: "ethereum", asset: "ETH" }],
+      balances: [
+        { chain: "ethereum", asset: "ETH", amount: "0.50", timestamp_utc: "2026-12-01T00:00:00Z" },
+      ],
+    });
+    const built = index(flow);
+    expect(built.problems).toEqual([]);
+    expect(built.graph.getNodeAttributes(`wallet:ethereum:${WALLET}`)).toMatchObject({
+      ledgers: ["ETH"],
+      balances: [{ asset: "ETH", amount: "0.50", time: "2026-12-01T00:00:00Z" }],
+    });
+    const elsewhere = built.graph.getNodeAttributes(`wallet:base:${WALLET}`);
+    expect(elsewhere).not.toHaveProperty("ledgers");
+    expect(elsewhere).not.toHaveProperty("balances");
+  });
 });

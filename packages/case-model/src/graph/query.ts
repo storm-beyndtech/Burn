@@ -1,3 +1,5 @@
+import { patternsOf } from "../patterns/detect";
+import type { PatternFinding } from "../patterns/types";
 import type { ConfidenceWord, StatedConfidence } from "../schema/primitives";
 import type { IndexChange } from "./incremental";
 import type { CaseIndex, IndexedNode } from "./index";
@@ -98,7 +100,8 @@ export type Query =
   | { type: "search"; text: string; limit?: number }
   | { type: "backlinks"; id: string }
   | { type: "inTransaction"; signature: string }
-  | { type: "unresolved" };
+  | { type: "unresolved" }
+  | { type: "patterns"; id?: string };
 
 export type QueryResult<Q extends Query> = Q extends { type: "neighbours" }
   ? Neighbourhood
@@ -110,10 +113,15 @@ export type QueryResult<Q extends Query> = Q extends { type: "neighbours" }
         ? SearchResults
         : Q extends { type: "unresolved" }
           ? UnresolvedLink[]
-          : string[];
+          : Q extends { type: "patterns" }
+            ? PatternFinding[]
+            : string[];
 
 const WORDS: Record<ConfidenceWord, number> = { low: 0, medium: 1, high: 2 };
 const TIMED = new Set<EdgeKind>(CHAIN_EDGE_KINDS);
+/** An answer as text, to compare two. A finding's totals are bigints, which JSON has no form for. */
+const written = (result: unknown) =>
+  JSON.stringify(result, (_, value) => (typeof value === "bigint" ? `${value}n` : value));
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 type Verdict = "pass" | "fail" | keyof Hidden;
@@ -195,6 +203,12 @@ export interface QueryApi {
   inTransaction(signature: string): string[];
   /** Links to nothing: each placeholder with every place that links to it (./unresolved.ts). */
   unresolved(): UnresolvedLink[];
+  /**
+   * What the pattern rules find in the case's transfers (ADR-050), in the order each began: all of
+   * it, or what is about one wallet or cites one transaction. Worked out once per index, on first
+   * use, and again only after a change.
+   */
+  patterns(id?: string): PatternFinding[];
   run<Q extends Query>(query: Q): QueryResult<Q>;
   /**
    * Calls `listener` with the query's result now, then once per index change that touches it
@@ -579,6 +593,24 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     return [...(byTx.get(signature) ?? [])].sort(byText);
   }
 
+  /** Findings by each wallet they are about and each transaction they cite, until the next change. */
+  let byNode: { of: readonly PatternFinding[]; at: Map<string, PatternFinding[]> } | null = null;
+  function patterns(id?: string): PatternFinding[] {
+    const all = patternsOf(index);
+    if (id === undefined) return [...all];
+    if (byNode?.of !== all) {
+      const at = new Map<string, PatternFinding[]>();
+      for (const finding of all)
+        for (const node of [...finding.subjects, ...finding.txNodes]) {
+          const list = at.get(node);
+          if (list) list.push(finding);
+          else at.set(node, [finding]);
+        }
+      byNode = { of: all, at };
+    }
+    return [...(byNode.at.get(id) ?? [])];
+  }
+
   /** Runs a query; for a neighbourhood, also the edges it judged. */
   function answer(q: Query): { result: unknown; judged?: Set<string> } {
     if (q.type === "neighbours") {
@@ -597,6 +629,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     else if (q.type === "search") result = search(q.text, q);
     else if (q.type === "inTransaction") result = inTransaction(q.signature);
     else if (q.type === "unresolved") result = unresolvedLinks(index);
+    else if (q.type === "patterns") result = patterns(q.id);
     else result = backlinks(q.id);
     return result as QueryResult<Q>;
   }
@@ -614,6 +647,9 @@ export function createQueryApi(index: CaseIndex): QueryApi {
         ids.add(link.id);
         for (const edge of link.edges) ids.add(edge);
       }
+    else if (query.type === "patterns")
+      for (const finding of result as PatternFinding[])
+        for (const id of [...finding.subjects, ...finding.edges]) ids.add(id);
     else if (Array.isArray(result)) for (const item of result as string[]) ids.add(item);
     else if (query.type === "search")
       for (const hit of (result as SearchResults).hits) ids.add(hit.id);
@@ -650,6 +686,9 @@ export function createQueryApi(index: CaseIndex): QueryApi {
       });
     }
     if (query.type === "path" || query.type === "inTransaction") return edgesMoved;
+    // A wallet's note says what part it plays and what it held, which the rules read too.
+    if (query.type === "patterns")
+      return edgesMoved || change.nodes.changed.some((id) => id.startsWith("wallet:"));
     if (query.type === "unresolved")
       return [...change.nodes.added, ...change.nodes.changed, ...change.nodes.removed].some((id) =>
         id.startsWith("unresolved:"),
@@ -673,6 +712,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
     backlinks,
     inTransaction,
     unresolved: () => unresolvedLinks(index),
+    patterns,
     run,
     subscribe(query, listener) {
       const { result: last, judged } = answer(query);
@@ -707,7 +747,7 @@ export function createQueryApi(index: CaseIndex): QueryApi {
             ...change.edges.added,
             ...change.edges.removed,
           ].some((id) => before.has(id) || after.has(id)) &&
-          JSON.stringify(result) === JSON.stringify(subscription.last);
+          written(result) === written(subscription.last);
         subscription.last = result;
         subscription.covers = after;
         if (!same) subscription.listener(result as never);
