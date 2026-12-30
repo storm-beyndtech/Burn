@@ -1,4 +1,4 @@
-# A workspace of its own: Tauri's crates, and the licences ADR-050 allows for them, stay out of the
+# A workspace of its own: Tauri's crates, and the licences ADR-054 allows for them, stay out of the
 # core, the CLI and the harness.
 [workspace]
 
