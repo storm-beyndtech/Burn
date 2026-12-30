@@ -56,9 +56,27 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@burn/case-model':
+        specifier: workspace:*
+        version: link:../../packages/case-model
+      '@burn/themes':
+        specifier: workspace:*
+        version: link:../../packages/themes
+      '@burn/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
       '@burn/web':
         specifier: workspace:*
         version: link:../web
+      '@tauri-apps/api':
+        specifier: 2.13.0
+        version: 2.13.0
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
     devDependencies:
       '@tauri-apps/cli':
         specifier: 2.13.1
@@ -1813,6 +1831,9 @@ packages:
         optional: true
       typescript:
         optional: true
+
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     resolution: {integrity: sha512-tO1ccskWjKL93g2o4Qw6NxWQ8zV9EnVMzhjmGQ5neW/H7++sZxYIac3ZhHEVyMtxTrmWZVh+oH+m1xYFDrY7sg==}
@@ -4695,6 +4716,8 @@ snapshots:
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
+
+  '@tauri-apps/api@2.13.0': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     optional: true

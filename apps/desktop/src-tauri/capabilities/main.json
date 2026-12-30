@@ -1,7 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "What the page may ask of the machine: nothing yet.",
+  "description": "What the page may ask of the machine: to have its user pick a case folder, and to list and read what is in it. It never names a folder itself, and nothing here writes.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": [
+    "allow-pick-case",
+    "allow-last-case",
+    "allow-list-files",
+    "allow-read-file"
+  ]
 }
