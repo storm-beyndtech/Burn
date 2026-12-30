@@ -1,0 +1,26 @@
+{
+  "name": "@burn/desktop",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev:page": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build --no-bundle"
+  },
+  "dependencies": {
+    "@burn/case-model": "workspace:*",
+    "@burn/themes": "workspace:*",
+    "@burn/tokens": "workspace:*",
+    "@burn/web": "workspace:*",
+    "@tauri-apps/api": "2.13.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

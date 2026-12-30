@@ -15,6 +15,7 @@ import {
   type ViewEntry,
   type ViewProps,
   type ViewsRegistry,
+  type WindowControls,
 } from "@burn/shell";
 import { sigmaSkin, useTheme } from "@burn/themes";
 import { LoadingState } from "@burn/ui";
@@ -297,17 +298,24 @@ function caseTitle(index: LoadedCase["index"] | null): string | undefined {
 export function CaseFrame({
   views,
   name = "sample",
+  called,
+  onOpenCase,
+  controls,
 }: {
   views: ViewsRegistry;
   /** What the case's layout is kept under. */
   name?: string;
+  /** What to call a case whose own first note doesn't say. */
+  called?: string;
+  onOpenCase?: () => void;
+  controls?: WindowControls;
 }) {
   const { index, runs, source } = useCase();
   const picked = useSelection((state) => state.selectedIds.at(-1));
   const detail =
     picked !== undefined &&
     (index?.graph.hasNode(picked) || runs?.some((call) => callNode(call) === picked) || false);
-  const title = useMemo(() => caseTitle(index), [index]);
+  const title = useMemo(() => caseTitle(index), [index]) ?? called;
   return (
     <Frame
       views={views}
@@ -316,6 +324,8 @@ export function CaseFrame({
       name={name}
       files={source}
       {...(title !== undefined && { title })}
+      {...(onOpenCase && { onOpenCase })}
+      {...(controls && { controls })}
     />
   );
 }

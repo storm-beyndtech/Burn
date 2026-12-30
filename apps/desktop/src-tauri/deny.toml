@@ -1,0 +1,41 @@
+# cargo-deny: licences, bans, sources and advisories for the desktop app.
+# The licences of the core (12-agent-rules), and five named crates under Tauri (ADR-055).
+# Anything else fails.
+
+[graph]
+all-features = true
+# Windows is what is built today, and macOS brings nothing more. Linux isn't here: its webview brings
+# a crate under Apache-2.0 WITH LLVM-exception, which is decided before a Linux build (ADR-055).
+targets = [
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+]
+
+[licenses]
+allow = ["MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "Unicode-3.0", "Zlib"]
+confidence-threshold = 0.9
+# MPL-2.0, for these and no others, used as published and never changed. One more fails until it is
+# decided.
+exceptions = [
+  { allow = ["MPL-2.0"], crate = "cssparser" },
+  { allow = ["MPL-2.0"], crate = "cssparser-macros" },
+  { allow = ["MPL-2.0"], crate = "dtoa-short" },
+  { allow = ["MPL-2.0"], crate = "option-ext" },
+  { allow = ["MPL-2.0"], crate = "selectors" },
+]
+# The allow list is the policy, not the current set, so allowances nothing uses yet are fine.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+[advisories]
+yanked = "deny"

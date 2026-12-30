@@ -14,6 +14,11 @@
   font-size: var(--text-sm);
 }
 
+/* Nothing dated, nothing to replay: the drawing takes the clock's row. */
+.root[data-undated] {
+  --dock: calc(var(--space-1) * 0);
+}
+
 /* The canvas stops above the dock, so nothing is drawn under the clock. */
 .stage {
   position: absolute;

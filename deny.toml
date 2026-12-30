@@ -1,5 +1,5 @@
 # cargo-deny: licences, bans, sources and advisories for the Rust workspace.
-# Dependencies must be MIT, ISC, Apache-2.0, BSD or Unicode-3.0 (12-agent-rules, ADR-041);
+# Dependencies must be MIT, ISC, Apache-2.0, BSD, Unicode-3.0 or Zlib (12-agent-rules, ADR-041, ADR-055);
 # anything else fails.
 
 [graph]
@@ -16,7 +16,7 @@ targets = [
 ]
 
 [licenses]
-allow = ["MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "Unicode-3.0"]
+allow = ["MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.9
 # The allow list is the policy, not the current set, so allowances nothing uses yet are fine.
 unused-allowed-license = "allow"

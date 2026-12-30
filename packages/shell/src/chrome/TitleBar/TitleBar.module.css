@@ -12,6 +12,13 @@
   border-block-end: var(--border-width) solid var(--border);
 }
 
+.case {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: var(--space-0);
+}
+
 .title {
   margin: var(--space-0);
   font-family: var(--font-editorial);
@@ -54,9 +61,55 @@
   outline-offset: var(--focus-offset);
 }
 
+/* The window's own buttons stand in its corner, as tall as the row, so the corner itself closes it. */
+.root[data-window] {
+  padding-inline-end: var(--space-0);
+}
+
+.controls {
+  display: flex;
+  justify-self: end;
+  block-size: 100%;
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  inline-size: var(--titlebar-height);
+  padding: var(--space-0);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.controls button:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+
+/* The ring goes round the glyph: round the button, the window's edge would cut it. */
+.controls button:focus-visible {
+  outline: 0;
+}
+
+.controls button:focus-visible > span {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.controls .close:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 /* On a phone the title takes the row, and the words and keys go: the glass is enough. */
 :global([data-layout="mobile"]) > .root {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* A desktop window made as narrow as a phone keeps its buttons. */
+:global([data-layout="mobile"]) > .root[data-window] {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 :global([data-layout="mobile"]) .find {

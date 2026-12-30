@@ -15,3 +15,6 @@ Electron (MIT, mature, but 100MB+ and a broad attack surface), a web-only PWA (n
 
 ## Consequences
 Builds of roughly 5–15MB, a capability-based permission model, and a bit of Rust to own. Webviews differ per OS, so e2e also runs in the desktop build.
+
+## As built (2026-12-29, BW-08-02)
+The folder is read by four commands of the app's own, and not by the fs plugin: that plugin has the page name paths, and here the page must not learn where a case is. The folder picker is `tauri-plugin-dialog`, called from Rust only, and `serde` names what goes to the page. Both are MIT or Apache-2.0, pinned exactly.

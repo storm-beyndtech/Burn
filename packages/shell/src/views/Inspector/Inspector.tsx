@@ -1,4 +1,4 @@
-import { type CaseIndex, CHAIN_NAME, createQueryApi } from "@burn/case-model";
+import { type CaseIndex, CHAIN_NAME, createQueryApi, unitsAt } from "@burn/case-model";
 import {
   Address,
   BacklinksSection,
@@ -94,7 +94,8 @@ function figuresOf({ node, money }: Inspected): FlowFigure[] {
   const [first, second] = units;
   // Two assets, or a side nobody can add up, are not a comparison: no bars.
   const same = first && second && first.symbol === second.symbol;
-  const most = same ? Math.max(Number(first.units), Number(second.units)) : 0;
+  const sizeOf = (total: FlowFigure["total"]) => (total ? Number(unitsAt(total)) : 0);
+  const most = same ? Math.max(sizeOf(first), sizeOf(second)) : 0;
   return sides.flatMap(([label, flow, side]) =>
     side.transfers === 0
       ? []
@@ -104,7 +105,7 @@ function figuresOf({ node, money }: Inspected): FlowFigure[] {
             flow,
             total: side.total,
             detail: madeOf(side),
-            share: most > 0 ? Number(side.total?.units ?? 0n) / most : null,
+            share: most > 0 ? sizeOf(side.total) / most : null,
           },
         ],
   );

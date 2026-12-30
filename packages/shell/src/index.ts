@@ -1,3 +1,4 @@
+export type { WindowControls } from "./chrome/TitleBar";
 export {
   type Items,
   type ItemViewer,

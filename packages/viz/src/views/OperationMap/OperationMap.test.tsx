@@ -332,6 +332,23 @@ describe("OperationMap", () => {
       expect(screen.getByText(/^1 with no date, always shown$/)).toBeInTheDocument();
     });
 
+    it("shows no clock, and no time, for a case with nothing dated", async () => {
+      const [table, ...notes] = promoter.files;
+      const [header, ...rows] = (table?.content ?? "").trimEnd().split("\n");
+      const undated = rows.map((row) =>
+        row
+          .split(",")
+          .map((cell, at) => (at === 1 ? "" : cell))
+          .join(","),
+      );
+      const content = `${[header, ...undated].join("\n")}\n`;
+      setup({ index: buildIndex([{ path: table?.path ?? "", content }, ...notes]) });
+      await drawn();
+      expect(screen.queryByRole("slider", { name: "Case clock" })).toBeNull();
+      expect(screen.queryByText(/UTC/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Fit to view" })).toBeInTheDocument();
+    });
+
     it("a step moves the shared clock forward, and keeps no clock in the view's state", async () => {
       const onStateChange = vi.fn();
       const { store } = setup({ onStateChange }, [], "harness", MIDWAY);

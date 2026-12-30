@@ -124,6 +124,15 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 - **Out of scope:** Keys of its own; the palette shows it by name
 - **Estimate:** S
 
+### BW-09-13 · Totals of amounts written as read
+
+- **Goal:** Some sources give the figure a reader sees (`12.5 ETH`) and not base units. The Inspector added up only those written with the same number of decimals, so its total could be far too low. Every figure of one asset given so now adds up exactly, however it was written. The same goes for the bars of money in and out, the order of who paid most, and the timeline's bars.
+- **Files touched:** `packages/case-model/src/schema/chain.ts`, `packages/shell/src/views/Inspector/{Inspector.tsx,money.ts,money.test.ts}`, `packages/viz/src/views/TimelineView/{TimelineView.tsx,lanes.ts,lanes.test.ts}`
+- **Depends on:** BW-09-07, BW-12-04
+- **Acceptance:** Figures with one, two and no decimals add up to the exact total, as one asset; the largest payer comes first by what it paid; a figure given as read never adds to one in base units; no floating point in a total that is shown. Plus the Definition of Done.
+- **Out of scope:** The operation projection's own totals, which nothing shows yet
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-09-C01 · Address (molecule)

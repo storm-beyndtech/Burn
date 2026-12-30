@@ -195,3 +195,23 @@ BW-05-20 lets another program's links from a window into a case, as proposals (A
 - **Acceptance:** Tests cover a link that becomes a proposal citing its own transaction, an address that was already spending, a payment the window or the chain doesn't state, a window that changed since, a file that was cut off, more links than the limit, and the same link twice; nothing in the case changes but receipts, transfers, proposals and the run log. Plus the Definition of Done.
 - **Out of scope:** Finding links; other kinds of link; showing them in a view
 - **Estimate:** M
+
+BW-05-21 and BW-05-22 come from checking a case against a second provider and from a fresh clone on Windows, on 2026-12-30.
+
+### BW-05-21 · A node without the history isn't a contradiction
+
+- **Goal:** A node that no longer keeps a transaction or a block answers `null`, and `burn verify` called that a mismatch, as if the stored read were false. It is now `unavailable`, with the reason: the endpoint has no record of it. The rules become `burn-compare/2`.
+- **Files touched:** `crates/burn-core/src/verify/mod.rs`, `crates/burn-core/tests/verify.rs`, `crates/burn-cli/tests/verify.rs`, `crates/burn-cli/README.md`
+- **Depends on:** BW-05-08
+- **Acceptance:** A fixed read that held something and now comes back `null` is unavailable, never a pass and never a mismatch, and the run exits 3; a read stored as `null` that now holds something is still a mismatch; any other difference still is. Plus the Definition of Done.
+- **Out of scope:** Naming the provider in a receipt; asking a second provider by itself
+- **Estimate:** XS
+
+### BW-05-22 · Evidence keeps its bytes on Windows
+
+- **Goal:** Git for Windows rewrites line endings when it checks files out, so the stored bytes of a receipt no longer match their digest. The repo now says which files are never converted, and `burn case init` writes the same rule into a new case.
+- **Files touched:** `.gitattributes`, `crates/burn-cli/src/lib.rs`, `crates/burn-cli/tests/**`, `crates/burn-cli/README.md`
+- **Depends on:** BW-05-06
+- **Acceptance:** A fresh clone with `core.autocrlf=true` passes every receipt test; `burn case init` writes a `.gitattributes` that keeps `receipts/`, `transfers/` and `windows/` as they are, and never touches one that is there. Plus the Definition of Done.
+- **Out of scope:** Repairing a case whose bytes were already changed
+- **Estimate:** XS

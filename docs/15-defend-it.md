@@ -64,6 +64,7 @@
 | [051](adr/ADR-051-links-across-lookalikes-bridges-and-mixers.md) | Transfers with a near-copy of a real address are set aside before any rule reads them; the two sides of a bridge are joined by its own record, and the two sides of a mixer by a wallet on both |
 | [053](adr/ADR-053-windows-of-a-chain.md) | Every transfer between two moments: each slot is read, proved empty by the next block, or a gap |
 | [054](adr/ADR-054-links-from-other-programs.md) | Links that another program found in a window come in as proposals, once the chain states each payment again |
+| [055](adr/ADR-055-licences-under-tauri.md) | Zlib joins the allowed licences, and five named MPL-2.0 crates for the desktop app only (Tauri needs them) |
 
 ## Questions you'll get, and short answers
 
@@ -88,6 +89,6 @@
 - **How do you know it's fast?**
   - Budgets in 08-guardrails, measured in CI on a 5k/20k fixture, failing on a 10% regression.
 - **Licences?**
-  - The repo is Apache-2.0. Everything runtime is MIT, ISC, Apache-2.0, BSD, Unicode-3.0 or the Unlicense, checked in CI.
+  - The repo is Apache-2.0. Everything runtime is MIT, ISC, Apache-2.0, BSD, Unicode-3.0, Zlib or the Unlicense, checked in CI. The desktop app also carries five unchanged MPL-2.0 crates under Tauri (ADR-055).
   - Every file brought in from the fork or rugburn-client has an intake note recording where it came from and under which licence.
   - Copyleft projects are references only, and every bundled asset is credited in NOTICE.md.

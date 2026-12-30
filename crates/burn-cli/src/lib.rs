@@ -348,10 +348,23 @@ fn gap(
     }
 }
 
-/// `burn case init`: makes the folder and its `receipts/` and `transfers/`.
+/// Evidence is checked byte for byte, and Git for Windows rewrites line endings on checkout.
+const CASE_ATTRIBUTES: &str = "\
+# Evidence is checked byte for byte: git must not change its line endings.
+receipts/** -text
+transfers/** -text
+windows/** -text
+";
+
+/// `burn case init`: makes the folder and its `receipts/` and `transfers/`, and tells git to leave
+/// the bytes in them alone. A `.gitattributes` that is there stays as it is.
 pub fn case_init(dir: &Path, out: &mut dyn Write) -> Result<(), FetchError> {
     for sub in ["receipts", "transfers"] {
         fs::create_dir_all(dir.join(sub))?;
+    }
+    let attributes = dir.join(".gitattributes");
+    if !attributes.exists() {
+        fs::write(attributes, CASE_ATTRIBUTES)?;
     }
     writeln!(out, "Case folder ready at {}.", dir.display())?;
     Ok(())

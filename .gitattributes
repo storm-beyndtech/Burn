@@ -1,0 +1,4 @@
+# Text is kept with LF everywhere. Git for Windows would otherwise rewrite it on checkout, and the
+# receipts in the tests are checked byte for byte.
+* text=auto eol=lf
+*.response.json -text

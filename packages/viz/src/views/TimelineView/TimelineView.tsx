@@ -2,8 +2,10 @@ import {
   AGENT_RUN_RESULT_WORDS,
   type AgentRun,
   addressFits,
+  assetKey,
   type CaseIndex,
   nodeId,
+  unitsAt,
 } from "@burn/case-model";
 import { Amount, FilterChip, VisuallyHidden } from "@burn/ui";
 import {
@@ -38,7 +40,6 @@ import {
 } from "../../store/selection";
 import { release as letGo, onPlot, type Press, pressSpan } from "./brush";
 import {
-  assetOf,
   fullAt,
   heightOf,
   jobsIn,
@@ -584,12 +585,12 @@ export function TimelineView({
       const count = (side: Move["side"]) => money.filter((move) => move.side === side).length;
       const unsigned = money.filter(({ look }) => look === "reported").length;
       // Of one asset: two are never set against each other.
-      const [asset] = money.map(({ amount }) => assetOf(amount));
+      const [asset] = money.map(({ amount }) => assetKey(amount));
       const top = money
         .map(({ amount }) => amount)
-        .filter((amount) => assetOf(amount) === asset)
+        .filter((amount) => assetKey(amount) === asset)
         .reduce<Moved | null>(
-          (most, each) => (most && most.units >= each.units ? most : each),
+          (most, each) => (most && unitsAt(most) >= unitsAt(each) ? most : each),
           null,
         );
       setTip({

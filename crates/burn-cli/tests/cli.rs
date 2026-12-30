@@ -85,6 +85,14 @@ fn case_init_and_show() {
     assert_eq!(output.status.code(), Some(0));
     assert!(dir.join("receipts").is_dir() && dir.join("transfers").is_dir());
 
+    // Git leaves the evidence's bytes alone, and a file someone wrote is never replaced.
+    let attributes = dir.join(".gitattributes");
+    let written = fs::read_to_string(&attributes).unwrap();
+    assert!(written.contains("receipts/** -text"), "{written}");
+    fs::write(&attributes, "mine\n").unwrap();
+    burn(&["case", "init", dir.to_str().unwrap()]);
+    assert_eq!(fs::read_to_string(&attributes).unwrap(), "mine\n");
+
     let shown = burn(&["case", "show", dir.to_str().unwrap()]);
     assert_eq!(shown.status.code(), Some(0));
     assert!(stdout(&shown).contains("receipts: 0"));

@@ -1,3 +1,4 @@
+import type { WindowControls } from "@burn/shell";
 import { TooltipProvider } from "@burn/ui";
 import { selection } from "@burn/viz";
 import { useEffect, useState } from "react";
@@ -11,9 +12,15 @@ export interface AppProps {
   load?: () => Promise<LoadedCase>;
   /** What the case's layout is kept under. */
   name?: string;
+  /** What it is called until its own first note says, or when none does. */
+  title?: string;
+  /** Has the user pick another case. Without it there is no way to ask: the browser has none yet. */
+  onOpenCase?: () => void;
+  /** The window's own buttons, for the desktop's window (BW-08-03). */
+  controls?: WindowControls;
 }
 
-export function App({ load = loadSampleCase, name }: AppProps) {
+export function App({ load = loadSampleCase, name, title, onOpenCase, controls }: AppProps) {
   const [open, setOpen] = useState<CaseState>({ status: "loading" });
   useEffect(() => {
     let current = true;
@@ -38,7 +45,13 @@ export function App({ load = loadSampleCase, name }: AppProps) {
   return (
     <CaseContext.Provider value={open}>
       <TooltipProvider>
-        <CaseFrame views={views} {...(name !== undefined && { name })} />
+        <CaseFrame
+          views={views}
+          {...(name !== undefined && { name })}
+          {...(title !== undefined && { called: title })}
+          {...(onOpenCase && { onOpenCase })}
+          {...(controls && { controls })}
+        />
       </TooltipProvider>
     </CaseContext.Provider>
   );

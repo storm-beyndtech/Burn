@@ -69,6 +69,25 @@ describe("wallets in time", () => {
     expect(of(400n, "OTHER")).toBe(0);
   });
 
+  it("measures figures given as read by what they say, not by the digits they were written with", () => {
+    const move = lane(D)?.moves[0] as Move;
+    const read = (units: bigint, decimals: number) => ({
+      ...move,
+      look: "observed" as Move["look"],
+      amount: {
+        chain: "ethereum",
+        asset: "ETH",
+        units,
+        decimals,
+        displayed: true,
+      } as Move["amount"],
+    });
+    const [large, small] = [read(400n, 0), read(10_025n, 2)];
+    const full = fullAt([{ ...(lane(D) as (typeof lanes)[number]), moves: [large, small] }]);
+    expect(heightOf(large, full)).toBe(1);
+    expect(heightOf(small, full)).toBeCloseTo(Math.sqrt(100.25 / 400));
+  });
+
   it("gives a wallet the job the map gives it", () => {
     expect(jobsIn(index, [id(D)]).get(id(D))?.kind).toBe("end-of-trail");
   });

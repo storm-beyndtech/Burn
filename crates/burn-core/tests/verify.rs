@@ -220,6 +220,30 @@ fn pruned_history_is_unavailable_never_a_pass() {
 }
 
 #[test]
+fn an_endpoint_with_no_record_of_a_read_is_unavailable() {
+    let root = case("no-record");
+    let null = br#"{"jsonrpc":"2.0","result":null,"id":1}"#;
+    let reader = Scripted::stored(&root)
+        .answer(&root, SWAP, Ok(null.to_vec()))
+        .answer(&root, BLOCK, Ok(null.to_vec()));
+    let report = live(&root, &reader);
+    for digest in [SWAP, BLOCK] {
+        let ChainCheck::Unavailable(why) = &outcome(&report, digest).chain else {
+            panic!("expected unavailable for {digest}")
+        };
+        assert!(why.contains("no record"), "{why}");
+    }
+    assert_eq!(report.exit_code(), 3);
+
+    // One field gone from an answer that is there is still a contradiction.
+    let reader = Scripted::stored(&root).changed(&root, SWAP, &["result", "meta"], Json::Null);
+    assert!(matches!(
+        outcome(&live(&root, &reader), SWAP).chain,
+        ChainCheck::Mismatch(_)
+    ));
+}
+
+#[test]
 fn no_answer_is_unavailable() {
     let root = case("timeout");
     let reader = Scripted::stored(&root).answer(&root, SWAP, Err("timed out".into()));
@@ -364,7 +388,7 @@ fn json_lists_every_outcome() {
     assert_eq!(fields.get("exitCode"), Some(&Json::Number("3".into())));
     assert_eq!(
         fields.get("rules"),
-        Some(&Json::String("burn-compare/1".into()))
+        Some(&Json::String("burn-compare/2".into()))
     );
     let text = json.to_canonical();
     assert!(

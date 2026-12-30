@@ -146,7 +146,7 @@ fn a_fetched_case_verifies() {
     let (code, out) = run(Some(recorded()), &verify_args(&case, &["--rpc", "x"]));
     assert_eq!(code, exit::OK, "{out}");
     assert!(
-        out.contains("against Solana mainnet-beta (burn-compare/1)"),
+        out.contains("against Solana mainnet-beta (burn-compare/2)"),
         "{out}"
     );
     assert!(

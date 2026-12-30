@@ -17,6 +17,8 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test --filter=!@burn/fixtures && turbo test --filter=@burn/fixtures",
     "e2e": "turbo e2e",
+    "desktop:dev": "pnpm --filter @burn/desktop desktop:dev",
+    "desktop:build": "pnpm --filter @burn/desktop desktop:build",
     "workshop": "pnpm --filter @burn/workshop workshop",
     "test:stories": "turbo test:stories",
     "test:browser": "turbo test:browser",

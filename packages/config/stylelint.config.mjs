@@ -9,6 +9,7 @@ export default {
   ignoreFiles: [
     "../../**/node_modules/**",
     "../../**/dist/**",
+    "../../**/target/**",
     "../../**/coverage/**",
     "../../**/test-results/**",
     "../../**/storybook-static/**",

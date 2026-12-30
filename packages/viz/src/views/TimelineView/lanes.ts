@@ -1,4 +1,4 @@
-import type { CaseIndex, GraphEdge } from "@burn/case-model";
+import { assetKey, type CaseIndex, type GraphEdge, unitsAt } from "@burn/case-model";
 import { type Job, jobsOf } from "../../projections/jobs";
 import type { TimelineEvent } from "../../projections/timeline";
 
@@ -91,7 +91,7 @@ export function pickLanes(
     .sort((a, b) => a.first - b.first || (a.id < b.id ? -1 : 1));
 }
 
-export const assetOf = ({ chain, asset, decimals }: Moved) => `${chain}:${asset}:${decimals}`;
+const sizeOf = (amount: Moved) => Number(unitsAt(amount));
 
 /** A bar is full at the amount this share of the transfers stay under, so one giant can't flatten the rest. */
 const FULL_AT = 0.95;
@@ -102,10 +102,10 @@ export function fullAt(lanes: readonly WalletLane[]): Map<string, number> {
   for (const { moves } of lanes)
     for (const { look, amount } of moves) {
       if (look === "dust") continue;
-      const key = assetOf(amount);
+      const key = assetKey(amount);
       const all = amounts.get(key);
-      if (all) all.push(Number(amount.units));
-      else amounts.set(key, [Number(amount.units)]);
+      if (all) all.push(sizeOf(amount));
+      else amounts.set(key, [sizeOf(amount)]);
     }
   return new Map(
     [...amounts].map(([key, all]) => {
@@ -120,8 +120,8 @@ export function fullAt(lanes: readonly WalletLane[]): Map<string, number> {
  * small one still shows. Amounts of two assets are never set against each other.
  */
 export function heightOf({ amount }: Move, full: ReadonlyMap<string, number>): number {
-  const top = full.get(assetOf(amount)) ?? 0;
-  return top > 0 ? Math.min(1, Math.sqrt(Number(amount.units) / top)) : 0;
+  const top = full.get(assetKey(amount)) ?? 0;
+  return top > 0 ? Math.min(1, Math.sqrt(sizeOf(amount) / top)) : 0;
 }
 
 /** Each wallet's job as the map gives it: from every transfer of the case, dated or not. */
