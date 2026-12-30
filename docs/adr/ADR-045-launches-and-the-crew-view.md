@@ -1,6 +1,6 @@
 # ADR-045: The index reads launches, and the campaign view looks upstream
 
-- **Status:** accepted 2026-12-22
+- **Status:** accepted 2026-12-22, amended 2026-12-30
 - **Date:** 2026-12-22
 - **Deciders:** Storm (Victor Nwachukwu)
 
@@ -24,6 +24,16 @@ The campaign view asks one question no other view answers: **is it the same crew
 5. **What the case can't show is said.** A launch whose creator has no funding on record reads "no funding on record", which differs from "nothing shared".
 
 Buyers, promoters and exits stay out until the case holds token trades and off-chain posts.
+
+## Amendment, 2026-12-30: a row for each wallet
+Decision 2 drew launches as rows and wallets as columns. On cases with a hundred launches that was a long, mostly empty grid with the answer spread across it, and Storm called it weak and messy. A new layout was approved from a sketch:
+
+- **One row for each wallet behind more than one launch**, with a mark for each launch, first to last. The nearer the wallet is to the creator, the taller the mark.
+- **Under the rows, the open wallet's launches**, and the transfers from it down to the launch picked. The first wallet is open from the start.
+- **The launches that share nothing are one row**, with the reasons counted. It opens like the others, so what decision 5 says about each launch can still be read.
+- **Grey at rest.** Ember marks only the open wallet.
+
+What is claimed, the reach, what counts as a service and the analyst's word over it don't change, and neither does the projection.
 
 ## Alternatives considered
 - **Joining only wallets that come back in person:** empty for any crew that changes wallets.

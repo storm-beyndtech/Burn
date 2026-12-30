@@ -573,6 +573,17 @@ BW-06-59 comes from Storm on 2026-12-29: soften the orange of the busy wallets o
 - **Out of scope:** The colours; the graph (BW-06-58)
 - **Estimate:** XS
 
+BW-06-60 comes from Storm on 2026-12-30: the campaign page is weak and messy.
+
+### BW-06-60 · A campaign reads by wallet
+
+- **Goal:** The campaign view was a long grid of launches against wallets, mostly empty, with its answer spread across it. It becomes one row for each wallet behind more than one launch, with a mark for each launch, first to last, and under the rows the open wallet's launches and the transfers behind the one picked (ADR-045, amended). The projection doesn't change.
+- **Files touched:** `packages/viz/src/views/CampaignView/**`, `apps/web/e2e/views.spec.ts`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-C20, BW-06-34
+- **Acceptance:** On the crew fixture each mark is at its launch's place and taller the nearer the wallet is; the first wallet is open without anything being picked, so the lower half is never empty; the launches that share nothing are counted by reason and can be opened; a mark that rests on a transfer with no signature is broken; an undated launch is given no time; each list is one Tab stop; the launch desk draws at most 32 wallets and lists 50 launches until asked for more; ember is only on the open wallet (tests and pictures). Plus the Definition of Done.
+- **Out of scope:** Buyers, promoters and exits (ADR-045); saving the analyst's word to the case
+- **Estimate:** M
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
