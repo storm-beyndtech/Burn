@@ -1,4 +1,4 @@
-# ADR-050: MPL-2.0 and Zlib, for the crates under Tauri
+# ADR-054: MPL-2.0 and Zlib, for the crates under Tauri
 
 - **Status:** accepted
 - **Date:** 2026-12-29
