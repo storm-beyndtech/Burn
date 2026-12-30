@@ -1,6 +1,6 @@
 # ADR-054: Links from other programs come in as proposals
 
-- **Status:** proposed
+- **Status:** accepted 2026-12-30
 - **Date:** 2026-12-30
 - **Deciders:** Storm (Victor Nwachukwu)
 
