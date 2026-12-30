@@ -1,0 +1,50 @@
+{
+  "scan": {
+    "program": "pump",
+    "from": "2026-06-01T00:00:00Z"
+  },
+  "creations": [
+    {
+      "mint": "HxorG6jXs2jCtz7KgQrgTQt8uaLjktnrNxN7VU9Pcu9i",
+      "creator_or_fee_payer": "ACdJhYjdsytBxvxF2BXAzJEogtf118zM4adTfq7yTVrv",
+      "block_time": 1782115815,
+      "slot": 399609537,
+      "signature": "4Bjy5G19owWNMKgaBHE6rK6eoL8xFnJ2vSwdtprM12nYqqR5bdMBLryLy636cnfo8MxYqF86NWZaXLrTkr5Vv3RG"
+    },
+    {
+      "mint": "2MizgaQDqhPHubbV8vQbtfwCLpBXh3XPEwo9xQ4FEXF8",
+      "creator_or_fee_payer": "3N8i4dv9qp8oE2gCYXY6J8jSKoyjEj1ex4qKfNifky1P",
+      "block_time": 1782363780,
+      "slot": 400229450,
+      "signature": "5L4stP4inTdfXZfouUD53iGrMuUPMRjpKfHt2dzVhYYz9G33rUVmrEAd2sTQspc1hihMaTPC5fiiTXZTsfRAT48D"
+    },
+    {
+      "mint": "FscWPrr5gjKUALDRbFvwv6yxFeETiG3BC1PSkYe78Bjv",
+      "creator_or_fee_payer": "8viaCLqgs8yPrCz3LkfzzEzt6Qckrs4dP8yjAEA5jQ2D",
+      "block_time": 1782643983,
+      "slot": 400929957,
+      "signature": "5DQcYS8oicGox7c82EmS5M5q8X3YFkwvufsT9qUwbYWuPbJXSHgugTqTQmvaSDEQuxzugXswJRyWWnrVMaA8T9Pu"
+    },
+    {
+      "mint": "7fnGbUcSgQczvvSei5y9FgNXRym6ND91j6zSkaFVxqpq",
+      "creator_or_fee_payer": "GiVQ5QM81bZ6cADWxKiT3Tdbkih7vYfp16QQPWpY7Y4r",
+      "block_time": 1782871117,
+      "slot": 401497792,
+      "signature": "TPJw4Gsn64FC2sdTdQfVQawviXbhgpqyReduDmmoBnxpPwyjhKCYKu2VVY7kH5VJTxTU9qPTfpJZGxjpu8RigiW"
+    },
+    {
+      "mint": "J25Q5GgrQjhTQKM2D1TUCXCmFYxyH6M5TpiGU43aJZds",
+      "creator_or_fee_payer": "4f1b8R3g8iEgcFD4LLKzEYjbqTJSP7dg3X2ANeiyCqpG",
+      "block_time": 1783151923,
+      "slot": 402199807,
+      "signature": "3JfsGHt7R7x9ywAmWSaU2MKjaDenK8tsToGQVfVRhybTkpb7HqGiy11d9TbwdoiwBN2Z74prVHeZ76oS8MFmBVmx"
+    },
+    {
+      "mint": "JDFYhEjAuS3gZE9HPUa9EHPUNptdpsimBHQzfyZaJau8",
+      "creator_or_fee_payer": "A2W6KrrFcpiESFKiGdxYbiQc89M2ZCJTrpxFBWZ3RgHT",
+      "block_time": 1783386866,
+      "slot": 402787165,
+      "signature": "Z85EL9njSMfYgGGrfYtoYs9WLAbacQKAr5QkkuHrStqgG7ndNt7ssDy3ieAEvWHKXZkLbwpW4emBPS9cTfLjFW3"
+    }
+  ]
+}
