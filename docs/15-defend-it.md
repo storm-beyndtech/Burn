@@ -65,6 +65,7 @@
 | [053](adr/ADR-053-windows-of-a-chain.md) | Every transfer between two moments: each slot is read, proved empty by the next block, or a gap |
 | [054](adr/ADR-054-links-from-other-programs.md) | Links that another program found in a window come in as proposals, once the chain states each payment again |
 | [055](adr/ADR-055-licences-under-tauri.md) | Zlib joins the allowed licences, and five named MPL-2.0 crates for the desktop app only (Tauri needs them) |
+| [056](adr/ADR-056-code-reads-as-code.md) | Python, JavaScript, SQL, shell and the rest are coloured by CodeMirror's own parsers, in files and in notes (adds to 004 and 048) |
 
 ## Questions you'll get, and short answers
 

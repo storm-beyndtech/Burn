@@ -133,6 +133,15 @@ BW-09-08, BW-09-09, BW-09-C27 and BW-09-C28 come from Storm's review of the Insp
 - **Out of scope:** The operation projection's own totals, which nothing shows yet
 - **Estimate:** S
 
+### BW-09-14 · Code reads as code
+
+- **Goal:** A case's own tools and queries open with the colours of their language (ADR-056): Python, JavaScript, TypeScript, SQL, shell, PowerShell, HTML, CSS, YAML, TOML and Rust, beside JSON. Python, JavaScript and TypeScript fold too. Code blocks in notes take the same colours.
+- **Files touched:** `packages/viewers/src/CodeViewer/**`, `packages/viewers/src/MarkdownViewer/**`, `packages/viewers/package.json`
+- **Depends on:** BW-09-C18, BW-09-C19
+- **Acceptance:** Every language is coloured by the skin and its text is unchanged; a file with an unknown ending is plain text; a note's code block is coloured by the name it gives; what loads at the start of the app does not grow. Plus the Definition of Done.
+- **Out of scope:** Editing files, autocomplete and lint (M11)
+- **Estimate:** S
+
 ## Component tickets
 
 ### BW-09-C01 · Address (molecule)
