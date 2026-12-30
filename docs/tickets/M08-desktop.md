@@ -4,7 +4,7 @@ Tauri 2 wrapper, native folder access, custom title bar, native popout windows, 
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-08-C01, BW-08-C02, BW-08-C03 and BW-08-C04. The desktop app itself (BW-08-01 to BW-08-07) is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-08-C01, BW-08-C02, BW-08-C03 and BW-08-C04. The desktop app itself (BW-08-01 to BW-08-08) is part 2 and ships after M10.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -80,6 +80,15 @@ BW-08-07 comes from Storm on 2026-12-29: the front page should give people a gli
 - **Acceptance:** Every picture is of the app on the case in `examples/`, and nothing in it is real; the case says so in its first note; every command in the README runs; nothing is said to work that does not; links pass `pnpm docs:links`. Plus the Definition of Done.
 - **Out of scope:** The landing page; the waitlist
 - **Estimate:** M
+
+### BW-08-08 · A case's flow file, opened with its folder
+
+- **Goal:** A case folder that keeps its transfers in a flow file (`burn/*.json`, ADR-046) opens with them on the map and the graph, as the import would have written them. A flow file Burn cannot read says why in one line. The records of a fetched window stay out of the graph (ADR-053). A case with nothing dated shows no clock on its map.
+- **Files touched:** `apps/web/src/{folder-case.ts,folder-case.worker.ts,folder-case.test.tsx}`, `packages/viz/src/views/OperationMap/{OperationMap.tsx,OperationMap.module.css,OperationMap.test.tsx,README.md}`
+- **Depends on:** BW-08-06, BW-12-04, BW-05-15
+- **Acceptance:** A folder with a flow file draws its wallets and transfers, and its made records open like any file; other JSON is left alone; a broken flow file gives one line, not a dump; a case with wallets and no dated transfer shows no play bar and no time. Plus the Definition of Done.
+- **Out of scope:** Writing the records into the folder (BW-11-02); flow files of other chains than EVM
+- **Estimate:** S
 
 ## Component tickets
 
