@@ -171,4 +171,18 @@ test("a campaign launch's wallets are selected in the map and the graph, and it 
     "aria-pressed",
     "true",
   );
+
+  // The lower half takes what it is dragged to.
+  const lower = campaign.getByRole("region").last();
+  const before = (await lower.boundingBox())?.height ?? 0;
+  const divider = campaign.getByRole("separator", { name: "Resize" });
+  const line = await divider.boundingBox();
+  if (!line) throw new Error("the divider is drawn");
+  await page.mouse.move(line.x + line.width / 2, line.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(line.x + line.width / 2, line.y - 78, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Math.round(((await lower.boundingBox())?.height ?? 0) - before))
+    .toBeGreaterThan(60);
 });

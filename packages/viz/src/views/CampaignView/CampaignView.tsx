@@ -1,6 +1,7 @@
 import { type CaseIndex, type GraphEdgeOf, isReported } from "@burn/case-model";
 import { ScrollArea } from "@burn/ui";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   memo,
   type PointerEvent,
@@ -37,12 +38,15 @@ export interface CampaignViewState {
    * wallet, the launches that share nothing. Null opens the first wallet.
    */
   mark: { wallet: string; launch: string } | null;
+  /** The lower half's share of the height, once someone has dragged it. */
+  split: number | null;
 }
 
 export const defaultCampaignViewState: CampaignViewState = {
   steps: CREW_STEPS,
   aside: {},
   mark: null,
+  split: null,
 };
 
 export type CampaignViewProps = {
@@ -61,11 +65,16 @@ export type CampaignViewProps = {
 /** The most wallets drawn: those that count, then those set aside. The rest are counted in words. */
 const COUNTED = 24;
 const ASIDE = 8;
+/** And before more are asked for: enough to see who leads. */
+const FIRST = { counted: 6, aside: 2 };
 /** The most launches listed until more are asked for: each looks its transfers up. */
 const LISTED = 50;
 /** Past this many launches the dots between marks would run together, so only the marks are drawn. */
 const DOTTED = 160;
 const LAMPORTS = 1_000_000_000n;
+/** The least either half can be dragged to, as a share of the height, and a key's step. */
+const LEAST = 0.15;
+const STEP = 0.05;
 /** In place of a wallet: the launches that share nothing. No node has an empty id. */
 const NOTHING = "";
 
@@ -132,7 +141,10 @@ interface Picture {
   nothing: readonly CrewLaunch[];
 }
 
-function picture(projection: CrewProjection, state: CampaignViewState): Picture {
+function picture(
+  projection: CrewProjection,
+  state: Pick<CampaignViewState, "steps" | "aside">,
+): Picture {
   const columns = columnsWithin(projection, state);
   const linked = new Set(columns.flatMap(({ marks }) => marks.map(({ launch }) => launch)));
   return {
@@ -162,20 +174,15 @@ function headline(shown: Picture, launches: number): string {
     : `${number(level.length + 1)} wallets each stand behind ${behind}`;
 }
 
-/** What else there is: the other wallets, those set aside, and any the view leaves out. */
-function rest(shown: Picture, steps: number): string {
-  const { columns, drawn } = shown;
-  const counted = columns.filter(({ aside }) => !aside).length;
-  const others = counted - leaders(shown).length;
-  const aside = columns.length - counted;
+/** What the rows alone would hide: wallets left out, and transfers nobody can check. */
+function caveats({ columns, drawn }: Picture, steps: number, reported: number): string {
   const parts: string[] = [];
-  if (others > 0) parts.push(`${count(others, "other wallet")} behind more than one`);
-  if (aside > 0) parts.push(`${number(aside)} set aside`);
-  if (drawn.length < columns.length) {
-    parts.push(`showing ${number(drawn.length)} of ${number(columns.length)}`);
+  if (drawn.length < columns.length)
     // Money reaches everyone in a dense case, so a wallet behind most launches says little there.
-    if (steps > 0) parts.push("too many to single one out: try fewer steps");
-  }
+    parts.push(
+      `${number(columns.length - drawn.length)} other wallets left out${steps > 0 ? ": too many to single one out, try fewer steps" : ""}`,
+    );
+  if (reported > 0) parts.push(reportedWords(reported));
   return parts.join(" · ");
 }
 
@@ -499,15 +506,9 @@ function Detail({
   return (
     <section
       className={styles.detail}
+      data-low
       aria-label={label ? `Launches of ${label}` : "Nothing shared"}
     >
-      <header className={styles.detailHead}>
-        <h3 className={styles.heading}>
-          {label
-            ? `${label}, and the ${number(launches.length)} launches it stands behind`
-            : `${count(launches.length, "launch shares", "launches share")} nothing with another`}
-        </h3>
-      </header>
       <div className={styles.columns}>
         <ScrollArea className={styles.list}>
           <ul onKeyDown={rove}>
@@ -598,14 +599,16 @@ export function CampaignView({
   className,
 }: CampaignViewProps) {
   const [own, setOwn] = useState(defaultCampaignViewState);
+  const [all, setAll] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const state = given ?? own;
-  const { steps, aside, mark } = state;
+  const { steps, aside, mark, split } = state;
   const selectedIds = useSelection((s) => s.selectedIds, store);
   const hoveredId = useSelection((s) => s.hoveredId, store);
 
   const projection = useMemo(() => (index && !error ? projectCrew(index) : null), [index, error]);
   const shown = useMemo(
-    () => projection && picture(projection, { steps, aside, mark: null }),
+    () => projection && picture(projection, { steps, aside }),
     [projection, steps, aside],
   );
   /** Each launch by its place in time, the undated last. */
@@ -677,6 +680,14 @@ export function CampaignView({
     [store],
   );
 
+  const resize = (share: number) => change({ split: Math.min(1 - LEAST, Math.max(LEAST, share)) });
+  /** The share the lower half has now, dragged or not. */
+  const share = () => {
+    const box = root.current;
+    const low = box?.querySelector<HTMLElement>("[data-low]");
+    return split ?? (box && low ? low.offsetHeight / (box.offsetHeight || 1) : 0.5);
+  };
+
   const status = error
     ? "error"
     : !projection
@@ -697,19 +708,22 @@ export function CampaignView({
   else {
     const { launches } = projection;
     const chosen = new Set(selectedIds);
-    const more = rest(shown, steps);
+    const notes = caveats(shown, steps, projection.reported);
     const undated = launches.filter(({ time }) => time === null).length;
-    const firstAside = shown.drawn.findIndex((each) => each.aside);
+    const counted = shown.drawn.filter((each) => !each.aside);
+    const few = [
+      ...counted.slice(0, FIRST.counted),
+      ...shown.drawn.slice(counted.length, counted.length + FIRST.aside),
+    ];
+    // The open wallet is always among the rows.
+    const rows = all || (column && !few.includes(column)) ? shown.drawn : few;
+    const firstAside = rows.findIndex((each) => each.aside);
     body = (
       <>
         <header className={styles.header}>
-          <div className={styles.answer} aria-live="polite" data-testid="campaign-summary">
-            <h2 className={styles.heading}>{headline(shown, launches.length)}</h2>
-            <p className={styles.under}>
-              derived from launch lists and transfers{more && ` · ${more}`}
-              {projection.reported > 0 && ` · ${reportedWords(projection.reported)}`}
-            </p>
-          </div>
+          <h2 className={styles.heading} aria-live="polite" data-testid="campaign-summary">
+            {headline(shown, launches.length)}
+          </h2>
           {/* biome-ignore lint/a11y/useSemanticElements: a run of toggles in a header, not a form's fieldset. */}
           <div className={styles.reach} role="group" aria-label="How far upstream to look">
             <span className={styles.reachName} aria-hidden="true">
@@ -749,7 +763,7 @@ export function CampaignView({
                 </tr>
               </thead>
               <tbody onKeyDown={rove}>
-                {shown.drawn.map((each, at) => (
+                {rows.map((each, at) => (
                   <Row
                     key={each.backer.id}
                     column={each}
@@ -767,7 +781,7 @@ export function CampaignView({
                     data-testid="campaign-nothing"
                     data-open={column === null}
                     data-aside="true"
-                    data-parted={firstAside < 0 && shown.drawn.length > 0}
+                    data-parted={firstAside < 0 && rows.length > 0}
                   >
                     <th scope="row" className={styles.name}>
                       <button
@@ -789,8 +803,46 @@ export function CampaignView({
                 )}
               </tbody>
             </table>
+            {(rows.length < shown.drawn.length || notes) && (
+              <p className={styles.notes} data-testid="campaign-notes">
+                {rows.length < shown.drawn.length && (
+                  <button type="button" className={styles.quiet} onClick={() => setAll(true)}>
+                    Show {number(shown.drawn.length - rows.length)} more
+                  </button>
+                )}
+                {notes && <span className={styles.note}>{notes}</span>}
+              </p>
+            )}
           </div>
         </ScrollArea>
+        {/* biome-ignore lint/a11y/useSemanticElements: a divider that is dragged, not a rule in a text. */}
+        <div
+          role="separator"
+          aria-label="Resize"
+          aria-orientation="horizontal"
+          aria-valuemin={LEAST * 100}
+          aria-valuemax={(1 - LEAST) * 100}
+          aria-valuenow={Math.round((split ?? 0.5) * 100)}
+          tabIndex={0}
+          className={styles.divider}
+          title="Drag to resize, double-click to reset"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const box = root.current?.getBoundingClientRect();
+            if (box?.height && event.currentTarget.hasPointerCapture(event.pointerId))
+              resize((box.bottom - event.clientY) / box.height);
+          }}
+          onDoubleClick={() => change({ split: null })}
+          onKeyDown={(event) => {
+            const by = event.key === "ArrowUp" ? STEP : event.key === "ArrowDown" ? -STEP : 0;
+            if (by === 0) return;
+            event.preventDefault();
+            resize(share() + by);
+          }}
+        />
         <Detail
           key={column?.backer.id ?? NOTHING}
           index={index}
@@ -809,12 +861,15 @@ export function CampaignView({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a named region of the panel, not a form's fieldset.
     <div
+      ref={root}
       role="group"
       aria-label="Campaign"
       aria-busy={status === "loading"}
       className={classes(styles.root, className)}
       data-testid="campaign-view"
       data-state={status}
+      data-split={split === null ? undefined : ""}
+      style={split === null ? undefined : ({ "--share": `${split * 100}%` } as CSSProperties)}
     >
       {body}
     </div>

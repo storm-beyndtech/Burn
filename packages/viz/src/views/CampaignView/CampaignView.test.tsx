@@ -50,6 +50,7 @@ function setup(props: Partial<CampaignViewProps> = {}, store = createSelectionSt
   return store;
 }
 const summary = () => screen.getByTestId("campaign-summary");
+const notes = () => screen.getByTestId("campaign-notes");
 const wallets = () => screen.getAllByTestId("campaign-wallet");
 const nothing = () => screen.getByTestId("campaign-nothing");
 const launches = () => screen.getAllByTestId("campaign-launch");
@@ -67,7 +68,6 @@ describe("CampaignView", () => {
   it("says one wallet stands behind 8 of 12 launches, and sets the service aside with its count", () => {
     setup();
     expect(summary()).toHaveTextContent("WAL-001 stands behind 8 of 12 launches");
-    expect(summary()).toHaveTextContent("· 1 set aside");
     const [first, second, ...others] = wallets();
     expect(others).toHaveLength(0);
     expect(first).toHaveAttribute("data-aside", "false");
@@ -255,18 +255,23 @@ describe("CampaignView", () => {
 
   it("draws a dense case's nearest wallets, says how many it leaves out, and lists 50 launches", () => {
     setup({ index: desk });
+    // The nearest first, and the rest when they are asked for.
+    expect(wallets()).toHaveLength(8);
+    fireEvent.click(button("Show 24 more"));
     expect(wallets()).toHaveLength(32);
     // Several are level at the top, so none is named.
     expect(summary()).toHaveTextContent(/\d+ wallets each stand behind 119 of 120 launches/);
-    expect(summary()).toHaveTextContent(/showing 32 of 1,825 · too many to single one out/);
+    expect(notes()).toHaveTextContent("1,793 other wallets left out: too many to single one out");
     expect(launches()).toHaveLength(50);
     fireEvent.click(button("69 more"));
     expect(launches()).toHaveLength(119);
     cleanup();
     setup({ index: desk, state: { ...defaultCampaignViewState, steps: 0 } });
     expect(summary()).toHaveTextContent("WAL-016 stands behind 10 of 120 launches");
-    expect(summary()).toHaveTextContent("20 other wallets behind more than one");
+    expect(wallets()).toHaveLength(6);
+    fireEvent.click(button("Show 15 more"));
     expect(wallets()).toHaveLength(21);
+    expect(screen.queryByTestId("campaign-notes")).toBeNull();
     expect(wallets()[0]).toHaveTextContent("launched them itself");
     expect(reason()).toHaveTextContent(/^WAL-016 is the creator of/);
   }, 30_000);
@@ -274,14 +279,47 @@ describe("CampaignView", () => {
   it("breaks a mark that rests on a transfer with no signature, and says which it is", () => {
     setup();
     const whole = marksOf(rowOf("WAL-001")).length;
-    expect(summary()).not.toHaveTextContent("no signature");
+    expect(screen.queryByTestId("campaign-notes")).toBeNull();
     cleanup();
     setup({ index: buildIndex(unsignedTransfers(crew.files)) });
-    expect(summary()).toHaveTextContent(/transfers reported, no signature/);
+    expect(notes()).toHaveTextContent(/transfers reported, no signature/);
     // Each is drawn as its two ends.
     expect(marksOf(rowOf("WAL-001"))).toHaveLength(whole * 2);
     expect(reason()).toHaveTextContent("2 transfers reported, no signature");
     expect(within(reason()).getAllByText(/UTC, no signature/)).toHaveLength(2);
+  });
+
+  it("gives the lower half what it is dragged to, within limits, and all of it back", () => {
+    const onStateChange = vi.fn();
+    setup({ onStateChange });
+    const view = screen.getByTestId("campaign-view");
+    const divider = screen.getByRole("separator", { name: "Resize" });
+    const share = () => view.style.getPropertyValue("--share");
+    vi.spyOn(view, "getBoundingClientRect").mockReturnValue({
+      bottom: 900,
+      height: 800,
+    } as DOMRect);
+    let held = false;
+    Object.assign(divider, {
+      setPointerCapture: () => {
+        held = true;
+      },
+      hasPointerCapture: () => held,
+    });
+    expect(share()).toBe("");
+    // Passing over it moves nothing.
+    fireEvent.pointerMove(divider, { clientY: 300 });
+    expect(share()).toBe("");
+    fireEvent.pointerDown(divider);
+    fireEvent.pointerMove(divider, { clientY: 300 });
+    expect(share()).toBe("75%");
+    expect(onStateChange).toHaveBeenLastCalledWith({ ...defaultCampaignViewState, split: 0.75 });
+    fireEvent.pointerMove(divider, { clientY: 0 });
+    expect(share()).toBe("85%");
+    fireEvent.keyDown(divider, { key: "ArrowDown" });
+    expect(Number.parseFloat(share())).toBeCloseTo(80);
+    fireEvent.doubleClick(divider);
+    expect(share()).toBe("");
   });
 
   it("never says who owns a wallet", () => {
