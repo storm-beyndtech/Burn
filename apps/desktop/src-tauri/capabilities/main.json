@@ -1,12 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "What the page may ask of the machine: to have its user pick a case folder, and to list and read what is in it. It never names a folder itself, and nothing here writes.",
+  "description": "What the page may ask of the machine: to have its user pick a case folder, and to list and read what is in it. It never names a folder itself, and nothing here writes. The rest moves its own window.",
   "windows": ["main"],
   "permissions": [
     "allow-pick-case",
     "allow-last-case",
     "allow-list-files",
-    "allow-read-file"
+    "allow-read-file",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close"
   ]
 }

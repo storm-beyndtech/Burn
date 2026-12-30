@@ -79,8 +79,8 @@ jobs:
           persist-credentials: false
       - name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
-      # The crate embeds the web build; checking it needs only the folder.
-      - run: mkdir -p ../../web/dist
+      # The crate embeds the page; checking it needs only the folder.
+      - run: mkdir -p ../dist
         shell: bash
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
