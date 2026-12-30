@@ -14,10 +14,10 @@ Estimates: **XS** ≤ 1 hour, **S** ≤ half a day, **M** ≤ 1 day, **L** ≤ 2
 
 ### BW-08-01 · Tauri app scaffold
 
-- **Goal:** `apps/desktop`: Burn in a window of its own (Tauri 2), showing the web build. The crate is a Cargo workspace of its own, with its own `deny.toml`, so the licences ADR-054 allows for Tauri stay out of the core. The page may ask nothing of the machine yet, and its content policy lets it load only what the app carries.
+- **Goal:** `apps/desktop`: Burn in a window of its own (Tauri 2), showing the web build. The crate is a Cargo workspace of its own, with its own `deny.toml`, so the licences ADR-055 allows for Tauri stay out of the core. The page may ask nothing of the machine yet, and its content policy lets it load only what the app carries.
 - **Files touched:** `apps/desktop/**`, `package.json` (`desktop:dev`, `desktop:build`), `pnpm-lock.yaml`, `deny.toml`, `biome.json` and `.gitignore` (what Tauri writes), `.github/workflows/ci.yml` (the crate is checked on Windows, its licences with the others)
 - **Depends on:** M7
-- **Acceptance:** `pnpm desktop:dev` opens the app on Windows; the built app draws the sample case with nothing refused by its content policy; `cargo deny` passes for both workspaces and fails on an MPL-2.0 crate ADR-054 does not name. Plus the Definition of Done.
+- **Acceptance:** `pnpm desktop:dev` opens the app on Windows; the built app draws the sample case with nothing refused by its content policy; `cargo deny` passes for both workspaces and fails on an MPL-2.0 crate ADR-055 does not name. Plus the Definition of Done.
 - **Out of scope:** Signing
 - **Estimate:** M
 
