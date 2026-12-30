@@ -1,11 +1,11 @@
 # cargo-deny: licences, bans, sources and advisories for the desktop app.
-# The licences of the core (12-agent-rules), and five named crates under Tauri (ADR-054).
+# The licences of the core (12-agent-rules), and five named crates under Tauri (ADR-055).
 # Anything else fails.
 
 [graph]
 all-features = true
 # Windows is what is built today, and macOS brings nothing more. Linux isn't here: its webview brings
-# a crate under Apache-2.0 WITH LLVM-exception, which is decided before a Linux build (ADR-054).
+# a crate under Apache-2.0 WITH LLVM-exception, which is decided before a Linux build (ADR-055).
 targets = [
   "x86_64-pc-windows-msvc",
   "aarch64-pc-windows-msvc",
