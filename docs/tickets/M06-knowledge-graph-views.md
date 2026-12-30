@@ -604,6 +604,17 @@ BW-06-61 and BW-06-62 come from Storm on 2026-12-30: the campaign page still loo
 - **Out of scope:** New types of link
 - **Estimate:** XS
 
+BW-06-63 was found on 2026-12-30 while looking at a real case.
+
+### BW-06-63 · A strip that keeps its dates
+
+- **Goal:** In the timeline's slim strip, a case with both observations and public statements gave each a row, and the second one pushed the dates out of sight. There they share one row: a ring and a square already tell them apart.
+- **Files touched:** `packages/viz/src/views/TimelineView/**`, `apps/workshop/__vis__/**`
+- **Depends on:** BW-06-39
+- **Acceptance:** With observations and statements the strip is no taller than its panel, and both stand on one rail (test); opened up, each keeps its own lane. Plus the Definition of Done.
+- **Out of scope:** The timeline opened up
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-06-C01 · Badge (atom)
