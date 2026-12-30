@@ -8,7 +8,6 @@ import {
   Toolbar,
   ToolbarGroup,
 } from "@burn/ui";
-import { json } from "@codemirror/lang-json";
 import {
   codeFolding,
   ensureSyntaxTree,
@@ -24,15 +23,14 @@ import { gunzip, isGzip } from "../gunzip";
 import type { ViewerProps } from "../types";
 import { textOf, useFile } from "../useFile";
 import styles from "./CodeViewer.module.css";
-
-export type CodeLanguage = "json" | "text";
+import { type CodeLanguage, folding, grammarOf, languageOf } from "./languages";
 
 export type CodeViewerProps = {
   /** The file's name: the pane's title, and what a screen reader calls the text. */
   title: string;
   /** The file as it is, never reformatted. */
   text: string;
-  /** `json` has colours and folds. `text` has neither. */
+  /** Which colours it takes, and whether its blocks fold. `text` has neither. */
   language?: CodeLanguage;
   readOnly?: boolean;
   /** Only the text, for a few lines inside another pane: no title, line numbers or folds. */
@@ -114,9 +112,8 @@ function Editor({ title, text, language, readOnly, bare, onChange, place, view }
         marked,
         bare ? [] : lineNumbers(),
         EditorView.lineWrapping,
-        language === "json"
-          ? [json(), bare ? [] : [codeFolding(), foldGutter(), keymap.of(foldKeymap)]]
-          : [],
+        grammarOf(language) ?? [],
+        folding.has(language) && !bare ? [codeFolding(), foldGutter(), keymap.of(foldKeymap)] : [],
         EditorState.readOnly.of(readOnly),
         EditorView.editable.of(!readOnly),
         EditorView.contentAttributes.of({
@@ -148,7 +145,6 @@ function Editor({ title, text, language, readOnly, bare, onChange, place, view }
     made.dispatch({ changes: { from: 0, to: made.state.doc.length, insert: text } });
   }, [text, title, language, readOnly, bare, view]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the line is looked for in the text once it is in.
   useEffect(() => {
     if (view.current && place?.line !== undefined && text !== "") goTo(view.current, place.line);
   }, [place, text, view]);
@@ -221,10 +217,6 @@ export function CodeViewer({
     </article>
   );
 }
-
-/** By the ending, and for `page.json.gz` by the ending of what is inside. One value a line is JSON too. */
-export const languageOf = (path: string): CodeLanguage =>
-  /\.(?:json|jsonl|ndjson|canvas)(?:\.gz)?$/i.test(path) ? "json" : "text";
 
 async function unpackedText(bytes: Uint8Array): Promise<string> {
   const text = textOf(await gunzip(bytes));

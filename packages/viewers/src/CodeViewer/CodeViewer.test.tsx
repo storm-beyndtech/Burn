@@ -6,7 +6,8 @@ import { TooltipProvider } from "@burn/ui";
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CodeTab, CodeViewer, type CodeViewerProps, languageOf } from "./CodeViewer";
+import { CodeTab, CodeViewer, type CodeViewerProps } from "./CodeViewer";
+import { type CodeLanguage, languageNamed, languageOf } from "./languages";
 
 afterEach(cleanup);
 
@@ -39,6 +40,30 @@ describe("CodeViewer", () => {
     expect(document.querySelectorAll(".cm-line span")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Fold all" })).toBeNull();
     expect(editor().state.doc.toString()).toBe(text);
+  });
+
+  it.each<[CodeLanguage, string, string]>([
+    ["python", "def tally(rows):\n    # by day\n    return 5000\n", "def"],
+    ["javascript", "export const fee = 5000; // lamports\n", "export"],
+    ["typescript", "const fee: bigint = 5000n;\n", "const"],
+    ["sql", "select wallet from transfers where amount > 5000\n", "select"],
+    ["shell", "# run it\nif [ -f a ]; then echo done; fi\n", "if"],
+    ["powershell", "if ($a) { Write-Output 'done' }\n", "if"],
+    ["html", '<p class="a">done</p>\n', "p"],
+    ["css", "a { color: red; }\n", "red"],
+    ["yaml", "status: true # reviewed\n", "status"],
+    ["toml", "[case]\nopen = true\n", "true"],
+    ["rust", "fn main() { let fee = 5000; }\n", "fn"],
+  ])("colours %s, and never changes its text", (language, source, word) => {
+    render(view({ text: source, language }));
+    const coloured = [...document.querySelectorAll(".cm-line span")].map((s) => s.textContent);
+    expect(coloured).toContain(word);
+    expect(editor().state.doc.toString()).toBe(source);
+    // Its outline is JSON's own; the marks beside the lines fold a block where blocks are known.
+    expect(screen.queryByRole("button", { name: "Fold all" })).toBeNull();
+    expect(document.querySelector(".cm-foldGutter") !== null).toBe(
+      ["python", "javascript", "typescript"].includes(language),
+    );
   });
 
   it("shows only the text when it is bare", () => {
@@ -146,6 +171,23 @@ describe("a file in a tab", () => {
     expect(read).toHaveBeenCalledExactlyOnceWith("receipts/a.response.json");
     expect(screen.getByTestId("code-viewer")).toHaveAttribute("data-language", "json");
     expect(languageOf("data/transfers.csv")).toBe("text");
+    expect(languageOf("tools/tally.py")).toBe("python");
+    expect(languageOf("tools/rpc.MJS")).toBe("javascript");
+    expect(languageOf("queries/buyers.sql")).toBe("sql");
+    expect(languageOf("tools/run.sh")).toBe("shell");
+    expect(languageOf("data/raw/MANIFEST.sha256")).toBe("text");
+    expect(languageOf("README")).toBe("text");
+    // A name every object has is not a language.
+    expect(languageOf("a.constructor")).toBe("text");
+    // A note names a block by either.
+    expect(["python", "py", "Bash", "sh", "words", ""].map(languageNamed)).toEqual([
+      "python",
+      "python",
+      "shell",
+      "shell",
+      "text",
+      "text",
+    ]);
   });
 
   it("shows what is inside a .gz, and never several files as one", async () => {

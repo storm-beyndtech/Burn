@@ -1,6 +1,6 @@
 # ADR-048: Notes are read, and later edited, on one CodeMirror page
 
-- **Status:** accepted 2026-12-28. Changes ADR-004: CodeMirror stays, Shiki goes
+- **Status:** accepted 2026-12-28. Changes ADR-004: CodeMirror stays, Shiki goes. ADR-056 (2026-12-30) colours the other languages
 - **Date:** 2026-12-28
 - **Deciders:** Storm (Victor Nwachukwu)
 

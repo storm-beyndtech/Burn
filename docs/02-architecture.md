@@ -238,7 +238,7 @@ Each library is fenced to one place by lint, so swapping one later touches one p
 | @tanstack/react-table, @tanstack/react-virtual | MIT | Not installed. The table is our own code (ADR-049) |
 | cmdk | MIT | `ui/organisms/CommandPalette` |
 | sonner | MIT | `ui/molecules/Toast` |
-| @codemirror/*, @lezer/* | MIT | `packages/viewers`, `themes/skins/codemirror.ts` |
+| @codemirror/*, @lezer/* | MIT | `packages/viewers`, `themes/skins/codemirror.ts`. The languages are listed in ADR-056 |
 | shiki | MIT | Not installed. Code takes the CodeMirror skin (ADR-048) |
 | unified, remark-*, rehype-* | MIT | Not installed. `@lezer/markdown` reads notes (ADR-048) |
 | sigma | MIT | `packages/viz` |

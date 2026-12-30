@@ -42,6 +42,14 @@ describe("MarkdownViewer", () => {
     expect(lines()).toEqual(["a b c d *e* & [f] g <!-- j -->"]);
   });
 
+  it("colours a code block by the language it names, and leaves an unknown one plain", () => {
+    const coloured = () =>
+      [...document.querySelectorAll(".cm-line span")].map((s) => s.textContent);
+    page("```py\ndef tally():\n    return 1\n```\n\n```words\ndef tally\n```");
+    expect(coloured().filter((word) => word === "def")).toHaveLength(1);
+    expect(coloured()).toContain("return");
+  });
+
   it("numbers, bullets and ticks a list, a step in for each level", () => {
     page("- one\n  1. two\n- [x] three\n- [ ] four");
     expect(lines()).toEqual(["•one", "1.two", "three", "four"]);

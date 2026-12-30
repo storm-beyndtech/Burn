@@ -1,11 +1,11 @@
 import { type ClaimBlock, parseClaimBlocks, parseFrontmatter } from "@burn/case-model";
-import { jsonLanguage } from "@codemirror/lang-json";
 import { highlightingFor } from "@codemirror/language";
 import type { EditorState, Range } from "@codemirror/state";
 import { Decoration, type DecorationSet } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { highlightTree, type Tag } from "@lezer/highlight";
 import { GFM, type MarkdownConfig, parser } from "@lezer/markdown";
+import { grammarOf, languageNamed } from "../CodeViewer/languages";
 import type { CaseLinks } from "../links";
 import {
   dressed,
@@ -250,8 +250,9 @@ export function dress(state: EditorState, { path, links, plain = false, place }:
         dressLine(doc.lineAt(close.from).from, "md-blank");
         hide(close.from, close.to);
       }
-      if (!first || !last || !info || !/^jsonl?$/i.test(text.slice(info.from, info.to))) return;
-      const tree = jsonLanguage.parser.parse(text.slice(first.from, last.to));
+      const grammar = info && grammarOf(languageNamed(text.slice(info.from, info.to)));
+      if (!first || !last || !grammar) return;
+      const tree = grammar.parser.parse(text.slice(first.from, last.to));
       const style = (tags: readonly Tag[]) => highlightingFor(state, tags);
       highlightTree(tree, { style }, (from, to, look) =>
         pieces.push({ from: first.from + from, to: first.from + to, look }),

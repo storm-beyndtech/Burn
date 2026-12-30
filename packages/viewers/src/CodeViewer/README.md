@@ -12,7 +12,7 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 | ---------- | ------------------------ | -------- | ----------------------------------------------------------------------------------- |
 | `title`    | `string`                 | required | The file's name: the pane's title, and the text's accessible name                   |
 | `text`     | `string`                 | required | The file as it is, never reformatted                                                |
-| `language` | `'json' \| 'text'`       | `'text'` | `json` has colours and folds, also for one value a line (`.jsonl`)                  |
+| `language` | `CodeLanguage`           | `'text'` | Its colours. JSON, Python, JavaScript and TypeScript also fold                      |
 | `readOnly` | `boolean`                | `true`   |                                                                                     |
 | `bare`     | `boolean`                | `false`  | Only the text, for a few lines inside another pane: no title, line numbers or folds |
 | `untitled` | `boolean`                | `false`  | No header, under one that another viewer shows                                      |
@@ -21,6 +21,8 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 | `loading`  | `boolean`                | `false`  | Holds the place                                                                     |
 | `error`    | `string`                 | –        | The error itself. It shows over `loading` and the text                              |
 | `onRetry`  | `() => void`             | –        | Leave it out when trying again can't help                                           |
+
+**Languages** (`languages.ts`, ADR-056): JSON, Python, JavaScript, TypeScript, SQL, shell, PowerShell, HTML and XML, CSS, YAML, TOML and Rust, by the file's ending. Any other file is plain text. A code block in a note takes the same colours, by the name the note gives it.
 
 `CodeTab` is the viewer in a tab, as the registry has it. It takes any file no other viewer does, and says so when one isn't UTF-8 text. A `.gz` opens as the file inside it; one with several files inside (`.tar.gz`) says so.
 
@@ -38,7 +40,7 @@ CodeMirror 6 read-only (editable for notes later) with the token theme and foldi
 
 ## Keyboard
 
-Tab reaches the fold buttons, then the text, and leaves it again. In JSON, `Ctrl+Shift+[` folds at the caret and `Ctrl+Shift+]` unfolds.
+Tab reaches the fold buttons, then the text, and leaves it again. Where blocks fold, `Ctrl+Shift+[` folds at the caret and `Ctrl+Shift+]` unfolds.
 
 ## Accessibility
 
