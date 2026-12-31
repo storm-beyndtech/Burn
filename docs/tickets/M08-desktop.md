@@ -101,7 +101,7 @@ BW-08-07 comes from Storm on 2026-12-29: the front page should give people a gli
 
 ### BW-08-10 · A fetch that tells each step
 
-- **Goal:** `burn fetch` printed its lines as it went, so nothing else could show how far it was. It now tells each step to whoever calls it, and that caller can stop it there. What the command prints does not change.
+- **Goal:** `burn fetch` printed its lines as it went, so nothing else could show how far it was. It now tells each step to whoever calls it, and that caller can stop it there. What the command prints does not change, except that an endpoint it can't reach is said in plain words.
 - **Files touched:** `crates/burn-cli/src/{lib,window,http}.rs`, `crates/burn-cli/tests/fetch.rs`
 - **Depends on:** BW-05-07, ADR-058
 - **Acceptance:** The steps, printed, are the command's own lines (test); a fetch that is stopped leaves whole receipts in the case (test); no error names a flag the app doesn't have. Plus the Definition of Done.
