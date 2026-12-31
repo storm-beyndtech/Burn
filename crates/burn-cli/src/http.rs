@@ -68,6 +68,17 @@ fn wait_before(attempt: u32, first: Duration, headers: &HeaderMap) -> Duration {
         .min(LONGEST_WAIT)
 }
 
+/// Why a request got no answer at all, in words for whoever is reading, and never with the URL.
+fn why_unsent(error: reqwest::Error) -> String {
+    if error.is_timeout() {
+        "the endpoint took too long to answer".into()
+    } else if error.is_connect() {
+        "couldn't reach the endpoint; check the connection and the URL".into()
+    } else {
+        error.without_url().to_string()
+    }
+}
+
 impl Transport for HttpTransport {
     async fn post(&self, body: &[u8]) -> Result<Vec<u8>, String> {
         let mut attempt = 0;
@@ -79,7 +90,7 @@ impl Transport for HttpTransport {
                 .body(body.to_vec())
                 .send()
                 .await
-                .map_err(|e| e.without_url().to_string())?;
+                .map_err(why_unsent)?;
             if response.status() != StatusCode::TOO_MANY_REQUESTS || attempt == RETRIES {
                 break response;
             }
