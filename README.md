@@ -57,7 +57,7 @@ The graph holds everything at once: wallets, transfers, notes, claims and the li
 - **Observed, derived and hypothesis are never mixed.** Each claim says which it is, everywhere it appears.
 - **What's missing is shown.** A claim without its transaction is a gap, in red. It is never quietly dropped.
 - **Chain reads can be checked again.** When Burn reads the chain it keeps the exact answer and its hash as a receipt. `burn verify` reads the chain again and says whether each receipt still holds. Anyone with a Solana endpoint can run it.
-- **Your case stays yours.** A case is a folder of Markdown, CSV and JSON on your machine. The desktop app reads it and never writes to it.
+- **Your case stays yours.** A case is a folder of Markdown, CSV and JSON on your machine. Opening it changes nothing in it. The desktop app writes to a case only when you ask it to read a wallet, and never changes a file that is there.
 
 ## What works today
 
@@ -67,6 +67,7 @@ The graph holds everything at once: wallets, transfers, notes, claims and the li
 | Files, search, command palette, and a layout you can split and rearrange | Working                               |
 | Readers for Markdown, tables, JSON, code and images                      | Working                               |
 | `burn fetch` and `burn verify`, on Solana                                | Working                               |
+| Reading a wallet from inside the desktop app                             | Working on Windows                    |
 | `burn-mcp`, for AI agents                                                | Working                               |
 | Desktop app that opens case folders                                      | Working on Windows, built from source |
 | Editing notes in the app, and one-click traces                           | Next                                  |
@@ -103,7 +104,7 @@ cargo run -p burn-cli -- fetch --chain solana --rpc "$SOLANA_RPC_URL" --case my-
 cargo run -p burn-cli -- verify my-case --rpc "$SOLANA_RPC_URL"
 ```
 
-Burn never prints or stores your endpoint.
+The command line never prints or stores your endpoint. The desktop app keeps it in Windows' own password store, and forgets it when you say so. It is never written into a case.
 
 ## Light, if you prefer
 
