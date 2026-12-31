@@ -75,6 +75,7 @@ export function joining(page: Document, send: typeof fetch) {
       button.textContent = "Sending";
       let status = 0;
       let wait: string | null = null;
+      let emailed = false;
       try {
         const answer = await send(form.action, {
           method: "POST",
@@ -89,6 +90,8 @@ export function joining(page: Document, send: typeof fetch) {
         });
         status = answer.status;
         wait = answer.headers.get("Retry-After");
+        if (status === 201)
+          emailed = (await answer.json().catch(() => null))?.confirmation_email === true;
       } catch {
         // No answer at all: said below, like any other failure.
       }
@@ -98,8 +101,7 @@ export function joining(page: Document, send: typeof fetch) {
         done.className = "joined";
         done.tabIndex = -1;
         done.setAttribute("role", "status");
-        done.textContent =
-          "You are on the Burn Workstation waitlist. We will contact you by email.";
+        done.textContent = `You are on the Burn Workstation waitlist. We will contact you by email.${emailed ? " A confirmation is on its way." : ""}`;
         form.replaceWith(done);
         done.focus();
         return;

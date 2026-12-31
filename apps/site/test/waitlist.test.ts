@@ -35,6 +35,19 @@ describe("the waitlist form", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("speaks of a confirmation only when one was sent", async () => {
+    answers(201);
+    fill();
+    await submit();
+    expect(at("[role=status]").textContent).not.toContain("confirmation");
+    document.body.innerHTML = waitlist("landing");
+    joining(document, send);
+    send.mockResolvedValueOnce(Response.json({ confirmation_email: true }, { status: 201 }));
+    fill();
+    await submit();
+    expect(at("[role=status]").textContent).toContain("A confirmation is on its way.");
+  });
+
   it("names what is missing, and goes to the first", async () => {
     await submit();
     expect(send).not.toHaveBeenCalled();
