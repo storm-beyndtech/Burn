@@ -22,6 +22,7 @@ The order follows four rules:
 | 10–12 | The agent harness, automated and analyst workflows, and Base as the second chain |
 | 13–18 | Work modes, signed releases, the novice mode, browser folders, heatmap and Sankey, the theme importer |
 | 19 and 20 | Optional |
+| 21 | The public site: front page, docs and waitlist |
 
 **Changed in this revision (8 December 2026):**
 - The order is the one Storm accepted in the milestone proposal: map and timeline right after verify, desktop at 8, the harness at 10, workflows at 11, the second chain at 12. An earlier draft of this page had moved them later; that draft is withdrawn.
@@ -66,6 +67,7 @@ Within a milestone, the order is setup tickets (configs, registries, schemas), t
 | 18 | VS Code theme importer | Map VS Code colour themes onto our tokens, bundle four more themes, and port Catppuccin Mocha and Latte. | no |
 | 19 | Terminal pane (optional) | xterm.js in a dock group, only if a real use shows up. | yes |
 | 20 | Burn Icons (optional) | Our own ~42-icon set on a strict grid, generated into a React package and swapped in via the registry. | yes |
+| 21 | Public site | The front page, the docs, the build log and the waitlist as static source in `apps/site` (ADR-037), served at burn.rugburn.io. | no |
 <!-- /gen:milestones -->
 
 ## What each milestone gives you to show
