@@ -54,12 +54,7 @@ export function TitleBar({ title, kbd, onFind, open, read, controls }: TitleBarP
           />
         )}
         {read && (
-          <IconButton
-            icon="wallet"
-            label="Read a wallet"
-            kbd={[...read.kbd]}
-            onClick={read.onRead}
-          />
+          <IconButton icon="plus" label="Read a wallet" kbd={[...read.kbd]} onClick={read.onRead} />
         )}
       </div>
       <button type="button" className={styles.find} aria-haspopup="dialog" onClick={onFind}>

@@ -155,7 +155,7 @@ export function Frame({
                 id: READ,
                 title: "Read a wallet",
                 category: "Go",
-                icon: "wallet",
+                icon: "plus",
                 run: readWallet,
               } as const,
             ]

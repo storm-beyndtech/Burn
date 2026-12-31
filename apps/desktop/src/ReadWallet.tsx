@@ -1,4 +1,4 @@
-import { Button, ErrorState, ProgressBar, Text, TextInput } from "@burn/ui";
+import { Button, ProgressBar, Text, TextInput } from "@burn/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import styles from "./ReadWallet.module.css";
 
@@ -172,7 +172,7 @@ export function ReadWallet({ chain, openCase, onClose }: ReadWalletProps) {
               <Text as="p" size="sm" tone="muted" className={styles.hint} id={`${id}-kept`}>
                 Burn forgets it when you close the app.
               </Text>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setUrl(PUBLIC)}>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => setUrl(PUBLIC)}>
                 Use Solana's public one, which is slow
               </Button>
             </>
@@ -221,11 +221,17 @@ export function ReadWallet({ chain, openCase, onClose }: ReadWalletProps) {
               aria-describedby={`${id}-where`}
             />
             <Text as="p" size="sm" tone="muted" className={styles.hint} id={`${id}-where`}>
-              Kept in Documents, under Burn.
+              Kept on this computer only, in your Burn folder.
             </Text>
           </div>
         )}
-        {error !== undefined && <ErrorState title="It couldn't be read" detail={error} />}
+        {error !== undefined && (
+          <div role="alert" ref={(line) => line?.scrollIntoView?.({ block: "center" })}>
+            <Text as="p" size="md" tone="danger" className={styles.hint}>
+              {error}
+            </Text>
+          </div>
+        )}
         {busy ? (
           <Reading
             progress={progress}
