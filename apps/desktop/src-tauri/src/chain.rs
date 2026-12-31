@@ -16,6 +16,8 @@ use burn_core::cache::{CachePolicy, ReceiptCache};
 use burn_core::case::CaseFolder;
 use serde::{Deserialize, Serialize};
 
+use crate::vault::Vault;
+
 const MOST: u32 = 1000;
 
 /// What the page is told of an endpoint.
@@ -23,16 +25,27 @@ const MOST: u32 = 1000;
 pub struct About {
     provider: String,
     network: String,
+    /// It is there at the next start too.
+    kept: bool,
+}
+
+/// What the page asks first: the endpoint, if there is one, and whether one would be kept.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Known {
+    pub endpoint: Option<About>,
+    pub keeps: bool,
 }
 
 struct Endpoint {
     url: String,
     about: About,
+    /// Asked in this run which network it serves. One from an earlier run may have changed since.
+    checked: bool,
 }
 
 /// What the app holds of the chain while it is open.
-#[derive(Default)]
 pub struct Chain {
+    vault: Vault,
     endpoint: Mutex<Option<Endpoint>>,
     reading: AtomicBool,
     stop: AtomicBool,
@@ -81,8 +94,35 @@ fn finish<T: Send>(work: impl AsyncFnOnce() -> T + Send) -> Result<T, String> {
 }
 
 impl Chain {
-    pub fn endpoint(&self) -> Option<About> {
-        held(&self.endpoint).as_ref().map(|each| each.about.clone())
+    pub fn new(vault: Vault) -> Self {
+        Self {
+            vault,
+            endpoint: Mutex::default(),
+            reading: AtomicBool::default(),
+            stop: AtomicBool::default(),
+            made: Mutex::default(),
+        }
+    }
+
+    /// The endpoint in use, or the one kept by an earlier run. Asks nothing of the network.
+    pub fn endpoint(&self) -> Known {
+        let mut endpoint = held(&self.endpoint);
+        if endpoint.is_none() {
+            *endpoint = self.vault.read().as_deref().and_then(remembered);
+        }
+        Known {
+            endpoint: endpoint.as_ref().map(|each| each.about.clone()),
+            keeps: Vault::KEEPS,
+        }
+    }
+
+    pub fn forget_endpoint(&self) -> Result<(), String> {
+        *held(&self.endpoint) = None;
+        if self.vault.forget() {
+            Ok(())
+        } else {
+            Err("Windows wouldn't remove it from its password store.".into())
+        }
     }
 
     /// Takes the user's endpoint once it answers as a public Solana network.
@@ -90,13 +130,16 @@ impl Chain {
         let url = url.trim();
         let transport = HttpTransport::new(url).map_err(sentence)?;
         let genesis = finish(async || genesis_hash(&transport).await)?.map_err(sentence)?;
+        let network = network(&genesis)?;
         let about = About {
             provider: provider(url),
-            network: network(&genesis)?.into(),
+            network: network.into(),
+            kept: self.vault.keep(&format!("{network} {url}")),
         };
         *held(&self.endpoint) = Some(Endpoint {
             url: url.into(),
             about: about.clone(),
+            checked: true,
         });
         Ok(about)
     }
@@ -113,11 +156,12 @@ impl Chain {
         mut say: impl FnMut(Progress) + Send,
     ) -> Result<Done, String> {
         let target = target(ask)?;
-        let (transport, network) = {
+        let (transport, network, checked) = {
             let endpoint = held(&self.endpoint);
             let endpoint = endpoint.as_ref().ok_or("There is no RPC URL yet.")?;
             let transport = HttpTransport::new(&endpoint.url).map_err(sentence)?;
-            (transport, endpoint.about.network.clone())
+            let network = endpoint.about.network.clone();
+            (transport, network, endpoint.checked)
         };
         if self.reading.swap(true, Ordering::AcqRel) {
             return Err("Another wallet is still being read.".into());
@@ -125,6 +169,15 @@ impl Chain {
         let _reading = Reading(&self.reading);
         self.stop.store(false, Ordering::Relaxed);
         finish(async || {
+            if !checked {
+                let genesis = genesis_hash(&transport).await.map_err(sentence)?;
+                if self::network(&genesis)? != network {
+                    return Err("This RPC URL now serves another network. Change it first.".into());
+                }
+                if let Some(endpoint) = held(&self.endpoint).as_mut() {
+                    endpoint.checked = true;
+                }
+            }
             let mut adapter = SolanaAdapter::new(transport, network);
             if let Some(dir) = default_cache_dir() {
                 let cache = ReceiptCache::open(dir).map_err(|error| error.to_string())?;
@@ -223,6 +276,22 @@ fn target(ask: &Ask) -> Result<TargetArgs, String> {
     })
 }
 
+/// What `use_endpoint` kept: the network, then the URL.
+fn remembered(kept: &str) -> Option<Endpoint> {
+    let (network, url) = kept.split_once(' ')?;
+    CLUSTERS.iter().find(|(_, name)| *name == network)?;
+    HttpTransport::new(url).ok()?;
+    Some(Endpoint {
+        url: url.into(),
+        about: About {
+            provider: provider(url),
+            network: network.into(),
+            kept: true,
+        },
+        checked: false,
+    })
+}
+
 fn network(genesis: &str) -> Result<&'static str, String> {
     CLUSTERS
         .iter()
@@ -301,6 +370,14 @@ mod tests {
             limit: 3,
             name: None,
         }
+    }
+
+    /// What one run of the app holds, with a store no other test shares.
+    fn run(name: &str) -> Chain {
+        Chain::new(Vault::new(format!(
+            "burn-test-chain-{}-{name}",
+            std::process::id()
+        )))
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -387,13 +464,15 @@ mod tests {
 
     #[test]
     fn an_endpoint_that_answers_nothing_leaves_no_folder() {
-        let chain = Chain::default();
+        let chain = run("nothing");
         *held(&chain.endpoint) = Some(Endpoint {
             url: endpoint("500 Internal Server Error", ""),
             about: About {
                 provider: "this network".into(),
                 network: "devnet".into(),
+                kept: false,
             },
+            checked: true,
         });
         let case = scratch("nothing");
         let why = chain.read(&ask(PING), &case, |_| {}).unwrap_err();
@@ -405,14 +484,14 @@ mod tests {
 
     #[test]
     fn an_endpoint_is_taken_once_it_answers_as_solana() {
-        let chain = Chain::default();
+        let chain = run("taken");
         assert!(chain.read(&ask(PING), &scratch("none"), |_| {}).is_err());
         let (mainnet, name) = CLUSTERS[0];
         let about = chain
             .use_endpoint(&format!(" {} ", endpoint("200 OK", &genesis(mainnet))))
             .unwrap();
         assert_eq!(about.network, name);
-        assert_eq!(chain.endpoint(), Some(about));
+        assert_eq!(chain.endpoint().endpoint, Some(about));
         for wrong in [
             endpoint("200 OK", &genesis("another")),
             endpoint(
@@ -429,8 +508,43 @@ mod tests {
                 "{why}"
             );
         }
-        // The one that works is kept.
-        assert!(chain.endpoint().is_some());
+        // The one that works stays.
+        assert!(chain.endpoint().endpoint.is_some());
+        chain.forget_endpoint().unwrap();
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn an_endpoint_is_there_at_the_next_start_until_it_is_forgotten() {
+        let (mainnet, _) = CLUSTERS[0];
+        let taken = run("next")
+            .use_endpoint(&endpoint("200 OK", &genesis(mainnet)))
+            .unwrap();
+        assert!(taken.kept);
+        let next = run("next");
+        assert_eq!(next.endpoint().endpoint, Some(taken));
+        next.forget_endpoint().unwrap();
+        assert_eq!(next.endpoint().endpoint, None);
+        assert_eq!(run("next").endpoint().endpoint, None);
+    }
+
+    #[test]
+    fn a_remembered_endpoint_that_serves_another_network_reads_nothing() {
+        let chain = run("moved");
+        let (devnet, _) = CLUSTERS[1];
+        let url = endpoint("200 OK", &genesis(devnet));
+        *held(&chain.endpoint) = remembered(&format!("mainnet-beta {url}"));
+        let case = scratch("moved");
+        let why = chain.read(&ask(PING), &case, |_| {}).unwrap_err();
+        assert!(why.contains("another network") && !case.exists(), "{why}");
+        for odd in [
+            "",
+            "mainnet-beta",
+            "elsewhere https://a.b",
+            "devnet file:///x",
+        ] {
+            assert!(remembered(odd).is_none(), "{odd:?}");
+        }
     }
 
     #[test]

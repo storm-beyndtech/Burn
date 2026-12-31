@@ -6,6 +6,7 @@ const COMMANDS: &[&str] = &[
     "read_file",
     "endpoint",
     "use_endpoint",
+    "forget_endpoint",
     "read_chain",
     "stop_reading",
     "open_read",

@@ -2,19 +2,21 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { type ChainReader, type Done, type Endpoint, ReadWallet } from "./ReadWallet";
+import { type ChainReader, type Done, type Endpoint, type Known, ReadWallet } from "./ReadWallet";
 
 afterEach(cleanup);
 
 const WALLET = "ping6gwBZx1ccMMFyLgkVSupUmujYrFidEXuNRPq989";
 const URL_WITH_KEY = "https://mainnet.example.com/?api-key=SECRET";
-const helius: Endpoint = { provider: "example.com", network: "mainnet-beta" };
+const helius: Endpoint = { provider: "example.com", network: "mainnet-beta", kept: true };
+const known = async () => ({ endpoint: helius, keeps: true });
 const all: Done = { read: 20, of: 20, transfers: 31, gaps: [], stopped: false };
 
 function reader(over: Partial<ChainReader> = {}) {
   return {
-    endpoint: vi.fn(async (): Promise<Endpoint | null> => null),
+    endpoint: vi.fn(async (): Promise<Known> => ({ endpoint: null, keeps: true })),
     giveEndpoint: vi.fn(async () => helius),
+    forgetEndpoint: vi.fn(async () => {}),
     read: vi.fn(async () => all),
     stop: vi.fn(async () => {}),
     open: vi.fn(async () => {}),
@@ -63,7 +65,7 @@ it("keeps nothing of the URL once it is accepted, and says whose it is", async (
 it("says how far it is, and stops", async () => {
   let finish = (_: Done) => {};
   const chain = reader({
-    endpoint: async () => helius,
+    endpoint: known,
     read: vi.fn((_, onProgress) => {
       onProgress({ read: 7, of: 20, transfers: 1 });
       return new Promise<Done>((resolve) => {
@@ -89,7 +91,7 @@ it("says how far it is, and stops", async () => {
 it("lists what couldn't be read before the case opens", async () => {
   const gaps = ["transaction abc: timed out"];
   const chain = reader({
-    endpoint: async () => helius,
+    endpoint: known,
     read: vi.fn(async () => ({ ...all, read: 19, gaps })),
   });
   render(<ReadWallet chain={chain} onClose={() => {}} />);
@@ -102,7 +104,7 @@ it("lists what couldn't be read before the case opens", async () => {
 });
 
 it("adds to the open case when asked to, and only when there is one", async () => {
-  const chain = reader({ endpoint: async () => helius });
+  const chain = reader({ endpoint: known });
   const { rerender } = render(<ReadWallet chain={chain} onClose={() => {}} />);
   await screen.findByText("example.com, mainnet-beta");
   expect(screen.queryByRole("radio", { name: "A new case" })).toBeNull();
@@ -127,7 +129,7 @@ it("doesn't ask how many transactions one transaction is", async () => {
 });
 
 it("stops when its tab is closed", async () => {
-  const chain = reader({ endpoint: async () => helius, read: () => new Promise<Done>(() => {}) });
+  const chain = reader({ endpoint: known, read: () => new Promise<Done>(() => {}) });
   const { unmount } = render(<ReadWallet chain={chain} onClose={() => {}} />);
   await screen.findByText("example.com, mainnet-beta");
   type("Wallet or transaction", WALLET);
@@ -135,4 +137,19 @@ it("stops when its tab is closed", async () => {
   await screen.findByRole("progressbar");
   unmount();
   expect(chain.stop).toHaveBeenCalledOnce();
+});
+
+it("forgets the RPC URL when asked to, and asks for another", async () => {
+  const chain = reader({ endpoint: known });
+  render(<ReadWallet chain={chain} onClose={() => {}} />);
+  await screen.findByText("example.com, mainnet-beta");
+  press("Forget the RPC URL");
+  expect(chain.forgetEndpoint).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("RPC URL")).toHaveAccessibleDescription(/password store/);
+});
+
+it("says when the RPC URL will be gone with the app", async () => {
+  const chain = reader({ endpoint: async () => ({ endpoint: null, keeps: false }) });
+  render(<ReadWallet chain={chain} onClose={() => {}} />);
+  expect(await screen.findByLabelText("RPC URL")).toHaveAccessibleDescription(/forgets it/);
 });

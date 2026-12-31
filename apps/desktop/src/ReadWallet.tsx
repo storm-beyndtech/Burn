@@ -6,6 +6,14 @@ import styles from "./ReadWallet.module.css";
 export interface Endpoint {
   provider: string;
   network: string;
+  /** It is there at the next start too. */
+  kept: boolean;
+}
+
+/** The endpoint in use, if there is one, and whether the machine has somewhere to keep one. */
+export interface Known {
+  endpoint: Endpoint | null;
+  keeps: boolean;
 }
 
 export interface Ask {
@@ -28,8 +36,9 @@ export interface Done extends Progress {
 
 /** The Rust side (`src-tauri/src/chain.rs`), or a test's. */
 export interface ChainReader {
-  endpoint(): Promise<Endpoint | null>;
+  endpoint(): Promise<Known>;
   giveEndpoint(url: string): Promise<Endpoint>;
+  forgetEndpoint(): Promise<unknown>;
   read(ask: Ask, onProgress: (progress: Progress) => void): Promise<Done>;
   stop(): Promise<unknown>;
   /** Opens what was just read. */
@@ -59,6 +68,7 @@ const nameFor = (target: string) =>
 export function ReadWallet({ chain, openCase, onClose }: ReadWalletProps) {
   // Undefined until the Rust side has said whether there is one.
   const [endpoint, setEndpoint] = useState<Endpoint | null>();
+  const [keeps, setKeeps] = useState(false);
   const [url, setUrl] = useState("");
   const [typed, setTyped] = useState("");
   const [limit, setLimit] = useState(100);
@@ -74,7 +84,13 @@ export function ReadWallet({ chain, openCase, onClose }: ReadWalletProps) {
   const id = useId();
 
   useEffect(() => {
-    chain.endpoint().then(setEndpoint, () => setEndpoint(null));
+    chain.endpoint().then(
+      (now) => {
+        setKeeps(now.keeps);
+        setEndpoint(now.endpoint);
+      },
+      () => setEndpoint(null),
+    );
   }, [chain]);
   const known = endpoint !== undefined;
   useEffect(() => {
@@ -95,6 +111,16 @@ export function ReadWallet({ chain, openCase, onClose }: ReadWalletProps) {
   const open = async () => {
     onClose();
     await chain.open();
+  };
+
+  const forget = async () => {
+    setError(undefined);
+    setEndpoint(null);
+    try {
+      await chain.forgetEndpoint();
+    } catch (reason) {
+      setError(String(reason));
+    }
   };
 
   const read = async (event: FormEvent) => {
@@ -157,6 +183,17 @@ export function ReadWallet({ chain, openCase, onClose }: ReadWalletProps) {
               >
                 Change
               </Button>
+              {endpoint.kept && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void forget()}
+                  aria-label="Forget the RPC URL"
+                >
+                  Forget
+                </Button>
+              )}
             </div>
           ) : (
             <>
@@ -170,7 +207,9 @@ export function ReadWallet({ chain, openCase, onClose }: ReadWalletProps) {
                 aria-describedby={`${id}-kept`}
               />
               <Text as="p" size="sm" tone="muted" className={styles.hint} id={`${id}-kept`}>
-                Burn forgets it when you close the app.
+                {keeps
+                  ? "Kept in Windows' own password store, on this computer only."
+                  : "Burn forgets it when you close the app."}
               </Text>
               <Button variant="secondary" size="sm" disabled={busy} onClick={() => setUrl(PUBLIC)}>
                 Use Solana's public one, which is slow

@@ -29,6 +29,7 @@ async function pick() {
 const chain: ChainReader = {
   endpoint: () => invoke("endpoint"),
   giveEndpoint: (url) => invoke("use_endpoint", { url }),
+  forgetEndpoint: () => invoke("forget_endpoint"),
   read: (ask, onProgress) =>
     invoke("read_chain", { ask, onProgress: new Channel<Progress>(onProgress) }),
   stop: () => invoke("stop_reading"),

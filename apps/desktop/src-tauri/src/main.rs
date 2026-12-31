@@ -6,17 +6,19 @@
 
 mod chain;
 mod folder;
+mod vault;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use chain::{About, Ask, Chain, Done, Progress};
+use chain::{About, Ask, Chain, Done, Known, Progress};
 use folder::{Entry, Refusal, failed};
 use serde::Serialize;
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+use vault::Vault;
 
 /// The folder of the open case.
 #[derive(Default)]
@@ -123,8 +125,13 @@ fn read_file(path: &str, open: State<'_, Open>) -> Result<Response, Refusal> {
 
 /// The user's RPC endpoint, by its provider's name. None until they give one.
 #[tauri::command(async)]
-fn endpoint(chain: State<'_, Chain>) -> Option<About> {
+fn endpoint(chain: State<'_, Chain>) -> Known {
     chain.endpoint()
+}
+
+#[tauri::command(async)]
+fn forget_endpoint(chain: State<'_, Chain>) -> Result<(), String> {
+    chain.forget_endpoint()
 }
 
 #[tauri::command(async)]
@@ -174,10 +181,12 @@ fn open_read(app: AppHandle, open: State<'_, Open>, chain: State<'_, Chain>) -> 
 }
 
 fn main() {
+    let context = tauri::generate_context!();
+    let vault = Vault::new(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Open::default())
-        .manage(Chain::default())
+        .manage(Chain::new(vault))
         .invoke_handler(tauri::generate_handler![
             pick_case,
             last_case,
@@ -185,10 +194,11 @@ fn main() {
             read_file,
             endpoint,
             use_endpoint,
+            forget_endpoint,
             read_chain,
             stop_reading,
             open_read
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Burn could not open its window");
 }
