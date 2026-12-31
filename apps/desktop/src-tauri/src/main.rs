@@ -144,8 +144,9 @@ fn read_chain(
 ) -> Result<Done, String> {
     let folder = match &ask.name {
         Some(name) => {
-            let documents = app.path().document_dir().map_err(|e| e.to_string())?;
-            chain::place(&documents.join("Burn"), name)?
+            // Not in Documents: on many machines that is OneDrive, and a case would leave this one.
+            let home = app.path().home_dir().map_err(|e| e.to_string())?;
+            chain::place(&home.join("Burn"), name)?
         }
         None => open.root().map_err(|_| "No case is open.")?,
     };
