@@ -90,6 +90,15 @@ BW-08-07 comes from Storm on 2026-12-29: the front page should give people a gli
 - **Out of scope:** Writing the records into the folder (BW-11-02); flow files of other chains than EVM
 - **Estimate:** S
 
+### BW-08-09 · Checks that don't slow each other down
+
+- **Goal:** GitHub ran every package's tests at once on one small machine, and tests that measure speed failed there on code nobody had touched. The check job runs two packages at a time.
+- **Files touched:** `.github/workflows/ci.yml`
+- **Depends on:** BW-01-05
+- **Acceptance:** Every test still runs, and no limit changes; the speed tests pass on a pull request that touches none of what they measure. Plus the Definition of Done.
+- **Out of scope:** Changing a limit; the bench job
+- **Estimate:** XS
+
 ## Component tickets
 
 ### BW-08-C01 · MiddleTruncate (atom)
