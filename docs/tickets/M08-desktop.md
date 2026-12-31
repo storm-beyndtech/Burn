@@ -4,7 +4,7 @@ Tauri 2 wrapper, native folder access, custom title bar, native popout windows, 
 
 Order: build the concern tickets marked as setup first (tokens, configs, registries), then the component tickets, then the wiring tickets. Each ticket's "Depends on" line is the truth; follow it.
 
-**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-08-C01, BW-08-C02, BW-08-C03 and BW-08-C04. The desktop app itself (BW-08-01 to BW-08-08) is part 2 and ships after M10.
+**Two parts ([ADR-040](../adr/ADR-040-the-path-to-m10.md)).** Part 1 ships before M10: BW-08-C01, BW-08-C02, BW-08-C03 and BW-08-C04. The desktop app itself (BW-08-01 to BW-08-13) is part 2 and ships after M10.
 
 Always allowed on top of each ticket's Files touched: `docs/intake/*.md` intake notes (see 12-agent-rules), and `pnpm-lock.yaml` when the ticket changes dependencies.
 
@@ -98,6 +98,42 @@ BW-08-07 comes from Storm on 2026-12-29: the front page should give people a gli
 - **Acceptance:** Every test still runs, and no limit changes; the speed tests pass on a pull request that touches none of what they measure. Plus the Definition of Done.
 - **Out of scope:** Changing a limit; the bench job
 - **Estimate:** XS
+
+### BW-08-10 · A fetch that tells each step
+
+- **Goal:** `burn fetch` printed its lines as it went, so nothing else could show how far it was. It now tells each step to whoever calls it, and that caller can stop it there. What the command prints does not change, except that an endpoint it can't reach is said in plain words.
+- **Files touched:** `crates/burn-cli/src/{lib,window,http}.rs`, `crates/burn-cli/tests/fetch.rs`
+- **Depends on:** BW-05-07, ADR-058
+- **Acceptance:** The steps, printed, are the command's own lines (test); a fetch that is stopped leaves whole receipts in the case (test); no error names a flag the app doesn't have. Plus the Definition of Done.
+- **Out of scope:** Progress for a window of time
+- **Estimate:** S
+
+### BW-08-11 · The chain, from the desktop app
+
+- **Goal:** The app's Rust side takes an RPC URL, checks which network it serves, and reads a wallet or a transaction into a new case or the open one with the code of `burn fetch`. The page is told the provider's name and never gets the URL back.
+- **Files touched:** `apps/desktop/src-tauri/{build.rs,Cargo.toml,Cargo.lock,capabilities/*.json}`, `apps/desktop/src-tauri/src/{main,chain}.rs`
+- **Depends on:** BW-08-02, BW-08-10
+- **Acceptance:** No answer or error holds the URL (test); a name that is a path, is reserved by Windows or is taken is refused (tests); an endpoint of another chain is refused before anything is written; one read at a time; `cargo deny` passes. Plus the Definition of Done.
+- **Out of scope:** Keeping the URL between runs; EVM chains; windows of time
+- **Estimate:** M
+
+### BW-08-12 · Read a wallet
+
+- **Goal:** A tab that asks for an RPC URL, a wallet or a transaction and where it goes, shows how far the reading is, and opens the case. The button beside the title and Ctrl+N bring it.
+- **Files touched:** `apps/desktop/src/{main.tsx,ReadWallet.tsx,ReadWallet.module.css,ReadWallet.test.tsx}`, `apps/desktop/{package.json,vite.config.ts,README.md}`, `pnpm-lock.yaml`, `apps/web/src/{App,views}.tsx`, `packages/shell/src/Frame.tsx`, `packages/shell/src/chrome/{TitleBar,Workspace}/index.tsx`, `packages/shell/src/keybindings/defaults.json`, `packages/shell/test/{title-bar,palette-parity,layout-commands}.test.*`
+- **Depends on:** BW-08-06, BW-08-11
+- **Acceptance:** A wallet pasted into the app opens as a case on its map; gaps are listed before it opens; the URL field is emptied once it is accepted; in the browser nothing offers to read a wallet; it works by keyboard alone. Plus the Definition of Done.
+- **Out of scope:** Keeping the URL between runs; reading more of a wallet already in the case
+- **Estimate:** M
+
+### BW-08-13 · The RPC URL, remembered
+
+- **Goal:** The app keeps the RPC URL in Windows' own password store, so it is pasted once. The screen says so, and has a button that forgets it.
+- **Files touched:** `apps/desktop/src-tauri/{build.rs,Cargo.toml,Cargo.lock,capabilities/*.json}`, `apps/desktop/src-tauri/src/{main,chain,vault}.rs`, `apps/desktop/src/{main.tsx,ReadWallet.tsx,ReadWallet.test.tsx}`, `apps/desktop/README.md`
+- **Depends on:** BW-08-12
+- **Acceptance:** A URL taken in one run is there in the next, for this user on this computer only (test); Forget removes it from the store (test); a remembered one that now serves another network is refused before anything is read (test); a store that fails leaves the URL usable until the app closes, and the screen says that; no file holds it. Plus the Definition of Done.
+- **Out of scope:** macOS and Linux stores; more than one URL
+- **Estimate:** S
 
 ## Component tickets
 

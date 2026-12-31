@@ -4,17 +4,21 @@
 // A release build opens no console beside its window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod chain;
 mod folder;
+mod vault;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use chain::{About, Ask, Chain, Done, Known, Progress};
 use folder::{Entry, Refusal, failed};
 use serde::Serialize;
-use tauri::ipc::Response;
+use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+use vault::Vault;
 
 /// The folder of the open case.
 #[derive(Default)]
@@ -78,7 +82,12 @@ fn pick_case(
         return Ok(None);
     };
     let root = picked.into_path().map_err(|e| e.to_string())?;
-    let note = note(&app)?;
+    open_at(&app, &open, root).map(Some)
+}
+
+/// Opens a folder, and again at the next start.
+fn open_at(app: &AppHandle, open: &Open, root: PathBuf) -> Result<Folder, String> {
+    let note = note(app)?;
     let path = root.to_str().ok_or("the folder's name isn't readable")?;
     if let Some(folder) = note.parent() {
         fs::create_dir_all(folder).map_err(|e| e.to_string())?;
@@ -86,7 +95,7 @@ fn pick_case(
     fs::write(&note, path).map_err(|e| e.to_string())?;
     let folder = Folder::of(&root);
     open.set(root);
-    Ok(Some(folder))
+    Ok(folder)
 }
 
 /// The folder that was open last, opened again. None the first time.
@@ -114,13 +123,82 @@ fn read_file(path: &str, open: State<'_, Open>) -> Result<Response, Refusal> {
     folder::read(&open.root()?, path).map(Response::new)
 }
 
+/// The user's RPC endpoint, by its provider's name. None until they give one.
+#[tauri::command(async)]
+fn endpoint(chain: State<'_, Chain>) -> Known {
+    chain.endpoint()
+}
+
+#[tauri::command(async)]
+fn forget_endpoint(chain: State<'_, Chain>) -> Result<(), String> {
+    chain.forget_endpoint()
+}
+
+#[tauri::command(async)]
+fn use_endpoint(url: &str, chain: State<'_, Chain>) -> Result<About, String> {
+    chain.use_endpoint(url)
+}
+
+/// Reads a wallet or a transaction into a new case, or into the open one. A new case isn't opened
+/// yet: the page is still on the other.
+#[tauri::command(async)]
+fn read_chain(
+    app: AppHandle,
+    ask: Ask,
+    on_progress: Channel<Progress>,
+    open: State<'_, Open>,
+    chain: State<'_, Chain>,
+) -> Result<Done, String> {
+    let folder = match &ask.name {
+        Some(name) => {
+            // Not in Documents: on many machines that is OneDrive, and a case would leave this one.
+            let home = app.path().home_dir().map_err(|e| e.to_string())?;
+            chain::place(&home.join("Burn"), name)?
+        }
+        None => open.root().map_err(|_| "No case is open.")?,
+    };
+    let done = chain.read(&ask, &folder, |progress| {
+        // A page that has gone hears nothing, and what is read is kept all the same.
+        let _ = on_progress.send(progress);
+    })?;
+    *chain.made.lock().unwrap_or_else(|e| e.into_inner()) = ask.name.is_some().then_some(folder);
+    Ok(done)
+}
+
+#[tauri::command(async)]
+fn stop_reading(chain: State<'_, Chain>) {
+    chain.stop();
+}
+
+/// Opens the case that was just read. When it was read into the open one, that one stays.
+#[tauri::command(async)]
+fn open_read(app: AppHandle, open: State<'_, Open>, chain: State<'_, Chain>) -> Result<(), String> {
+    let made = chain.made.lock().unwrap_or_else(|e| e.into_inner()).take();
+    match made {
+        Some(folder) => open_at(&app, &open, folder).map(|_| ()),
+        None => Ok(()),
+    }
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    let vault = Vault::new(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Open::default())
+        .manage(Chain::new(vault))
         .invoke_handler(tauri::generate_handler![
-            pick_case, last_case, list_files, read_file
+            pick_case,
+            last_case,
+            list_files,
+            read_file,
+            endpoint,
+            use_endpoint,
+            forget_endpoint,
+            read_chain,
+            stop_reading,
+            open_read
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Burn could not open its window");
 }

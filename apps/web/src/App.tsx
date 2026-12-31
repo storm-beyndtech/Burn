@@ -1,7 +1,7 @@
-import type { WindowControls } from "@burn/shell";
+import type { ItemViewProps, WindowControls } from "@burn/shell";
 import { TooltipProvider } from "@burn/ui";
 import { selection } from "@burn/viz";
-import { useEffect, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import { type LoadedCase, loadSampleCase } from "./case";
 import { CaseContext, CaseFrame, type CaseState, caseViews } from "./views";
 
@@ -16,11 +16,20 @@ export interface AppProps {
   title?: string;
   /** Has the user pick another case. Without it there is no way to ask: the browser has none yet. */
   onOpenCase?: () => void;
+  /** What reads a wallet off the chain, in a tab. Without it nothing offers to: the browser can't. */
+  reader?: ComponentType<ItemViewProps>;
   /** The window's own buttons, for the desktop's window (BW-08-03). */
   controls?: WindowControls;
 }
 
-export function App({ load = loadSampleCase, name, title, onOpenCase, controls }: AppProps) {
+export function App({
+  load = loadSampleCase,
+  name,
+  title,
+  onOpenCase,
+  reader,
+  controls,
+}: AppProps) {
   const [open, setOpen] = useState<CaseState>({ status: "loading" });
   useEffect(() => {
     let current = true;
@@ -50,6 +59,7 @@ export function App({ load = loadSampleCase, name, title, onOpenCase, controls }
           {...(name !== undefined && { name })}
           {...(title !== undefined && { called: title })}
           {...(onOpenCase && { onOpenCase })}
+          {...(reader && { reader })}
           {...(controls && { controls })}
         />
       </TooltipProvider>

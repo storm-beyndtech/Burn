@@ -59,12 +59,18 @@ importers:
       '@burn/case-model':
         specifier: workspace:*
         version: link:../../packages/case-model
+      '@burn/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
       '@burn/themes':
         specifier: workspace:*
         version: link:../../packages/themes
       '@burn/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
+      '@burn/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@burn/web':
         specifier: workspace:*
         version: link:../web

@@ -7,6 +7,7 @@ import {
   Inspector,
   type ItemViewer,
   type ItemViewProps,
+  type OpenableItem,
   placeholderViews,
   Runs,
   Search,
@@ -287,6 +288,8 @@ export function caseViews(): ViewsRegistry {
   );
 }
 
+const readerItem = { type: "reader", id: "Read a wallet", title: "read a wallet" };
+
 /** What the case's own first note calls it. A note without a title has only its file's name. */
 function caseTitle(index: LoadedCase["index"] | null): string | undefined {
   const about = "note:00_CASE.md";
@@ -300,6 +303,7 @@ export function CaseFrame({
   name = "sample",
   called,
   onOpenCase,
+  reader,
   controls,
 }: {
   views: ViewsRegistry;
@@ -308,6 +312,8 @@ export function CaseFrame({
   /** What to call a case whose own first note doesn't say. */
   called?: string;
   onOpenCase?: () => void;
+  /** What reads a wallet off the chain, in a tab beside the views. */
+  reader?: ComponentType<ItemViewProps>;
   controls?: WindowControls;
 }) {
   const { index, runs, source } = useCase();
@@ -316,10 +322,25 @@ export function CaseFrame({
     picked !== undefined &&
     (index?.graph.hasNode(picked) || runs?.some((call) => callNode(call) === picked) || false);
   const title = useMemo(() => caseTitle(index), [index]) ?? called;
+  const viewers = useMemo(
+    () =>
+      reader
+        ? [
+            ...itemViewers,
+            {
+              viewerId: "reader",
+              canOpen: ({ type }: OpenableItem) => type === readerItem.type,
+              component: reader,
+            },
+          ]
+        : itemViewers,
+    [reader],
+  );
   return (
     <Frame
       views={views}
-      viewers={itemViewers}
+      viewers={viewers}
+      {...(reader && { reader: readerItem })}
       detail={detail}
       name={name}
       files={source}

@@ -11,9 +11,18 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
+# What `burn fetch` reads with (ADR-058).
+burn-chain-solana = { path = "../../../crates/burn-chain-solana", version = "=0.0.0" }
+burn-cli = { path = "../../../crates/burn-cli", version = "=0.0.0" }
+burn-core = { path = "../../../crates/burn-core", version = "=0.0.0" }
 serde = { version = "=1.0.230", features = ["derive"] }
 tauri = { version = "=2.13.1", features = [] }
 tauri-plugin-dialog = "=2.9.0"
+
+# Windows' own password store, for the RPC URL (ADR-058).
+[target.'cfg(windows)'.dependencies]
+keyring-core = { version = "=1.1.1", default-features = false }
+windows-native-keyring-store = { version = "=1.1.0", default-features = false }
 
 [build-dependencies]
 tauri-build = { version = "=2.8.1", features = [] }

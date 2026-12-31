@@ -40,6 +40,7 @@ describe("the layout's commands", () => {
       "palette.files",
       "search.case",
       "case.open",
+      "case.read",
     ];
     const ids = new Set([...commandsOf().map(({ id }) => id), ...frames]);
     expect(defaultKeybindings.filter(({ command }) => !ids.has(command))).toEqual([]);
