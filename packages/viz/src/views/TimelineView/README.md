@@ -16,7 +16,7 @@ The case's events on a time axis, ported from the replay's dock clock (09-visual
 
 A lane with nothing in it isn't drawn.
 
-**It grows with its panel** (BW-06-39). Under 120px it is a strip: the density, the markers, the clock and the axis, without lane names. Taller, the lanes get their names, and then the wallets get theirs. The Workspace's Expand and Full screen buttons give it the room.
+**It grows with its panel** (BW-06-39). Under 120px it is a strip: the density, the markers, the clock and the axis, without lane names; observations and statements share one rail there (BW-06-63). Taller, the lanes get their names, and then the wallets get theirs. The Workspace's Expand and Full screen buttons give it the room.
 
 **Transfers with no signature** (ADR-031, amendment 12) are drawn fainter in the bars of the case and of each wallet, and the counts say how many there are.
 

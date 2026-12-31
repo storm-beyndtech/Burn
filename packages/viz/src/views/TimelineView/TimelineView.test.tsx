@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { AgentRun, buildIndex, type CaseIndex } from "@burn/case-model";
+import { AgentRun, buildIndex, type CaseFile, type CaseIndex } from "@burn/case-model";
 import { generateLaunchDesk } from "@burn/fixtures";
 import { TooltipProvider } from "@burn/ui";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -14,6 +14,7 @@ import { TimelineView, type TimelineViewProps, windowLabel } from "./TimelineVie
 
 let index: CaseIndex;
 let bare: CaseIndex;
+let slice: CaseFile[];
 let runs: AgentRun[];
 
 beforeAll(async () => {
@@ -35,7 +36,8 @@ beforeAll(async () => {
   const picked = rows.filter(
     (row, at) => at % 200 === 0 || signatures.some((signature) => row.startsWith(signature)),
   );
-  index = buildIndex([{ ...transfers, content: `${[header, ...picked].join("\n")}\n` }, ...notes]);
+  slice = [{ ...transfers, content: `${[header, ...picked].join("\n")}\n` }, ...notes];
+  index = buildIndex(slice);
   bare = buildIndex(files.filter((file) => file.path === "00_CASE.md"));
   const jsonl = files.find((file) => file.path === "agent-runs.jsonl")?.content ?? "";
   runs = jsonl
@@ -172,6 +174,24 @@ describe("TimelineView", () => {
       expect(clock()).toBeInTheDocument();
       expect(screen.queryByTestId("timeline-run")).not.toBeInTheDocument();
       expect(screen.queryByTestId("timeline-wallet")).not.toBeInTheDocument();
+      expect(
+        Number(screen.getByTestId("timeline-chart").getAttribute("height")),
+      ).toBeLessThanOrEqual(66);
+    });
+
+    it("keeps its dates in sight when the case has statements too, on the observations' rail", () => {
+      sized(66);
+      const [row] = timeline().events.filter((event) => event.kind === "transfer");
+      const said = {
+        path: "notes/STM-001.md",
+        content: `---\nid: STM-001\ntype: statement\nauthor: A made-up speaker\ntimestamp: ${new Date(row?.time ?? 0).toISOString()}\n---\n# Said\n`,
+      };
+      setup({ index: buildIndex([...slice, said]) });
+      const rail = (id: string) => screen.getAllByTestId(id)[0]?.parentElement;
+      expect(rail("timeline-statement")).toHaveAttribute(
+        "transform",
+        rail("timeline-marker")?.getAttribute("transform"),
+      );
       expect(
         Number(screen.getByTestId("timeline-chart").getAttribute("height")),
       ).toBeLessThanOrEqual(66);

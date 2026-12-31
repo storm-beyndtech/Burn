@@ -399,10 +399,12 @@ export function TimelineView({
   // A case where nobody has said anything has no lane for it.
   const said = groups.statements.length > 0 ? lane.statements : 0;
   const observed = groups.observations.length > 0 ? lane.observations : 0;
+  // The strip has no room for both: a ring and a square tell them apart on one rail.
+  const shared = strip && said > 0 && observed > 0;
   const top = {
     observations: 0,
-    statements: observed,
-    transfers: observed + said,
+    statements: shared ? 0 : observed,
+    transfers: shared ? observed : observed + said,
   };
   const walletsTop = top.transfers + lane.transfers;
   const runsRoom = showRuns ? LANE.runs : 0;
