@@ -247,5 +247,5 @@ Each library is fenced to one place by lint, so swapping one later touches one p
 | zustand | MIT | `viz/store`, `shell/state` |
 | zod | MIT | `case-model`, `themes/schema.ts`, `shell/layout/envelope.ts` |
 | fuzzysort | MIT | `shell/palette` |
-| @tauri-apps/*, and in Rust tauri, tauri-plugin-dialog and serde | MIT / Apache-2.0 | `apps/desktop` only |
+| @tauri-apps/*, and in Rust tauri, tauri-plugin-dialog and serde | MIT / Apache-2.0 | `apps/desktop` only, which also uses the crates of the core (ADR-058) |
 | xterm.js | MIT | `viewers/Terminal` (M19) |

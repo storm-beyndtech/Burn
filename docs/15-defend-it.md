@@ -66,6 +66,8 @@
 | [054](adr/ADR-054-links-from-other-programs.md) | Links that another program found in a window come in as proposals, once the chain states each payment again |
 | [055](adr/ADR-055-licences-under-tauri.md) | Zlib joins the allowed licences, and five named MPL-2.0 crates for the desktop app only (Tauri needs them) |
 | [056](adr/ADR-056-code-reads-as-code.md) | Python, JavaScript, SQL, shell and the rest are coloured by CodeMirror's own parsers, in files and in notes (adds to 004 and 048) |
+| [057](adr/ADR-057-editing-a-case.md) | Notes and text files are edited where they are read and save by themselves; evidence never can be, and nobody's change is written over |
+| [058](adr/ADR-058-reading-the-chain-in-the-app.md) | The desktop app reads a wallet into a case with the code of `burn fetch`, and the RPC URL never reaches the page (proposed) |
 
 ## Questions you'll get, and short answers
 
