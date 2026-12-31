@@ -375,7 +375,9 @@ async fn bounds<T: Transport>(
             Err(e) => writeln!(out, "  gap  the block after the window: {e}")?,
         }
     }
-    write_receipts(case, &keep, summary, out)?;
+    write_receipts(case, &keep, summary, &mut |step| {
+        Ok(writeln!(out, "{step}")?)
+    })?;
     Ok((from, to, closing))
 }
 

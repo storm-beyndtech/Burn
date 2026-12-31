@@ -29,9 +29,10 @@ pub struct HttpTransport {
 
 impl HttpTransport {
     pub fn new(url: &str) -> Result<Self, String> {
-        let url = reqwest::Url::parse(url).map_err(|_| "`--rpc` isn't a URL".to_string())?;
+        let url =
+            reqwest::Url::parse(url).map_err(|_| "the RPC endpoint isn't a URL".to_string())?;
         if url.scheme() != "https" && url.scheme() != "http" {
-            return Err("`--rpc` must be an http or https URL".into());
+            return Err("the RPC endpoint must be an http or https URL".into());
         }
         let client = reqwest::Client::builder()
             .read_timeout(TIMEOUT)

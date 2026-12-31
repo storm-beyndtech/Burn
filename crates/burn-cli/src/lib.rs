@@ -143,6 +143,8 @@ pub enum FetchError {
     /// A response that isn't what the method promises, or a request the chain can't answer.
     Read(AdapterError),
     Usage(String),
+    /// Whoever was told of a step asked to go no further. What was read stays in the case.
+    Stopped,
 }
 
 impl std::fmt::Display for FetchError {
@@ -152,6 +154,7 @@ impl std::fmt::Display for FetchError {
             FetchError::Io(e) => write!(f, "{e}"),
             FetchError::Read(e) => write!(f, "{e}"),
             FetchError::Usage(why) => write!(f, "{why}"),
+            FetchError::Stopped => write!(f, "stopped"),
         }
     }
 }
@@ -167,6 +170,81 @@ impl From<io::Error> for FetchError {
         FetchError::Io(e)
     }
 }
+
+/// One thing a fetch did, told as it happens. Printed, it is the line `burn fetch` shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step<'a> {
+    Receipt {
+        new: bool,
+        path: &'a str,
+        method: &'a str,
+    },
+    /// The account's lamports, or none when the chain has no such account.
+    Account(Option<String>),
+    /// How many transactions are about to be read.
+    History(usize),
+    Transaction {
+        signature: &'a str,
+        outcome: Outcome<'a>,
+    },
+    /// A read that couldn't complete.
+    Gap(&'a str),
+}
+
+/// What a transaction turned out to be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome<'a> {
+    /// The chain has no record of it.
+    Unknown,
+    Read {
+        succeeded: bool,
+        transfers: usize,
+        /// Its table, and whether this fetch wrote it. None when it moved nothing.
+        table: Option<(&'a str, bool)>,
+    },
+}
+
+impl std::fmt::Display for Step<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Step::Receipt { new, path, method } => {
+                write!(
+                    f,
+                    "  {} {path}  {method}",
+                    if *new { "new " } else { "kept" }
+                )
+            }
+            Step::Account(Some(lamports)) => write!(f, "  account: {lamports} lamports"),
+            Step::Account(None) => write!(f, "  account: none on chain"),
+            Step::History(count) => write!(f, "  history: {count} transactions"),
+            Step::Transaction { signature, outcome } => {
+                write!(f, "  {signature}: ")?;
+                let Outcome::Read {
+                    succeeded,
+                    transfers,
+                    table,
+                } = outcome
+                else {
+                    return write!(f, "the chain has no record of it");
+                };
+                let what = if *succeeded {
+                    "succeeded"
+                } else {
+                    "failed, moved nothing"
+                };
+                match table {
+                    Some((path, true)) => write!(f, "{what}, {transfers} transfers in {path}"),
+                    Some((path, false)) => write!(f, "{what}, {path} already there"),
+                    None => write!(f, "{what}, no transfers"),
+                }
+            }
+            Step::Gap(why) => write!(f, "  gap  {why}"),
+        }
+    }
+}
+
+/// Hears of each step. An error from it ends the fetch there.
+pub type Tell<'a> = &'a mut dyn FnMut(Step<'_>) -> Result<(), FetchError>;
 
 /// `burn fetch`, after the arguments are parsed: checks the cluster, then reads and writes.
 pub async fn fetch_command<T: Transport>(
@@ -198,7 +276,7 @@ pub async fn fetch_command<T: Transport>(
     }
 }
 
-/// Reads a signature or an address and writes everything into `folder`.
+/// Reads a signature or an address, writes everything into `folder` and prints each step.
 pub async fn fetch<T: Transport>(
     adapter: &SolanaAdapter<T>,
     folder: &CaseFolder,
@@ -206,53 +284,10 @@ pub async fn fetch<T: Transport>(
     finality: &str,
     out: &mut dyn Write,
 ) -> Result<Summary, FetchError> {
-    let mut summary = Summary::default();
-    match base58_len(&args.target) {
-        Some(64) => {
-            transaction(adapter, folder, &args.target, finality, &mut summary, out).await?;
-        }
-        Some(32) => {
-            let address = Address(args.target.clone());
-            match adapter.account(&address, finality).await {
-                Ok(read) => {
-                    let (account, receipts) = read.into_parts();
-                    write_receipts(folder, &receipts, &mut summary, out)?;
-                    match account.balance {
-                        Some(lamports) => {
-                            writeln!(out, "  account: {} lamports", lamports.base_units())?
-                        }
-                        None => writeln!(out, "  account: none on chain")?,
-                    }
-                }
-                Err(e) => gap(&mut summary, format!("account {}", address.0), e, out)?,
-            }
-            let page = Page {
-                limit: args.limit,
-                before: args.before.clone().map(TxId),
-            };
-            let ids = match adapter.transactions_for(&address, &page, finality).await {
-                Ok(read) => {
-                    let (ids, receipts) = read.into_parts();
-                    write_receipts(folder, &receipts, &mut summary, out)?;
-                    writeln!(out, "  history: {} transactions", ids.len())?;
-                    ids
-                }
-                Err(e) => {
-                    gap(&mut summary, format!("history of {}", address.0), e, out)?;
-                    Vec::new()
-                }
-            };
-            for id in ids {
-                transaction(adapter, folder, &id.0, finality, &mut summary, out).await?;
-            }
-        }
-        _ => {
-            return Err(FetchError::Usage(format!(
-                "`{}` is neither a Solana signature (64 bytes) nor an address (32 bytes)",
-                args.target
-            )));
-        }
-    }
+    let summary = fetch_told(adapter, folder, args, finality, &mut |step| {
+        Ok(writeln!(out, "{step}")?)
+    })
+    .await?;
     writeln!(
         out,
         "{} new receipts, {} already in the case, {} new transfer tables.",
@@ -267,65 +302,118 @@ pub async fn fetch<T: Transport>(
     Ok(summary)
 }
 
+/// The same, telling each step to `tell`: for a caller that shows it some other way.
+pub async fn fetch_told<T: Transport>(
+    adapter: &SolanaAdapter<T>,
+    folder: &CaseFolder,
+    args: &TargetArgs,
+    finality: &str,
+    tell: Tell<'_>,
+) -> Result<Summary, FetchError> {
+    let mut summary = Summary::default();
+    match base58_len(&args.target) {
+        Some(64) => {
+            transaction(adapter, folder, &args.target, finality, &mut summary, tell).await?;
+        }
+        Some(32) => {
+            let address = Address(args.target.clone());
+            match adapter.account(&address, finality).await {
+                Ok(read) => {
+                    let (account, receipts) = read.into_parts();
+                    write_receipts(folder, &receipts, &mut summary, tell)?;
+                    let lamports = account.balance.map(|held| held.base_units().to_string());
+                    tell(Step::Account(lamports))?;
+                }
+                Err(e) => gap(&mut summary, format!("account {}", address.0), e, tell)?,
+            }
+            let page = Page {
+                limit: args.limit,
+                before: args.before.clone().map(TxId),
+            };
+            let ids = match adapter.transactions_for(&address, &page, finality).await {
+                Ok(read) => {
+                    let (ids, receipts) = read.into_parts();
+                    write_receipts(folder, &receipts, &mut summary, tell)?;
+                    tell(Step::History(ids.len()))?;
+                    ids
+                }
+                Err(e) => {
+                    gap(&mut summary, format!("history of {}", address.0), e, tell)?;
+                    Vec::new()
+                }
+            };
+            for id in ids {
+                transaction(adapter, folder, &id.0, finality, &mut summary, tell).await?;
+            }
+        }
+        _ => {
+            return Err(FetchError::Usage(format!(
+                "`{}` is neither a Solana signature (64 bytes) nor an address (32 bytes)",
+                args.target
+            )));
+        }
+    }
+    Ok(summary)
+}
+
 async fn transaction<T: Transport>(
     adapter: &SolanaAdapter<T>,
     folder: &CaseFolder,
     signature: &str,
     finality: &str,
     summary: &mut Summary,
-    out: &mut dyn Write,
+    tell: Tell<'_>,
 ) -> Result<(), FetchError> {
     let read = match adapter.transaction(&TxId(signature.into()), finality).await {
         Ok(read) => read,
-        Err(e) => return gap(summary, format!("transaction {signature}"), e, out),
+        Err(e) => return gap(summary, format!("transaction {signature}"), e, tell),
     };
     let (tx, receipts) = read.into_parts();
-    write_receipts(folder, &receipts, summary, out)?;
-    match tx {
-        None => writeln!(out, "  {signature}: the chain has no record of it")?,
-        Some(tx) => {
-            let what = if tx.succeeded {
-                "succeeded"
-            } else {
-                "failed, moved nothing"
-            };
-            match folder.write_transfers(&tx, &receipts[0])? {
-                Written::New(path) => {
-                    summary.tables_new += 1;
-                    writeln!(
-                        out,
-                        "  {signature}: {what}, {} transfers in {path}",
-                        tx.transfers.len()
-                    )?;
-                }
-                Written::Kept(path) => {
-                    writeln!(out, "  {signature}: {what}, {path} already there")?
-                }
-                Written::Nothing => writeln!(out, "  {signature}: {what}, no transfers")?,
-            }
+    write_receipts(folder, &receipts, summary, tell)?;
+    let Some(tx) = tx else {
+        let outcome = Outcome::Unknown;
+        return tell(Step::Transaction { signature, outcome });
+    };
+    let written = folder.write_transfers(&tx, &receipts[0])?;
+    let table = match &written {
+        Written::New(path) => {
+            summary.tables_new += 1;
+            Some((path.as_str(), true))
         }
-    }
-    Ok(())
+        Written::Kept(path) => Some((path.as_str(), false)),
+        Written::Nothing => None,
+    };
+    let outcome = Outcome::Read {
+        succeeded: tx.succeeded,
+        transfers: tx.transfers.len(),
+        table,
+    };
+    tell(Step::Transaction { signature, outcome })
 }
 
 fn write_receipts(
     folder: &CaseFolder,
     receipts: &[Receipt],
     summary: &mut Summary,
-    out: &mut dyn Write,
+    tell: Tell<'_>,
 ) -> Result<(), FetchError> {
     for receipt in receipts {
-        match folder.write_receipt(receipt)? {
-            Written::New(path) => {
-                summary.receipts_new += 1;
-                writeln!(out, "  new  {path}  {}", receipt.method)?;
-            }
-            Written::Kept(path) => {
-                summary.receipts_kept += 1;
-                writeln!(out, "  kept {path}  {}", receipt.method)?;
-            }
-            Written::Nothing => {}
+        let written = folder.write_receipt(receipt)?;
+        let (new, path) = match &written {
+            Written::New(path) => (true, path),
+            Written::Kept(path) => (false, path),
+            Written::Nothing => continue,
+        };
+        if new {
+            summary.receipts_new += 1;
+        } else {
+            summary.receipts_kept += 1;
         }
+        tell(Step::Receipt {
+            new,
+            path,
+            method: &receipt.method,
+        })?;
     }
     Ok(())
 }
@@ -336,12 +424,13 @@ fn gap(
     summary: &mut Summary,
     what: String,
     error: AdapterError,
-    out: &mut dyn Write,
+    tell: Tell<'_>,
 ) -> Result<(), FetchError> {
     match error {
         AdapterError::Unavailable(_) | AdapterError::Transport(_) => {
-            writeln!(out, "  gap  {what}: {error}")?;
-            summary.incomplete.push(format!("{what}: {error}"));
+            let line = format!("{what}: {error}");
+            tell(Step::Gap(&line))?;
+            summary.incomplete.push(line);
             Ok(())
         }
         other => Err(FetchError::Read(other)),

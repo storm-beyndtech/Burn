@@ -5,9 +5,11 @@ use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
-use burn_chain_solana::Recorded;
-use burn_cli::args::{self, Command};
-use burn_cli::{FetchArgs, FetchError, base58_len, exit, fetch_command, resolve_network};
+use burn_chain_solana::{Recorded, SolanaAdapter};
+use burn_cli::args::{self, Command, What};
+use burn_cli::{
+    FetchArgs, FetchError, Step, base58_len, exit, fetch_command, fetch_told, resolve_network,
+};
 use burn_core::case::CaseFolder;
 
 const SOL_TRANSFER: &str =
@@ -212,4 +214,57 @@ fn arguments_are_checked() {
     assert!(parse("fetch --chain solana --rpc x a b").is_err());
     assert!(parse("fetch --chain solana --rpc x --bogus sig").is_err());
     assert!(parse("launch").is_err());
+}
+
+#[test]
+fn a_caller_hears_each_step_and_can_stop_there() {
+    let case = scratch("told");
+    let adapter = SolanaAdapter::new(recorded(), "mainnet-beta");
+    let folder = CaseFolder::new(&case);
+    let target = match fetch_args(&case, PING, &["--limit", "3"]).what {
+        What::Target(target) => target,
+        What::Window(_) => panic!("not a window"),
+    };
+    let mut told = Vec::new();
+    let summary = now(fetch_told(
+        &adapter,
+        &folder,
+        &target,
+        "finalized",
+        &mut |step| {
+            told.push(step.to_string());
+            Ok(())
+        },
+    ))
+    .unwrap();
+    // What is told is what the command prints, line for line.
+    let printed = run(&fetch_args(&scratch("told-again"), PING, &["--limit", "3"])).1;
+    let lines: Vec<_> = printed.lines().skip(1).take(told.len()).collect();
+    assert_eq!(told, lines);
+    assert!(summary.receipts_new > 1);
+
+    let stopped = scratch("told-stopped");
+    let mut transactions = 0;
+    let result = now(fetch_told(
+        &adapter,
+        &CaseFolder::new(&stopped),
+        &target,
+        "finalized",
+        &mut |step| match step {
+            Step::Transaction { .. } => {
+                transactions += 1;
+                Err(FetchError::Stopped)
+            }
+            _ => Ok(()),
+        },
+    ));
+    assert!(matches!(result, Err(FetchError::Stopped)));
+    assert_eq!(transactions, 1);
+    // What was read before that is in the case, whole.
+    let kept = CaseFolder::new(&stopped);
+    let digests = kept.receipt_digests().unwrap();
+    assert!(!digests.is_empty() && digests.iter().all(|d| kept.read_receipt(d).is_ok()));
+    for name in ["told", "told-again", "told-stopped"] {
+        let _ = fs::remove_dir_all(scratch(name));
+    }
 }
