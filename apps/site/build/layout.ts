@@ -1,0 +1,108 @@
+import { docPath, docs } from "./docs.ts";
+import { safe } from "./html.ts";
+import { discord, github, menu, moon, reticle, x } from "./icons.ts";
+import { at, links, ORIGIN } from "./links.ts";
+import type { Heading } from "./markdown.ts";
+
+export interface Page {
+  /** From the site's base, with a slash at both ends: `/docs/install/`. */
+  path: string;
+  title: string;
+  description: string;
+  html: string;
+  /** What the rail marks as where the reader is. */
+  section: "home" | "docs" | "log" | "none";
+  headings?: readonly Heading[];
+}
+export interface Assets {
+  script: string;
+  styles: readonly string[];
+}
+
+const nav = [
+  ["Burn", "/", "home"],
+  ["Docs", "/docs/", "docs"],
+  ["Build log", "/build-log/", "log"],
+  ["Join the waitlist", "/#waitlist", null],
+] as const;
+
+/** Set before the page is drawn, so a light reader never sees it dark first. */
+export const EARLY = `document.documentElement.dataset.theme=(()=>{try{return localStorage.getItem("burn.site.theme")}catch{return null}})()??(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")`;
+
+const mark = (size: number) =>
+  ["dark", "light"]
+    .map(
+      (theme) =>
+        `<img class="on-${theme}" src="${at(`/burn-mark-on-${theme}.svg`)}" width="${size}" height="${size}" alt="">`,
+    )
+    .join("");
+
+const rail = (page: Page) => {
+  const main = nav
+    .map(([label, to, section]) => {
+      const here = section === page.section;
+      return `<li><a href="${at(to)}"${here ? ' aria-current="page"' : ""}>${reticle}<span>${label}</span></a></li>`;
+    })
+    .join("");
+  return `<nav class="rail" aria-label="Main"><ul>${main}<li><a href="${links.rugburn}">${reticle}<span>Rugburn</span></a></li></ul></nav>`;
+};
+
+const contents = (page: Page, titles: ReadonlyMap<string, string>) =>
+  `<nav class="contents" aria-label="Docs">${docs
+    .map(
+      (group) =>
+        `<section><h2>${group.title}</h2><ul>${group.pages
+          .map((slug) => {
+            const path = docPath(slug);
+            return `<li><a href="${at(path)}"${path === page.path ? ' aria-current="page"' : ""}>${safe(titles.get(slug) ?? slug)}</a></li>`;
+          })
+          .join("")}</ul></section>`,
+    )
+    .join("")}</nav>`;
+
+const socials = `<div class="socials"><a href="${links.x}" aria-label="Rugburn on X">${x}</a><a href="${links.discord}" aria-label="Rugburn on Discord">${discord}</a><a href="${links.github}" aria-label="Burn on GitHub">${github}</a></div>`;
+
+export function layout(page: Page, assets: Assets, titles: ReadonlyMap<string, string>): string {
+  const title = page.section === "home" ? page.title : `${page.title} · Burn`;
+  const here = `${ORIGIN}${at(page.path)}`;
+  const side = `${rail(page)}${page.section === "docs" ? contents(page, titles) : ""}`;
+  const inPage = (page.headings ?? []).filter((each) => each.level === 2);
+  const beside =
+    inPage.length > 1
+      ? `<nav class="here" aria-label="On this page"><h2>On this page</h2><ul>${inPage
+          .map((each) => `<li><a href="#${each.id}">${safe(each.text)}</a></li>`)
+          .join("")}</ul></nav>`
+      : "";
+  return `<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${safe(title)}</title>
+<meta name="description" content="${safe(page.description)}">
+<link rel="canonical" href="${here}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Burn">
+<meta property="og:title" content="${safe(title)}">
+<meta property="og:description" content="${safe(page.description)}">
+<meta property="og:url" content="${here}">
+<meta property="og:image" content="${ORIGIN}${at("/campaign.png")}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="${at("/burn-mark.svg")}">
+<script>${EARLY}</script>
+${assets.styles.map((each) => `<link rel="stylesheet" href="${at(`/${each}`)}">`).join("\n")}
+<script type="module" src="${at(`/${assets.script}`)}"></script>
+</head>
+<body data-section="${page.section}">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="side">
+<div class="top"><a class="mark" href="${at("/")}" aria-label="Burn, home">${mark(46)}</a><button type="button" class="theme" data-theme-toggle aria-label="Light theme" aria-pressed="false">${moon}</button><details class="menu"><summary aria-label="Menu">${menu}</summary><div>${side}</div></details></div>
+<div class="wide">${side}</div>
+${socials}
+</header>
+<div class="page"><main id="main">${page.html}</main>${beside}</div>
+<footer><div class="wordmark" role="img" aria-label="Rugburn"></div></footer>
+</body>
+</html>
+`;
+}

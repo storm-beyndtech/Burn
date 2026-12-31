@@ -88,6 +88,15 @@ importers:
         specifier: 2.13.1
         version: 2.13.1
 
+  apps/site:
+    dependencies:
+      '@burn/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
+      '@lezer/markdown':
+        specifier: 1.8.3
+        version: 1.8.3
+
   apps/web:
     dependencies:
       '@burn/case-model':
