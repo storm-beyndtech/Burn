@@ -120,7 +120,7 @@ BW-08-07 comes from Storm on 2026-12-29: the front page should give people a gli
 ### BW-08-12 · Read a wallet
 
 - **Goal:** A tab that asks for an RPC URL, a wallet or a transaction and where it goes, shows how far the reading is, and opens the case. The button beside the title and Ctrl+N bring it.
-- **Files touched:** `apps/desktop/src/{main.tsx,ReadWallet.tsx,ReadWallet.module.css,ReadWallet.test.tsx}`, `apps/desktop/{package.json,vite.config.ts,README.md}`, `pnpm-lock.yaml`, `apps/web/src/{App,views}.tsx`, `packages/shell/src/Frame.tsx`, `packages/shell/src/chrome/TitleBar/index.tsx`, `packages/shell/src/keybindings/defaults.json`, `packages/shell/test/{title-bar,palette-parity,layout-commands}.test.*`
+- **Files touched:** `apps/desktop/src/{main.tsx,ReadWallet.tsx,ReadWallet.module.css,ReadWallet.test.tsx}`, `apps/desktop/{package.json,vite.config.ts,README.md}`, `pnpm-lock.yaml`, `apps/web/src/{App,views}.tsx`, `packages/shell/src/Frame.tsx`, `packages/shell/src/chrome/{TitleBar,Workspace}/index.tsx`, `packages/shell/src/keybindings/defaults.json`, `packages/shell/test/{title-bar,palette-parity,layout-commands}.test.*`
 - **Depends on:** BW-08-06, BW-08-11
 - **Acceptance:** A wallet pasted into the app opens as a case on its map; gaps are listed before it opens; the URL field is emptied once it is accepted; in the browser nothing offers to read a wallet; it works by keyboard alone. Plus the Definition of Done.
 - **Out of scope:** Keeping the URL between runs; reading more of a wallet already in the case
