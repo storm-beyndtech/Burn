@@ -98,6 +98,8 @@ export interface ItemViewProps {
   item: OpenableItem;
   /** Its tab is in front of its group. */
   visible: boolean;
+  /** Closes its tab. */
+  close: () => void;
 }
 
 /** An opener with the component that shows what it opens (BW-07-09). */
@@ -150,7 +152,7 @@ function ItemPanel({
 }: Pick<IDockviewPanelProps, "api" | "params"> & { view: ComponentType<ItemViewProps> }) {
   const visible = useVisible(api);
   const item = itemIn(params);
-  return item ? <View item={item} visible={visible} /> : null;
+  return item ? <View item={item} visible={visible} close={() => api.close()} /> : null;
 }
 
 function useVisible(api: IDockviewPanelProps["api"]) {

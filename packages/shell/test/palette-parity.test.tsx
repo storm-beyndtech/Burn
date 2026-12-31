@@ -58,6 +58,7 @@ const does: Record<string, string> = {
   "Find a file or a command": "Go to file",
   "Burn Dark": "Use Rugburn Dark",
   "Open a case folder": "Open a case folder",
+  "Read a wallet": "Read a wallet",
   search: "Search every file",
   // A view on screen is put away by its item, and one that isn't is shown by it.
   ...Object.fromEntries(
@@ -72,7 +73,11 @@ it("has everything the frame's buttons and the tabs' menu do", async () => {
   render(
     <ThemeProvider>
       <TooltipProvider>
-        <Frame views={views} onOpenCase={() => {}} />
+        <Frame
+          views={views}
+          onOpenCase={() => {}}
+          reader={{ type: "reader", id: "Read a wallet", title: "read a wallet" }}
+        />
       </TooltipProvider>
     </ThemeProvider>,
   );

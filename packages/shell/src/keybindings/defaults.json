@@ -2,6 +2,7 @@
   { "key": "Mod+K", "command": "palette.commands" },
   { "key": "Mod+P", "command": "palette.files" },
   { "key": "Mod+O", "command": "case.open" },
+  { "key": "Mod+N", "command": "case.read" },
   { "key": "Mod+Shift+F", "command": "search.case" },
   { "key": "Mod+B", "command": "view.toggle.explorer" },
   { "key": "Mod+Alt+B", "command": "view.toggle.inspector" },

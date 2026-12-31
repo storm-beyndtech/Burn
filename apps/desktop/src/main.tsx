@@ -1,12 +1,14 @@
 import "@burn/tokens/fonts.css";
 import "@burn/tokens/tokens.css";
 import "@burn/themes/skins/dockview.css";
+import type { ItemViewProps } from "@burn/shell";
 import { ThemeProvider } from "@burn/themes";
 import { App, type AppProps, loadFolderCase } from "@burn/web";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { StrictMode, useEffect, useMemo, useState } from "react";
+import { createContext, StrictMode, useContext, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { type ChainReader, type Progress, ReadWallet } from "./ReadWallet";
 import { TauriFolderSource } from "./TauriFolderSource";
 
 /** What the Rust side says of a folder. Where it is stays there. */
@@ -23,6 +25,28 @@ async function pick() {
   if (await invoke<Folder | null>("pick_case")) window.location.reload();
 }
 
+/** The Rust side reads the chain and keeps the RPC URL (ADR-058). */
+const chain: ChainReader = {
+  endpoint: () => invoke("endpoint"),
+  giveEndpoint: (url) => invoke("use_endpoint", { url }),
+  read: (ask, onProgress) =>
+    invoke("read_chain", { ask, onProgress: new Channel<Progress>(onProgress) }),
+  stop: () => invoke("stop_reading"),
+  open: async () => {
+    await invoke("open_read");
+    window.location.reload();
+  },
+};
+
+/** The open case's name, when it is a folder: a wallet can be added to it. */
+const OpenCase = createContext<string | undefined>(undefined);
+
+/** The tab that reads a wallet. */
+function Reader({ close }: ItemViewProps) {
+  const openCase = useContext(OpenCase);
+  return <ReadWallet chain={chain} onClose={close} {...(openCase !== undefined && { openCase })} />;
+}
+
 /** The folder that was open last, or the sample case before there is one. */
 async function lastCase(): Promise<AppProps> {
   try {
@@ -36,7 +60,10 @@ async function lastCase(): Promise<AppProps> {
     };
   } catch (reason) {
     // Its folder is gone: said in the views, with the way to another beside the title.
-    return { name: "folder/none", load: () => Promise.reject(new Error(String(reason))) };
+    return {
+      name: "folder/none",
+      load: () => Promise.reject(new Error(String(reason))),
+    };
   }
 }
 
@@ -60,14 +87,16 @@ function DesktopApp(props: AppProps) {
     }),
     [maximised],
   );
-  return <App {...props} onOpenCase={pick} controls={controls} />;
+  return <App {...props} onOpenCase={pick} reader={Reader} controls={controls} />;
 }
 
 void lastCase().then((props) =>
   createRoot(root).render(
     <StrictMode>
       <ThemeProvider>
-        <DesktopApp {...props} />
+        <OpenCase.Provider value={props.title}>
+          <DesktopApp {...props} />
+        </OpenCase.Provider>
       </ThemeProvider>
     </StrictMode>,
   ),

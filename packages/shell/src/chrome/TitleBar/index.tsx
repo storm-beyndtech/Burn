@@ -9,6 +9,8 @@ export type TitleBarProps = {
   onFind: () => void;
   /** Opens another case, where that can be done. */
   open?: { kbd: readonly string[]; onOpen: () => void };
+  /** Reads a wallet off the chain, where that can be done. */
+  read?: { kbd: readonly string[]; onRead: () => void };
   /** The window's own buttons, where the window has no bar of its own over this one. */
   controls?: WindowControls;
 };
@@ -28,7 +30,7 @@ export interface WindowControls {
  * The row over everything (BW-07-10), after the replay's `.ws-title`: which case this is, and the
  * way to anything in it. What is open says so on its own tab, so it isn't said again here.
  */
-export function TitleBar({ title, kbd, onFind, open, controls }: TitleBarProps) {
+export function TitleBar({ title, kbd, onFind, open, read, controls }: TitleBarProps) {
   return (
     <Surface
       level={0}
@@ -49,6 +51,14 @@ export function TitleBar({ title, kbd, onFind, open, controls }: TitleBarProps) 
             label="Open a case folder"
             kbd={[...open.kbd]}
             onClick={open.onOpen}
+          />
+        )}
+        {read && (
+          <IconButton
+            icon="wallet"
+            label="Read a wallet"
+            kbd={[...read.kbd]}
+            onClick={read.onRead}
           />
         )}
       </div>

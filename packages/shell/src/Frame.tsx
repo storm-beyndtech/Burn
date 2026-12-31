@@ -15,6 +15,7 @@ import { useMobileLayout } from "./layout/mobile";
 import { viewState } from "./layout/view-state";
 import { Palette, type PaletteMode } from "./palette/Palette";
 import { createCommandsRegistry } from "./registries/commands";
+import type { OpenableItem } from "./registries/openers";
 import type { ViewsRegistry } from "./registries/views";
 import { askedKey } from "./views/Search";
 
@@ -33,6 +34,8 @@ export interface FrameProps {
   files?: FileList | null;
   /** Has the user pick another case. Without it nothing offers to. */
   onOpenCase?: () => void;
+  /** The tab that reads a wallet off the chain, which one of `viewers` draws. Without it nothing offers to. */
+  reader?: OpenableItem;
   /** The window's own buttons, for a desktop window without a bar of its own. */
   controls?: WindowControls;
 }
@@ -40,6 +43,7 @@ export interface FrameProps {
 const SEARCH = "search";
 const FIND = "palette.files";
 const OPEN = "case.open";
+const READ = "case.read";
 const keysFor = (id: string) =>
   defaultKeybindings.find(({ command }) => command === id)?.key.split("+") ?? [];
 
@@ -56,6 +60,7 @@ export function Frame({
   title,
   files = null,
   onOpenCase,
+  reader,
   controls,
 }: FrameProps = {}) {
   const mobile = useMobileLayout();
@@ -70,6 +75,11 @@ export function Frame({
   }, []);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [items, setItems] = useState<Items>();
+  const opened = useRef(items);
+  opened.current = items;
+  const readWallet = useCallback(() => {
+    if (reader) opened.current?.open(reader, { pin: true });
+  }, [reader]);
   const { themes, setTheme } = useTheme();
   const onPhone = useRef(mobile);
   onPhone.current = mobile;
@@ -139,6 +149,17 @@ export function Frame({
               } as const,
             ]
           : []),
+        ...(reader
+          ? [
+              {
+                id: READ,
+                title: "Read a wallet",
+                category: "Go",
+                icon: "wallet",
+                run: readWallet,
+              } as const,
+            ]
+          : []),
         // Showing the search is searching: one command, and not two.
         ...layoutCommands(layout, views.list()).filter(({ id }) => id !== `view.show.${SEARCH}`),
         {
@@ -151,7 +172,7 @@ export function Frame({
         },
         ...themeCommands(themes, setTheme),
       ]),
-    [layout, views, toggleDetail, searchCase, themes, setTheme, onOpenCase],
+    [layout, views, toggleDetail, searchCase, themes, setTheme, onOpenCase, reader, readWallet],
   );
   useEffect(() => {
     const unbind = bindKeys(commands, defaultKeybindings, window, context);
@@ -173,6 +194,7 @@ export function Frame({
         onFind={() => setPalette("files")}
         {...(title !== undefined && { title })}
         {...(onOpenCase && { open: { kbd: keysFor(OPEN), onOpen: onOpenCase } })}
+        {...(reader && { read: { kbd: keysFor(READ), onRead: readWallet } })}
         {...(controls && { controls })}
       />
       <ActivityBar layout={layout} views={views} mobile={mobile} onPress={press} />

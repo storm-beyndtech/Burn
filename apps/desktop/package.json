@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@burn/case-model": "workspace:*",
+    "@burn/shell": "workspace:*",
     "@burn/themes": "workspace:*",
     "@burn/tokens": "workspace:*",
+    "@burn/ui": "workspace:*",
     "@burn/web": "workspace:*",
     "@tauri-apps/api": "2.13.0",
     "react": "19.3.1",

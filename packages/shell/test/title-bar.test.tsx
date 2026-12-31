@@ -17,18 +17,26 @@ it("says which case is open, and opens the palette", () => {
   expect(onFind).toHaveBeenCalledOnce();
 });
 
-it("offers another case only where one can be opened", () => {
-  const onOpen = vi.fn();
+it("offers another case, and a wallet to read, only where that can be done", () => {
+  const [onOpen, onRead] = [vi.fn(), vi.fn()];
   const name = "Open a case folder";
   const { rerender } = render(<TitleBar kbd={["Mod", "P"]} onFind={() => {}} />);
   expect(screen.queryByRole("button", { name })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Read a wallet" })).toBeNull();
   rerender(
     <TooltipProvider>
-      <TitleBar kbd={["Mod", "P"]} onFind={() => {}} open={{ kbd: ["Mod", "O"], onOpen }} />
+      <TitleBar
+        kbd={["Mod", "P"]}
+        onFind={() => {}}
+        open={{ kbd: ["Mod", "O"], onOpen }}
+        read={{ kbd: ["Mod", "N"], onRead }}
+      />
     </TooltipProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name }));
   expect(onOpen).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Read a wallet" }));
+  expect(onRead).toHaveBeenCalledOnce();
 });
 
 it("has the window's buttons only in a window that hands them over", () => {
