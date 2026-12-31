@@ -14,10 +14,10 @@ BW-21-01 to BW-21-04 come from Storm on 2026-12-31: the landing was far behind t
 
 ### BW-21-01 · The site
 
-- **Goal:** The front page and its frame as static source: the rail with its marked link, both themes, the pictures of the made-up case, and a build that stops at a link to nowhere.
-- **Files touched:** `apps/site/{package.json,tsconfig.json,vite.config.ts}`, `apps/site/{assets,build,scripts,src}/**`, `apps/site/test/markdown.test.ts`, `packages/config/depcruise.cjs`
+- **Goal:** The front page and its frame as static source: the rail with its marked link, both themes, the drawing and the clock of one public case, and a build that stops at a link to nowhere.
+- **Files touched:** `apps/site/{package.json,tsconfig.json,vite.config.ts}`, `apps/site/{assets,build,scripts,src}/**`, `apps/site/test/{clock,markdown}.test.ts`, `packages/config/depcruise.cjs`
 - **Depends on:** ADR-037, BW-08-07
-- **Acceptance:** `pnpm --filter @burn/site build` writes a static folder with no server code; nothing scrolls sideways at 390px; a reader who asked for less movement gets stills; with the content policy on, no page logs an error; `pnpm check` covers the package. Plus the Definition of Done.
+- **Acceptance:** `pnpm --filter @burn/site build` writes a static folder with no server code; nothing scrolls sideways at 390px; a reader who asked for less movement sees none; with the content policy on, no page logs an error; `pnpm check` covers the package. Plus the Definition of Done.
 - **Out of scope:** The docs, the form and the deploy
 - **Estimate:** L
 
