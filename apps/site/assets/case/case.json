@@ -1,0 +1,14 @@
+{
+  "map": "KYLIE deployer funding · 86 addresses · 203 transfer observations. Replay timing is compressed.",
+  "open": {
+    "label": "Open the KYLIE case",
+    "to": "https://www.rugburn.io/casefiles/kylie-2026-001/case"
+  },
+  "clock": {
+    "title": "KYLIE / Case clock",
+    "from": { "label": "Mint", "at": "2026-08-24T21:39:57Z" },
+    "mark": { "label": "First recorded trade · +8 s", "at": "2026-08-24T21:40:05Z" },
+    "to": { "label": "First promotion", "at": "2026-08-24T21:43:42Z" },
+    "caption": "24 August 2026 · UTC · Recorded sequence"
+  }
+}

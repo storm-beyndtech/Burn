@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { Case } from "../build/case.ts";
 import { docPath, docs } from "../build/docs.ts";
 import { home } from "../build/home.ts";
 import { safe } from "../build/html.ts";
 import { type Assets, EARLY, layout, type Page } from "../build/layout.ts";
 import { at, BASE, links, ORIGIN } from "../build/links.ts";
 import { address, render, split } from "../build/markdown.ts";
+import { waitlist } from "../build/waitlist.ts";
 
 const here = join(import.meta.dirname, "..");
 const out = join(here, "dist");
@@ -19,20 +21,25 @@ const entry = made["src/main.ts"];
 const assets: Assets = { script: entry.file, styles: entry.css ?? [] };
 await rm(join(site, "assets.json"));
 
+// The case the front page shows. Another folder can be tried locally before it is approved.
+const shown = process.env.BURN_SITE_CASE ?? join(here, "assets/case");
 const pages: Page[] = [];
 pages.push({
   path: "/",
   title: "Burn, the verifiable forensics workstation for Solana",
   description:
     "Burn is the open-source, verifiable forensics workstation and agent harness for Solana. Follow the money, keep the proof, and let anyone check it.",
-  html: home(await read("assets", "kylie-funding.svg")),
+  html: home(
+    JSON.parse(await readFile(join(shown, "case.json"), "utf8")) as Case,
+    await readFile(join(shown, "map.svg"), "utf8"),
+  ),
   section: "home",
 });
 
-const order = docs.flatMap((group) => group.pages.map((slug) => ({ slug, group: group.title })));
+const order = docs.flatMap((group) => group.pages);
 const written = new Map(
   await Promise.all(
-    order.map(async ({ slug }) => [slug, split(await read("content/docs", `${slug}.md`))] as const),
+    order.map(async (slug) => [slug, split(await read("content/docs", `${slug}.md`))] as const),
   ),
 );
 const left = (await readdir(join(here, "content/docs"))).filter(
@@ -41,12 +48,12 @@ const left = (await readdir(join(here, "content/docs"))).filter(
 if (left.length > 0) throw new Error(`docs no list names: ${left.join(", ")}`);
 const titles = new Map([...written].map(([slug, { fields }]) => [slug, fields.title ?? slug]));
 
-for (const [i, { slug, group }] of order.entries()) {
+for (const [i, slug] of order.entries()) {
   const { fields, body } = written.get(slug) ?? split("");
   const { html, headings } = render(body);
-  const step = (to: { slug: string } | undefined, which: string) =>
+  const step = (to: string | undefined, which: string) =>
     to
-      ? `<a class="${which}" href="${at(docPath(to.slug))}"><small>${which === "next" ? "Next" : "Before"}</small>${safe(titles.get(to.slug) ?? "")}</a>`
+      ? `<a class="${which}" href="${at(docPath(to))}"><small>${which === "next" ? "Next" : "Before"}</small>${safe(titles.get(to) ?? "")}</a>`
       : "<span></span>";
   pages.push({
     path: docPath(slug),
@@ -54,7 +61,7 @@ for (const [i, { slug, group }] of order.entries()) {
     description: fields.description ?? "",
     section: "docs",
     headings,
-    html: `<article class="prose"><p class="kicker">${group}</p><h1>${safe(fields.title ?? "")}</h1><p class="lead">${safe(fields.description ?? "")}</p>${html}</article><nav class="steps" aria-label="Before and next">${step(order[i - 1], "before")}${step(order[i + 1], "next")}</nav><p class="edit"><a href="${links.github}/edit/main/apps/site/content/docs/${slug}.md">Improve this page</a></p>`,
+    html: `<article class="prose"><h1>${safe(fields.title ?? "")}</h1><p class="lead">${safe(fields.description ?? "")}</p>${html}</article><nav class="steps" aria-label="Before and next">${step(order[i - 1], "before")}${step(order[i + 1], "next")}</nav><p class="edit"><a href="${links.github}/edit/main/apps/site/content/docs/${slug}.md">Improve this page</a></p>`,
   });
 }
 
@@ -76,6 +83,13 @@ pages.push({
       return `<section id="${slug}"><p class="kicker"><time datetime="${fields.date}">${fields.date}</time>${prs.map((pr) => ` <a href="${links.github}/pull/${pr}">#${pr}</a>`).join("")}</p><h2><a href="#${slug}">${safe(fields.title ?? "")}</a></h2>${render(body).html}</section>`;
     })
     .join("")}</article>`,
+});
+pages.push({
+  path: "/waitlist/",
+  title: "Join the waitlist",
+  description: "Tell us what you investigate and we will contact you about early access to Burn.",
+  section: "none",
+  html: waitlist("landing"),
 });
 pages.push({
   path: "/404/",
@@ -116,32 +130,14 @@ for (const { body } of written.values())
       if (error.code !== "EISDIR") throw new Error(`not in the repo: ${address(to)}`);
     });
 
-// The drawings and pictures. The pictures are the README's own, so there is one copy of each. The
-// stills are for a reader who asked for less movement.
 for (const file of [
   "burn-mark.svg",
   "burn-mark-on-dark.svg",
   "burn-mark-on-light.svg",
   "rugburn-wordmark.svg",
-  "replay-still.webp",
-  "pick-still.webp",
+  "card.png",
 ])
   await cp(join(here, "assets", file), join(site, file));
-for (const file of ["replay.webp", "pick.webp", "campaign.png", "proof.png", "agents.png"])
-  await cp(join(repo, ".github/readme", file), join(site, file));
-
-// The light theme is the workstation's own.
-const light = JSON.parse(
-  await readFile(join(repo, "packages/themes/src/themes/rugburn-light.json"), "utf8"),
-);
-const [sheet = ""] = assets.styles;
-const css = await readFile(join(site, sheet), "utf8");
-await writeFile(
-  join(site, sheet),
-  `${css}\n[data-theme=light]{color-scheme:light;${Object.entries(light.colors)
-    .map(([name, value]) => `--${name}:${value}`)
-    .join(";")}}`,
-);
 
 const hash = createHash("sha256").update(EARLY).digest("base64");
 await writeFile(
@@ -170,7 +166,7 @@ await writeFile(
 await writeFile(
   join(out, "sitemap.xml"),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages
-    .filter((page) => page.section !== "none")
+    .filter((page) => page.path !== "/404/")
     .map((page) => `<url><loc>${ORIGIN}${at(page.path)}</loc></url>`)
     .join("")}</urlset>\n`,
 );

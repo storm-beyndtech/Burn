@@ -30,8 +30,8 @@ const type = (name: string, label: string, how: string) =>
 
 /** The one form, for the landing and later for a case's page. It works only with the script. */
 export const waitlist = (source: Source) => `<section class="waitlist" id="waitlist">
-<h2>Join the Burn Workstation waitlist</h2>
-<p>Burn is the open-source, verifiable forensics workstation and agent harness for Solana. Tell us what you investigate and we will contact you about early access.</p>
+<h1>Join the waitlist</h1>
+<p class="lead">Burn is the open-source, verifiable forensics workstation and agent harness for Solana. Tell us what you investigate and we will contact you about early access.</p>
 <form data-waitlist="${source}" action="${links.waitlist}" method="post" novalidate>
 ${type("email", "Email", 'type="email" required maxlength="254" autocomplete="email"')}
 ${pick("role", "Your role", roles)}

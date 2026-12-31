@@ -13,6 +13,10 @@ export const discord = icon(
 );
 export const x = icon(24, "M4 3h4l12 18h-4zM19 3l-7 8m-1 2-7 8", line);
 export const menu = icon(16, "M2 5h12M2 11h12", line);
-export const moon = icon(24, "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z", line);
+/** The theme that is on: a moon in the dark, a sun in the light. */
+export const theme =
+  '<svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="3.25"/><path d="M12 2.5v3m0 13v3M2.5 12h3m13 0h3M5.3 5.3l2.1 2.1m9.2 9.2 2.1 2.1m0-13.4-2.1 2.1m-9.2 9.2-2.1 2.1"/></svg>';
+export const pause =
+  '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="stop" d="M4 3v10m7-10v10" stroke="currentColor" stroke-width="2"/><path class="play" d="m4 2 9 6-9 6z" fill="currentColor"/></svg>';
 export const reticle =
   '<svg class="reticle" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/><path class="cross" d="M6 8h4M8 6v4"/></svg>';

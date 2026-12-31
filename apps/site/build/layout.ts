@@ -1,6 +1,6 @@
 import { docPath, docs } from "./docs.ts";
 import { safe } from "./html.ts";
-import { discord, github, menu, moon, reticle, x } from "./icons.ts";
+import { discord, github, menu, reticle, theme, x } from "./icons.ts";
 import { at, links, ORIGIN } from "./links.ts";
 import type { Heading } from "./markdown.ts";
 
@@ -23,7 +23,6 @@ const nav = [
   ["Burn", "/", "home"],
   ["Docs", "/docs/", "docs"],
   ["Build log", "/build-log/", "log"],
-  ["Join the waitlist", "/#waitlist", null],
 ] as const;
 
 /** Set before the page is drawn, so a light reader never sees it dark first. */
@@ -86,7 +85,7 @@ export function layout(page: Page, assets: Assets, titles: ReadonlyMap<string, s
 <meta property="og:title" content="${safe(title)}">
 <meta property="og:description" content="${safe(page.description)}">
 <meta property="og:url" content="${here}">
-<meta property="og:image" content="${ORIGIN}${at("/campaign.png")}">
+<meta property="og:image" content="${ORIGIN}${at("/card.png")}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="${at("/burn-mark.svg")}">
 <script>${EARLY}</script>
@@ -96,12 +95,11 @@ ${assets.styles.map((each) => `<link rel="stylesheet" href="${at(`/${each}`)}">`
 <body data-section="${page.section}">
 <a class="skip" href="#main">Skip to the page</a>
 <header class="side">
-<div class="top"><a class="mark" href="${at("/")}" aria-label="Burn, home">${mark(46)}</a><button type="button" class="theme" data-theme-toggle aria-label="Light theme" aria-pressed="false">${moon}</button><details class="menu"><summary aria-label="Menu">${menu}</summary><div>${side}</div></details></div>
+<div class="top"><a class="mark" href="${at("/")}" aria-label="Burn, home">${mark(46)}</a><button type="button" class="theme" data-theme-toggle aria-label="Light theme" aria-pressed="false">${theme}</button><a class="source" href="${links.github}" aria-label="Burn on GitHub">${github}</a><details class="menu"><summary aria-label="Menu">${menu}</summary><div>${side}</div></details></div>
 <div class="wide">${side}</div>
-${socials}
 </header>
 <div class="page"><main id="main">${page.html}</main>${beside}</div>
-<footer><div class="wordmark" role="img" aria-label="Rugburn"></div></footer>
+<footer>${socials}<div class="wordmark" role="img" aria-label="Rugburn"></div></footer>
 </body>
 </html>
 `;
