@@ -10,7 +10,7 @@ Yes. Burn is open source under Apache-2.0. You may pay your RPC provider, if you
 
 ## Can I download it?
 
-Not yet as a signed app. You can [build it](/docs/install/) today. Join the [waitlist](/#waitlist) and we will tell you when there is a download.
+Not yet as a signed app. You can [build it](/docs/install/) today. Join the [waitlist](/waitlist/) and we will tell you when there is a download.
 
 ## Do I need an account?
 
