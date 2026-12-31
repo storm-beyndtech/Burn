@@ -12,7 +12,7 @@ The desktop app opens a case folder, but only the command line can fill one from
 2. **The app reads as `burn fetch` does.** The Rust side calls the same code in `crates/burn-cli`, so a case made in the app has the same receipts and tables, and `burn verify` checks it the same way.
 3. **The URL stays on the Rust side.** The page hands it over once and is told only the provider's name and the network. It is never written into a case, a log or an error. It is kept in memory until the app closes; keeping it between runs needs the system's own credential store, which is decided separately.
 4. **The endpoint is checked before anything is read.** Its genesis hash says which network it serves. One that isn't Solana is refused.
-5. **A new case goes in the user's Documents, under `Burn`,** in a folder named by the user. The page gives a name and never a path. A name that is taken is refused, so nothing is written into a case by accident. The wallet can also be added to the case that is open.
+5. **A new case goes in the `Burn` folder of the user's home folder,** under a name they give. Not in Documents: Windows often keeps that in OneDrive, and a case would be uploaded without anyone saying so. The page gives a name and never a path. A name that is taken is refused, so nothing is written into a case by accident. The wallet can also be added to the case that is open.
 6. **It says what it did.** Progress counts transactions read. What couldn't be read is listed as a gap before the case opens. Stopping keeps what was read.
 7. **Nothing touches the network until the user presses Read.** No endpoint is built in. Solana's public one is offered by name, and is slow.
 
