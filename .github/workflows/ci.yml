@@ -29,7 +29,10 @@ jobs:
           SCOPE_BASE: origin/${{ github.base_ref }}
       - name: Regenerate the fixtures (gitignored, 08-guardrails)
         run: pnpm fixtures:gen --seed 1
+      # Two packages at a time: on this small machine the tests that measure speed slow each other down.
       - run: pnpm check
+        env:
+          TURBO_CONCURRENCY: 2
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:stories
