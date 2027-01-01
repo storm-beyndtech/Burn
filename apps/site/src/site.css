@@ -30,11 +30,14 @@
   --focus-ring: light-dark(#b0440b, #de9d69);
   --font-editorial: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
   --site-read: light-dark(#3d3d3d, #c4c4c4);
+  --site-graph-dot: light-dark(#666666, #b8b8b8);
+  --site-graph-line: light-dark(#bdbdbd, #5c5c5c);
+  --site-graph-across: 0.3;
   --site-nav: light-dark(#707070, #858585);
   --site-mono: "IBM Plex Mono", var(--font-mono);
   --site-open: 0.015em;
   --site-go: 29px;
-  --site-inset: 6px;
+  --site-inset: 8.5px;
   --site-title: clamp(39px, 5.6vw - 19px, 62px);
   --site-heading: 22.5px;
   --site-lead: 22.5px;
@@ -127,6 +130,7 @@
   --site-clock-mark: 40px;
   --site-clock-lead: 50px;
   --site-clock-brace: 12px;
+  --site-cases: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
 }
 [data-theme="light"] {
   color-scheme: light;
@@ -730,4 +734,45 @@ footer {
   .waitlist form {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The cases: the main cluster of each, its name and when it happened. */
+.cases {
+  display: grid;
+  grid-template-columns: var(--site-cases);
+  gap: var(--space-8) var(--space-6);
+  margin-block-start: var(--space-8);
+  padding: 0;
+  list-style: none;
+}
+.cases a {
+  display: block;
+  text-decoration: none;
+}
+.graph {
+  display: block;
+  width: var(--site-all);
+  height: var(--site-auto);
+  border: var(--border-width) solid var(--border);
+  fill: var(--site-graph-dot);
+}
+.cases a:is(:hover, :focus-visible) .graph {
+  border-color: var(--border-strong);
+}
+.graph path {
+  fill: transparent;
+  stroke: var(--site-graph-line);
+}
+.graph .across {
+  opacity: var(--site-graph-across);
+}
+.graph .hub {
+  fill: var(--ember);
+}
+.cases h2 {
+  margin-block-start: var(--space-4);
+  font-size: var(--site-heading);
+}
+.cases p {
+  color: var(--text-muted);
 }

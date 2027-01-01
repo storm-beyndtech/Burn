@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Case } from "../build/case.ts";
+import { caseList, cases } from "../build/cases.ts";
 import { docPath, docs } from "../build/docs.ts";
 import { home } from "../build/home.ts";
 import { safe } from "../build/html.ts";
@@ -62,6 +63,14 @@ for (const [i, slug] of order.entries()) {
     html: `<article class="prose"><h1>${safe(fields.title ?? "")}</h1><p class="lead">${safe(fields.description ?? "")}</p>${html}</article><nav class="turn" aria-label="Before and next">${step(order[i - 1], "before")}${step(order[i + 1], "next")}</nav><p class="edit"><a href="${links.github}/edit/main/apps/site/content/docs/${slug}.md">Edit this page on GitHub</a></p>`,
   });
 }
+
+pages.push({
+  path: "/cases/",
+  title: "Cases",
+  description: "Real cases, replayed transfer by transfer.",
+  section: "cases",
+  html: caseList(await Promise.all(cases.map(({ slug }) => read("assets/cases", `${slug}.svg`)))),
+});
 
 const log = (await readdir(join(here, "content/log"))).sort().reverse();
 const entries = await Promise.all(

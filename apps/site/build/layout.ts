@@ -1,6 +1,6 @@
 import { docPath, docs } from "./docs.ts";
 import { safe } from "./html.ts";
-import { discord, github, menu, reticle, theme, x } from "./icons.ts";
+import { discord, github, menu, reticle, rugburn, theme, x } from "./icons.ts";
 import { at, links, ORIGIN } from "./links.ts";
 import type { Heading } from "./markdown.ts";
 
@@ -11,7 +11,7 @@ export interface Page {
   description: string;
   html: string;
   /** What the rail marks as where the reader is. */
-  section: "home" | "docs" | "log" | "none";
+  section: "home" | "docs" | "cases" | "log" | "none";
   headings?: readonly Heading[];
 }
 export interface Assets {
@@ -22,6 +22,7 @@ export interface Assets {
 const nav = [
   ["Burn", "/", "home"],
   ["Docs", "/docs/", "docs"],
+  ["Cases", "/cases/", "cases"],
   ["Build log", "/build-log/", "log"],
 ] as const;
 
@@ -43,7 +44,7 @@ const rail = (page: Page) => {
       return `<li><a href="${at(to)}"${here ? ' aria-current="page"' : ""}>${reticle}<span>${label}</span></a></li>`;
     })
     .join("");
-  return `<nav class="rail" aria-label="Main"><ul>${main}<li><a href="${links.rugburn}">${reticle}<span>Rugburn</span></a></li></ul></nav>`;
+  return `<nav class="rail" aria-label="Main"><ul>${main}</ul></nav>`;
 };
 
 const contents = (page: Page, titles: ReadonlyMap<string, string>) =>
@@ -59,7 +60,7 @@ const contents = (page: Page, titles: ReadonlyMap<string, string>) =>
     )
     .join("")}</nav>`;
 
-const socials = `<div class="socials"><a href="${links.x}" aria-label="Rugburn on X">${x}</a><a href="${links.discord}" aria-label="Rugburn on Discord">${discord}</a><a href="${links.github}" aria-label="Burn on GitHub">${github}</a></div>`;
+const socials = `<div class="socials"><a href="${links.x}" aria-label="Rugburn on X">${x}</a><a href="${links.discord}" aria-label="Rugburn on Discord">${discord}</a><a href="${links.github}" aria-label="Burn on GitHub">${github}</a><a href="${links.rugburn}" aria-label="Rugburn">${rugburn}</a></div>`;
 
 const toggle = `<button type="button" class="theme" data-theme-toggle aria-label="Light theme" aria-pressed="false">${theme}</button>`;
 const source = `<a class="source" href="${links.github}" aria-label="Burn on GitHub">${github}</a>`;

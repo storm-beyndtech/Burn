@@ -8,6 +8,7 @@ export const links = {
   x: "https://x.com/rugburn_tm",
   rugburn: "https://www.rugburn.io/",
   privacy: "https://www.rugburn.io/privacy",
+  binance: "https://www.rugburn.io/casefiles/binance-2026-001/case",
   kylie: "https://www.rugburn.io/casefiles/kylie-2026-001/case",
   waitlist: "https://www.rugburn.io/api/burn-waitlist",
 } as const;
