@@ -15,7 +15,7 @@ BW-21-01 to BW-21-04 come from Storm on 2026-12-31: the landing was far behind t
 ### BW-21-01 · The site
 
 - **Goal:** The front page and its frame as static source: the rail with its marked link, both themes, the drawing and the clock of one public case, and a build that stops at a link to nowhere.
-- **Files touched:** `apps/site/{package.json,tsconfig.json,vite.config.ts}`, `apps/site/{assets,build,scripts,src}/**`, `apps/site/test/{clock,markdown}.test.ts`, `packages/config/depcruise.cjs`
+- **Files touched:** `apps/site/{package.json,tsconfig.json,vite.config.ts}`, `apps/site/{assets,build,scripts,src}/**`, `apps/site/test/{clock,markdown}.test.ts`, `packages/config/depcruise.cjs`, `NOTICE.md`
 - **Depends on:** ADR-037, BW-08-07
 - **Acceptance:** `pnpm --filter @burn/site build` writes a static folder with no server code; nothing scrolls sideways at 390px; a reader who asked for less movement sees none; with the content policy on, no page logs an error; `pnpm check` covers the package. Plus the Definition of Done.
 - **Out of scope:** The docs, the form and the deploy
@@ -47,3 +47,14 @@ BW-21-01 to BW-21-04 come from Storm on 2026-12-31: the landing was far behind t
 - **Acceptance:** The README says when the app writes and where the URL is kept, and lists reading a wallet as working. Plus the Definition of Done.
 - **Out of scope:** The pictures
 - **Estimate:** XS
+
+BW-21-05 comes from Storm on 2027-01-01: the docs were hard to read, and the links of the front page stood above their list.
+
+### BW-21-05 · The docs have a layout of their own
+
+- **Goal:** The docs are laid out for reading: a bar, a list of the docs only, the page and what is on it, with highlighted code and parts made for steps, warnings, tabs, folders and keys.
+- **Files touched:** `apps/site/{build,scripts,src}/**`, `apps/site/content/docs/**`, `apps/site/test/markdown.test.ts`
+- **Depends on:** BW-21-02
+- **Acceptance:** The links of the front page are not in the docs; every block of code keeps every character it had; a language, a callout or a block the build does not know stops it; tabs work with the keyboard and without a script; both themes, and nothing scrolls sideways at 320px. Plus the Definition of Done.
+- **Out of scope:** Search; the build log
+- **Estimate:** M
