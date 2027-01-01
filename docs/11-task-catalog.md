@@ -106,5 +106,6 @@ M1 is plumbing with no UI, no ticket-scope check yet and no remote, so it uses t
 | 18 | VS Code theme importer | 0 | 4 | [tickets/M18-vs-code-theme-importer.md](tickets/M18-vs-code-theme-importer.md) |
 | 19 | Terminal pane (optional) | 0 | 1 | [tickets/M19-terminal-pane-optional.md](tickets/M19-terminal-pane-optional.md) |
 | 20 | Burn Icons (optional) | 0 | 8 | [tickets/M20-burn-icons-optional.md](tickets/M20-burn-icons-optional.md) |
-| | **Total** | **113** | **268** | **381 tickets** |
+| 21 | Public site | 0 | 6 | [tickets/M21-public-site.md](tickets/M21-public-site.md) |
+| | **Total** | **113** | **274** | **387 tickets** |
 <!-- /gen:ticket-index -->

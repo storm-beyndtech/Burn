@@ -82,7 +82,7 @@ module.exports = {
     fence(
       "codemirror",
       "@codemirror/[^/]+|@lezer/[^/]+",
-      `${sourcePath("viewers")}|${sourcePath("themes")}skins/codemirror\\.ts$`,
+      `${sourcePath("viewers")}|${sourcePath("themes")}skins/codemirror\\.ts$|^apps/site/build/markdown\\.ts$`,
     ),
     fence("shiki", "shiki", `${sourcePath("viewers")}|${sourcePath("themes")}syntax/`),
     fence(

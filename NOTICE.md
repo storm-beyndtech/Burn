@@ -13,6 +13,18 @@ Latin normal weights 400 and 600 from `@fontsource/plus-jakarta-sans@5.3.0`,
 unchanged, under SIL Open Font License 1.1. Full upstream notice and OFL text:
 `packages/tokens/fonts/plus-jakarta-sans-LICENSE.txt`.
 
+The public site also holds the Latin variable file, unchanged, under the same
+licence: `apps/site/assets/fonts/plus-jakarta-sans-LICENSE.txt`.
+
+### IBM Plex Mono
+
+Copyright 2017 IBM Corp. with Reserved Font Name "Plex"
+(https://github.com/IBM/plex).
+
+The regular weight from `@ibm/plex@6.4.1`, unchanged, under SIL Open Font License
+1.1, used by the public site only. Full upstream notice and OFL text:
+`apps/site/assets/fonts/ibm-plex-mono-LICENSE.txt`.
+
 ### Geist and Geist Mono
 
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font).

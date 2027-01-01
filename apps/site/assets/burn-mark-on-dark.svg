@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -4 122 108" role="img"><title>Burn leans forward to inspect a lead, curved pipe in mouth</title>
+<style>
+/* Fixed palette for the dark site theme. */
+.figure {fill:#d8d3cb;stroke:#282624}
+.eyes {fill:#292726}
+.mouth {stroke:#635e58}
+.shell-move{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .shell-still{display:none}.shell-move{display:inline}
+ 
+ .head{transform-origin:53px 79px;animation:look 7s ease-in-out infinite}
+ .eyes{transform-origin:54px 54px;animation:squint 7s ease-in-out infinite}
+ .pipe{transform-origin:65px 72px;animation:settle 7s ease-in-out infinite}
+ .smoke{animation:wisp 7s ease-out infinite}.ember{animation:glint 7s ease-in-out infinite}
+}
+
+@keyframes look{0%,82%,100%{transform:none}21%{transform:translate(2px,4px) rotate(2deg)}42%,56%{transform:translate(4px,-2px) rotate(6deg)}68%{transform:translate(-1px,1px) rotate(-2deg)}}
+@keyframes squint{0%,20%,64%,100%{transform:none}40%,54%{transform:translateX(2px) scaleY(.78)}68%{transform:scaleY(.12)}72%{transform:none}}
+@keyframes settle{0%,80%,100%{transform:none}23%{transform:rotate(6deg)}46%,56%{transform:rotate(-9deg)}68%{transform:rotate(3deg)}}
+@keyframes wisp{0%,42%{opacity:0;transform:translateY(2px)}55%{opacity:.48}80%,100%{opacity:0;transform:translate(3px,-8px)}}
+@keyframes glint{0%,34%,70%,100%{fill:#ff751a}48%{fill:#ffab55}}
+</style>
+<g class="figure" fill="#292726" stroke="#c6c1b9" stroke-width="2.4" stroke-linejoin="round">
+<path stroke="none" d="M31 77l16 1-3 15H31ZM60 78l16-1-3 16H60Z"/>
+<g class="head"><path fill="#ddd9d1" stroke="#211f1e" d="M26 43Q9 38 13 9Q19 24 32 24L42 34M71 37L78 25Q91 24 95 8Q101 36 84 43"/></g>
+<path class="shell shell-still" stroke="none" d="M20 48L28 32Q36 26 52 27L68 27Q81 28 87 43L90 52L86 73Q77 85 54 85Q32 86 21 73Z"/><path class="shell shell-move" stroke="none" d="M20 48L28 32Q36 26 52 27L68 27Q81 28 87 43L90 52L86 73Q77 85 54 85Q32 86 21 73Z"><animate attributeName="d" dur="7s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.2;.41;.56;.8;1" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1" values="M20 48L28 32Q36 26 52 27L68 27Q81 28 87 43L90 52L86 73Q77 85 54 85Q32 86 21 73Z;M23 53L30 38Q38 32 53 32L69 30Q83 30 89 45L92 54L86 75Q76 87 54 85Q32 86 21 74Z;M26 45L36 28Q44 23 60 24L74 25Q88 27 92 41L94 50L88 72Q78 85 54 85Q32 86 22 72Z;M26 45L36 28Q44 23 60 24L74 25Q88 27 92 41L94 50L88 72Q78 85 54 85Q32 86 22 72Z;M20 48L28 32Q36 26 52 27L68 27Q81 28 87 43L90 52L86 73Q77 85 54 85Q32 86 21 73Z;M20 48L28 32Q36 26 52 27L68 27Q81 28 87 43L90 52L86 73Q77 85 54 85Q32 86 21 73Z"/></path>
+<g class="head"><path class="eyes" fill="#eeeae3" stroke="none" d="M28 48L51 53L48 60H33ZM61 53L81 46L77 58L62 60Z"/><path class="mouth" fill="none" stroke="#aba69d" d="M35 70l12 4h17l8-4"/>
+<g class="pipe"><path d="M64 72c10-4 12 1 17 8 3 4 8 5 15 0" fill="none" stroke="#242323" stroke-width="5" stroke-linecap="round"/><path d="M66 71c9-3 11 2 15 7" fill="none" stroke="#a5a19b" stroke-width="1.4"/><path fill="#706057" stroke="#272421" stroke-width="1.6" d="M87 74q3 2 6 0l-1-7q4 3 15-1l2 10c1 7-3 12-10 13-7 1-12-3-15-8Z"/><ellipse cx="99.5" cy="67" rx="7.6" ry="3.1" transform="rotate(-7 99.5 67)" fill="#282421" stroke="#b2a497" stroke-width="1.8"/><ellipse class="ember" cx="99.5" cy="67" rx="6.2" ry="2.3" transform="rotate(-7 99.5 67)" fill="#ff751a" stroke="none"/></g><path class="smoke" opacity="0" fill="none" stroke="#aaa59c" stroke-width="1.5" d="M100 61q4-5 0-9t2-8"/></g></g></svg>
