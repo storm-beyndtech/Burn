@@ -8,13 +8,13 @@ Wallets stand in columns by how many transfers it took for money to reach them. 
 
 ## What the shapes mean
 
-| Mark                    | Means                                                                    |
-| ----------------------- | ------------------------------------------------------------------------ |
-| Filled disc             | Money comes in here, or the trail ends here                              |
-| Filled square           | It collects from many                                                    |
-| Ring                    | It passes money on, or pays out                                          |
-| Dashed ring             | No single job fits                                                       |
-| Small dots in a capsule | A crowd: six or more wallets with the same job and the same first funder |
+| Mark                            | Means                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| :disc: Filled disc              | Money comes in here, or the trail ends here                              |
+| :square: Filled square          | It collects from many                                                    |
+| :ring: Ring                     | It passes money on, or pays out                                          |
+| :dashed-ring: Dashed ring       | No single job fits                                                       |
+| :crowd: Small dots in a capsule | A crowd: six or more wallets with the same job and the same first funder |
 
 A job is worked out from how many wallets it received from and paid. It is never something the chain says. Point at a wallet and the tooltip gives the rule that chose it.
 
@@ -22,12 +22,12 @@ A larger mark deals with more wallets.
 
 ## What the lines mean
 
-| Line                     | Means                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| Solid                    | Observed on the chain                                                                          |
-| Dashed                   | Derived                                                                                        |
-| Dotted                   | A hypothesis                                                                                   |
-| Fainter, in short dashes | Reported: the case gives this transfer but names no transaction for it, so nobody can check it |
+| Line                          | Means                                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| :solid: Solid                 | Observed on the chain                                                                          |
+| :dashed: Dashed               | Derived                                                                                        |
+| :dotted: Dotted               | A hypothesis                                                                                   |
+| :short: Fainter, short dashes | Reported: the case gives this transfer but names no transaction for it, so nobody can check it |
 
 Who paid a fee, signed or co-signed is not money. Those are layers of their own, off at first. Press `1` to `5` to switch layers.
 

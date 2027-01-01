@@ -16,7 +16,7 @@ For old transactions you need a provider that keeps the whole history. If yours 
 
 ## Treat it like a password
 
-The URL usually holds your API key. Anyone who has it can use up your plan.
+> [!warning] The URL usually holds your API key. Anyone who has it can use up your plan.
 
 - **In the desktop app** the URL is kept in Windows' own password store, for your user on this computer only. **Forget**, beside the field, removes it. The app's page is told only the provider's name and the network.
 - **On the command line** Burn uses the URL for that run and doesn't store or print it. Your shell may keep it in its history, so put it in a variable:

@@ -8,7 +8,7 @@ description: Any agent that speaks MCP can work in your case, within limits you 
 
 ## Before you start
 
-**What the agent reads goes to the company that runs its model.** That includes your notes. Don't point it at a case you wouldn't share with them.
+> [!warning] **What the agent reads goes to the company that runs its model.** That includes your notes. Don't point it at a case you wouldn't share with them.
 
 ## Set it up
 

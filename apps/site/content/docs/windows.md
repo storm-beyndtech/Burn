@@ -19,7 +19,7 @@ Four to seven minutes of Solana mainnet is about 1000 blocks, and 1 to 3 GB of d
 
 ## What you get
 
-```text
+```tree
 windows/mainnet-beta-483134776-483134990/
   window.json            what was asked, what was read, and the gaps
   blocks/<slot>.csv      the block's transfers

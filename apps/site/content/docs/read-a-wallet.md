@@ -4,7 +4,10 @@ title: Read a wallet
 description: Give Burn a Solana address and an RPC URL. It reads the wallet's latest transactions into a case, with a receipt for each read.
 ---
 
-## In the desktop app
+## Read it
+
+:::tabs
+::tab Desktop app
 
 1. Press Ctrl+N, or the plus beside the case's title. "Read a wallet" opens in a tab.
 2. Paste your [RPC URL](/docs/rpc-urls/). Burn checks which network it serves before it reads anything.
@@ -15,11 +18,11 @@ description: Give Burn a Solana address and an RPC URL. It reads the wallet's la
 
 Nothing touches the network until you press Read. While it runs, Burn counts the transactions it has read. If you stop it, what was read is kept.
 
-What couldn't be read is listed before the case opens. That is a gap in your case, not an empty result.
+> [!note] What couldn't be read is listed before the case opens. That is a gap in your case, not an empty result.
 
 New cases go in a folder called `Burn` in your user folder. They don't go in Documents, because Windows often keeps that in OneDrive and the case would be uploaded without anyone saying so.
 
-## In a terminal
+::tab Terminal
 
 ```sh
 burn case init my-case
@@ -31,6 +34,8 @@ Without `--limit`, an address gets its latest 20 transactions. The most you can 
 ```sh
 burn fetch --chain solana --rpc "$SOLANA_RPC_URL" --case my-case --limit 200 --before <signature> <address>
 ```
+
+:::
 
 The app and the command line use the same code, so the case is the same either way.
 

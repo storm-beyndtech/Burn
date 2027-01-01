@@ -4,6 +4,11 @@
 /* The face of every title, with the weights between regular and semibold that the front page was
    drawn with. Same family and licence as the workstation's own files. */
 @font-face {
+  font-family: "IBM Plex Mono";
+  font-display: swap;
+  src: url("../assets/fonts/ibm-plex-mono-regular.woff2") format("woff2");
+}
+@font-face {
   font-family: "Plus Jakarta Sans Variable";
   font-weight: 200 800;
   font-display: swap;
@@ -26,6 +31,10 @@
   --font-editorial: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
   --site-read: light-dark(#3d3d3d, #c4c4c4);
   --site-nav: light-dark(#707070, #858585);
+  --site-mono: "IBM Plex Mono", var(--font-mono);
+  --site-open: 0.015em;
+  --site-go: 29px;
+  --site-inset: 6px;
   --site-title: clamp(39px, 5.6vw - 19px, 62px);
   --site-heading: 22.5px;
   --site-lead: 22.5px;
@@ -86,6 +95,31 @@
   --site-pulse: 0.95;
   --site-code: 0.88em;
   --site-joined: collapse;
+  --site-stripes: linear-gradient(
+    125deg,
+    var(--ember) calc(100% - 84px),
+    transparent calc(100% - 83.5px) calc(100% - 81px),
+    var(--ember) calc(100% - 80.5px) calc(100% - 77px),
+    transparent calc(100% - 76.5px) calc(100% - 74px),
+    var(--ember) calc(100% - 73.5px) calc(100% - 70px),
+    transparent calc(100% - 69.5px) calc(100% - 67px),
+    var(--ember) calc(100% - 66.5px) calc(100% - 63px),
+    transparent calc(100% - 62.5px) calc(100% - 60px),
+    var(--ember) calc(100% - 59.5px) calc(100% - 56px),
+    transparent calc(100% - 55.5px) calc(100% - 53px),
+    var(--ember) calc(100% - 52.5px) calc(100% - 49px),
+    transparent calc(100% - 48.5px) calc(100% - 46px),
+    var(--ember) calc(100% - 45.5px) calc(100% - 42px),
+    transparent calc(100% - 41.5px) calc(100% - 39px),
+    var(--ember) calc(100% - 38.5px) calc(100% - 35px),
+    transparent calc(100% - 34.5px) calc(100% - 32px),
+    var(--ember) calc(100% - 31.5px) calc(100% - 28px),
+    transparent calc(100% - 27.5px) calc(100% - 25px),
+    var(--ember) calc(100% - 24.5px) calc(100% - 21px),
+    transparent calc(100% - 20.5px) calc(100% - 18px),
+    var(--ember) calc(100% - 17.5px) calc(100% - 14px),
+    transparent calc(100% - 13.5px)
+  );
   --site-lines: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 3px);
   --site-menu: 75dvh;
   --site-clock: clamp(15px, 1.44vw, 20.7px);
@@ -241,64 +275,15 @@ pre {
   color: var(--site-on-ember);
   font-weight: var(--site-medium);
 }
-/* The solid part melts into the stripes: the first gaps are still filled and open one by one, so no
-   dark line stands between the label and the stripes. */
+/* One gradient draws the solid part and the stripes together, so there is no join between them for
+   a screen to show as a line. Every stripe is as strong as the solid part, and none is cut. */
 .rail a[aria-current]::before {
   content: "";
   position: absolute;
   z-index: var(--site-below);
-  inset-block-start: 50%;
-  inset-inline: 0;
-  height: var(--site-bar);
-  background: var(--ember);
+  inset: var(--site-inset) 0;
+  background: var(--site-stripes);
   pointer-events: none;
-  translate: 0 -50%;
-  mask:
-    linear-gradient(#000 0 0) left / calc(100% - var(--site-tail)) 100% no-repeat,
-    linear-gradient(125deg, #000 12%, transparent 52%) right / var(--site-tail) 100% no-repeat,
-    repeating-linear-gradient(125deg, #000 0 4px, transparent 4px 7px) right / var(--site-tail) 100%
-    no-repeat,
-    linear-gradient(to right, #000 8%, transparent) right / var(--site-tail) 100% no-repeat;
-  mask-composite: add, add, intersect, add;
-}
-
-/* The list of docs, under the rail. */
-.contents {
-  margin-block-start: var(--space-6);
-  padding-inline: var(--site-start);
-}
-.contents section + section {
-  margin-block-start: var(--space-5);
-}
-.contents h2,
-.here h2 {
-  margin-block-end: var(--space-1);
-  color: var(--text);
-  font-size: var(--site-list);
-  font-weight: var(--site-medium);
-  letter-spacing: 0;
-}
-:is(.contents, .here) a {
-  display: block;
-  padding-block: var(--space-1);
-  color: var(--text-muted);
-  font-size: var(--site-list);
-  line-height: var(--site-leading-list);
-  text-decoration: none;
-}
-:is(.contents, .here) a:is(:hover, [aria-current]) {
-  color: var(--text);
-}
-.contents a[aria-current] {
-  position: relative;
-}
-.contents a[aria-current]::before {
-  content: "";
-  position: absolute;
-  inset-block: var(--space-1);
-  inset-inline-start: var(--site-to-edge);
-  width: var(--site-ring);
-  background: var(--ember);
 }
 
 /* The page. */
@@ -306,27 +291,12 @@ pre {
   min-width: 0;
   padding: var(--site-first) var(--site-edge) 0 var(--site-gutter);
 }
-.page:has(.here) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--site-here);
-  gap: var(--space-8);
-}
-.here {
-  position: sticky;
-  inset-block-start: var(--site-first);
-  align-self: start;
-}
-.here ul {
-  padding: 0;
-  list-style: none;
-}
-
 /* The front page. */
 h1 {
   font-size: var(--site-title);
   line-height: var(--site-leading-title);
 }
-.hero > p:not(.go) {
+.hero > p {
   max-width: var(--site-lead-measure);
   margin-block-start: var(--space-8);
   color: var(--text-muted);
@@ -334,36 +304,36 @@ h1 {
   line-height: var(--site-leading-lead);
   text-wrap: balance;
 }
+/* A label and an ember square. The square is the whole of its colour. */
 .go {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-6);
-  margin-block-start: var(--space-8);
-}
-:is(.join, .waitlist button) {
   display: inline-flex;
   align-items: center;
-  height: var(--site-touch);
-  padding-inline: var(--space-5);
+  gap: var(--space-3);
+  min-height: var(--site-touch);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
-  background: var(--ember);
-  color: var(--site-on-ember);
-  font: inherit;
-  font-weight: var(--weight-semibold);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--site-mono);
+  font-size: var(--site-body);
+  letter-spacing: var(--site-open);
   text-decoration: none;
   cursor: pointer;
 }
-:is(.join, .waitlist button):hover {
+.hero .go {
+  margin-block: var(--site-go) 0;
+}
+.arrow {
+  display: grid;
+  place-items: center;
+  width: var(--site-icon);
+  height: var(--site-icon);
+  background: var(--ember);
+  color: var(--site-on-ember);
+  line-height: var(--site-full);
+}
+.go:is(:hover, :focus-visible) .arrow {
   background: var(--ember-tip);
-}
-.open {
-  color: var(--text-muted);
-  text-decoration: none;
-}
-.open:hover {
-  color: var(--text);
 }
 .map {
   margin-block-start: var(--site-between);
@@ -402,9 +372,6 @@ h1 {
 figcaption {
   color: var(--text-muted);
   font-size: var(--site-small);
-}
-.map figcaption {
-  margin-block-start: var(--space-3);
 }
 .funding {
   display: block;
@@ -614,7 +581,7 @@ figcaption {
 .prose :is(h2, h3) a {
   text-decoration: none;
 }
-.prose :is(p, ul, ol, aside, .code, .table) + :is(p, ul, ol, aside, .code, .table) {
+.prose > * + :is(p, ul, ol) {
   margin-block-start: var(--space-4);
 }
 .prose :is(ul, ol) {
@@ -632,55 +599,6 @@ figcaption {
   background: var(--surface-3);
   font-size: var(--site-code);
   overflow-wrap: anywhere;
-}
-.code {
-  position: relative;
-  margin-block-start: var(--space-5);
-}
-.code pre {
-  overflow-x: auto;
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--border);
-  background: var(--surface-1);
-  font-size: var(--site-small);
-}
-.code button {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline-end: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  background: var(--surface-1);
-  color: var(--text-faint);
-  font-family: var(--font-editorial);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-.code button:hover {
-  color: var(--text);
-}
-.table {
-  overflow-x: auto;
-}
-.table table {
-  width: var(--site-all);
-  border-collapse: var(--site-joined);
-  font-size: var(--site-small);
-}
-.table :is(th, td) {
-  padding: var(--space-2) var(--space-4) var(--space-2) 0;
-  border-block-end: var(--border-width) solid var(--border);
-  text-align: start;
-  vertical-align: top;
-}
-.table th {
-  color: var(--text-faint);
-  font-weight: var(--weight-regular);
-}
-.prose aside {
-  padding-inline-start: var(--space-4);
-  border-inline-start: var(--border-width) solid var(--border-strong);
-  color: var(--text-muted);
 }
 .log section {
   padding-block: var(--space-6);
@@ -700,33 +618,6 @@ figcaption {
 .log h2 {
   margin-block: var(--space-1) var(--space-2);
 }
-.steps {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-6);
-  max-width: var(--site-measure);
-  margin-block-start: var(--site-section);
-  padding-block-start: var(--space-5);
-  font-size: var(--site-small);
-  border-block-start: var(--border-width) solid var(--border);
-}
-.steps a {
-  text-decoration: none;
-}
-.steps small {
-  display: block;
-  color: var(--text-faint);
-}
-.steps .next {
-  margin-inline-start: var(--site-auto);
-  text-align: end;
-}
-.edit {
-  margin-block-start: var(--space-6);
-  color: var(--text-faint);
-  font-size: var(--site-small);
-}
-
 /* The foot: Rugburn's name across the whole page, drawn in lines. */
 footer {
   grid-column: 1 / -1;
@@ -758,14 +649,6 @@ footer {
   height: var(--site-social);
 }
 
-@media (max-width: 75rem) {
-  .page:has(.here) {
-    display: block;
-  }
-  .here {
-    display: none;
-  }
-}
 @media (max-width: 60rem) {
   :root {
     --site-body: 17px;

@@ -61,10 +61,29 @@ const contents = (page: Page, titles: ReadonlyMap<string, string>) =>
 
 const socials = `<div class="socials"><a href="${links.x}" aria-label="Rugburn on X">${x}</a><a href="${links.discord}" aria-label="Rugburn on Discord">${discord}</a><a href="${links.github}" aria-label="Burn on GitHub">${github}</a></div>`;
 
+const toggle = `<button type="button" class="theme" data-theme-toggle aria-label="Light theme" aria-pressed="false">${theme}</button>`;
+const source = `<a class="source" href="${links.github}" aria-label="Burn on GitHub">${github}</a>`;
+const folded = (inside: string) =>
+  `<details class="menu"><summary aria-label="Menu">${menu}</summary><div>${inside}</div></details>`;
+
+/** The frame of the front page, the build log and the form: the rail, and Rugburn's name below. */
+const framed = (page: Page) => `<header class="side">
+<div class="top"><a class="mark" href="${at("/")}" aria-label="Burn, home">${mark(46)}</a>${toggle}${source}${folded(rail(page))}</div>
+<div class="wide">${rail(page)}</div>
+</header>
+<div class="page"><main id="main">${page.html}</main></div>
+<footer>${socials}<div class="wordmark" role="img" aria-label="Rugburn"></div></footer>`;
+
+/** The docs have a frame of their own: a bar, their own list, the page, and what is on it. */
+const reading = (page: Page, titles: ReadonlyMap<string, string>, beside: string) => {
+  const list = contents(page, titles);
+  return `<header class="bar"><a class="mark" href="${at("/")}" aria-label="Burn, home">${mark(34)}</a><a class="name" href="${at("/docs/")}">Docs</a>${source}${toggle}${folded(list)}</header>
+<div class="docs"><div class="list">${list}</div><main id="main">${page.html}</main>${beside}</div>`;
+};
+
 export function layout(page: Page, assets: Assets, titles: ReadonlyMap<string, string>): string {
   const title = page.section === "home" ? page.title : `${page.title} · Burn`;
   const here = `${ORIGIN}${at(page.path)}`;
-  const side = `${rail(page)}${page.section === "docs" ? contents(page, titles) : ""}`;
   const inPage = (page.headings ?? []).filter((each) => each.level === 2);
   const beside =
     inPage.length > 1
@@ -94,12 +113,7 @@ ${assets.styles.map((each) => `<link rel="stylesheet" href="${at(`/${each}`)}">`
 </head>
 <body data-section="${page.section}">
 <a class="skip" href="#main">Skip to the page</a>
-<header class="side">
-<div class="top"><a class="mark" href="${at("/")}" aria-label="Burn, home">${mark(46)}</a><button type="button" class="theme" data-theme-toggle aria-label="Light theme" aria-pressed="false">${theme}</button><a class="source" href="${links.github}" aria-label="Burn on GitHub">${github}</a><details class="menu"><summary aria-label="Menu">${menu}</summary><div>${side}</div></details></div>
-<div class="wide">${side}</div>
-</header>
-<div class="page"><main id="main">${page.html}</main>${beside}</div>
-<footer>${socials}<div class="wordmark" role="img" aria-label="Rugburn"></div></footer>
+${page.section === "docs" ? reading(page, titles, beside) : framed(page)}
 </body>
 </html>
 `;

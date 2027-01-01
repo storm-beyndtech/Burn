@@ -1,4 +1,5 @@
 import { GFM, parser } from "@lezer/markdown";
+import { callout, cards, code, drawn, keyed, pressed, state, tabs } from "./components.ts";
 import { safe, slug } from "./html.ts";
 import { BASE, links } from "./links.ts";
 
@@ -37,8 +38,52 @@ export const address = (to: string) =>
  * Markdown to HTML, for the site's own pages. HTML in the text is shown as text, never as HTML, and
  * anything this doesn't know stops the build instead of going missing.
  */
-export function render(source: string): Rendered {
+export function render(page: string): Rendered {
   const headings: Heading[] = [];
+  let groups = 0;
+
+  /** `:::tabs` and `:::cards` hold Markdown of their own, so they are taken out before the parser. */
+  const whole = (body: string): string =>
+    body
+      .split(/^(:::(?:tabs|cards)\n[\s\S]*?\n:::)$/m)
+      .map((part, at) => {
+        // Every second part is a block the pattern closed. Any other block is open.
+        if (at % 2 === 0) {
+          if (/^:::/m.test(part)) throw new Error("a block that is opened and never closed");
+          return written(part, headings);
+        }
+        if (part.startsWith(":::tabs")) {
+          const all = part
+            .slice(":::tabs\n".length, -"\n:::".length)
+            .split(/^::tab /m)
+            .slice(1);
+          return tabs(
+            ++groups,
+            all.map((each) => {
+              const end = each.indexOf("\n");
+              return { name: each.slice(0, end), html: whole(each.slice(end)) };
+            }),
+          );
+        }
+        return cards(
+          part
+            .split("\n")
+            .slice(1, -1)
+            .filter(Boolean)
+            .map((line) => {
+              const [, title = "", to = "", text = ""] =
+                /^- \[(.+?)\]\((.+?)\) (.+)$/.exec(line) ?? [];
+              if (!title) throw new Error(`a card that isn't one: ${line}`);
+              return { title, to: address(to), text };
+            }),
+        );
+      })
+      .join("\n");
+
+  return { html: whole(page), headings };
+}
+
+function written(source: string, headings: Heading[]): string {
   const text = (from: number, to: number) => source.slice(from, to);
 
   const inline = (node: Node): string => {
@@ -103,16 +148,19 @@ export function render(source: string): Rendered {
     const parts = childrenOf(node).filter((each) => !MARKS.test(each.name));
     const [only] = parts;
     // A line of its own needs no paragraph round it.
-    return `<li>${parts.length === 1 && only?.name === "Paragraph" ? inline(only) : blocks(parts)}</li>`;
+    return `<li>${parts.length === 1 && only?.name === "Paragraph" ? pressed(inline(only)) : blocks(parts)}</li>`;
   };
 
   /** The parser leaves an empty cell out, so what stands between two bars is counted, not the cells. */
-  const cells = (row: Node, tag: "th" | "td") => {
+  const cells = (row: Node, tag: "th" | "td", heads: readonly string[]) => {
     const all: string[] = [];
     let held = "";
     for (const each of childrenOf(row)) {
-      if (each.name === "TableCell") held = inline(each);
-      else if (each.from > row.from) {
+      if (each.name === "TableCell") {
+        const head = heads[all.length];
+        const body = drawn(inline(each));
+        held = head === "Key" ? keyed(body) : head === "State" ? state(body) : pressed(body);
+      } else if (each.from > row.from) {
         all.push(`<${tag}${tag === "th" ? ' scope="col"' : ""}>${held}</${tag}>`);
         held = "";
       }
@@ -136,30 +184,37 @@ export function render(source: string): Rendered {
     }
     switch (node.name) {
       case "Paragraph":
-        return `<p>${inline(node)}</p>`;
+        return `<p>${pressed(inline(node))}</p>`;
       case "BulletList":
         return `<ul>${childrenOf(node).map(item).join("")}</ul>`;
       case "OrderedList":
-        return `<ol>${childrenOf(node).map(item).join("")}</ol>`;
-      case "Blockquote":
-        return `<aside>${blocks(childrenOf(node).filter((each) => !MARKS.test(each.name)))}</aside>`;
+        return `<ol class="steps">${childrenOf(node).map(item).join("")}</ol>`;
+      case "Blockquote": {
+        // `> [!warning] …` is a callout. Any other quote is words to say, as they are said.
+        const raw = text(node.from, node.to).replace(/^> ?/gm, "");
+        const [mark = "", kind] = /^\[!(\w+)\] /.exec(raw) ?? [];
+        return kind
+          ? callout(kind, written(raw.slice(mark.length), headings))
+          : `<blockquote>${written(raw, headings)}</blockquote>`;
+      }
       case "HorizontalRule":
         return "<hr>";
       case "FencedCode": {
         const info = node.getChild("CodeInfo");
-        const code = node
+        const body = node
           .getChildren("CodeText")
           .map((each) => text(each.from, each.to))
           .join("");
-        const kind = info ? text(info.from, info.to) : "text";
-        const copy = kind === "sh" ? '<button type="button" data-copy>Copy</button>' : "";
-        return `<div class="code">${copy}<pre tabindex="0"><code data-lang="${safe(kind)}">${safe(code)}</code></pre></div>`;
+        return code(body, info ? text(info.from, info.to) : "text");
       }
       case "Table": {
         const [head] = node.getChildren("TableHeader");
         if (!head) throw new Error("a table with no header");
-        const rows = node.getChildren("TableRow").map((row) => `<tr>${cells(row, "td")}</tr>`);
-        return `<div class="table" tabindex="0"><table><thead><tr>${cells(head, "th")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+        const heads = head.getChildren("TableCell").map((each) => text(each.from, each.to).trim());
+        const rows = node
+          .getChildren("TableRow")
+          .map((row) => `<tr>${cells(row, "td", heads)}</tr>`);
+        return `<div class="table" tabindex="0"><table><thead><tr>${cells(head, "th", [])}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
       }
       case "HTMLBlock":
         return `<p>${safe(text(node.from, node.to))}</p>`;
@@ -168,8 +223,7 @@ export function render(source: string): Rendered {
     }
   };
 
-  const html = blocks(childrenOf(markdown.parse(source).topNode));
-  return { html, headings };
+  return blocks(childrenOf(markdown.parse(source).topNode));
 }
 
 /** `key: value` lines between two `---`, then the page. */

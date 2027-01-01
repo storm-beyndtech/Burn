@@ -21,8 +21,6 @@ const entry = made["src/main.ts"];
 const assets: Assets = { script: entry.file, styles: entry.css ?? [] };
 await rm(join(site, "assets.json"));
 
-// The case the front page shows. Another folder can be tried locally before it is approved.
-const shown = process.env.BURN_SITE_CASE ?? join(here, "assets/case");
 const pages: Page[] = [];
 pages.push({
   path: "/",
@@ -30,8 +28,8 @@ pages.push({
   description:
     "Burn is the open-source, verifiable forensics workstation and agent harness for Solana. Follow the money, keep the proof, and let anyone check it.",
   html: home(
-    JSON.parse(await readFile(join(shown, "case.json"), "utf8")) as Case,
-    await readFile(join(shown, "map.svg"), "utf8"),
+    JSON.parse(await read("assets/case/case.json")) as Case,
+    await read("assets/case/map.svg"),
   ),
   section: "home",
 });
@@ -61,7 +59,7 @@ for (const [i, slug] of order.entries()) {
     description: fields.description ?? "",
     section: "docs",
     headings,
-    html: `<article class="prose"><h1>${safe(fields.title ?? "")}</h1><p class="lead">${safe(fields.description ?? "")}</p>${html}</article><nav class="steps" aria-label="Before and next">${step(order[i - 1], "before")}${step(order[i + 1], "next")}</nav><p class="edit"><a href="${links.github}/edit/main/apps/site/content/docs/${slug}.md">Improve this page</a></p>`,
+    html: `<article class="prose"><h1>${safe(fields.title ?? "")}</h1><p class="lead">${safe(fields.description ?? "")}</p>${html}</article><nav class="turn" aria-label="Before and next">${step(order[i - 1], "before")}${step(order[i + 1], "next")}</nav><p class="edit"><a href="${links.github}/edit/main/apps/site/content/docs/${slug}.md">Edit this page on GitHub</a></p>`,
   });
 }
 

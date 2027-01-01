@@ -14,7 +14,7 @@ description: What Burn sends, what it keeps, and what it can't protect you from.
 
 Burn has no account, no telemetry and no server of its own. It doesn't check for updates.
 
-**Your provider can see who you are looking into.** The addresses you read say what you are working on, and your API key says who you are. If that matters in your case, use an endpoint you trust or run your own node.
+> [!warning] **Your provider can see who you are looking into.** The addresses you read say what you are working on, and your API key says who you are. If that matters in your case, use an endpoint you trust or run your own node.
 
 ## Where things are kept
 

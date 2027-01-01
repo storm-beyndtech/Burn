@@ -21,7 +21,7 @@ Use a different provider from the one the case was made with. Then you aren't tr
 
 Every receipt is read again from the endpoint, never from the local cache. A mismatch comes with what differs.
 
-**Unavailable is a gap, never a pass.** Your provider may not keep old transactions, or may have refused the request.
+> [!note] **Unavailable is a gap, never a pass.** Your provider may not keep old transactions, or may have refused the request.
 
 Some answers change by nature, such as an account's balance now. If one has changed since, Burn reports it as unavailable with the reason and not as a mismatch.
 

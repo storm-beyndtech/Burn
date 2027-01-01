@@ -8,6 +8,8 @@ The repo holds a small made-up case, `examples/twelve-launches`. Twelve tokens l
 
 ## Open it
 
+> [!tip] You need the app or the browser version from [Install](/docs/install/) first.
+
 In the desktop app, press Ctrl+O and pick the `examples/twelve-launches` folder. Opening a case changes nothing in it. Burn opens the same folder the next time.
 
 You see the case's files at the left and the map in the middle.

@@ -8,7 +8,7 @@ description: Bring transfers from anywhere as CSV. Which columns Burn needs, and
 
 ## The simplest table
 
-```text
+```csv
 signature,slot,block_time,source,target,lamports,fee_payer
 4FqHgfNN…,395092675,2026-06-01T10:17:50Z,CXjqfegD…,GmanhKHF…,9234078286,CXjqfegD…
 ```

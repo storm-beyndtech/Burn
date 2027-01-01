@@ -8,7 +8,7 @@ Any folder can be a case. Burn reads what it understands, lists the rest, and te
 
 ## A folder that works well
 
-```text
+```tree
 my-case/
   00_CASE.md            the question, and where it stands
   entities/wallets/     a note for each wallet worth a name

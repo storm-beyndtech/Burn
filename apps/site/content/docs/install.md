@@ -22,7 +22,10 @@ cd Burn
 pnpm install
 ```
 
-## The desktop app
+## Build it
+
+:::tabs
+::tab Desktop app
 
 ```sh
 pnpm desktop:build
@@ -30,9 +33,9 @@ pnpm desktop:build
 
 The first build takes a few minutes and about 1.2 GB of disk. The app is then at `apps/desktop/src-tauri/target/release/burn-desktop.exe`.
 
-The app isn't signed, so Windows may warn you if you copy it to another computer. It has been run on Windows only. macOS and Linux builds haven't been tested.
+> [!warning] The app isn't signed, so Windows may warn you if you copy it to another computer. It has been run on Windows only. macOS and Linux builds haven't been tested.
 
-## The command line
+::tab Command line
 
 ```sh
 cargo build --release -p burn-cli -p burn-mcp
@@ -45,7 +48,7 @@ burn --version
 burn --help
 ```
 
-## In the browser
+::tab In a browser
 
 ```sh
 pnpm build
@@ -53,6 +56,7 @@ pnpm --filter @burn/web dev
 ```
 
 Then open `http://localhost:5173`. The browser version opens a made-up case that comes with it. To open your own folder, use the desktop app.
+:::
 
 ## Next
 

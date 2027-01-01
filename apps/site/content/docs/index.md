@@ -17,11 +17,16 @@ It is for people who trace money on Solana and have to show their work: investig
 
 ## Where to start
 
-1. [Install Burn](/docs/install/). It is built from source for now.
-2. [Open the example case](/docs/first-case/). Twelve made-up token launches, and one question: is it one crew?
-3. [Read a real wallet](/docs/read-a-wallet/) with your own [RPC URL](/docs/rpc-urls/).
+:::cards
 
-If you would rather work in a terminal, start with the [command line](/docs/cli/). If you want an AI agent on your case, start with [agents](/docs/agents/).
+- [Install Burn](/docs/install/) The desktop app and the command line, built from source for now.
+- [Open the example case](/docs/first-case/) Twelve made-up token launches. Is it one crew?
+- [Read a real wallet](/docs/read-a-wallet/) With an RPC URL of your own.
+- [Work in a terminal](/docs/cli/) Read the chain and check a case with the burn command.
+- [Put an agent on a case](/docs/agents/) Any agent that speaks MCP, within limits you set.
+- [Check someone's case](/docs/verify/) One command says whether each receipt still holds.
+
+:::
 
 ## What you can do today
 

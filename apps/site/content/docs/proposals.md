@@ -40,7 +40,7 @@ Each is a file in `proposals/`:
 
 The rules are settled. A decision is kept beside the proposal in `<id>.review.json`, with its time and its reason. An accepted derived finding becomes a claim, and an accepted hypothesis becomes an open hypothesis. Neither becomes an observation.
 
-**You can't press Accept in the app yet.** The desktop app doesn't change files in a case, and this comes with editing. Until then, write what you accept as a [note or a claim](/docs/notes-and-claims/) of your own.
+> [!note] **You can't press Accept in the app yet.** The desktop app doesn't change files in a case, and this comes with editing. Until then, write what you accept as a [note or a claim](/docs/notes-and-claims/) of your own.
 
 ## Links from another program
 

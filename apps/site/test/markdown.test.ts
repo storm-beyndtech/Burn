@@ -32,9 +32,50 @@ describe("Markdown for the site's pages", () => {
     expect(() => render("![a picture](x.png)")).toThrow("can't draw");
   });
 
-  it("puts a copy button on a command, and on nothing else", () => {
-    expect(html("```sh\nburn --help\n```")).toContain("data-copy");
-    expect(html("```json\n{}\n```")).not.toContain("data-copy");
+  it("marks the parts of code, and refuses a language it has no rules for", () => {
+    const shell = html("```sh\nburn fetch --rpc <url> # a note\n```");
+    expect(shell).toContain('<span class="t-command">burn</span>');
+    expect(shell).toContain('<span class="t-flag">--rpc</span>');
+    expect(shell).toContain('<span class="t-place">&lt;url&gt;</span>');
+    expect(shell).toContain("data-copy");
+    expect(html('```json\n{ "a": "b" }\n```')).toContain(
+      '<span class="t-key">&quot;a&quot;</span>',
+    );
+    expect(() => html("```cobol\nx\n```")).toThrow("no rules for code in cobol");
+  });
+
+  it("keeps every character of the code", () => {
+    const source = '{ "a": [1, true, "<b>"] }';
+    const shown = /<code>([\s\S]*)<\/code>/.exec(html(`\`\`\`json\n${source}\n\`\`\``))?.[1] ?? "";
+    expect(
+      shown
+        .replace(/<[^>]+>/g, "")
+        .replaceAll("&quot;", '"')
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">"),
+    ).toBe(source);
+  });
+
+  it("draws tabs and cards, and the headings round them", () => {
+    const page = render(":::tabs\n::tab One\n\nFirst\n\n::tab Two\n\nSecond\n:::\n\n## After\n");
+    expect(page.html.match(/<input type="radio"/g)).toHaveLength(2);
+    expect(page.html).toContain('<div class="panel"><p>Second</p></div>');
+    expect(page.headings.map((each) => each.id)).toEqual(["after"]);
+    expect(html(":::cards\n- [A](/docs/map/) The map.\n:::")).toContain(
+      '<a href="/burn-by-rugburn/docs/map/"><b>A</b><span>The map.</span></a>',
+    );
+    expect(() => html(":::tabs\n::tab One\n\nFirst\n")).toThrow("never closed");
+  });
+
+  it("tells a callout from a quote", () => {
+    expect(html("> [!warning] Take care.")).toContain('<aside class="callout warning">');
+    expect(html("> Who paid?")).toBe("<blockquote><p>Who paid?</p></blockquote>");
+    expect(() => html("> [!shout] No.")).toThrow("no callout called shout");
+  });
+
+  it("draws keys outside code only", () => {
+    expect(html("Press Ctrl+K.")).toBe("<p>Press <kbd>Ctrl</kbd><kbd>K</kbd>.</p>");
+    expect(html("`Ctrl+K`")).toBe("<p><code>Ctrl+K</code></p>");
   });
 
   it("needs a title above a page", () => {

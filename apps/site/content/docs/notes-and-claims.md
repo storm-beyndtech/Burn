@@ -16,8 +16,9 @@ You don't have to link everything. When your text names something the case knows
 
 ## A wallet
 
-```text
+```md
 ---
+
 type: wallet
 id: WAL-001
 address: FZFPHFemKiqs9v3evhmC1gGwRTgaTcUnNzWKUVT9iwW2
@@ -33,8 +34,9 @@ Pays the creators of eight launches.
 
 ## An observation
 
-```text
+```md
 ---
+
 type: observation
 id: OBS-001
 status: verified
@@ -50,8 +52,9 @@ An observation is always something read from the chain. If you worked it out, wr
 
 ## A hypothesis
 
-```text
+```md
 ---
+
 type: hypothesis
 id: HYP-001
 status: open
@@ -71,7 +74,7 @@ Fill in `contradicts` as carefully as `supports`. It is the first thing a carefu
 
 A claim is one statement with its tier, its confidence and what it rests on, anywhere in a note:
 
-```text
+```md
 > [!claim derived 0.8] WAL-001 paid for this launch. Receipts: [[5Qfg8WvP…]]
 > ^clm-001
 ```
