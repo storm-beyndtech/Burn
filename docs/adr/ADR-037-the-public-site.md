@@ -19,6 +19,7 @@
 9. **The front page shows one public case,** as a drawing in the page's own colours and a clock, never as a picture of the workstation: it stays sharp, and it follows the theme. The clock is that of the Binance case on Solana, which Storm approved for it on 2027-01-01. The drawing has no caption and names no case. Both are files in `assets/case`. Another case goes there only when Storm has approved its exact files.
 10. **It says only what is on `main`.** What doesn't work yet is on the status page, in the same words as the README.
 11. **Cloudflare serves it,** at `burn.rugburn.io`, as static files. Storm owns the account and says when to deploy. This replaces the Vercel lines in 14-release for the site only.
+12. **Public cases are listed at `/cases/`** (added 2027-01-01, asked for by Storm). The list shows the main cluster of each case's graph, its name and when it happened. Opening one opens its full replay on Rugburn, at an address people can share. The site holds a drawing of each cluster, without names or addresses, and no case data or map code. A case goes in only when Storm has approved it for the public. Binance on Solana and KYLIE are the first two.
 
 ## Alternatives considered
 - **Keep laying edits over the old build:** quick at first, but nothing in it can be tested, and each edit makes the next one harder.

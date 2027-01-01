@@ -58,3 +58,14 @@ BW-21-05 comes from Storm on 2027-01-01: the docs were hard to read, and the lin
 - **Acceptance:** The links of the front page are not in the docs; every block of code keeps every character it had; a language, a callout or a block the build does not know stops it; tabs work with the keyboard and without a script; both themes, and nothing scrolls sideways at 320px. Plus the Definition of Done.
 - **Out of scope:** Search; the build log
 - **Estimate:** M
+
+BW-21-06 comes from Storm on 2027-01-01: people should be able to replay the Binance and KYLIE cases, and share them.
+
+### BW-21-06 · A list of public cases
+
+- **Goal:** The site lists the public cases by their graphs, and each opens its full replay.
+- **Files touched:** `apps/site/{build,scripts,src,assets}/**`
+- **Depends on:** BW-21-01
+- **Acceptance:** Each case shows the main cluster of its graph in the colours of the page, with only the hub in ember, its name and when it happened, and nothing more; opening one opens its full replay at an address of its own; the rail has no link to Rugburn, whose mark stands with the social icons in their colour; nothing scrolls sideways at 320px. Plus the Definition of Done.
+- **Out of scope:** Case data and map code in the site, and cases Storm has not approved
+- **Estimate:** S
