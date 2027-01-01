@@ -70,9 +70,13 @@ export function joining(page: Document, send: typeof fetch) {
         bad[0].focus();
         return;
       }
-      const label = button.textContent;
+      const words = button.firstChild;
+      const label = words?.textContent ?? "";
+      const say = (text: string) => {
+        if (words) words.textContent = text;
+      };
       button.disabled = true;
-      button.textContent = "Sending";
+      say("Sending ");
       let status = 0;
       let wait: string | null = null;
       let emailed = false;
@@ -107,7 +111,7 @@ export function joining(page: Document, send: typeof fetch) {
         return;
       }
       button.disabled = false;
-      button.textContent = label;
+      say(label);
       tell(problem, said(status, wait));
     });
   }

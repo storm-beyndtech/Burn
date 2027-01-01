@@ -7,16 +7,17 @@ interface Moment {
   at: string;
 }
 
-/** The public case the front page shows. Its words and times are data, so another case can take its place. */
+/** The public case the front page shows. Its words and times are data, so another can take its place. */
 export interface Case {
-  map: string;
-  /** Where the case can be opened, when it can. */
-  open?: { label: string; to: string };
-  clock: { title: string; from: Moment; mark: Moment; to: Moment; caption: string };
+  title: string;
+  from: Moment;
+  mark: Moment;
+  to: Moment;
+  caption: string;
 }
 
 /** The time between two moments of the case. It counts up when the reader gets to it (`src/clock.ts`). */
-export function clock({ title, from, mark, to, caption }: Case["clock"]): string {
+export function clock({ title, from, mark, to, caption }: Case): string {
   const [start, between, end] = [from.at, mark.at, to.at].map((each) => Date.parse(each)) as [
     number,
     number,

@@ -1,3 +1,4 @@
+import { go } from "./home.ts";
 import { links } from "./links.ts";
 
 export const roles = [
@@ -41,6 +42,6 @@ ${type("organization", "Organization <span>optional</span>", 'type="text" maxlen
 <div class="trap" aria-hidden="true"><label for="w-website">Website</label><input id="w-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
 <p class="note">We use these details only to contact you about Burn. To have them deleted, write to <a href="mailto:support@rugburn.io">support@rugburn.io</a>. See the <a href="${links.privacy}">privacy notice</a>.</p>
 <p class="wrong" data-problem role="alert" hidden></p>
-<button type="submit">Join the waitlist</button>
+<button class="go" type="submit">${go("Join the waitlist")}</button>
 </form>
 </section>`;
