@@ -8,6 +8,7 @@
   --docs-all: 1480px;
   --docs-pad: 48px;
   --docs-row: 32px;
+  --docs-inset: 5px;
   --docs-h1: 32px;
   --docs-h2: 21px;
   --docs-h3: 16px;
@@ -134,6 +135,8 @@ html:has([data-section="docs"]) {
   padding-inline: var(--space-3);
 }
 .contents a {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   min-height: var(--docs-row);
@@ -147,9 +150,17 @@ html:has([data-section="docs"]) {
   color: var(--text);
 }
 .contents a[aria-current] {
-  background: var(--surface-3);
   color: var(--text);
   font-weight: var(--site-medium);
+}
+/* Slim, as the bar in the rail: the row keeps its height, and only the text is marked. */
+.contents a[aria-current]::before {
+  content: "";
+  position: absolute;
+  z-index: var(--site-below);
+  inset: var(--docs-inset) 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-3);
 }
 .here {
   padding-inline-end: var(--site-edge);
